@@ -293,6 +293,7 @@ struct L10n {
     var currentMaterial: String { t(zh: "当前材质", en: "Current Style", ko: "현재 재질", ja: "現在のスタイル", ru: "Текущий стиль") }
     var mottoSection: String { t(zh: "自律格言", en: "Personal Motto", ko: "나의 다짐", ja: "マイ格言", ru: "Девиз") }
     var mottoPlaceholder: String { t(zh: "替代首页左上角「自律钟」标题", en: "Replaces the home title", ko: "홈 제목을 대체합니다", ja: "ホームのタイトルを置換", ru: "Заменяет заголовок") }
+    var mottoHelp: String { t(zh: "这段文字会显示在首页左上角，用来替代应用名称；留空则显示默认标题。", en: "This text replaces the app name in the top-left corner of the home screen. Leave it blank to use the default title.", ko: "이 문구는 홈 화면 왼쪽 상단의 앱 이름을 대체합니다. 비워 두면 기본 제목이 표시됩니다.", ja: "ホーム画面左上のアプリ名を置き換えます。空欄の場合は既定のタイトルが表示されます。", ru: "Этот текст заменяет название приложения в левом верхнем углу главного экрана. Если оставить поле пустым, будет показан заголовок по умолчанию.") }
     var themeColorSection: String { t(zh: "主题颜色", en: "Theme Color", ko: "테마 색상", ja: "テーマカラー", ru: "Цвет темы") }
     var bgColorSection: String { t(zh: "背景颜色与图片", en: "Background", ko: "배경 및 이미지", ja: "背景と画像", ru: "Фон и фото") }
     var addPhoto: String { t(zh: "添加", en: "Add", ko: "추가", ja: "追加", ru: "Добавить") }
@@ -3191,7 +3192,7 @@ struct ContentView: View {
                         .background(RoundedRectangle(cornerRadius: AppRadius.inner, style: .continuous).fill(Color.primary.opacity(0.08)))
                         .contentShape(RoundedRectangle(cornerRadius: AppRadius.inner, style: .continuous))
                         .onTapGesture { mottoFocused = true }
-                    Text("这段文字会显示在首页左上角，用来替代应用名称；留空则显示默认标题。")
+                    Text(l10n.mottoHelp)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)

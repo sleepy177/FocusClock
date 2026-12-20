@@ -1071,6 +1071,7 @@ struct LiveScrollWheel: View {
     private let rowHeight: CGFloat = 38
     @State private var internalSelection: Int = 0
     @State private var didInitialScroll: Bool = false
+    @GestureState private var wheelGestureActive: Bool = false
 
     var body: some View {
         ZStack {
@@ -1125,14 +1126,18 @@ struct LiveScrollWheel: View {
                 ))
                 .simultaneousGesture(
                     DragGesture(minimumDistance: 2)
-                        .onChanged { _ in isDragging = true }
+                        .updating($wheelGestureActive) { _, state, _ in
+                            state = true
+                        }
                         .onEnded { _ in
-                            isDragging = false
                             withAnimation(.compatSnappy(duration: 0.18)) {
                                 proxy.scrollTo(internalSelection, anchor: .center)
                             }
                         }
                 )
+                .onChange(of: wheelGestureActive) { active in
+                    isDragging = active
+                }
                 .frame(height: rowHeight * 3)
                 .mask(
                     LinearGradient(
@@ -1635,6 +1640,12 @@ private enum FocusBuddyArtwork {
     }
 }
 
+private struct FocusBuddyHeadMotion {
+    let rotation: Double
+    let offsetX: CGFloat
+    let offsetY: CGFloat
+}
+
 private struct FocusBuddyPoseMotion {
     let opacity: CGFloat
     let scaleX: CGFloat
@@ -1642,6 +1653,7 @@ private struct FocusBuddyPoseMotion {
     let rotation: Double
     let offsetX: CGFloat
     let offsetY: CGFloat
+    let headMotion: FocusBuddyHeadMotion?
 }
 
 private struct FocusBuddyAnimationFrame {
@@ -1769,17 +1781,23 @@ private struct FocusBuddyView: View {
             scaleY: 1 + slowBreath * 0.012 - lowSettle * 0.020,
             rotation: Double(-lowSettle * 1.6),
             offsetX: -lowSettle * 1.1,
-            offsetY: lowSettle * 2.3 - slowBreath * 0.45 - wakeUp * 3.0
+            offsetY: lowSettle * 2.3 - slowBreath * 0.45 - wakeUp * 3.0,
+            headMotion: nil
         )
 
-        // Seated: deliberate left/right glances followed by a small acknowledging nod.
+        // Seated: the torso stays grounded while the head turns and acknowledges.
         let balanced = FocusBuddyPoseMotion(
             opacity: balancedOpacity,
             scaleX: 1 + slowBreath * 0.002,
             scaleY: 1 + slowBreath * 0.004 - seatedNod * 0.012,
-            rotation: Double(-lookLeft * 1.9 + lookRight * 1.9 + seatedNod * 1.2 - seatedGreeting * 1.4),
-            offsetX: -lookLeft * 2.4 + lookRight * 2.4,
-            offsetY: -seatedNod * 2.0 - wakeUp * 2.0
+            rotation: Double(-lookLeft * 1.0 + lookRight * 1.0 + seatedNod * 0.7 - seatedGreeting * 1.0),
+            offsetX: -lookLeft * 1.2 + lookRight * 1.2,
+            offsetY: -seatedNod * 1.0 - wakeUp * 1.2,
+            headMotion: FocusBuddyHeadMotion(
+                rotation: Double(-lookLeft * 4.0 + lookRight * 4.0 + seatedNod * 2.8 - seatedGreeting * 3.2),
+                offsetX: -lookLeft * 1.8 + lookRight * 1.8,
+                offsetY: -seatedNod * 1.8 - seatedGreeting * 2.2
+            )
         )
 
         // Standing: stretch, transfer weight, and take a small step. Touches trigger
@@ -1816,7 +1834,12 @@ private struct FocusBuddyView: View {
             scaleY: highScaleY,
             rotation: highRotation,
             offsetX: highOffsetX,
-            offsetY: highOffsetY
+            offsetY: highOffsetY,
+            headMotion: FocusBuddyHeadMotion(
+                rotation: Double(standingShift * 1.4 + stepDirection * tapStep * 1.2 - tapGreeting * 4.2),
+                offsetX: stepDirection * tapStep * 1.8 - tapGreeting * 1.8,
+                offsetY: -tapStretch * 2.0 - tapHop * 1.0 - tapGreeting * 1.8
+            )
         )
 
         let touchSparkle = scaledPulse(interactionAge, start: 0.12, peak: 0.38, end: 1.05, scale: motionScale)
@@ -1831,12 +1854,34 @@ private struct FocusBuddyView: View {
 
     @ViewBuilder
     private func pose(image: UIImage?, motion: FocusBuddyPoseMotion) -> some View {
-        Group {
+        ZStack {
             if let image {
-                Image(uiImage: image)
-                    .resizable()
-                    .interpolation(.high)
-                    .scaledToFit()
+                if let headMotion = motion.headMotion {
+                    Image(uiImage: image)
+                        .resizable()
+                        .interpolation(.high)
+                        .scaledToFit()
+                        .frame(width: buddyWidth, height: buddyHeight)
+                        .mask(bodyMask)
+
+                    Image(uiImage: image)
+                        .resizable()
+                        .interpolation(.high)
+                        .scaledToFit()
+                        .frame(width: buddyWidth, height: buddyHeight)
+                        .mask(headMask)
+                        .rotationEffect(
+                            .degrees(headMotion.rotation),
+                            anchor: UnitPoint(x: 0.5, y: 0.50)
+                        )
+                        .offset(x: headMotion.offsetX, y: headMotion.offsetY)
+                } else {
+                    Image(uiImage: image)
+                        .resizable()
+                        .interpolation(.high)
+                        .scaledToFit()
+                        .frame(width: buddyWidth, height: buddyHeight)
+                }
             } else {
                 Image(systemName: "leaf.fill")
                     .font(.system(size: 58, weight: .light))
@@ -1849,6 +1894,32 @@ private struct FocusBuddyView: View {
         .rotationEffect(.degrees(motion.rotation))
         .offset(x: motion.offsetX, y: motion.offsetY)
         .shadow(color: .black.opacity(0.035), radius: 3, y: 2)
+    }
+
+    private var headMask: some View {
+        LinearGradient(
+            stops: [
+                .init(color: .black, location: 0.0),
+                .init(color: .black, location: 0.46),
+                .init(color: .clear, location: 0.54),
+                .init(color: .clear, location: 1.0)
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
+
+    private var bodyMask: some View {
+        LinearGradient(
+            stops: [
+                .init(color: .clear, location: 0.0),
+                .init(color: .clear, location: 0.46),
+                .init(color: .black, location: 0.54),
+                .init(color: .black, location: 1.0)
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
     }
 
     private func interact() {

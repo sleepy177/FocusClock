@@ -784,6 +784,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
     let useLiquidGlass: Bool
     let colorScheme: ColorScheme
     let interactiveContent: Bool
+    let wrapsGlassContainer: Bool
     let l10n: L10n
     @Binding var activeSwipedKey: String?
     let onTapCard: (() -> Void)?
@@ -795,6 +796,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
         useLiquidGlass: Bool,
         colorScheme: ColorScheme,
         interactiveContent: Bool = false,
+        wrapsGlassContainer: Bool = true,
         l10n: L10n,
         activeSwipedKey: Binding<String?>,
         onTapCard: (() -> Void)?,
@@ -805,6 +807,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
         self.useLiquidGlass = useLiquidGlass
         self.colorScheme = colorScheme
         self.interactiveContent = interactiveContent
+        self.wrapsGlassContainer = wrapsGlassContainer
         self.l10n = l10n
         self._activeSwipedKey = activeSwipedKey
         self.onTapCard = onTapCard
@@ -856,7 +859,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                 .onTapGesture { if isOpen || pullAmount > 4 { closeRow() } else { onTapCard?() } }
                 .zIndex(1)
         }
-        .adaptiveGlassContainer(useLiquidGlass: useLiquidGlass, spacing: 14)
+        .adaptiveGlassContainer(useLiquidGlass: useLiquidGlass && wrapsGlassContainer, spacing: 14)
         .frame(minHeight: 64)
         .compatHapticLight(lightTrigger)
         .compatHapticMedium(mediumTrigger)

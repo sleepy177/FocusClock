@@ -467,7 +467,7 @@ enum DockTab: Int, CaseIterable, Identifiable {
     static let primaryTabs: [DockTab] = [.timer, .tasks, .timeline, .settings]
     var primaryDockTab: DockTab {
         switch self {
-        case .presets: return .timer
+        case .presets: return .tasks
         case .readiness: return .timeline
         default: return self
         }
@@ -2210,20 +2210,58 @@ struct ContentView: View {
         Group {
             switch selectedTab {
             case .timer: timerTabView(profile: profile)
-            case .presets: durationPresetsTabView(profile: profile)
-            case .readiness: readinessTabView(profile: profile)
-            case .tasks:
-                TaskBoardView(tasks: $tasks) { task in
-                    selectedTaskID = task.id
-                    withAnimation(.spring(response: 0.34, dampingFraction: 0.80)) { selectedTab = .timer }
-                }
+            case .presets, .tasks:
+                TaskBoardView(
+                    tasks: $tasks,
+                    presets: $presets,
+                    l10n: l10n,
+                    accentColor: accentColor,
+                    onSelect: { task in
+                        selectedTaskID = task.id
+                        withAnimation(.spring(response: 0.34, dampingFraction: 0.80)) { selectedTab = .timer }
+                    },
+                    onApplyPreset: { applyPresetAndOpen($0) },
+                    onCreatePreset: {
+                        activeSwipedKey = nil
+                        editingPreset = nil
+                        showPresetEditor = true
+                    },
+                    onEditPreset: {
+                        activeSwipedKey = nil
+                        editingPreset = $0
+                        showPresetEditor = true
+                    },
+                    onDeletePreset: { preset in
+                        presets.removeAll { $0.id == preset.id }
+                        if activePresetID == preset.id && !isRunning && !isPaused {
+                            activePresetID = nil
+                            activeTitle = ""
+                            activeRecordColorHex = nil
+                        }
+                        savePresets()
+                    }
+                )
+                .padding(.top, headerContentClearance + 8)
                 .padding(.bottom, useLiquidGlass ? 72 : 64)
+            case .readiness: readinessTabView(profile: profile)
             case .timeline: timelineTabView(profile: profile)
             case .settings: settingsTabView(profile: profile)
             }
         }
-        .transition(.opacity.combined(with: .scale(scale: 0.985, anchor: .center)))
-        .animation(.spring(response: 0.36, dampingFraction: 0.88), value: selectedTab)
+        .transition(.opacity)
+        .animation(.easeInOut(duration: 0.22), value: selectedTab)
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 24, coordinateSpace: .local)
+                .onEnded { value in
+                    guard selectedTab == .readiness,
+                          value.startLocation.x <= 36,
+                          value.translation.width >= 78,
+                          abs(value.translation.height) <= 60 else { return }
+                    withAnimation(.easeInOut(duration: 0.22)) {
+                        selectedTab = .timeline
+                    }
+                }
+        )
     }
 
     private var presetEditorSheetView: some View {
@@ -2290,7 +2328,7 @@ struct ContentView: View {
         HStack(spacing: 10) {
             if selectedTab == .presets || selectedTab == .readiness {
                 Button {
-                    let destination: DockTab = selectedTab == .presets ? .timer : .timeline
+                    let destination: DockTab = selectedTab == .presets ? .tasks : .timeline
                     withAnimation(.spring(response: 0.34, dampingFraction: 0.82)) {
                         selectedTab = destination
                     }
@@ -2358,16 +2396,6 @@ struct ContentView: View {
             VStack(spacing: 18) {
                 HStack {
                     Spacer()
-                    Button {
-                        withAnimation(.spring(response: 0.34, dampingFraction: 0.80)) { selectedTab = .presets }
-                    } label: {
-                        Label(l10n.tabTitle(.presets), systemImage: "clock.badge.checkmark")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(accentColor)
-                            .padding(.horizontal, 12).padding(.vertical, 8)
-                            .background(Capsule().fill(accentColor.opacity(0.10)))
-                    }
-                    .buttonStyle(.plain)
                 }
                 modeSwitcher.padding(.top, 6)
 
@@ -2576,58 +2604,7 @@ struct ContentView: View {
         }.frame(maxWidth: .infinity)
     }
 
-    private func durationPresetsTabView(profile: DeviceLayoutProfile) -> some View {
-        ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Text(l10n.customPresetsSection).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-                    Spacer()
-                    if !presets.isEmpty { Text(l10n.swipeHint).font(.caption).foregroundStyle(.secondary) }
-                }.padding(.horizontal, 4)
-                ForEach(presets) { preset in
-                    let color = Color(hex: preset.colorHex) ?? accentColor
-                    LiquidSwipeDeleteRow(
-                        rowKey: "preset_\(preset.id.uuidString)", useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, l10n: l10n,
-                        activeSwipedKey: $activeSwipedKey,
-                        onTapCard: { applyPresetAndOpen(preset) },
-                        onConfirmDelete: {
-                            presets.removeAll { $0.id == preset.id }
-                            if activePresetID == preset.id && !isRunning && !isPaused { activePresetID = nil; activeTitle = ""; activeRecordColorHex = nil }
-                            savePresets()
-                        }
-                    ) {
-                        HStack(spacing: 14) {
-                            Circle().fill(color).frame(width: 12, height: 12)
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(preset.name).font(.body.weight(.semibold)).foregroundStyle(.primary).lineLimit(1)
-                                Text("\(l10n.modeLabel(preset.mode)) · \(l10n.formatMinutes(preset.durationMinutes)) · \(l10n.cognitiveLoadName(preset.cognitiveLoad))")
-                                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                            }
-                            Spacer()
-                            Button { activeSwipedKey = nil; editingPreset = preset; showPresetEditor = true } label: {
-                                Image(systemName: "pencil").font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary)
-                                    .frame(width: 34, height: 34).background(Circle().fill(Color.primary.opacity(0.10))).contentShape(Circle())
-                            }.buttonStyle(SpringCapsuleStyle(shape: Circle()))
-                            Button { applyPresetAndOpen(preset) } label: {
-                                Image(systemName: "play.fill").font(.system(size: 13, weight: .bold)).foregroundStyle(.white)
-                                    .frame(width: 34, height: 34).background(Circle().fill(color)).contentShape(Circle())
-                            }.buttonStyle(SpringCapsuleStyle(shape: Circle()))
-                        }.padding(.horizontal, 16).padding(.vertical, 14)
-                    }
-                }
-                Button { activeSwipedKey = nil; editingPreset = nil; showPresetEditor = true } label: {
-                    Label(l10n.newPreset, systemImage: "plus.circle.fill").font(.subheadline.weight(.semibold)).foregroundStyle(accentColor)
-                        .frame(maxWidth: .infinity).padding(.vertical, 14)
-                        .adaptiveCapsuleSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, interactive: true)
-                        .contentShape(Capsule())
-                }.buttonStyle(SpringCapsuleStyle()).padding(.top, 4)
-            }
-            .padding(.top, headerContentClearance + 8)
-            .padding(.horizontal, profile.horizontalMargin)
-            .padding(.bottom, useLiquidGlass ? 110 : 86)
-            .frame(maxWidth: profile.contentMaxWidth).frame(maxWidth: .infinity)
-        }.animation(.easeInOut(duration: 0.4), value: accentColor)
-    }
+
 
     private func greetingSymbol(hour: Int) -> String {
         switch hour {

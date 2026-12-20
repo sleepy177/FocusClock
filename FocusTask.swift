@@ -39,6 +39,13 @@ private struct TaskEditorRoute: Identifiable {
     let task: FocusTask?
 }
 
+struct TaskFocusSummary: Identifiable {
+    let task: FocusTask
+    let totalSeconds: Int
+    let sessionCount: Int
+    var id: UUID { task.id }
+}
+
 struct TaskBoardView: View {
     @Binding var tasks: [FocusTask]
     let onSelect: (FocusTask) -> Void

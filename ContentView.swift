@@ -2188,11 +2188,10 @@ struct ContentView: View {
 
     private var headerBar: some View {
         HStack(spacing: 10) {
-            if selectedTab == .presets || selectedTab == .readiness {
+            if selectedTab == .readiness {
                 Button {
-                    let destination: DockTab = selectedTab == .presets ? .tasks : .timeline
                     withAnimation(.spring(response: 0.34, dampingFraction: 0.82)) {
-                        selectedTab = destination
+                        selectedTab = .timeline
                     }
                 } label: {
                     Image(systemName: "chevron.left")
@@ -2261,8 +2260,6 @@ struct ContentView: View {
                 }
                 modeSwitcher.padding(.top, 6)
 
-                taskSelectionCard
-
                 ringDialSection(profile: profile)
 
                 if showDurationWheel && mode == .countdown && !isRunning && !isPaused {
@@ -2312,35 +2309,6 @@ struct ContentView: View {
         .animation(.easeInOut(duration: 0.4), value: accentColor)
     }
 
-    private var taskSelectionCard: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "checklist").foregroundStyle(accentColor)
-            VStack(alignment: .leading, spacing: 3) {
-                Text("当前任务").font(.caption).foregroundStyle(.secondary)
-                Text(selectedTask?.title ?? "未关联任务")
-                    .font(.subheadline.weight(.medium)).foregroundStyle(.primary).lineLimit(1)
-            }
-            Spacer(minLength: 4)
-            Menu {
-                Button("不关联任务") { selectedTaskID = nil }
-                let availableTasks = tasks.filter { !$0.isCompleted }
-                if !availableTasks.isEmpty {
-                    Divider()
-                    ForEach(availableTasks) { task in
-                        Button(task.title) { selectedTaskID = task.id }
-                    }
-                }
-                Divider()
-                Button("管理任务") { selectedTab = .tasks }
-            } label: {
-                Label("选择任务", systemImage: "chevron.down")
-                    .font(.caption.weight(.semibold)).foregroundStyle(accentColor)
-            }
-        }
-        .padding(.horizontal, 14).padding(.vertical, 11)
-        .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
-    }
-
     private func ringDialSection(profile: DeviceLayoutProfile) -> some View {
         GeometryReader { geo in
             let candidate = min(geo.size.width * 0.74, geo.size.height - 12)
@@ -2374,8 +2342,8 @@ struct ContentView: View {
     private var statusSubtitle: String {
         if isBreakMode { return l10n.resting }
         if isPaused { return l10n.paused }
-        if isRunning { return activeTitle.isEmpty ? l10n.focusing : activeTitle }
-        return activeTitle.isEmpty ? l10n.readyFocus : l10n.readyCustom(activeTitle)
+        if isRunning { return l10n.focusing }
+        return l10n.readyFocus
     }
 
     private var actionButtons: some View {

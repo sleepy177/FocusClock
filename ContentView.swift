@@ -264,7 +264,6 @@ struct L10n {
     var todaySessions: String { t(zh: "今日轮次", en: "Today", ko: "오늘 횟수", ja: "今日の回数", ru: "Сегодня") }
     var todayTotal: String { t(zh: "今日总时长", en: "Today Total", ko: "오늘 누적", ja: "今日の合計", ru: "За сегодня") }
     var lifetimeTotal: String { t(zh: "累计总时长", en: "Total Time", ko: "전체 누적", ja: "累計時間", ru: "Всего") }
-    var customPresetsSection: String { t(zh: "自定义时长", en: "Custom Durations", ko: "사용자 지정 시간", ja: "カスタム時間", ru: "Свои интервалы") }
     func formatMinutes(_ minutes: Int) -> String {
         let clamped = max(1, minutes)
         let h = clamped / 60, m = clamped % 60
@@ -280,15 +279,6 @@ struct L10n {
         if h > 0 { return t(zh: "\(h)小时", en: "\(h)h", ko: "\(h)시간", ja: "\(h)時間", ru: "\(h) ч") }
         return t(zh: "\(m)分", en: "\(m)m", ko: "\(m)분", ja: "\(m)分", ru: "\(m) мин")
     }
-    var newPreset: String { t(zh: "新建自定义时长", en: "New Duration", ko: "새 시간 추가", ja: "新規時間を追加", ru: "Новый интервал") }
-    var editPreset: String { t(zh: "编辑自定义时长", en: "Edit Duration", ko: "시간 편집", ja: "時間を編集", ru: "Изменить интервал") }
-    var nameSection: String { t(zh: "名称", en: "Name", ko: "이름", ja: "名前", ru: "Название") }
-    var namePlaceholder: String { t(zh: "例如：写作输出", en: "e.g. Deep Writing", ko: "예: 글쓰기", ja: "例：ライティング", ru: "напр. Работа с текстом") }
-    var modeDurationSection: String { t(zh: "模式与时长", en: "Mode & Duration", ko: "모드 및 시간", ja: "モードと時間", ru: "Режим и время") }
-    var timerMode: String { t(zh: "计时模式", en: "Mode", ko: "모드", ja: "モード", ru: "Режим") }
-    var countdownDuration: String { t(zh: "倒计时时长", en: "Countdown Length", ko: "카운트다운 시간", ja: "タイマー時間", ru: "Длительность") }
-    var targetDuration: String { t(zh: "目标参考时长", en: "Target Length", ko: "목표 참고 시간", ja: "目標時間", ru: "Ориентир") }
-    var tagColor: String { t(zh: "时间轴标签颜色", en: "Timeline Tag Color", ko: "타임라인 태그 색상", ja: "履歴タグカラー", ru: "Цвет в истории") }
     var cancel: String { t(zh: "取消", en: "Cancel", ko: "취소", ja: "キャンセル", ru: "Отмена") }
     var save: String { t(zh: "保存", en: "Save", ko: "저장", ja: "保存", ru: "Сохранить") }
     var saved: String { t(zh: "已保存", en: "Saved", ko: "저장됨", ja: "保存済み", ru: "Сохранено") }

@@ -223,7 +223,8 @@ struct L10n {
         switch tab {
         case .timer: return t(zh: "计时", en: "Timer", ko: "타이머", ja: "タイマー", ru: "Таймер")
         case .presets: return t(zh: "时长", en: "Duration", ko: "시간", ja: "時間", ru: "Время")
-        case .timeline: return t(zh: "时间轴", en: "Timeline", ko: "타임라인", ja: "履歴", ru: "История")
+        case .readiness: return t(zh: "状态", en: "Readiness", ko: "상태", ja: "状態", ru: "Состояние")
+        case .timeline: return t(zh: "历史", en: "History", ko: "기록", ja: "履歴", ru: "История")
         case .settings: return t(zh: "设置", en: "Settings", ko: "설정", ja: "設定", ru: "Настройки")
         }
     }
@@ -422,12 +423,13 @@ enum GlassAppearance: String, CaseIterable, Identifiable {
 }
 
 enum DockTab: Int, CaseIterable, Identifiable {
-    case timer = 0, presets = 1, timeline = 2, settings = 3
+    case timer = 0, presets = 1, readiness = 2, timeline = 3, settings = 4
     var id: Int { rawValue }
     var icon: String {
         switch self {
         case .timer: return "timer"
         case .presets: return "clock.badge.checkmark"
+        case .readiness: return "heart.text.square"
         case .timeline: return "chart.pie"
         case .settings: return "gearshape"
         }
@@ -436,6 +438,7 @@ enum DockTab: Int, CaseIterable, Identifiable {
         switch self {
         case .timer: return "timer"
         case .presets: return "clock.badge.checkmark.fill"
+        case .readiness: return "heart.text.square.fill"
         case .timeline: return "chart.pie.fill"
         case .settings: return "gearshape.fill"
         }
@@ -1005,6 +1008,10 @@ private struct LiveScrollWheel: UIViewRepresentable {
         picker.selectRow(target, inComponent: 0, animated: false)
         return picker
     }
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UIPickerView, context: Context) -> CGSize? {
+        let width = max(80, proposal.width ?? 140)
+        return CGSize(width: width, height: LiveScrollWheel.rowHeight * 3)
+    }
     func updateUIView(_ uiView: UIPickerView, context: Context) {
         context.coordinator.parent = self
         let target = selection - range.lowerBound
@@ -1049,11 +1056,17 @@ private struct LegacyPickerBox: View {
     let onLiveChange: (Int) -> Void
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: AppRadius.inner, style: .continuous).fill(Color.primary.opacity(0.08)).frame(height: LiveScrollWheel.rowHeight)
+            RoundedRectangle(cornerRadius: AppRadius.inner, style: .continuous)
+                .fill(Color.primary.opacity(0.08))
+                .frame(height: LiveScrollWheel.rowHeight)
             LiveScrollWheel(range: range, unit: unit, selection: $selection, isDragging: $isDragging, onLiveChange: onLiveChange)
-                .frame(height: LiveScrollWheel.rowHeight * 3).clipped()
+                .frame(maxWidth: .infinity)
+                .frame(height: LiveScrollWheel.rowHeight * 3)
+                .clipped()
                 .mask(LinearGradient(stops: [.init(color: .clear, location: 0.0), .init(color: .black, location: 0.28), .init(color: .black, location: 0.72), .init(color: .clear, location: 1.0)], startPoint: .top, endPoint: .bottom))
         }
+        .frame(maxWidth: .infinity)
+        .clipped()
     }
 }
 #endif
@@ -1957,6 +1970,7 @@ struct ContentView: View {
         switch selectedTab {
         case .timer: timerTabView(profile: profile)
         case .presets: durationPresetsTabView(profile: profile)
+        case .readiness: readinessTabView(profile: profile)
         case .timeline: timelineTabView(profile: profile)
         case .settings: settingsTabView(profile: profile)
         }
@@ -2074,38 +2088,6 @@ struct ContentView: View {
         ScrollView(showsIndicators: false) {
             VStack(spacing: 18) {
                 modeSwitcher.padding(.top, 6)
-
-                if !isRunning && !isPaused {
-                    ReadinessCard(
-                        snapshot: readinessSnapshot,
-                        manualLevel: manualReadiness,
-                        useLiquidGlass: useLiquidGlass,
-                        colorScheme: effectiveColorScheme,
-                        accentColor: accentColor,
-                        l10n: l10n,
-                        onApplySuggestion: { mins in
-                            postSessionKind = nil
-                            isBreakMode = false
-                            mode = .countdown
-                            totalSessionSeconds = mins * 60
-                            remainingSeconds = mins * 60
-                            wheelHours = mins / 60
-                            wheelMinutes = mins % 60
-                            focusMinutes = mins
-                            startSession()
-                        },
-                        onUseOriginal: {
-                            manualReadinessRaw = ""
-                            postSessionKind = nil
-                        },
-                        onManualSelect: { level in
-                            manualReadinessRaw = level?.rawValue ?? ""
-                            hapticMediumTrigger += 1
-                        }
-                    )
-                    .frame(maxWidth: profile.timerControlMaxWidth)
-                    .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
-                }
 
                 ringDialSection(profile: profile)
 
@@ -2334,6 +2316,72 @@ struct ContentView: View {
         }.animation(.easeInOut(duration: 0.4), value: accentColor)
     }
 
+    private func readinessTabView(profile: DeviceLayoutProfile) -> some View {
+        ScrollView(showsIndicators: false) {
+            VStack(spacing: 16) {
+                ReadinessCard(
+                    snapshot: readinessSnapshot,
+                    manualLevel: manualReadiness,
+                    useLiquidGlass: useLiquidGlass,
+                    colorScheme: effectiveColorScheme,
+                    accentColor: accentColor,
+                    l10n: l10n,
+                    onApplySuggestion: { mins in
+                        postSessionKind = nil
+                        isBreakMode = false
+                        mode = .countdown
+                        totalSessionSeconds = mins * 60
+                        remainingSeconds = mins * 60
+                        wheelHours = mins / 60
+                        wheelMinutes = mins % 60
+                        focusMinutes = mins
+                        withAnimation(.spring(response: 0.34, dampingFraction: 0.80)) {
+                            selectedTab = .timer
+                        }
+                        startSession()
+                    },
+                    onUseOriginal: {
+                        manualReadinessRaw = ""
+                        postSessionKind = nil
+                        withAnimation(.spring(response: 0.34, dampingFraction: 0.80)) {
+                            selectedTab = .timer
+                        }
+                    },
+                    onManualSelect: { level in
+                        manualReadinessRaw = level?.rawValue ?? ""
+                        hapticMediumTrigger += 1
+                    }
+                )
+
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(l10n.healthKitSection).font(.subheadline.weight(.semibold))
+                    if healthKit.isAvailable {
+                        Toggle(isOn: $healthKitEnabled) {
+                            Text(l10n.healthKitEnable).font(.subheadline.weight(.medium))
+                        }
+                        .onChange(of: healthKitEnabled) { enabled in
+                            Task {
+                                if enabled {
+                                    if !healthKit.isAuthorized { _ = await healthKit.requestAuthorization() }
+                                    if healthKit.isAuthorized { await healthKit.refresh() }
+                                }
+                            }
+                        }
+                        Text(l10n.healthKitHint).font(.caption).foregroundStyle(.secondary)
+                    } else {
+                        Text(l10n.healthKitUnavailable).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                }
+                .padding(16)
+                .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
+            }
+            .padding(.top, headerContentClearance + 8)
+            .padding(.horizontal, profile.horizontalMargin)
+            .padding(.bottom, 28)
+            .frame(maxWidth: profile.contentMaxWidth).frame(maxWidth: .infinity)
+        }
+    }
+
     private func timelineTabView(profile: DeviceLayoutProfile) -> some View {
         ScrollView(showsIndicators: false) {
             VStack(spacing: 18) {
@@ -2404,26 +2452,6 @@ struct ContentView: View {
                         HStack { Text(l10n.currentMaterial).font(.subheadline); Spacer(); Text(l10n.appearanceLabel(.frosted)).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary) }
                     }
                     Text(l10n.systemFollowHint).font(.caption).foregroundStyle(.secondary)
-                }.padding(16).adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
-
-                VStack(alignment: .leading, spacing: 10) {
-                    Text(l10n.healthKitSection).font(.subheadline.weight(.semibold))
-                    if healthKit.isAvailable {
-                        Toggle(isOn: $healthKitEnabled) {
-                            Text(l10n.healthKitEnable).font(.subheadline.weight(.medium))
-                        }
-                        .onChange(of: healthKitEnabled) { enabled in
-                            Task {
-                                if enabled {
-                                    if !healthKit.isAuthorized { _ = await healthKit.requestAuthorization() }
-                                    if healthKit.isAuthorized { await healthKit.refresh() }
-                                }
-                            }
-                        }
-                        Text(l10n.healthKitHint).font(.caption).foregroundStyle(.secondary)
-                    } else {
-                        Text(l10n.healthKitUnavailable).font(.subheadline).foregroundStyle(.secondary)
-                    }
                 }.padding(16).adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
 
                 VStack(alignment: .leading, spacing: 10) {

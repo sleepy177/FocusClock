@@ -1926,6 +1926,7 @@ struct ContentView: View {
     @State private var records: [SessionRecord] = []
     @State private var tasks: [FocusTask] = []
     @State private var selectedTaskID: UUID? = nil
+    @State private var activeSessionTaskID: UUID? = nil
     @State private var presets: [CustomTimerPreset] = CustomTimerPreset.defaults
     @State private var showPresetEditor: Bool = false
     @State private var editingPreset: CustomTimerPreset?
@@ -2116,7 +2117,12 @@ struct ContentView: View {
             .compatHapticSelection(glassAppearanceRaw)
             .compatHapticSelection(pieShowsName)
             .modifier(ActionHapticsModifier(mediumTrigger: hapticMediumTrigger, successTrigger: hapticSuccessTrigger, warningTrigger: hapticWarningTrigger))
-            .onChange(of: tasks) { _ in saveTasks() }
+            .onChange(of: tasks) { _ in
+                if let selectedTaskID, !tasks.contains(where: { $0.id == selectedTaskID && !$0.isCompleted }) {
+                    self.selectedTaskID = nil
+                }
+                saveTasks()
+            }
             .onChange(of: selectedTab) { _ in
                 activeSwipedKey = nil; confirmDeleteBgID = nil; confirmDeleteBgTask?.cancel()
                 showDurationWheel = false; isDraggingWheel = false
@@ -2159,9 +2165,11 @@ struct ContentView: View {
         case .timer: timerTabView(profile: profile)
         case .presets: durationPresetsTabView(profile: profile)
         case .tasks:
-            TaskBoardView(tasks: $tasks) { task in
-                selectedTaskID = task.id
-                withAnimation(.spring(response: 0.34, dampingFraction: 0.80)) { selectedTab = .timer }
+            NavigationStack {
+                TaskBoardView(tasks: $tasks) { task in
+                    selectedTaskID = task.id
+                    withAnimation(.spring(response: 0.34, dampingFraction: 0.80)) { selectedTab = .timer }
+                }
             }
             .padding(.bottom, useLiquidGlass ? 72 : 64)
         case .timeline: timelineTabView(profile: profile)
@@ -3160,6 +3168,7 @@ struct ContentView: View {
         confirmEndInline = false; confirmEndTask?.cancel()
         showDurationWheel = false; isDraggingWheel = false
         let now = Date()
+        activeSessionTaskID = isBreakMode ? nil : selectedTaskID
         if mode == .countdown {
             let mins = min(720, max(1, totalSessionSeconds >= 60 ? totalSessionSeconds / 60 : focusMinutes))
             totalSessionSeconds = mins * 60
@@ -3204,6 +3213,8 @@ struct ContentView: View {
         let sessionMode = mode
         let sessionTotal = totalSessionSeconds
         let wasBreak = isBreakMode
+        let sessionTaskID = activeSessionTaskID
+        activeSessionTaskID = nil
 
         if !wasBreak && recordedSeconds >= 10 {
             let stateRaw = manualReadiness?.rawValue ?? readinessSnapshot?.level.rawValue
@@ -3213,7 +3224,7 @@ struct ContentView: View {
                 plannedSeconds: sessionTotal,
                 wasInterrupted: !completedNaturally,
                 stateRaw: stateRaw,
-                taskID: selectedTaskID
+                taskID: sessionTaskID
             )
             records.append(rec)
             saveRecords()

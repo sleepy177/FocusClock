@@ -529,11 +529,12 @@ struct SessionRecord: Identifiable, Codable, Equatable {
     var wasInterrupted: Bool?
     var stateRaw: String?
     var taskID: UUID?
+    var taskTitleSnapshot: String?
 
-    init(id: UUID = UUID(), title: String, mode: ClockMode, durationSeconds: Int, colorHex: String, completedAt: Date = Date(), plannedSeconds: Int? = nil, wasInterrupted: Bool? = nil, stateRaw: String? = nil, taskID: UUID? = nil) {
+    init(id: UUID = UUID(), title: String, mode: ClockMode, durationSeconds: Int, colorHex: String, completedAt: Date = Date(), plannedSeconds: Int? = nil, wasInterrupted: Bool? = nil, stateRaw: String? = nil, taskID: UUID? = nil, taskTitleSnapshot: String? = nil) {
         self.id = id; self.title = title; self.mode = mode
         self.durationSeconds = durationSeconds; self.colorHex = colorHex; self.completedAt = completedAt
-        self.plannedSeconds = plannedSeconds; self.wasInterrupted = wasInterrupted; self.stateRaw = stateRaw; self.taskID = taskID
+        self.plannedSeconds = plannedSeconds; self.wasInterrupted = wasInterrupted; self.stateRaw = stateRaw; self.taskID = taskID; self.taskTitleSnapshot = taskTitleSnapshot
     }
 
     init(from decoder: Decoder) throws {
@@ -548,6 +549,7 @@ struct SessionRecord: Identifiable, Codable, Equatable {
         wasInterrupted = try c.decodeIfPresent(Bool.self, forKey: .wasInterrupted)
         stateRaw = try c.decodeIfPresent(String.self, forKey: .stateRaw)
         taskID = try c.decodeIfPresent(UUID.self, forKey: .taskID)
+        taskTitleSnapshot = try c.decodeIfPresent(String.self, forKey: .taskTitleSnapshot)
     }
 }
 
@@ -2892,6 +2894,12 @@ struct ContentView: View {
                                         Text(rec.title).font(.subheadline.weight(.semibold)).lineLimit(1)
                                         Text("\(l10n.modeLabel(rec.mode)) · \(rec.completedAt.formatted(date: .abbreviated, time: .shortened))")
                                             .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                        if let taskID = rec.taskID, let taskName = rec.taskTitleSnapshot ?? tasks.first(where: { $0.id == taskID })?.title {
+                                            Text(taskName)
+                                                .font(.caption2.weight(.medium))
+                                                .foregroundStyle(accentColor)
+                                                .lineLimit(1)
+                                        }
                                     }
                                     Spacer()
                                     Text(l10n.formatShortDuration(rec.durationSeconds)).font(.subheadline.weight(.semibold)).monospacedDigit()
@@ -3291,6 +3299,7 @@ struct ContentView: View {
         let sessionTotal = totalSessionSeconds
         let wasBreak = isBreakMode
         let sessionTaskID = activeSessionTaskID
+        let sessionTaskTitle = sessionTaskID.flatMap { taskID in tasks.first(where: { $0.id == taskID })?.title }
         activeSessionTaskID = nil
 
         if !wasBreak && recordedSeconds >= 10 {
@@ -3301,7 +3310,8 @@ struct ContentView: View {
                 plannedSeconds: sessionTotal,
                 wasInterrupted: !completedNaturally,
                 stateRaw: stateRaw,
-                taskID: sessionTaskID
+                taskID: sessionTaskID,
+                taskTitleSnapshot: sessionTaskTitle
             )
             records.append(rec)
             saveRecords()

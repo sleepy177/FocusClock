@@ -1561,8 +1561,9 @@ final class HealthKitService: ObservableObject {
 // MARK: - Readiness Card
 
 // MARK: - Living Focus Companion
-
-// MARK: - Three-state Energy Sprite Companion
+//
+// The character is taken directly from the approved three-state reference artwork.
+// Each pose is a crop of the same triptych image; no substitute character is drawn.
 
 private struct FocusBuddyView: View {
     let level: ReadinessLevel
@@ -1570,53 +1571,80 @@ private struct FocusBuddyView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private let poseWidth: CGFloat = 118
+    private let poseHeight: CGFloat = 133
+
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 20.0, paused: reduceMotion)) { timeline in
-            let time = timeline.date.timeIntervalSinceReferenceDate
-            let breath = reduceMotion ? 0 : CGFloat(sin(time * 1.08))
-            let seatedSway = reduceMotion ? 0 : CGFloat(sin(time * 0.73))
-            let standingSway = reduceMotion ? 0 : CGFloat(sin(time * 0.91))
-            let standingRise = reduceMotion ? 0 : CGFloat(sin(time * 1.17))
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: reduceMotion)) { timeline in
+            let time = reduceMotion ? 0 : timeline.date.timeIntervalSinceReferenceDate
+            let breathing = CGFloat(sin(time * 1.18))
+            let sway = CGFloat(sin(time * 0.72))
+            let softPulse = CGFloat(sin(time * 0.86))
 
             ZStack {
                 Ellipse()
-                    .fill(accentColor.opacity(0.075))
-                    .frame(width: 76, height: 10)
+                    .fill(accentColor.opacity(0.11))
+                    .frame(width: 78, height: 12)
                     .blur(radius: 7)
-                    .offset(y: 45)
+                    .offset(y: 58)
 
-                // The original three poses are extracted from the supplied illustration.
-                // A cross-fade keeps the same character identity while the pose changes.
-                Image("FocusBuddyLow")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 112, height: 100)
-                    .scaleEffect(x: 1 + breath * 0.004, y: 1 + breath * 0.012)
-                    .offset(y: -max(0, breath) * 0.8)
-                    .opacity(level == .low ? 1 : 0)
+                poseSlice(
+                    index: 0,
+                    isActive: level == .low,
+                    breathing: breathing * 0.55,
+                    sway: sway * 0.25,
+                    verticalDrift: 1.0 + softPulse * 0.45
+                )
 
-                Image("FocusBuddyBalanced")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 112, height: 100)
-                    .offset(y: seatedSway * 0.85)
-                    .rotationEffect(.degrees(Double(seatedSway) * 0.42))
-                    .opacity(level == .moderate ? 1 : 0)
+                poseSlice(
+                    index: 1,
+                    isActive: level == .moderate,
+                    breathing: breathing * 0.34,
+                    sway: sway * 0.42,
+                    verticalDrift: softPulse * 0.8
+                )
 
-                Image("FocusBuddyHigh")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 112, height: 100)
-                    .offset(x: standingSway * 0.5, y: standingRise * 0.6)
-                    .rotationEffect(.degrees(Double(standingSway) * 0.62))
-                    .scaleEffect(y: 1 + standingRise * 0.003)
-                    .opacity(level == .high ? 1 : 0)
+                poseSlice(
+                    index: 2,
+                    isActive: level == .high,
+                    breathing: breathing * 0.45,
+                    sway: sway * 0.62,
+                    verticalDrift: -1.1 + softPulse * 1.15
+                )
             }
-            .frame(width: 116, height: 110)
-            .animation(.spring(response: 0.62, dampingFraction: 0.84), value: level)
+            .frame(width: poseWidth, height: poseHeight)
         }
-        .frame(width: 116, height: 110)
+        .frame(width: poseWidth, height: poseHeight)
         .accessibilityHidden(true)
+    }
+
+    private func poseSlice(
+        index: Int,
+        isActive: Bool,
+        breathing: CGFloat,
+        sway: CGFloat,
+        verticalDrift: CGFloat
+    ) -> some View {
+        ZStack(alignment: .topLeading) {
+            Image("FocusBuddyTriptych")
+                .resizable()
+                .interpolation(.high)
+                .frame(width: poseWidth * 3, height: poseWidth * 1.5)
+                .offset(x: -CGFloat(index) * poseWidth)
+        }
+        .frame(width: poseWidth, height: poseHeight, alignment: .topLeading)
+        .clipped()
+        // The source artwork has a warm ivory background. Multiply lets that
+        // background blend into the readiness card instead of forming a tile.
+        .blendMode(.multiply)
+        .opacity(isActive ? 1 : 0)
+        .scaleEffect(
+            x: 1 + abs(breathing) * 0.0015,
+            y: 1 + breathing * 0.009
+        )
+        .rotationEffect(.degrees(Double(sway) * 0.42))
+        .offset(y: verticalDrift)
+        .animation(.spring(response: 0.82, dampingFraction: 0.80), value: level)
     }
 }
 

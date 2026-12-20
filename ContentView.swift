@@ -2948,10 +2948,10 @@ struct ContentView: View {
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 5)
                                 .background(Capsule().fill(Color.primary.opacity(0.08)))
+                                statsRecordRows(date: statsAnchorDate)
                             } else {
                                 statsEmptyState
                             }
-                            statsRecordRows(date: statsAnchorDate)
                         case .week:
                             statsWeekList
                         case .month:

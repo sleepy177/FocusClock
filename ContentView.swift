@@ -2989,41 +2989,44 @@ struct ContentView: View {
 
     private func insightsBuddyEntryCard() -> some View {
         let level = manualReadiness ?? readinessSnapshot?.level ?? .moderate
-        return Button {
-            timelinePath.append(.readiness)
-        } label: {
-            HStack(spacing: 12) {
-                FocusBuddyView(level: level, accentColor: accentColor, l10n: l10n)
-                    .frame(width: 130, height: 118)
+        return HStack(spacing: 12) {
+            // Mori receives touches directly; only the text/chevron area opens
+            // the detailed analysis page.
+            FocusBuddyView(level: level, accentColor: accentColor, l10n: l10n)
+                .frame(width: 130, height: 118)
 
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(l10n.assistantLabel)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.primary)
-                    Text(l10n.assistantMessage(level))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(l10n.readinessActionLabel)
+            Button {
+                timelinePath.append(.readiness)
+            } label: {
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(l10n.assistantLabel)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.primary)
+                        Text(l10n.assistantMessage(level))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text(l10n.readinessActionLabel)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(accentColor)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(accentColor)
+                        .foregroundStyle(.tertiary)
                 }
-
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.tertiary)
+                .contentShape(Rectangle())
             }
-            .padding(14)
-            .contentShape(RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
-            .adaptiveRoundedSurface(
-                useLiquidGlass: useLiquidGlass,
-                colorScheme: effectiveColorScheme,
-                cornerRadius: AppRadius.card,
-                interactive: true
-            )
+            .buttonStyle(.plain)
         }
-        .buttonStyle(.plain)
+        .padding(14)
+        .adaptiveRoundedSurface(
+            useLiquidGlass: useLiquidGlass,
+            colorScheme: effectiveColorScheme,
+            cornerRadius: AppRadius.card,
+            interactive: true
+        )
     }
 
     private func timelineTabView(profile: DeviceLayoutProfile) -> some View {

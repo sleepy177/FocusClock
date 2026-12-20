@@ -561,36 +561,6 @@ struct SessionRecord: Identifiable, Codable, Equatable {
     }
 }
 
-struct CustomTimerPreset: Identifiable, Codable, Equatable {
-    let id: UUID
-    var name: String
-    var mode: ClockMode
-    var durationMinutes: Int
-    var colorHex: String
-    var cognitiveLoad: CognitiveLoad
-
-    init(id: UUID = UUID(), name: String, mode: ClockMode, durationMinutes: Int, colorHex: String, cognitiveLoad: CognitiveLoad = .medium) {
-        self.id = id; self.name = name; self.mode = mode
-        self.durationMinutes = durationMinutes; self.colorHex = colorHex; self.cognitiveLoad = cognitiveLoad
-    }
-
-    init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        id = try c.decode(UUID.self, forKey: .id)
-        name = try c.decode(String.self, forKey: .name)
-        mode = try c.decode(ClockMode.self, forKey: .mode)
-        durationMinutes = try c.decode(Int.self, forKey: .durationMinutes)
-        colorHex = try c.decode(String.self, forKey: .colorHex)
-        cognitiveLoad = try c.decodeIfPresent(CognitiveLoad.self, forKey: .cognitiveLoad) ?? .medium
-    }
-
-    static let defaults: [CustomTimerPreset] = [
-        CustomTimerPreset(name: "深度专注", mode: .countdown, durationMinutes: 45, colorHex: "#0A84FF", cognitiveLoad: .high),
-        CustomTimerPreset(name: "背单词", mode: .countdown, durationMinutes: 25, colorHex: "#30B0C7", cognitiveLoad: .medium),
-        CustomTimerPreset(name: "自由阅读", mode: .stopwatch, durationMinutes: 30, colorHex: "#34C759", cognitiveLoad: .low)
-    ]
-}
-
 struct ColorSwatchOption: Identifiable {
     let id: String
     let name: String
@@ -613,7 +583,6 @@ struct ColorSwatchOption: Identifiable {
     ]
 }
 
-private let timerTagHexes: [String] = ["#0A84FF", "#30B0C7", "#34C759", "#AF52DE", "#FF9500", "#FF375F"]
 private let maxSavedBgImages: Int = 8
 private let fallbackAccentHex: String = "#0A84FF"
 
@@ -1047,7 +1016,7 @@ private struct NativeLiquidTabBar: UIViewRepresentable {
 
 // MARK: - Inline Live Scroll Wheel (Real-time Continuous Updates, iOS 17+)
 
-private struct LiveScrollWheel: View {
+struct LiveScrollWheel: View {
     let range: ClosedRange<Int>
     let unit: String
     @Binding var selection: Int
@@ -1266,108 +1235,6 @@ private struct FrostedEdgeDock: View {
             Rectangle().fill(.ultraThinMaterial)
                 .overlay((colorScheme == .dark ? Color.black : Color.white).opacity(0.32))
                 .ignoresSafeArea(edges: .bottom)
-        }
-    }
-}
-
-// MARK: - Preset Editor
-
-private struct PresetEditorSheet: View {
-    @Environment(\.dismiss) private var dismiss
-    @FocusState private var nameFocused: Bool
-    let existing: CustomTimerPreset?
-    let l10n: L10n
-    let onSave: (CustomTimerPreset) -> Void
-    @State private var name: String = ""
-    @State private var mode: ClockMode = .countdown
-    @State private var wheelHours: Int = 0
-    @State private var wheelMinutes: Int = 25
-    @State private var isDraggingWheel: Bool = false
-    @State private var selectedHex: String = fallbackAccentHex
-    @State private var cognitiveLoad: CognitiveLoad = .medium
-    private var durationMinutes: Int { min(720, max(1, wheelHours * 60 + wheelMinutes)) }
-    private var accentColor: Color { Color(hex: selectedHex) ?? Color(hex: fallbackAccentHex) ?? .blue }
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section(l10n.nameSection) {
-                    TextField(l10n.namePlaceholder, text: $name)
-                        .focused($nameFocused).submitLabel(.done)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled()
-                        .contentShape(Rectangle()).onTapGesture { nameFocused = true }
-                }
-                Section(l10n.modeDurationSection) {
-                    Picker(l10n.timerMode, selection: $mode) {
-                        ForEach(ClockMode.allCases) { item in Text(l10n.modeLabel(item)).tag(item) }
-                    }.pickerStyle(.segmented)
-                    VStack(spacing: 12) {
-                        HStack {
-                            Text(mode == .countdown ? l10n.countdownDuration : l10n.targetDuration).font(.subheadline)
-                            Spacer()
-                            Text(l10n.formatMinutes(durationMinutes)).font(.subheadline.weight(.semibold)).foregroundStyle(accentColor).monospacedDigit()
-                        }
-                        HStack(spacing: 10) {
-#if canImport(UIKit)
-                            LegacyPickerBox(range: 0...12, unit: l10n.hourUnitShort, selection: $wheelHours, isDragging: $isDraggingWheel) { newH in
-                                if newH == 12 && wheelMinutes > 0 { wheelMinutes = 0 }
-                                else if newH == 0 && wheelMinutes == 0 { wheelMinutes = 1 }
-                            }
-                            LegacyPickerBox(range: 0...59, unit: l10n.minuteUnitShort, selection: $wheelMinutes, isDragging: $isDraggingWheel) { newM in
-                                if wheelHours == 12 && newM > 0 { wheelHours = 11 }
-                                else if wheelHours == 0 && newM == 0 { wheelMinutes = 1 }
-                            }
-#endif
-                        }
-                    }.padding(.vertical, 4)
-                }
-                Section(l10n.cognitiveLoadLabel) {
-                    Picker(l10n.cognitiveLoadLabel, selection: $cognitiveLoad) {
-                        ForEach(CognitiveLoad.allCases) { item in Text(l10n.cognitiveLoadName(item)).tag(item) }
-                    }.pickerStyle(.segmented)
-                }
-                Section(l10n.tagColor) {
-                    HStack(spacing: 14) {
-                        ForEach(timerTagHexes, id: \.self) { hex in
-                            let color = Color(hex: hex) ?? .blue
-                            let isSelected = hex.uppercased() == selectedHex.uppercased()
-                            Button { selectedHex = hex } label: {
-                                Circle().fill(color).frame(width: 30, height: 30)
-                                    .overlay(Circle().strokeBorder(Color.primary.opacity(isSelected ? 0.65 : 0), lineWidth: 2.5).padding(-3))
-                                    .contentShape(Circle())
-                            }.buttonStyle(SpringCapsuleStyle(shape: Circle()))
-                        }
-                    }.padding(.vertical, 4)
-                }
-            }
-            .compatHapticSelection(mode)
-            .compatHapticSelection(selectedHex)
-            .compatHapticSelection(cognitiveLoad)
-            .navigationTitle(existing == nil ? l10n.newPreset : l10n.editPreset)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(l10n.cancel) { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(l10n.save) {
-                        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-                        let safeMinutes = min(720, max(1, wheelHours * 60 + wheelMinutes))
-                        let result = CustomTimerPreset(
-                            id: existing?.id ?? UUID(),
-                            name: trimmed.isEmpty ? l10n.focus : trimmed,
-                            mode: mode, durationMinutes: safeMinutes, colorHex: selectedHex,
-                            cognitiveLoad: cognitiveLoad
-                        )
-                        onSave(result); dismiss()
-                    }.fontWeight(.semibold).tint(accentColor)
-                }
-            }
-            .onAppear {
-                if let existing {
-                    let safeMins = min(720, max(1, existing.durationMinutes))
-                    name = existing.name; mode = existing.mode
-                    wheelHours = safeMins / 60; wheelMinutes = safeMins % 60
-                    selectedHex = existing.colorHex; cognitiveLoad = existing.cognitiveLoad
-                } else { nameFocused = true }
-            }
         }
     }
 }
@@ -1912,7 +1779,6 @@ struct ContentView: View {
     @AppStorage("zilvzhong.v7.activeBgImageID") private var activeBgImageID: String = ""
     @AppStorage("zilvzhong.v7.recordsJSON") private var recordsJSON: String = "[]"
     @AppStorage("focusclock.tasks.v1") private var tasksJSON: String = "[]"
-    @AppStorage("zilvzhong.v7.presetsJSON") private var presetsJSON: String = ""
     @AppStorage("zilvzhong.v7.healthKitEnabled") private var healthKitEnabled: Bool = false
     @AppStorage("zilvzhong.v7.manualReadiness") private var manualReadinessRaw: String = ""
     @AppStorage("zilvzhong.v7.readinessSnapshotJSON") private var readinessSnapshotJSON: String = ""
@@ -1922,9 +1788,8 @@ struct ContentView: View {
     @State private var didLoadData: Bool = false
     @State private var selectedTab: DockTab = .timer
     @State private var mode: ClockMode = .countdown
-    @State private var activeTitle: String = ""
-    @State private var activeRecordColorHex: String? = nil
-    @State private var activePresetID: UUID? = nil
+    @State private var activeSessionTaskTitle: String = ""
+    @State private var activeSessionColorHex: String = fallbackAccentHex
     @State private var remainingSeconds: Int = 25 * 60
     @State private var elapsedSeconds: Int = 0
     @State private var totalSessionSeconds: Int = 25 * 60
@@ -1946,9 +1811,6 @@ struct ContentView: View {
     @State private var tasks: [FocusTask] = []
     @State private var selectedTaskID: UUID? = nil
     @State private var activeSessionTaskID: UUID? = nil
-    @State private var presets: [CustomTimerPreset] = CustomTimerPreset.defaults
-    @State private var showPresetEditor: Bool = false
-    @State private var editingPreset: CustomTimerPreset?
     private enum StatsRange: String, CaseIterable, Identifiable {
         case day, week, month
         var id: String { rawValue }
@@ -2019,8 +1881,15 @@ struct ContentView: View {
         return isCustomDarkBackground ? .dark : .light
     }
     private var accentColor: Color { Color(hex: themeHex) ?? Color(hex: fallbackAccentHex) ?? .blue }
-    private var activeColorHexString: String { activeRecordColorHex ?? themeHex }
-    private var currentSessionTitle: String { isBreakMode ? l10n.rest : (activeTitle.isEmpty ? l10n.focus : activeTitle) }
+    private var activeColorHexString: String {
+        if isRunning || isPaused { return activeSessionColorHex }
+        return selectedTask?.colorHex ?? themeHex
+    }
+    private var currentSessionTitle: String {
+        if isBreakMode { return l10n.rest }
+        if isRunning || isPaused { return activeSessionTaskTitle.isEmpty ? l10n.focus : activeSessionTaskTitle }
+        return selectedTask?.title ?? l10n.focus
+    }
     private var displayedSeconds: Int { mode == .countdown ? remainingSeconds : elapsedSeconds }
     private var ringProgress: Double {
         if mode == .countdown {
@@ -2175,7 +2044,6 @@ struct ContentView: View {
             }
             .onChange(of: scenePhase) { newPhase in if newPhase == .active { syncTimerWithClock() } }
             .onDisappear { confirmEndTask?.cancel(); confirmDeleteBgTask?.cancel(); mottoResetTask?.cancel(); photoLoadTask?.cancel() }
-            .sheet(isPresented: $showPresetEditor) { presetEditorSheetView }
             .onChange(of: selectedPhotoItem) { newItem in handlePhotoSelection(newItem) }
             .onChange(of: healthKit.snapshot) { snap in
                 if let snap = snap { readinessSnapshot = snap; persistReadinessSnapshot(snap) }
@@ -3617,8 +3485,6 @@ struct ContentView: View {
         }
         if let data = recordsJSON.data(using: .utf8), let decoded = try? JSONDecoder().decode([SessionRecord].self, from: data) { records = decoded }
         if let data = tasksJSON.data(using: .utf8), let decoded = try? JSONDecoder().decode([FocusTask].self, from: data) { tasks = decoded }
-        if let data = presetsJSON.data(using: .utf8), !presetsJSON.isEmpty, let decoded = try? JSONDecoder().decode([CustomTimerPreset].self, from: data) { presets = decoded }
-        else { presets = CustomTimerPreset.defaults }
         if let data = readinessSnapshotJSON.data(using: .utf8), let decoded = try? JSONDecoder().decode(ReadinessSnapshot.self, from: data) { readinessSnapshot = decoded }
 #if canImport(UIKit)
         if let data = savedBgImagesJSON.data(using: .utf8), let decoded = try? JSONDecoder().decode([SavedBgImageItem].self, from: data), !decoded.isEmpty {

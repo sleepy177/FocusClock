@@ -383,6 +383,7 @@ struct L10n {
     var readinessActionLabel: String { t(zh: "查看状态分析", en: "View readiness", ko: "상태 분석 보기", ja: "状態分析を見る", ru: "Анализ состояния") }
     var statsDetailSectionTitle: String { t(zh: "详细记录", en: "Session Details", ko: "상세 기록", ja: "詳細記録", ru: "Подробные записи") }
     var statsEmptyDayRecords: String { t(zh: "当天暂无专注记录", en: "No focus sessions for this day", ko: "오늘 집중 기록이 없습니다", ja: "この日の集中記録はありません", ru: "За этот день записей нет") }
+    var statsDayDetailHint: String { t(zh: "查看当天专注详细记录", en: "View detailed focus sessions for this day", ko: "오늘 집중 상세 기록 보기", ja: "この日の集中詳細を見る", ru: "Подробные записи за день") }
     var totalStatsTitle: String { t(zh: "累计专注", en: "Total Focus", ko: "누적 집중", ja: "累計集中", ru: "Всего") }
     var taskInsightsTitle: String { t(zh: "任务表现", en: "Task Performance", ko: "작업 성과", ja: "タスク実績", ru: "Результаты задач") }
     var taskInsightsEmpty: String { t(zh: "完成几次关联任务的专注后，这里会显示各项任务的投入时间。", en: "Focus on linked tasks a few times to see where your time goes.", ko: "작업을 연결해 몇 차례 집중하면 시간이 어떻게 사용되는지 표시됩니다.", ja: "タスクを関連付けて集中すると、投入時間が表示されます。", ru: "Свяжите задачи с несколькими сессиями, чтобы увидеть затраченное время.") }
@@ -1990,6 +1991,11 @@ struct ContentView: View {
             }
         }
     }
+    private func openStatsDayDetail(_ date: Date) {
+        selectedStatsDetailDate = date
+        statsDayDetailRoute = StatsDayDetailRoute(date: date)
+    }
+
     private var monthlyHourlyBins: [(hour: Int, minutes: Int)] {
         let cal = Calendar.current
         let monthRecs = records.filter { cal.isDate($0.completedAt, equalTo: statsAnchorDate, toGranularity: .month) }
@@ -2713,11 +2719,25 @@ struct ContentView: View {
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.primary)
                             .lineLimit(1)
-                        Text(statsRangeDateLabel)
-                            .font(.caption.weight(.semibold))
-                            .monospacedDigit()
-                            .foregroundStyle(accentColor)
-                            .lineLimit(1)
+                        if statsRange == .day {
+                            Button {
+                                openStatsDayDetail(statsAnchorDate)
+                            } label: {
+                                Text(statsRangeDateLabel)
+                                    .font(.caption.weight(.semibold))
+                                    .monospacedDigit()
+                                    .foregroundStyle(accentColor)
+                                    .lineLimit(1)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityHint(l10n.statsDayDetailHint)
+                        } else {
+                            Text(statsRangeDateLabel)
+                                .font(.caption.weight(.semibold))
+                                .monospacedDigit()
+                                .foregroundStyle(accentColor)
+                                .lineLimit(1)
+                        }
                         Spacer(minLength: 4)
                         Button { shiftStatsAnchor(-1) } label: {
                             Image(systemName: "chevron.left")
@@ -2808,8 +2828,7 @@ struct ContentView: View {
                 let total = dayRecords.reduce(0) { $0 + $1.durationSeconds }
                 let selected = selectedStatsDetailDate.map { Calendar.current.isDate($0, inSameDayAs: date) } ?? false
                 Button {
-                    selectedStatsDetailDate = date
-                    statsDayDetailRoute = StatsDayDetailRoute(date: date)
+                    openStatsDayDetail(date)
                 } label: {
                     HStack(spacing: 12) {
                         Text(date.formatted(.dateTime.day().locale(currentLocale)))
@@ -2877,8 +2896,7 @@ struct ContentView: View {
                         let total = dayRecords.reduce(0) { $0 + $1.durationSeconds }
                         let isSelected = selectedStatsDetailDate.map { calendar.isDate($0, inSameDayAs: date) } ?? false
                         Button {
-                            selectedStatsDetailDate = date
-                            statsDayDetailRoute = StatsDayDetailRoute(date: date)
+                            openStatsDayDetail(date)
                         } label: {
                             VStack(spacing: 4) {
                                 Text("\(calendar.component(.day, from: date))")

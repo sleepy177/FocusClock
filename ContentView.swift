@@ -2249,6 +2249,7 @@ struct ContentView: View {
         photoLoadTask?.cancel()
         guard let newItem else { return }
         photoLoadTask = Task {
+            defer { selectedPhotoItem = nil }
             guard let data = try? await newItem.loadTransferable(type: Data.self), !Task.isCancelled else { return }
 #if canImport(UIKit)
             guard let uiImage = UIImage(data: data), let saved = BackgroundGalleryStore.save(uiImage) else { return }
@@ -2261,7 +2262,7 @@ struct ContentView: View {
                     BackgroundGalleryStore.delete(removed.filename)
                 }
                 savedBgImages.append(saved); bgImageCache[saved.id] = uiImage; bgImageIsDark[saved.id] = isDark
-                activeBgImageID = saved.id; saveBgGallery(); selectedPhotoItem = nil; hapticSuccessTrigger += 1
+                activeBgImageID = saved.id; saveBgGallery(); hapticSuccessTrigger += 1
             }
 #endif
         }

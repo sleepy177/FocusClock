@@ -56,6 +56,16 @@ struct TaskBoardView: View {
 
     var body: some View {
         List {
+            Section {
+                Button {
+                    editorRoute = TaskEditorRoute(task: nil)
+                } label: {
+                    Label("新建任务", systemImage: "plus")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.tint)
+                }
+            }
+
             if activeTasks.isEmpty {
                 ContentUnavailableView("还没有任务", systemImage: "checklist", description: Text("创建一个任务，然后在计时页面选择它开始专注。"))
             } else {
@@ -76,13 +86,6 @@ struct TaskBoardView: View {
         }
         .scrollContentBackground(.hidden)
         .background(Color.clear)
-        .navigationTitle("任务")
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { editorRoute = TaskEditorRoute(task: nil) } label: { Image(systemName: "plus") }
-                    .accessibilityLabel("新建任务")
-            }
-        }
         .sheet(item: $editorRoute) { route in
             TaskEditorSheet(task: route.task) { saved in
                 if let index = tasks.firstIndex(where: { $0.id == saved.id }) {

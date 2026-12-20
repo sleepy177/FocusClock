@@ -2743,36 +2743,43 @@ struct ContentView: View {
                     .pickerStyle(.segmented)
                     .id("\(appLanguage.rawValue)-stats-range")
 
-                    if let detailDate = selectedStatsDetailDate, statsRange != .day {
-                        statsDayDetailView(date: detailDate)
-                            .transition(.opacity.combined(with: .move(edge: .trailing)))
-                    } else {
-                        switch statsRange {
-                        case .day:
-                            if !rangeRecords.isEmpty {
-                                CustomTodayPieChart(records: rangeRecords, accentColor: accentColor, l10n: l10n, showsName: pieShowsName)
-                                    .contentShape(Circle())
-                                    .onTapGesture {
-                                        withAnimation(.spring(response: 0.30, dampingFraction: 0.80)) {
-                                            pieShowsName.toggle()
-                                        }
+                    switch statsRange {
+                    case .day:
+                        if !rangeRecords.isEmpty {
+                            CustomTodayPieChart(records: rangeRecords, accentColor: accentColor, l10n: l10n, showsName: pieShowsName)
+                                .contentShape(Circle())
+                                .onTapGesture {
+                                    withAnimation(.spring(response: 0.30, dampingFraction: 0.80)) {
+                                        pieShowsName.toggle()
                                     }
-                                HStack(spacing: 6) {
-                                    Image(systemName: "hand.tap").font(.caption2)
-                                    Text(l10n.chartTapHint).font(.caption2.weight(.medium))
                                 }
-                                .foregroundStyle(.secondary)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 5)
-                                .background(Capsule().fill(Color.primary.opacity(0.08)))
-                                statsRecordRows(date: statsAnchorDate)
-                            } else {
-                                statsEmptyState
+                            HStack(spacing: 6) {
+                                Image(systemName: "hand.tap").font(.caption2)
+                                Text(l10n.chartTapHint).font(.caption2.weight(.medium))
                             }
-                        case .week:
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(Capsule().fill(Color.primary.opacity(0.08)))
+                            statsRecordRows(date: statsAnchorDate)
+                        } else {
+                            statsEmptyState
+                        }
+                    case .week:
+                        VStack(spacing: 12) {
                             statsWeekList
-                        case .month:
+                            if let detailDate = selectedStatsDetailDate {
+                                statsDayDetailView(date: detailDate)
+                                    .transition(.opacity)
+                            }
+                        }
+                    case .month:
+                        VStack(spacing: 12) {
                             statsMonthCalendar
+                            if let detailDate = selectedStatsDetailDate {
+                                statsDayDetailView(date: detailDate)
+                                    .transition(.opacity)
+                            }
                         }
                     }
                 }
@@ -2805,16 +2812,23 @@ struct ContentView: View {
     }
 
     private var statsWeekList: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 9) {
             ForEach(statsWeekDates, id: \.self) { date in
                 let dayRecords = records(on: date)
                 let total = dayRecords.reduce(0) { $0 + $1.durationSeconds }
+                let selected = selectedStatsDetailDate.map { Calendar.current.isDate($0, inSameDayAs: date) } ?? false
                 Button {
-                    withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
+                    withAnimation(.spring(response: 0.30, dampingFraction: 0.84)) {
                         selectedStatsDetailDate = date
                     }
                 } label: {
                     HStack(spacing: 12) {
+                        Text(date.formatted(.dateTime.day()))
+                            .font(.system(size: 16, weight: .semibold, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(selected ? Color.white : .primary)
+                            .frame(width: 40, height: 40)
+                            .background(Circle().fill(selected ? accentColor : (total > 0 ? accentColor.opacity(0.13) : Color.primary.opacity(0.06))))
                         VStack(alignment: .leading, spacing: 3) {
                             Text(date.formatted(.dateTime.weekday(.wide)))
                                 .font(.subheadline.weight(.semibold))
@@ -2836,14 +2850,21 @@ struct ContentView: View {
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(.tertiary)
                     }
-                    .padding(.horizontal, 12)
+                    .padding(.horizontal, 13)
                     .padding(.vertical, 10)
-                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.primary.opacity(0.045)))
-                    .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .contentShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
+                    .adaptiveRoundedSurface(
+                        useLiquidGlass: useLiquidGlass,
+                        colorScheme: effectiveColorScheme,
+                        cornerRadius: 17,
+                        tint: selected ? accentColor.opacity(0.13) : nil,
+                        interactive: true
+                    )
                 }
                 .buttonStyle(.plain)
             }
         }
+        .adaptiveGlassContainer(useLiquidGlass: useLiquidGlass, spacing: 8)
     }
 
     private var statsMonthCalendar: some View {
@@ -2870,11 +2891,11 @@ struct ContentView: View {
                                 selectedStatsDetailDate = date
                             }
                         } label: {
-                            VStack(spacing: 4) {
+                            VStack(spacing: 3) {
                                 Text("\(calendar.component(.day, from: date))")
                                     .font(.system(size: 13, weight: isSelected ? .bold : .medium, design: .rounded))
                                     .foregroundStyle(isSelected ? Color.white : .primary)
-                                    .frame(width: 28, height: 28)
+                                    .frame(width: 27, height: 27)
                                     .background(Circle().fill(isSelected ? accentColor : Color.clear))
                                 if total > 0 {
                                     Text(l10n.formatShortDuration(total))
@@ -2891,9 +2912,17 @@ struct ContentView: View {
                                     .fill(dayRecords.isEmpty ? Color.clear : accentColor.opacity(0.8))
                                     .frame(width: 3, height: 3)
                             }
+                            .padding(.vertical, 3)
                             .frame(maxWidth: .infinity)
-                            .frame(height: 52)
-                            .contentShape(Rectangle())
+                            .frame(height: 56)
+                            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .adaptiveRoundedSurface(
+                                useLiquidGlass: useLiquidGlass,
+                                colorScheme: effectiveColorScheme,
+                                cornerRadius: 12,
+                                tint: isSelected ? accentColor.opacity(0.13) : nil,
+                                interactive: true
+                            )
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("\(date.formatted(date: .complete, time: .omitted))，\(l10n.formatShortDuration(total))")
@@ -2967,28 +2996,27 @@ struct ContentView: View {
     private func statsDayDetailView(date: Date) -> some View {
         let dayRecords = records(on: date)
         let total = dayRecords.reduce(0) { $0 + $1.durationSeconds }
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Button {
-                    withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
-                        selectedStatsDetailDate = nil
-                    }
-                } label: {
-                    Label("返回日历", systemImage: "chevron.left")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(accentColor)
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(date.formatted(date: .complete, time: .omitted))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                    Text(dayRecords.isEmpty ? "当天暂无专注记录" : "\(dayRecords.count) 次专注")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
-                .buttonStyle(.plain)
                 Spacer()
-                Text("\(dayRecords.count) 次 · \(l10n.formatShortDuration(total))")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                Text(l10n.formatShortDuration(total))
+                    .font(.subheadline.weight(.semibold).monospacedDigit())
+                    .foregroundStyle(accentColor)
             }
-            Text(date.formatted(date: .complete, time: .omitted))
-                .font(.headline.weight(.semibold))
-                .foregroundStyle(.primary)
-            statsRecordRows(date: date)
+            if !dayRecords.isEmpty {
+                statsRecordRows(date: date)
+            }
         }
+        .padding(14)
+        .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: 18)
     }
 
     private var hourlyBarChartCard: some View {

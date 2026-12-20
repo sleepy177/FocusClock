@@ -586,6 +586,7 @@ private struct TaskEditorSheet: View {
                 .frame(maxWidth: .infinity)
             }
             .background(Color.clear)
+            .scrollDisabled(isDraggingWheel)
             .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
             .frame(maxWidth: .infinity, maxHeight: .infinity)

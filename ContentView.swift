@@ -334,6 +334,7 @@ struct L10n {
     // MARK: Readiness strings
     var readinessCardTitle: String { t(zh: "今天状态", en: "Today's Readiness", ko: "오늘 상태", ja: "今日の状態", ru: "Состояние") }
     var assistantLabel: String { t(zh: "Mori · 专注伙伴", en: "Mori · Focus buddy", ko: "Mori · 집중 파트너", ja: "Mori · 集中パートナー", ru: "Mori · помощник фокуса") }
+    var assistantTouchHint: String { t(zh: "轻点 Mori，让它回应你", en: "Tap Mori to interact", ko: "Mori를 탭해 상호작용하세요", ja: "Moriをタップしてふれあいましょう", ru: "Коснитесь Mori, чтобы взаимодействовать") }
     func assistantMessage(_ level: ReadinessLevel) -> String {
         switch level {
         case .low: return t(zh: "今天先慢一点。把目标缩小，完成第一步就很好。", en: "Take it gently today. Make the goal smaller; one step is enough.", ko: "오늘은 천천히. 목표를 줄이고 첫 단계만 해도 충분해요.", ja: "今日はゆっくり。目標を小さくして、最初の一歩で十分です。", ru: "Сегодня не спешите. Уменьшите цель — одного шага достаточно.")
@@ -869,7 +870,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                 .updating($isDragging) { value, state, _ in
                     let dx = value.translation.width
                     let dy = value.translation.height
-                    state = abs(dx) > abs(dy) * 1.25 && abs(dx) > 6
+                    state = abs(dx) > abs(dy) * 1.35 && abs(dx) > 10
                 }
                 .onChanged { value in
                     let dx = value.translation.width, dy = value.translation.height
@@ -882,6 +883,8 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                 }
                 .onEnded { value in
                     let dx = value.translation.width
+                    let dy = value.translation.height
+                    guard abs(dx) > abs(dy) * 1.25 && abs(dx) > 12 else { return }
                     let projected = basePull - value.predictedEndTranslation.width
                     let shouldOpen = projected > 44 || (basePull > 0 && dx < 28)
                     if shouldOpen {
@@ -1597,89 +1600,236 @@ final class HealthKitService: ObservableObject {
 // MARK: - Living Focus Companion
 
 private enum FocusBuddyArtwork {
-    static let low = load("FocusBuddyLow")
-    static let balanced = load("FocusBuddyBalanced")
-    static let high = load("FocusBuddyHigh")
+    // One source image keeps all three poses visually consistent.
+    // Cropped images are cached once and keyed to transparency at load time.
+    static let low = makePose(
+        crop: CGRect(x: 55, y: 300, width: 520, height: 355)
+    )
+    static let balanced = makePose(
+        crop: CGRect(x: 665, y: 190, width: 455, height: 465)
+    )
+    static let high = makePose(
+        crop: CGRect(x: 1175, y: 145, width: 490, height: 510)
+    )
 
-    private static func load(_ name: String) -> UIImage? {
+    private static let sourceImage: CGImage? = {
         guard
-            let url = Bundle.main.url(forResource: name, withExtension: "webp"),
-            let data = try? Data(contentsOf: url),
-            let source = CGImageSourceCreateWithData(data as CFData, nil),
-            let cgImage = CGImageSourceCreateImageAtIndex(source, 0, nil)
-        else {
+            let url = Bundle.main.url(forResource: "FocusBuddyReference", withExtension: "png"),
+            let source = CGImageSourceCreateWithURL(url as CFURL, nil)
+        else { return nil }
+        return CGImageSourceCreateImageAtIndex(source, 0, nil)
+    }()
+
+    private static func makePose(crop: CGRect) -> UIImage? {
+        guard let sourceImage,
+              let cropped = sourceImage.cropping(to: crop.integral),
+              let isolated = removeWarmBackground(from: cropped) else {
             return nil
         }
-        return UIImage(cgImage: cgImage)
+        return UIImage(cgImage: isolated, scale: 1, orientation: .up)
+    }
+
+    // Removes the nearly neutral ivory canvas while preserving the warmer
+    // cream body, blue-grey cape, sage leaves and gold details.
+    private static func removeWarmBackground(from image: CGImage) -> CGImage? {
+        let width = image.width
+        let height = image.height
+        let bytesPerRow = width * 4
+        var rgba = [UInt8](repeating: 0, count: bytesPerRow * height)
+        let colorSpace = CGColorSpaceCreateDeviceRGB()
+        let bitmapInfo = CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue)
+            .union(.byteOrder32Big)
+
+        rgba.withUnsafeMutableBytes { buffer in
+            guard let address = buffer.baseAddress,
+                  let context = CGContext(
+                    data: address,
+                    width: width,
+                    height: height,
+                    bitsPerComponent: 8,
+                    bytesPerRow: bytesPerRow,
+                    space: colorSpace,
+                    bitmapInfo: bitmapInfo.rawValue
+                  ) else { return }
+
+            context.translateBy(x: 0, y: CGFloat(height))
+            context.scaleBy(x: 1, y: -1)
+            context.interpolationQuality = .high
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        }
+
+        for offset in stride(from: 0, to: rgba.count, by: 4) {
+            let red = Int(rgba[offset])
+            let green = Int(rgba[offset + 1])
+            let blue = Int(rgba[offset + 2])
+            let chroma = max(red, green, blue) - min(red, green, blue)
+            let brightness = (red + green + blue) / 3
+
+            if chroma <= 10 && brightness >= 236 {
+                rgba[offset] = 0
+                rgba[offset + 1] = 0
+                rgba[offset + 2] = 0
+                rgba[offset + 3] = 0
+            } else if chroma <= 9 && brightness > 216 {
+                let keep = max(0, min(1, Double(236 - brightness) / 20.0))
+                rgba[offset] = UInt8(Double(red) * keep)
+                rgba[offset + 1] = UInt8(Double(green) * keep)
+                rgba[offset + 2] = UInt8(Double(blue) * keep)
+                rgba[offset + 3] = UInt8(Double(rgba[offset + 3]) * keep)
+            }
+        }
+
+        guard let provider = CGDataProvider(data: Data(rgba) as CFData) else { return nil }
+        return CGImage(
+            width: width,
+            height: height,
+            bitsPerComponent: 8,
+            bitsPerPixel: 32,
+            bytesPerRow: bytesPerRow,
+            space: colorSpace,
+            bitmapInfo: bitmapInfo,
+            provider: provider,
+            decode: nil,
+            shouldInterpolate: true,
+            intent: .defaultIntent
+        )
     }
 }
 
 private struct FocusBuddyView: View {
     let level: ReadinessLevel
     let accentColor: Color
+    let l10n: L10n
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var interactionStartedAt: TimeInterval = -10_000
 
-    private let poseWidth: CGFloat = 116
-    private let poseHeight: CGFloat = 106
+    private let buddyWidth: CGFloat = 142
+    private let buddyHeight: CGFloat = 126
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 24.0, paused: reduceMotion)) { timeline in
-            let time = reduceMotion ? 0 : timeline.date.timeIntervalSinceReferenceDate
-            let breathing = CGFloat(sin(time * 1.08))
-            let sittingSway = CGFloat(sin(time * 0.74))
-            let standingRhythm = CGFloat(sin(time * 1.16))
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: false)) { timeline in
+            let time = timeline.date.timeIntervalSinceReferenceDate
+            let motionScale: CGFloat = reduceMotion ? 0 : 1
+            let interactionAge = time - interactionStartedAt
+            let interaction = interactionEnvelope(interactionAge)
+
+            let lowCycle = time.truncatingRemainder(dividingBy: 18)
+            let balancedCycle = time.truncatingRemainder(dividingBy: 14)
+            let highCycle = time.truncatingRemainder(dividingBy: 16)
+
+            let slowBreath = CGFloat(sin(time * 0.78)) * motionScale
+            let settle = pulse(lowCycle, start: 7.4, peak: 8.4, end: 10.0) * motionScale
+
+            let lookLeft = pulse(balancedCycle, start: 4.0, peak: 4.9, end: 6.0) * motionScale
+            let lookRight = pulse(balancedCycle, start: 6.8, peak: 7.7, end: 8.8) * motionScale
+            let seatedNod = pulse(balancedCycle, start: 10.2, peak: 10.8, end: 12.0) * motionScale
+
+            let stretch = pulse(highCycle, start: 3.2, peak: 4.4, end: 6.5) * motionScale
+            let weightShift = pulse(highCycle, start: 9.2, peak: 10.1, end: 12.5) * motionScale
+
+            let lowOpacity: CGFloat
+            let balancedOpacity: CGFloat
+            let highOpacity: CGFloat
+            switch level {
+            case .low:
+                lowOpacity = 1 - interaction
+                balancedOpacity = interaction
+                highOpacity = 0
+            case .moderate:
+                lowOpacity = 0
+                balancedOpacity = 1 - interaction
+                highOpacity = interaction
+            case .high:
+                lowOpacity = 0
+                balancedOpacity = interaction
+                highOpacity = 1 - interaction
+            }
+
+            let lowScaleX = 1 - settle * 0.014
+            let lowScaleY = 1 + slowBreath * 0.008 - settle * 0.012
+            let lowRotation = Double(-settle * 1.45)
+            let lowOffsetX = -settle * 1.4
+            let lowOffsetY = settle * 1.6 - slowBreath * 0.35
+
+            let balancedRotation = Double(-lookLeft * 2.2 + lookRight * 2.2 + seatedNod * 1.2)
+            let balancedOffsetX = -lookLeft * 2.0 + lookRight * 1.6
+            let balancedOffsetY = seatedNod * 1.7 - interaction * 2.2
+            let balancedScaleY = 1 + slowBreath * 0.004 - seatedNod * 0.012
+
+            let highRotation = Double(weightShift * 1.8 - interaction * 1.0)
+            let highOffsetX = weightShift * 2.2 + interaction * 1.0
+            let highOffsetY = -stretch * 4.0 - interaction * 1.3
+            let highScaleY = 1 + slowBreath * 0.003 + stretch * 0.052
+            let highScaleX = 1 + stretch * 0.012
+
+            let sparkleProgress = interactionAge >= 0 && interactionAge < 0.9
+                ? CGFloat(1 - interactionAge / 0.9)
+                : 0
 
             ZStack {
                 Ellipse()
-                    .fill(accentColor.opacity(0.075))
-                    .frame(width: 78, height: 10)
+                    .fill(accentColor.opacity(0.10))
+                    .frame(width: 96, height: 11)
                     .blur(radius: 7)
-                    .offset(y: 48)
+                    .offset(y: 57)
 
-                // Low energy: the sprite rests and breathes slowly.
                 pose(
                     image: FocusBuddyArtwork.low,
-                    isActive: level == .low,
-                    scaleX: 1 + breathing * 0.002,
-                    scaleY: 1 + breathing * 0.012,
-                    rotation: 0,
-                    offsetX: 0,
-                    offsetY: -breathing * 0.45
+                    opacity: lowOpacity,
+                    scaleX: lowScaleX,
+                    scaleY: lowScaleY,
+                    rotation: lowRotation,
+                    offsetX: lowOffsetX,
+                    offsetY: lowOffsetY
                 )
 
-                // Balanced: a quiet seated pose with a barely perceptible sway.
                 pose(
                     image: FocusBuddyArtwork.balanced,
-                    isActive: level == .moderate,
-                    scaleX: 1 + breathing * 0.002,
-                    scaleY: 1 + breathing * 0.006,
-                    rotation: Double(sittingSway) * 0.34,
-                    offsetX: sittingSway * 0.55,
-                    offsetY: -breathing * 0.25
+                    opacity: balancedOpacity,
+                    scaleX: 1 + slowBreath * 0.002,
+                    scaleY: balancedScaleY,
+                    rotation: balancedRotation,
+                    offsetX: balancedOffsetX,
+                    offsetY: balancedOffsetY
                 )
 
-                // High energy: a gentle, grounded rise rather than a constant bounce.
                 pose(
                     image: FocusBuddyArtwork.high,
-                    isActive: level == .high,
-                    scaleX: 1 + standingRhythm * 0.002,
-                    scaleY: 1 + standingRhythm * 0.005,
-                    rotation: Double(standingRhythm) * 0.48,
-                    offsetX: standingRhythm * 0.35,
-                    offsetY: -0.7 - max(0, standingRhythm) * 1.15
+                    opacity: highOpacity,
+                    scaleX: highScaleX,
+                    scaleY: highScaleY,
+                    rotation: highRotation,
+                    offsetX: highOffsetX,
+                    offsetY: highOffsetY
                 )
+
+                if sparkleProgress > 0 {
+                    Image(systemName: "sparkle")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(accentColor.opacity(0.82))
+                        .scaleEffect(0.72 + (1 - sparkleProgress) * 0.38)
+                        .opacity(Double(sparkleProgress))
+                        .offset(x: 53, y: -45)
+                }
             }
-            .frame(width: poseWidth, height: poseHeight)
+            .frame(width: buddyWidth, height: buddyHeight)
+            .animation(.spring(response: 0.62, dampingFraction: 0.82), value: level)
         }
-        .frame(width: poseWidth, height: poseHeight)
-        .accessibilityHidden(true)
+        .frame(width: buddyWidth, height: buddyHeight)
+        .contentShape(Rectangle())
+        .onTapGesture(perform: interact)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(l10n.assistantLabel)
+        .accessibilityHint(l10n.assistantTouchHint)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction(.activate) { interact() }
     }
 
     @ViewBuilder
     private func pose(
         image: UIImage?,
-        isActive: Bool,
+        opacity: CGFloat,
         scaleX: CGFloat,
         scaleY: CGFloat,
         rotation: Double,
@@ -1694,21 +1844,45 @@ private struct FocusBuddyView: View {
                     .scaledToFit()
             } else {
                 Image(systemName: "leaf.fill")
-                    .resizable()
-                    .scaledToFit()
-                    .foregroundStyle(accentColor.opacity(0.6))
-                    .padding(36)
+                    .font(.system(size: 58, weight: .light))
+                    .foregroundStyle(accentColor.opacity(0.68))
             }
         }
-        .frame(width: poseWidth, height: poseHeight)
+        .frame(width: buddyWidth, height: buddyHeight)
+        .opacity(Double(max(0, min(1, opacity))))
         .scaleEffect(x: scaleX, y: scaleY)
         .rotationEffect(.degrees(rotation))
         .offset(x: offsetX, y: offsetY)
-        .opacity(isActive ? 1 : 0)
-        .animation(
-            reduceMotion ? nil : .spring(response: 0.78, dampingFraction: 0.84),
-            value: level
-        )
+        .shadow(color: .black.opacity(0.035), radius: 3, y: 2)
+    }
+
+    private func interact() {
+        interactionStartedAt = Date().timeIntervalSinceReferenceDate
+        HapticCompat.light()
+    }
+
+    private func interactionEnvelope(_ elapsed: Double) -> CGFloat {
+        guard elapsed >= 0, elapsed <= 2.7 else { return 0 }
+        if elapsed < 0.38 {
+            return smoothStep(elapsed / 0.38)
+        }
+        if elapsed < 1.65 {
+            return 1
+        }
+        return 1 - smoothStep((elapsed - 1.65) / 1.05)
+    }
+
+    private func pulse(_ time: Double, start: Double, peak: Double, end: Double) -> CGFloat {
+        guard time >= start, time <= end else { return 0 }
+        if time <= peak {
+            return smoothStep((time - start) / max(0.001, peak - start))
+        }
+        return 1 - smoothStep((time - peak) / max(0.001, end - peak))
+    }
+
+    private func smoothStep(_ value: Double) -> CGFloat {
+        let t = max(0, min(1, value))
+        return CGFloat(t * t * (3 - 2 * t))
     }
 }
 
@@ -1738,7 +1912,7 @@ private struct ReadinessCard: View {
             }
 
             HStack(spacing: 13) {
-                FocusBuddyView(level: effectiveLevel ?? .moderate, accentColor: accentColor)
+                FocusBuddyView(level: effectiveLevel ?? .moderate, accentColor: accentColor, l10n: l10n)
                 VStack(alignment: .leading, spacing: 5) {
                     Text(l10n.assistantLabel)
                         .font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
@@ -2502,6 +2676,8 @@ struct ContentView: View {
             .padding(.bottom, useLiquidGlass ? 110 : 86)
             .frame(maxWidth: .infinity)
         }
+        .scrollDisabled(isDraggingWheel)
+        .scrollBounceBehavior(.basedOnSize)
         .animation(.easeInOut(duration: 0.4), value: accentColor)
     }
 
@@ -2716,6 +2892,7 @@ struct ContentView: View {
             .padding(.bottom, isPushed ? 28 : (useLiquidGlass ? 110 : 86))
             .frame(maxWidth: profile.contentMaxWidth).frame(maxWidth: .infinity)
         }
+        .scrollBounceBehavior(.basedOnSize)
     }
 
     private func statMetricColumn(label: String, value: String) -> some View {
@@ -2810,6 +2987,45 @@ struct ContentView: View {
         .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
     }
 
+    private func insightsBuddyEntryCard() -> some View {
+        let level = manualReadiness ?? readinessSnapshot?.level ?? .moderate
+        return Button {
+            timelinePath.append(.readiness)
+        } label: {
+            HStack(spacing: 12) {
+                FocusBuddyView(level: level, accentColor: accentColor, l10n: l10n)
+                    .frame(width: 130, height: 118)
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(l10n.assistantLabel)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                    Text(l10n.assistantMessage(level))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(l10n.readinessActionLabel)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(accentColor)
+                }
+
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+            }
+            .padding(14)
+            .contentShape(RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+            .adaptiveRoundedSurface(
+                useLiquidGlass: useLiquidGlass,
+                colorScheme: effectiveColorScheme,
+                cornerRadius: AppRadius.card,
+                interactive: true
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
     private func timelineTabView(profile: DeviceLayoutProfile) -> some View {
         NavigationStack(path: $timelinePath) {
             timelineOverviewView(profile: profile)
@@ -2835,28 +3051,7 @@ struct ContentView: View {
         let rangeRecords = filteredStatsRecords
         return ScrollView(showsIndicators: false) {
             VStack(spacing: 16) {
-                HStack {
-                    Label(l10n.tabTitle(.readiness), systemImage: "heart.text.square")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(accentColor)
-                    Spacer()
-                    Button {
-                        timelinePath.append(.readiness)
-                    } label: {
-                        Label(l10n.readinessActionLabel, systemImage: "arrow.up.right")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.primary)
-                            .padding(.horizontal, 13)
-                            .padding(.vertical, 9)
-                            .adaptiveCapsuleSurface(
-                                useLiquidGlass: useLiquidGlass,
-                                colorScheme: effectiveColorScheme,
-                                interactive: true
-                            )
-                    }
-                    .buttonStyle(.plain)
-                }
-                .padding(.horizontal, 4)
+                insightsBuddyEntryCard()
                 // Card 1: Total Focus
                 VStack(alignment: .leading, spacing: 14) {
                     HStack(spacing: 6) {
@@ -2973,6 +3168,7 @@ struct ContentView: View {
             .padding(.bottom, useLiquidGlass ? 110 : 86)
             .frame(maxWidth: profile.contentMaxWidth).frame(maxWidth: .infinity)
         }
+        .scrollBounceBehavior(.basedOnSize)
     }
 
     private var statsEmptyState: some View {
@@ -3222,6 +3418,7 @@ struct ContentView: View {
             .frame(maxWidth: .infinity)
         }
         .adaptiveGlassContainer(useLiquidGlass: useLiquidGlass, spacing: 12)
+        .scrollBounceBehavior(.basedOnSize)
     }
 
     private var hourlyBarChartCard: some View {
@@ -3447,6 +3644,7 @@ struct ContentView: View {
             .padding(.bottom, useLiquidGlass ? 110 : 86)
             .frame(maxWidth: profile.contentMaxWidth).frame(maxWidth: .infinity)
         }
+        .scrollBounceBehavior(.basedOnSize)
     }
 
     @ViewBuilder

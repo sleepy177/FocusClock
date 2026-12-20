@@ -1562,6 +1562,8 @@ final class HealthKitService: ObservableObject {
 
 // MARK: - Living Focus Companion
 
+// MARK: - Three-state Energy Sprite Companion
+
 private struct FocusBuddyView: View {
     let level: ReadinessLevel
     let accentColor: Color
@@ -1569,203 +1571,52 @@ private struct FocusBuddyView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 24.0, paused: reduceMotion)) { timeline in
+        TimelineView(.animation(minimumInterval: 1.0 / 20.0, paused: reduceMotion)) { timeline in
             let time = timeline.date.timeIntervalSinceReferenceDate
-            let breath = reduceMotion ? 0 : CGFloat(sin(time * 1.25))
-            let bodySway = reduceMotion ? 0 : CGFloat(sin(time * 0.72))
-            let tailAmplitude: CGFloat = level == .low ? 1.6 : (level == .high ? 7.0 : 4.2)
-            let tailSway = reduceMotion ? 0 : CGFloat(sin(time * (level == .low ? 0.62 : 1.12))) * tailAmplitude
-            let blinkCycle = time.truncatingRemainder(dividingBy: level == .low ? 6.8 : 5.6)
-            let blink = reduceMotion ? 0 : max(0, 1 - abs(blinkCycle - 0.13) / 0.105)
-            let eyeHeight = max(0.07, (level == .low ? 0.76 : 1.0) * (1 - blink * 0.94))
-            let gaze = reduceMotion ? 0 : CGFloat(sin(time * 0.43)) * 0.8
-            let lift: CGFloat = level == .low ? 2.0 : (level == .high ? -1.8 : 0)
-            let breathingScale = 1 + breath * 0.012
-            let gentleTilt = reduceMotion ? 0 : Double(bodySway * 1.15) + (level == .low ? 1.2 : 0)
+            let breath = reduceMotion ? 0 : CGFloat(sin(time * 1.08))
+            let seatedSway = reduceMotion ? 0 : CGFloat(sin(time * 0.73))
+            let standingSway = reduceMotion ? 0 : CGFloat(sin(time * 0.91))
+            let standingRise = reduceMotion ? 0 : CGFloat(sin(time * 1.17))
 
             ZStack {
                 Ellipse()
-                    .fill(accentColor.opacity(0.10))
-                    .frame(width: 72, height: 15)
-                    .blur(radius: 8)
-                    .offset(y: 43)
+                    .fill(accentColor.opacity(0.075))
+                    .frame(width: 76, height: 10)
+                    .blur(radius: 7)
+                    .offset(y: 45)
 
-                // The tail sits behind the body and moves independently.
-                MoriTailShape(sway: tailSway)
-                    .stroke(
-                        LinearGradient(
-                            colors: [accentColor.opacity(0.66), accentColor.opacity(0.88)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ),
-                        style: StrokeStyle(lineWidth: 8.5, lineCap: .round, lineJoin: .round)
-                    )
-                    .frame(width: 100, height: 104)
-                    .shadow(color: accentColor.opacity(0.10), radius: 3, y: 2)
+                // The original three poses are extracted from the supplied illustration.
+                // A cross-fade keeps the same character identity while the pose changes.
+                Image("FocusBuddyLow")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 112, height: 100)
+                    .scaleEffect(x: 1 + breath * 0.004, y: 1 + breath * 0.012)
+                    .offset(y: -max(0, breath) * 0.8)
+                    .opacity(level == .low ? 1 : 0)
 
-                ZStack {
-                    MoriCreatureShape()
-                        .fill(
-                            LinearGradient(
-                                colors: [accentColor.opacity(0.82), accentColor.opacity(0.58)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                        .overlay {
-                            MoriCreatureShape()
-                                .strokeBorder(Color.white.opacity(0.36), lineWidth: 1.0)
-                        }
-                        .overlay {
-                            MoriHighlightShape()
-                                .stroke(
-                                    LinearGradient(
-                                        colors: [Color.white.opacity(0.48), Color.white.opacity(0.04)],
-                                        startPoint: .topLeading,
-                                        endPoint: .bottomTrailing
-                                    ),
-                                    style: StrokeStyle(lineWidth: 2.2, lineCap: .round)
-                                )
-                        }
-                        .overlay {
-                            MoriLimbShape()
-                                .stroke(
-                                    accentColor.opacity(0.72),
-                                    style: StrokeStyle(lineWidth: 6.5, lineCap: .round, lineJoin: .round)
-                                )
-                        }
-                        .shadow(color: accentColor.opacity(0.18), radius: 9, x: 0, y: 5)
+                Image("FocusBuddyBalanced")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 112, height: 100)
+                    .offset(y: seatedSway * 0.85)
+                    .rotationEffect(.degrees(Double(seatedSway) * 0.42))
+                    .opacity(level == .moderate ? 1 : 0)
 
-                    HStack(spacing: 15) {
-                        Ellipse()
-                            .fill(Color.primary.opacity(0.72))
-                            .frame(width: 4.2, height: 5.8)
-                            .scaleEffect(x: 1, y: eyeHeight)
-                        Ellipse()
-                            .fill(Color.primary.opacity(0.72))
-                            .frame(width: 4.2, height: 5.8)
-                            .scaleEffect(x: 1, y: eyeHeight)
-                    }
-                    .offset(x: gaze, y: -8)
-
-                    Circle()
-                        .fill(Color.primary.opacity(0.48))
-                        .frame(width: 2.6, height: 2.6)
-                        .offset(y: 1)
-
-                    MoriMouthShape()
-                        .stroke(
-                            Color.primary.opacity(0.58),
-                            style: StrokeStyle(lineWidth: 1.25, lineCap: .round)
-                        )
-                        .frame(width: 11, height: 6)
-                        .offset(y: 7)
-                }
-                .frame(width: 82, height: 96)
-                .scaleEffect(x: 1 + breath * 0.006, y: breathingScale)
-                .rotationEffect(.degrees(gentleTilt))
-                .offset(x: bodySway * 1.1, y: lift + (reduceMotion ? 0 : CGFloat(sin(time * 1.25)) * 1.5))
+                Image("FocusBuddyHigh")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 112, height: 100)
+                    .offset(x: standingSway * 0.5, y: standingRise * 0.6)
+                    .rotationEffect(.degrees(Double(standingSway) * 0.62))
+                    .scaleEffect(y: 1 + standingRise * 0.003)
+                    .opacity(level == .high ? 1 : 0)
             }
-            .frame(width: 104, height: 110)
-            .animation(.spring(response: 0.72, dampingFraction: 0.78), value: level)
+            .frame(width: 116, height: 110)
+            .animation(.spring(response: 0.62, dampingFraction: 0.84), value: level)
         }
-        .frame(width: 104, height: 110)
+        .frame(width: 116, height: 110)
         .accessibilityHidden(true)
-    }
-}
-
-private struct MoriCreatureShape: InsettableShape {
-    var insetAmount: CGFloat = 0
-
-    func path(in rect: CGRect) -> Path {
-        let r = rect.insetBy(dx: insetAmount, dy: insetAmount)
-        func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
-            CGPoint(x: r.minX + r.width * x, y: r.minY + r.height * y)
-        }
-
-        var path = Path()
-        path.move(to: point(0.28, 0.88))
-        path.addCurve(to: point(0.15, 0.72), control1: point(0.18, 0.92), control2: point(0.10, 0.84))
-        path.addCurve(to: point(0.17, 0.34), control1: point(0.08, 0.56), control2: point(0.11, 0.42))
-        path.addCurve(to: point(0.21, 0.15), control1: point(0.15, 0.23), control2: point(0.15, 0.12))
-        path.addCurve(to: point(0.39, 0.24), control1: point(0.27, 0.10), control2: point(0.31, 0.22))
-        path.addCurve(to: point(0.61, 0.24), control1: point(0.47, 0.22), control2: point(0.53, 0.22))
-        path.addCurve(to: point(0.80, 0.14), control1: point(0.69, 0.22), control2: point(0.74, 0.10))
-        path.addCurve(to: point(0.83, 0.35), control1: point(0.86, 0.15), control2: point(0.87, 0.25))
-        path.addCurve(to: point(0.87, 0.71), control1: point(0.92, 0.48), control2: point(0.91, 0.62))
-        path.addCurve(to: point(0.72, 0.89), control1: point(0.84, 0.85), control2: point(0.80, 0.91))
-        path.addCurve(to: point(0.63, 0.85), control1: point(0.69, 0.92), control2: point(0.64, 0.92))
-        path.addCurve(to: point(0.53, 0.88), control1: point(0.60, 0.81), control2: point(0.56, 0.82))
-        path.addCurve(to: point(0.44, 0.88), control1: point(0.49, 0.89), control2: point(0.47, 0.89))
-        path.addCurve(to: point(0.34, 0.91), control1: point(0.41, 0.82), control2: point(0.39, 0.93))
-        path.addCurve(to: point(0.28, 0.88), control1: point(0.30, 0.91), control2: point(0.28, 0.90))
-        path.closeSubpath()
-        return path
-    }
-
-    func inset(by amount: CGFloat) -> some InsettableShape {
-        var copy = self
-        copy.insetAmount += amount
-        return copy
-    }
-}
-
-private struct MoriTailShape: Shape {
-    var sway: CGFloat
-
-    func path(in rect: CGRect) -> Path {
-        func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
-            CGPoint(x: rect.minX + rect.width * x, y: rect.minY + rect.height * y)
-        }
-
-        var path = Path()
-        path.move(to: point(0.76, 0.73))
-        path.addCurve(
-            to: point(0.97, 0.45),
-            control1: point(0.91, 0.79),
-            control2: point(0.99, 0.66 + sway * 0.0025)
-        )
-        return path
-    }
-}
-
-private struct MoriHighlightShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
-            CGPoint(x: rect.minX + rect.width * x, y: rect.minY + rect.height * y)
-        }
-
-        var path = Path()
-        path.move(to: point(0.24, 0.43))
-        path.addCurve(to: point(0.49, 0.30), control1: point(0.29, 0.31), control2: point(0.40, 0.27))
-        return path
-    }
-}
-
-private struct MoriLimbShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
-            CGPoint(x: rect.minX + rect.width * x, y: rect.minY + rect.height * y)
-        }
-
-        var path = Path()
-        path.move(to: point(0.20, 0.57))
-        path.addCurve(to: point(0.24, 0.73), control1: point(0.11, 0.62), control2: point(0.13, 0.73))
-        path.move(to: point(0.80, 0.57))
-        path.addCurve(to: point(0.76, 0.73), control1: point(0.89, 0.62), control2: point(0.87, 0.73))
-        return path
-    }
-}
-
-private struct MoriMouthShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        path.move(to: CGPoint(x: rect.minX, y: rect.midY - 1))
-        path.addQuadCurve(
-            to: CGPoint(x: rect.maxX, y: rect.midY - 1),
-            control: CGPoint(x: rect.midX, y: rect.maxY + 1)
-        )
-        return path
     }
 }
 

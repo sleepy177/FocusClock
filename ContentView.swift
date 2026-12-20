@@ -379,6 +379,7 @@ struct L10n {
     var healthKitUnavailable: String { t(zh: "此设备不支持健康数据", en: "Health data not available on this device", ko: "이 기기에서 건강 데이터 사용 불가", ja: "このデバイスでは利用不可", ru: "Недоступно на этом устройстве") }
     var healthKitSection: String { t(zh: "健康数据", en: "Health Data", ko: "건강 데이터", ja: "ヘルスケア", ru: "Health") }
     var secondaryBackLabel: String { t(zh: "返回", en: "Back", ko: "뒤로", ja: "戻る", ru: "Назад") }
+    var dueDatePrefix: String { t(zh: "截止", en: "Due", ko: "마감", ja: "期限", ru: "Срок") }
     var readinessActionLabel: String { t(zh: "查看状态分析", en: "View readiness", ko: "상태 분석 보기", ja: "状態分析を見る", ru: "Анализ состояния") }
     var statsDetailSectionTitle: String { t(zh: "详细记录", en: "Session Details", ko: "상세 기록", ja: "詳細記録", ru: "Подробные записи") }
     var statsEmptyDayRecords: String { t(zh: "当天暂无专注记录", en: "No focus sessions for this day", ko: "오늘 집중 기록이 없습니다", ja: "この日の集中記録はありません", ru: "За этот день записей нет") }
@@ -2913,7 +2914,7 @@ struct ContentView: View {
                             .contentShape(Circle())
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("\(date.formatted(.dateTime.year().month(.wide).day().weekday(.wide).locale(currentLocale)))，\(dayRecords.count) 次专注，\(l10n.formatShortDuration(total))")
+                        .accessibilityLabel("\(date.formatted(.dateTime.year().month(.wide).day().weekday(.wide).locale(currentLocale))) · \(l10n.taskSessionCount(dayRecords.count)) · \(l10n.formatShortDuration(total))")
                     } else {
                         Color.clear.frame(height: 46)
                     }

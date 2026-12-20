@@ -262,6 +262,7 @@ struct TaskBoardView: View {
             rowKey: "task_\(task.id.uuidString)",
             useLiquidGlass: useLiquidGlass,
             colorScheme: colorScheme,
+            interactiveContent: !task.isCompleted,
             l10n: l10n,
             activeSwipedKey: $activeSwipedKey,
             onTapCard: {

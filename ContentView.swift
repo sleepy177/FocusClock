@@ -783,6 +783,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
     let rowKey: String
     let useLiquidGlass: Bool
     let colorScheme: ColorScheme
+    let interactiveContent: Bool
     let l10n: L10n
     @Binding var activeSwipedKey: String?
     let onTapCard: (() -> Void)?
@@ -793,6 +794,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
         rowKey: String,
         useLiquidGlass: Bool,
         colorScheme: ColorScheme,
+        interactiveContent: Bool = false,
         l10n: L10n,
         activeSwipedKey: Binding<String?>,
         onTapCard: (() -> Void)?,
@@ -802,6 +804,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
         self.rowKey = rowKey
         self.useLiquidGlass = useLiquidGlass
         self.colorScheme = colorScheme
+        self.interactiveContent = interactiveContent
         self.l10n = l10n
         self._activeSwipedKey = activeSwipedKey
         self.onTapCard = onTapCard
@@ -845,7 +848,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
             .zIndex(0)
             content()
                 .frame(maxWidth: .infinity)
-                .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, cornerRadius: AppRadius.listRow)
+                .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, cornerRadius: AppRadius.listRow, interactive: interactiveContent)
                 .clipShape(shape)
                 .adaptiveGlassID("card_\(rowKey)", in: swipeMorphNS, useLiquidGlass: useLiquidGlass)
                 .contentShape(shape)

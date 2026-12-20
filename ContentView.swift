@@ -393,6 +393,10 @@ struct L10n {
     var healthKitUnavailable: String { t(zh: "此设备不支持健康数据", en: "Health data not available on this device", ko: "이 기기에서 건강 데이터 사용 불가", ja: "このデバイスでは利用不可", ru: "Недоступно на этом устройстве") }
     var healthKitSection: String { t(zh: "健康数据", en: "Health Data", ko: "건강 데이터", ja: "ヘルスケア", ru: "Health") }
     var totalStatsTitle: String { t(zh: "累计专注", en: "Total Focus", ko: "누적 집중", ja: "累計集中", ru: "Всего") }
+    var taskInsightsTitle: String { t(zh: "任务表现", en: "Task Performance", ko: "작업 성과", ja: "タスク実績", ru: "Результаты задач") }
+    var taskInsightsEmpty: String { t(zh: "完成几次关联任务的专注后，这里会显示各项任务的投入时间。", en: "Focus on linked tasks a few times to see where your time goes.", ko: "작업을 연결해 몇 차례 집중하면 시간이 어떻게 사용되는지 표시됩니다.", ja: "タスクを関連付けて集中すると、投入時間が表示されます。", ru: "Свяжите задачи с несколькими сессиями, чтобы увидеть затраченное время.") }
+    var unlinkedFocus: String { t(zh: "未关联任务", en: "Unassigned", ko: "연결되지 않은 작업", ja: "未関連タスク", ru: "Без задачи") }
+    func taskSessionCount(_ count: Int) -> String { t(zh: "\(count) 次专注", en: "\(count) sessions", ko: "\(count)회 집중", ja: "\(count) 回", ru: "Сессий: \(count)") }
     var todayStatsTitle: String { t(zh: "今日专注", en: "Today", ko: "오늘의 집중", ja: "今日の集中", ru: "Сегодня") }
     var statCountLabel: String { t(zh: "次数", en: "Sessions", ko: "횟수", ja: "回数", ru: "Сессии") }
     var statDurationLabel: String { t(zh: "时长", en: "Duration", ko: "시간", ja: "時間", ru: "Время") }
@@ -2682,6 +2686,73 @@ struct ContentView: View {
         }
     }
 
+    private func taskInsightsCard(records source: [SessionRecord]) -> some View {
+        let summaries = tasks.compactMap { task -> TaskFocusSummary? in
+            let matching = source.filter { $0.taskID == task.id }
+            guard !matching.isEmpty else { return nil }
+            return TaskFocusSummary(
+                task: task,
+                totalSeconds: matching.reduce(0) { $0 + $1.durationSeconds },
+                sessionCount: matching.count
+            )
+        }.sorted { $0.totalSeconds > $1.totalSeconds }
+        let unassignedCount = source.filter { $0.taskID == nil }.count
+
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 6) {
+                Text(l10n.taskInsightsTitle)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.primary)
+                Image(systemName: "checklist")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(accentColor)
+                Spacer()
+            }
+
+            if summaries.isEmpty && unassignedCount == 0 {
+                Text(l10n.taskInsightsEmpty)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                ForEach(summaries.prefix(4)) { summary in
+                    HStack(spacing: 10) {
+                        Circle()
+                            .fill(summary.task.priority == .high ? Color.orange : (summary.task.priority == .low ? Color.secondary : accentColor))
+                            .frame(width: 7, height: 7)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(summary.task.title)
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
+                            Text(l10n.taskSessionCount(summary.sessionCount))
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 8)
+                        Text(l10n.formatShortDuration(summary.totalSeconds))
+                            .font(.subheadline.weight(.semibold).monospacedDigit())
+                            .foregroundStyle(.primary)
+                    }
+                }
+                if unassignedCount > 0 {
+                    Divider().opacity(0.35)
+                    HStack {
+                        Text(l10n.unlinkedFocus)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Text(l10n.taskSessionCount(unassignedCount))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+        .padding(16)
+        .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
+    }
+
     private func timelineTabView(profile: DeviceLayoutProfile) -> some View {
         let rangeRecords = filteredStatsRecords
         return ScrollView(showsIndicators: false) {
@@ -2723,6 +2794,8 @@ struct ContentView: View {
                 }
                 .padding(16)
                 .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
+
+                taskInsightsCard(records: rangeRecords)
 
                 // Card 3: Focus Duration Distribution with Day / Week / Month + tap ring to toggle
                 VStack(spacing: 14) {

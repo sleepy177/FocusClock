@@ -238,7 +238,7 @@ struct TaskBoardView: View {
                         Text(l10n.cognitiveLoadName(task.cognitiveLoad))
                         if let dueDate = task.dueDate {
                             Text("·")
-                            Text("截止 \(dueDate.formatted(date: .abbreviated, time: .omitted))")
+                            Text("截止 \(dueDate.formatted(.dateTime.year().month(.abbreviated).day().locale(Locale(identifier: l10n.lang.localeIdentifier))))")
                         }
                     }
                     .font(.caption2)

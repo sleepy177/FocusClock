@@ -2707,16 +2707,16 @@ struct ContentView: View {
                             Image(systemName: "chevron.left")
                                 .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(.primary)
-                                .frame(width: 28, height: 28)
-                                .background(Circle().fill(Color.primary.opacity(0.08)))
+                                .frame(width: 30, height: 30)
+                                .adaptiveCapsuleSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, interactive: true)
                         }
                         .buttonStyle(.plain)
                         Button { shiftStatsAnchor(1) } label: {
                             Image(systemName: "chevron.right")
                                 .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(Color.primary.opacity(canShiftStatsForward ? 1.0 : 0.3))
-                                .frame(width: 28, height: 28)
-                                .background(Circle().fill(Color.primary.opacity(0.08)))
+                                .frame(width: 30, height: 30)
+                                .adaptiveCapsuleSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, interactive: true)
                         }
                         .buttonStyle(.plain)
                         .disabled(!canShiftStatsForward)
@@ -2805,7 +2805,7 @@ struct ContentView: View {
                 let selected = selectedStatsDetailDate.map { Calendar.current.isDate($0, inSameDayAs: date) } ?? false
                 Button {
                     withAnimation(.spring(response: 0.30, dampingFraction: 0.84)) {
-                        selectedStatsDetailDate = date
+                        selectedStatsDetailDate = selected ? nil : date
                     }
                 } label: {
                     HStack(spacing: 12) {
@@ -2874,7 +2874,7 @@ struct ContentView: View {
                         let isSelected = selectedStatsDetailDate.map { calendar.isDate($0, inSameDayAs: date) } ?? false
                         Button {
                             withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
-                                selectedStatsDetailDate = date
+                                selectedStatsDetailDate = isSelected ? nil : date
                             }
                         } label: {
                             VStack(spacing: 3) {

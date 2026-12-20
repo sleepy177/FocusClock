@@ -1854,34 +1854,16 @@ private struct FocusBuddyView: View {
 
     @ViewBuilder
     private func pose(image: UIImage?, motion: FocusBuddyPoseMotion) -> some View {
-        ZStack {
+        // Keep the source illustration intact until each movable part has a
+        // properly authored alpha mask. A horizontal gradient split cuts
+        // through the original silhouette and creates a visible, false seam.
+        Group {
             if let image {
-                if let headMotion = motion.headMotion {
-                    Image(uiImage: image)
-                        .resizable()
-                        .interpolation(.high)
-                        .scaledToFit()
-                        .frame(width: buddyWidth, height: buddyHeight)
-                        .mask(bodyMask)
-
-                    Image(uiImage: image)
-                        .resizable()
-                        .interpolation(.high)
-                        .scaledToFit()
-                        .frame(width: buddyWidth, height: buddyHeight)
-                        .mask(headMask)
-                        .rotationEffect(
-                            .degrees(headMotion.rotation),
-                            anchor: UnitPoint(x: 0.5, y: 0.50)
-                        )
-                        .offset(x: headMotion.offsetX, y: headMotion.offsetY)
-                } else {
-                    Image(uiImage: image)
-                        .resizable()
-                        .interpolation(.high)
-                        .scaledToFit()
-                        .frame(width: buddyWidth, height: buddyHeight)
-                }
+                Image(uiImage: image)
+                    .resizable()
+                    .interpolation(.high)
+                    .scaledToFit()
+                    .frame(width: buddyWidth, height: buddyHeight)
             } else {
                 Image(systemName: "leaf.fill")
                     .font(.system(size: 58, weight: .light))
@@ -1896,31 +1878,6 @@ private struct FocusBuddyView: View {
         .shadow(color: .black.opacity(0.035), radius: 3, y: 2)
     }
 
-    private var headMask: some View {
-        LinearGradient(
-            stops: [
-                .init(color: .black, location: 0.0),
-                .init(color: .black, location: 0.46),
-                .init(color: .clear, location: 0.54),
-                .init(color: .clear, location: 1.0)
-            ],
-            startPoint: .top,
-            endPoint: .bottom
-        )
-    }
-
-    private var bodyMask: some View {
-        LinearGradient(
-            stops: [
-                .init(color: .clear, location: 0.0),
-                .init(color: .clear, location: 0.46),
-                .init(color: .black, location: 0.54),
-                .init(color: .black, location: 1.0)
-            ],
-            startPoint: .top,
-            endPoint: .bottom
-        )
-    }
 
     private func interact() {
         interactionCount = interactionCount % 3 + 1

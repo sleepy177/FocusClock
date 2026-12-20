@@ -2693,7 +2693,7 @@ struct ContentView: View {
                         Button { shiftStatsAnchor(1) } label: {
                             Image(systemName: "chevron.right")
                                 .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(canShiftStatsForward ? .primary : .secondary.opacity(0.35))
+                                .foregroundStyle(Color.primary.opacity(canShiftStatsForward ? 1.0 : 0.3))
                                 .frame(width: 28, height: 28)
                                 .background(Circle().fill(Color.primary.opacity(0.08)))
                         }
@@ -2808,7 +2808,7 @@ struct ContentView: View {
                 Button { shiftStatsMonth(1) } label: {
                     Image(systemName: "chevron.right")
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(canShiftMonthForward ? .primary : .secondary.opacity(0.35))
+                        .foregroundStyle(Color.primary.opacity(canShiftMonthForward ? 1.0 : 0.3))
                         .frame(width: 28, height: 28)
                         .background(Circle().fill(Color.primary.opacity(0.08)))
                 }

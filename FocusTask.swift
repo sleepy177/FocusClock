@@ -34,11 +34,15 @@ struct FocusTask: Identifiable, Codable, Equatable {
     }
 }
 
+private struct TaskEditorRoute: Identifiable {
+    let id = UUID()
+    let task: FocusTask?
+}
+
 struct TaskBoardView: View {
     @Binding var tasks: [FocusTask]
     let onSelect: (FocusTask) -> Void
-    @State private var editingTask: FocusTask?
-    @State private var isCreatingTask = false
+    @State private var editorRoute: TaskEditorRoute?
 
     private var activeTasks: [FocusTask] { tasks.filter { !$0.isCompleted } }
     private var completedTasks: [FocusTask] { tasks.filter { $0.isCompleted } }
@@ -68,19 +72,16 @@ struct TaskBoardView: View {
         .navigationTitle("任务")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button { isCreatingTask = true } label: { Image(systemName: "plus") }
+                Button { editorRoute = TaskEditorRoute(task: nil) } label: { Image(systemName: "plus") }
                     .accessibilityLabel("新建任务")
             }
         }
-        .sheet(isPresented: $isCreatingTask) {
-            TaskEditorSheet(task: nil) { saved in
-                tasks.insert(saved, at: 0)
-            }
-        }
-        .sheet(item: $editingTask) { task in
-            TaskEditorSheet(task: task) { saved in
+        .sheet(item: $editorRoute) { route in
+            TaskEditorSheet(task: route.task) { saved in
                 if let index = tasks.firstIndex(where: { $0.id == saved.id }) {
                     tasks[index] = saved
+                } else {
+                    tasks.insert(saved, at: 0)
                 }
             }
         }
@@ -124,7 +125,7 @@ struct TaskBoardView: View {
                     tasks[index].isCompleted.toggle()
                 }
             }
-            Button("编辑任务", systemImage: "pencil") { editingTask = task }
+            Button("编辑任务", systemImage: "pencil") { editorRoute = TaskEditorRoute(task: task) }
             Button("删除任务", systemImage: "trash", role: .destructive) {
                 tasks.removeAll { $0.id == task.id }
             }

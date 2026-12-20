@@ -989,87 +989,151 @@ private struct NativeLiquidTabBar: UIViewRepresentable {
 }
 #endif
 
-// MARK: - Live Scroll Wheel (Dynamic Highlight Fixed)
+// MARK: - Inline Live Scroll Wheel (Real-time Continuous Updates, iOS 17+)
 
-#if canImport(UIKit)
-private struct LiveScrollWheel: UIViewRepresentable {
+private struct LiveScrollWheel: View {
     let range: ClosedRange<Int>
     let unit: String
     @Binding var selection: Int
     @Binding var isDragging: Bool
     let onLiveChange: (Int) -> Void
-    static let rowHeight: CGFloat = 38
-    func makeCoordinator() -> Coordinator { Coordinator(self) }
-    func makeUIView(context: Context) -> UIPickerView {
-        let picker = UIPickerView()
-        picker.dataSource = context.coordinator
-        picker.delegate = context.coordinator
-        let target = max(0, min(range.count - 1, selection - range.lowerBound))
-        picker.selectRow(target, inComponent: 0, animated: false)
-        return picker
-    }
-    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UIPickerView, context: Context) -> CGSize? {
-        let width = max(80, proposal.width ?? 140)
-        return CGSize(width: width, height: LiveScrollWheel.rowHeight * 3)
-    }
-    func updateUIView(_ uiView: UIPickerView, context: Context) {
-        context.coordinator.parent = self
-        let target = selection - range.lowerBound
-        if target >= 0, target < range.count, uiView.selectedRow(inComponent: 0) != target {
-            uiView.selectRow(target, inComponent: 0, animated: true)
-            uiView.reloadComponent(0)
-        }
-    }
-    final class Coordinator: NSObject, UIPickerViewDataSource, UIPickerViewDelegate {
-        var parent: LiveScrollWheel
-        init(_ parent: LiveScrollWheel) { self.parent = parent }
-        func numberOfComponents(in pickerView: UIPickerView) -> Int { 1 }
-        func pickerView(_ pickerView: UIPickerView, numberOfRowsInComponent component: Int) -> Int { parent.range.count }
-        func pickerView(_ pickerView: UIPickerView, rowHeightForComponent component: Int) -> CGFloat { LiveScrollWheel.rowHeight }
-        func pickerView(_ pickerView: UIPickerView, viewForRow row: Int, forComponent component: Int, reusing view: UIView?) -> UIView {
-            let value = parent.range.lowerBound + row
-            let isSelected = value == parent.selection
-            let label = (view as? UILabel) ?? UILabel()
-            label.text = String(format: "%02d %@", value, parent.unit)
-            label.textAlignment = .center
-            label.font = .monospacedDigitSystemFont(ofSize: isSelected ? 20 : 17, weight: isSelected ? .semibold : .regular)
-            label.textColor = isSelected ? .label : .secondaryLabel
-            label.alpha = isSelected ? 1.0 : 0.72
-            return label
-        }
-        func pickerView(_ pickerView: UIPickerView, didSelectRow row: Int, inComponent component: Int) {
-            let value = parent.range.lowerBound + row
-            if parent.selection != value {
-                parent.selection = value
-                parent.onLiveChange(value)
-                UISounds.wheelGearTick()
-                pickerView.reloadComponent(0)
-            }
-        }
-    }
-}
-private struct LegacyPickerBox: View {
-    let range: ClosedRange<Int>
-    let unit: String
-    @Binding var selection: Int
-    @Binding var isDragging: Bool
-    let onLiveChange: (Int) -> Void
+
+    private let rowHeight: CGFloat = 38
+    @State private var internalSelection: Int = 0
+    @State private var didInitialScroll: Bool = false
+
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: AppRadius.inner, style: .continuous)
                 .fill(Color.primary.opacity(0.08))
-                .frame(height: LiveScrollWheel.rowHeight)
-            LiveScrollWheel(range: range, unit: unit, selection: $selection, isDragging: $isDragging, onLiveChange: onLiveChange)
-                .frame(maxWidth: .infinity)
-                .frame(height: LiveScrollWheel.rowHeight * 3)
-                .clipped()
-                .mask(LinearGradient(stops: [.init(color: .clear, location: 0.0), .init(color: .black, location: 0.28), .init(color: .black, location: 0.72), .init(color: .clear, location: 1.0)], startPoint: .top, endPoint: .bottom))
+                .frame(height: rowHeight)
+
+            ScrollViewReader { proxy in
+                ScrollView(.vertical, showsIndicators: false) {
+                    LazyVStack(spacing: 0) {
+                        Color.clear.frame(height: rowHeight)
+
+                        ForEach(Array(range), id: \.self) { value in
+                            let isSelected = value == internalSelection
+                            Text(String(format: "%02d %@", value, unit))
+                                .font(.system(size: isSelected ? 20 : 17, weight: isSelected ? .semibold : .regular, design: .rounded))
+                                .monospacedDigit()
+                                .foregroundStyle(isSelected ? Color.primary : Color.secondary.opacity(0.72))
+                                .frame(maxWidth: .infinity)
+                                .frame(height: rowHeight)
+                                .id(value)
+                                .contentShape(Rectangle())
+                                .onTapGesture {
+                                    guard value != internalSelection else { return }
+                                    internalSelection = value
+                                    selection = value
+                                    onLiveChange(value)
+                                    UISounds.wheelGearTick()
+                                    withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
+                                        proxy.scrollTo(value, anchor: .center)
+                                    }
+                                }
+                        }
+
+                        Color.clear.frame(height: rowHeight)
+                    }
+                    .scrollTargetLayout()
+                }
+                .scrollTargetBehavior(.viewAligned)
+                .modifier(LiveScrollTrackingModifier(
+                    rowHeight: rowHeight,
+                    range: range,
+                    selection: $internalSelection,
+                    onLiveChange: { liveVal in
+                        if selection != liveVal {
+                            selection = liveVal
+                        }
+                        onLiveChange(liveVal)
+                        UISounds.wheelGearTick()
+                    }
+                ))
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 2)
+                        .onChanged { _ in isDragging = true }
+                        .onEnded { _ in
+                            isDragging = false
+                            withAnimation(.compatSnappy(duration: 0.18)) {
+                                proxy.scrollTo(internalSelection, anchor: .center)
+                            }
+                        }
+                )
+                .frame(height: rowHeight * 3)
+                .mask(
+                    LinearGradient(
+                        stops: [
+                            .init(color: .clear, location: 0.0),
+                            .init(color: .black, location: 0.28),
+                            .init(color: .black, location: 0.72),
+                            .init(color: .clear, location: 1.0)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+                .onAppear {
+                    internalSelection = selection
+                }
+                .onChange(of: selection) { newValue in
+                    guard newValue != internalSelection else { return }
+                    internalSelection = newValue
+                    if didInitialScroll {
+                        withAnimation(.compatSnappy(duration: 0.22)) {
+                            proxy.scrollTo(newValue, anchor: .center)
+                        }
+                    }
+                }
+                .task {
+                    guard !didInitialScroll else { return }
+                    didInitialScroll = true
+                    internalSelection = selection
+                    try? await Task.sleep(for: .milliseconds(20))
+                    proxy.scrollTo(selection, anchor: .center)
+                }
+            }
         }
         .frame(maxWidth: .infinity)
-        .clipped()
+        .compatHapticSelection(internalSelection)
     }
 }
-#endif
+
+private struct LiveScrollTrackingModifier: ViewModifier {
+    let rowHeight: CGFloat
+    let range: ClosedRange<Int>
+    @Binding var selection: Int
+    let onLiveChange: (Int) -> Void
+
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, macOS 15.0, *) {
+            content
+                .onScrollGeometryChange(for: Int.self) { geo in
+                    let offsetY = geo.contentOffset.y + geo.contentInsets.top
+                    let index = Int(round(offsetY / rowHeight))
+                    return max(range.lowerBound, min(range.upperBound, range.lowerBound + index))
+                } action: { oldVal, newVal in
+                    guard newVal != oldVal, newVal != selection else { return }
+                    selection = newVal
+                    onLiveChange(newVal)
+                }
+        } else {
+            content
+                .scrollPosition(id: Binding(
+                    get: { Optional(selection) },
+                    set: { newValue in
+                        guard let newValue, newValue != selection else { return }
+                        selection = newValue
+                        onLiveChange(newValue)
+                    }
+                ), anchor: .center)
+        }
+    }
+}
+
+private typealias LegacyPickerBox = LiveScrollWheel
 
 private struct InlineDurationWheelCard: View {
     @Binding var hours: Int

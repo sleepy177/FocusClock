@@ -396,7 +396,11 @@ private struct TaskEditorSheet: View {
 #else
                             Stepper("时长：\(durationMinutes) 分钟", value: Binding(
                                 get: { durationMinutes },
-                                set: { value in wheelHours = min(12, value) / 60; wheelMinutes = min(59, value % 60) }
+                                set: { value in
+                                    let clamped = min(720, max(1, value))
+                                    wheelHours = clamped / 60
+                                    wheelMinutes = clamped % 60
+                                }
                             ), in: 1...720, step: 5)
 #endif
                         }

@@ -2030,8 +2030,20 @@ struct ContentView: View {
             .compatHapticSelection(pieShowsName)
             .modifier(ActionHapticsModifier(mediumTrigger: hapticMediumTrigger, successTrigger: hapticSuccessTrigger, warningTrigger: hapticWarningTrigger))
             .onChange(of: tasks) { _ in
-                if let selectedTaskID, !tasks.contains(where: { $0.id == selectedTaskID && !$0.isCompleted }) {
-                    self.selectedTaskID = nil
+                if let selectedTaskID {
+                    if let updatedTask = tasks.first(where: { $0.id == selectedTaskID && !$0.isCompleted }) {
+                        if !isRunning && !isPaused {
+                            mode = updatedTask.mode
+                            focusMinutes = updatedTask.estimatedMinutes
+                            wheelHours = updatedTask.estimatedMinutes / 60
+                            wheelMinutes = updatedTask.estimatedMinutes % 60
+                            totalSessionSeconds = updatedTask.estimatedMinutes * 60
+                            remainingSeconds = totalSessionSeconds
+                            elapsedSeconds = 0
+                        }
+                    } else {
+                        self.selectedTaskID = nil
+                    }
                 }
                 saveTasks()
             }
@@ -3266,7 +3278,6 @@ struct ContentView: View {
         withAnimation(.compatSnappy(duration: 0.28)) {
             mode = newMode; showDurationWheel = false; isDraggingWheel = false
             confirmEndInline = false; confirmEndTask?.cancel()
-            activePresetID = nil; activeTitle = ""; activeRecordColorHex = nil
             targetEndDate = nil; sessionStartDate = nil; accumulatedElapsedSeconds = 0
             isBreakMode = false
             if newMode == .countdown {
@@ -3274,18 +3285,6 @@ struct ContentView: View {
                 remainingSeconds = safeMins * 60; totalSessionSeconds = safeMins * 60
             } else { elapsedSeconds = 0 }
         }
-    }
-
-    private func applyPresetAndOpen(_ preset: CustomTimerPreset) {
-        guard !isRunning && !isPaused else { return }
-        UISounds.presetTap(); hapticMediumTrigger += 1
-        activeSwipedKey = nil; isBreakMode = false; postSessionKind = nil
-        activePresetID = preset.id; activeTitle = preset.name; activeRecordColorHex = preset.colorHex
-        mode = preset.mode
-        let safeMins = min(720, max(1, preset.durationMinutes))
-        focusMinutes = safeMins; wheelHours = safeMins / 60; wheelMinutes = safeMins % 60
-        totalSessionSeconds = safeMins * 60; remainingSeconds = safeMins * 60; elapsedSeconds = 0
-        withAnimation(.spring(response: 0.34, dampingFraction: 0.80)) { selectedTab = .timer }
     }
 
     private func resetToFocusMinutes() {
@@ -3299,7 +3298,10 @@ struct ContentView: View {
         confirmEndInline = false; confirmEndTask?.cancel()
         showDurationWheel = false; isDraggingWheel = false
         let now = Date()
-        activeSessionTaskID = isBreakMode ? nil : selectedTaskID
+        let taskForSession = isBreakMode ? nil : selectedTask
+        activeSessionTaskID = taskForSession?.id
+        activeSessionTaskTitle = taskForSession?.title ?? (isBreakMode ? l10n.rest : l10n.focus)
+        activeSessionColorHex = taskForSession?.colorHex ?? themeHex
         if mode == .countdown {
             let mins = min(720, max(1, totalSessionSeconds >= 60 ? totalSessionSeconds / 60 : focusMinutes))
             totalSessionSeconds = mins * 60
@@ -3345,7 +3347,7 @@ struct ContentView: View {
         let sessionTotal = totalSessionSeconds
         let wasBreak = isBreakMode
         let sessionTaskID = activeSessionTaskID
-        let sessionTaskTitle = sessionTaskID.flatMap { taskID in tasks.first(where: { $0.id == taskID })?.title }
+        let sessionTaskTitle = sessionTaskID == nil ? nil : activeSessionTaskTitle
         activeSessionTaskID = nil
 
         if !wasBreak && recordedSeconds >= 10 {
@@ -3473,25 +3475,6 @@ struct ContentView: View {
         if let data = try? JSONEncoder().encode(tasks), let json = String(data: data, encoding: .utf8) { tasksJSON = json }
     }
 
-    private func savePresets() {
-        if let data = try? JSONEncoder().encode(presets), let json = String(data: data, encoding: .utf8) { presetsJSON = json }
-    }
-
-    private func upsertPreset(_ preset: CustomTimerPreset) {
-        withAnimation(.spring(response: 0.34, dampingFraction: 0.80)) {
-            if let idx = presets.firstIndex(where: { $0.id == preset.id }) { presets[idx] = preset }
-            else { presets.append(preset) }
-            if activePresetID == preset.id && !isRunning && !isPaused {
-                activeTitle = preset.name; activeRecordColorHex = preset.colorHex
-                mode = preset.mode
-                let safeMins = min(720, max(1, preset.durationMinutes))
-                focusMinutes = safeMins; wheelHours = safeMins / 60; wheelMinutes = safeMins % 60
-                totalSessionSeconds = safeMins * 60; remainingSeconds = safeMins * 60; elapsedSeconds = 0
-            }
-        }
-        hapticSuccessTrigger += 1
-        savePresets()
-    }
 }
 
 // MARK: - Preview

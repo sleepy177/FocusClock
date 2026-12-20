@@ -224,11 +224,11 @@ struct L10n {
     var appTitle: String { t(zh: "自律钟", en: "Focus Clock", ko: "집중 시계", ja: "集中タイマー", ru: "Фокус") }
     func tabTitle(_ tab: DockTab) -> String {
         switch tab {
-        case .timer: return t(zh: "计时", en: "Timer", ko: "타이머", ja: "タイマー", ru: "Таймер")
+        case .timer: return t(zh: "专注", en: "Focus", ko: "집중", ja: "集中", ru: "Фокус")
         case .presets: return t(zh: "时长", en: "Duration", ko: "시간", ja: "時間", ru: "Время")
         case .readiness: return t(zh: "状态", en: "Readiness", ko: "상태", ja: "状態", ru: "Состояние")
         case .tasks: return t(zh: "任务", en: "Tasks", ko: "작업", ja: "タスク", ru: "Задачи")
-        case .timeline: return t(zh: "数据统计", en: "Stats", ko: "통계", ja: "統計", ru: "Статистика")
+        case .timeline: return t(zh: "洞察", en: "Insights", ko: "인사이트", ja: "インサイト", ru: "Аналитика")
         case .settings: return t(zh: "设置", en: "Settings", ko: "설정", ja: "設定", ru: "Настройки")
         }
     }
@@ -464,6 +464,14 @@ enum GlassAppearance: String, CaseIterable, Identifiable {
 
 enum DockTab: Int, CaseIterable, Identifiable {
     case timer = 0, presets = 1, readiness = 2, tasks = 3, timeline = 4, settings = 5
+    static let primaryTabs: [DockTab] = [.timer, .tasks, .timeline]
+    var primaryDockTab: DockTab {
+        switch self {
+        case .presets, .settings: return .timer
+        case .readiness: return .timeline
+        default: return self
+        }
+    }
     var id: Int { rawValue }
     var icon: String {
         switch self {
@@ -996,6 +1004,7 @@ private struct ColorSwatchCapsuleRow: View {
 #if canImport(UIKit)
 private struct NativeLiquidTabBar: UIViewRepresentable {
     @Binding var selectedTab: DockTab
+    var tabs: [DockTab]
     var accentColor: UIColor
     var titles: [String]
     var forceCompactTraits: Bool = true
@@ -1003,13 +1012,13 @@ private struct NativeLiquidTabBar: UIViewRepresentable {
     func makeUIView(context: Context) -> UITabBar {
         let bar = UITabBar()
         bar.delegate = context.coordinator
-        bar.items = DockTab.allCases.enumerated().map { idx, tab in
+        bar.items = tabs.enumerated().map { idx, tab in
             let item = UITabBarItem(title: idx < titles.count ? titles[idx] : "", image: UIImage(systemName: tab.icon), selectedImage: UIImage(systemName: tab.selectedIcon))
             item.tag = tab.rawValue; return item
         }
         if #available(iOS 17.0, *) { bar.traitOverrides.horizontalSizeClass = forceCompactTraits ? .compact : .unspecified }
         bar.tintColor = accentColor
-        bar.selectedItem = bar.items?[selectedTab.rawValue]
+        bar.selectedItem = bar.items?.first(where: { $0.tag == selectedTab.primaryDockTab.rawValue })
         return bar
     }
     func updateUIView(_ uiView: UITabBar, context: Context) {
@@ -1019,8 +1028,9 @@ private struct NativeLiquidTabBar: UIViewRepresentable {
             for (idx, item) in items.enumerated() where idx < titles.count {
                 if item.title != titles[idx] { item.title = titles[idx] }
             }
-            if items.indices.contains(selectedTab.rawValue), uiView.selectedItem?.tag != selectedTab.rawValue {
-                uiView.selectedItem = items[selectedTab.rawValue]
+            let targetTag = selectedTab.primaryDockTab.rawValue
+            if uiView.selectedItem?.tag != targetTag {
+                uiView.selectedItem = items.first(where: { $0.tag == targetTag })
             }
         }
     }
@@ -1233,8 +1243,8 @@ private struct FrostedEdgeDock: View {
         VStack(spacing: 0) {
             Rectangle().fill(Color.primary.opacity(0.14)).frame(height: 0.5)
             HStack(spacing: 0) {
-                ForEach(DockTab.allCases) { tab in
-                    let isSelected = tab == selectedTab
+                ForEach(DockTab.primaryTabs) { tab in
+                    let isSelected = tab == selectedTab.primaryDockTab
                     Button {
                         guard tab != selectedTab else { return }
                         withAnimation(.spring(response: 0.34, dampingFraction: 0.80)) { selectedTab = tab }
@@ -2252,6 +2262,30 @@ struct ContentView: View {
                 .font(.system(size: selectedTab == .timer && !customMotto.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 22 : 26, weight: .bold, design: .rounded))
                 .foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.75)
             Spacer()
+            if selectedTab == .presets || selectedTab == .readiness || selectedTab == .settings {
+                Button {
+                    let destination: DockTab = selectedTab == .readiness ? .timeline : .timer
+                    withAnimation(.spring(response: 0.34, dampingFraction: 0.80)) { selectedTab = destination }
+                } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 16, weight: .semibold))
+                        .frame(width: 38, height: 38)
+                        .background(Circle().fill(.ultraThinMaterial))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(l10n.cancel)
+            } else {
+                Button {
+                    withAnimation(.spring(response: 0.34, dampingFraction: 0.80)) { selectedTab = .settings }
+                } label: {
+                    Image(systemName: "gearshape")
+                        .font(.system(size: 18, weight: .medium))
+                        .frame(width: 38, height: 38)
+                        .background(Circle().fill(.ultraThinMaterial))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(l10n.tabTitle(.settings))
+            }
         }
     }
 
@@ -2298,6 +2332,19 @@ struct ContentView: View {
     private func timerTabView(profile: DeviceLayoutProfile) -> some View {
         ScrollView(showsIndicators: false) {
             VStack(spacing: 18) {
+                HStack {
+                    Spacer()
+                    Button {
+                        withAnimation(.spring(response: 0.34, dampingFraction: 0.80)) { selectedTab = .presets }
+                    } label: {
+                        Label(l10n.tabTitle(.presets), systemImage: "clock.badge.checkmark")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(accentColor)
+                            .padding(.horizontal, 12).padding(.vertical, 8)
+                            .background(Capsule().fill(accentColor.opacity(0.10)))
+                    }
+                    .buttonStyle(.plain)
+                }
                 modeSwitcher.padding(.top, 6)
 
                 taskSelectionCard
@@ -2759,6 +2806,21 @@ struct ContentView: View {
         let rangeRecords = filteredStatsRecords
         return ScrollView(showsIndicators: false) {
             VStack(spacing: 16) {
+                HStack {
+                    Label(l10n.tabTitle(.readiness), systemImage: "heart.text.square")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(accentColor)
+                    Spacer()
+                    Button {
+                        withAnimation(.spring(response: 0.34, dampingFraction: 0.80)) { selectedTab = .readiness }
+                    } label: {
+                        Label("查看状态分析", systemImage: "arrow.up.right")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(accentColor)
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.horizontal, 4)
                 // Card 1: Total Focus
                 VStack(alignment: .leading, spacing: 14) {
                     HStack(spacing: 6) {
@@ -3158,10 +3220,10 @@ struct ContentView: View {
     private func bottomDock(profile: DeviceLayoutProfile) -> some View {
         if useLiquidGlass {
 #if canImport(UIKit)
-            NativeLiquidTabBar(selectedTab: $selectedTab, accentColor: UIColor(accentColor), titles: DockTab.allCases.map { l10n.tabTitle($0) }, forceCompactTraits: horizontalSizeClass != .regular)
-                .frame(maxWidth: profile.dockMaxWidth).frame(height: 58).padding(.horizontal, 18).padding(.bottom, 8)
+            NativeLiquidTabBar(selectedTab: Binding(get: { selectedTab.primaryDockTab }, set: { selectedTab = $0 }), tabs: DockTab.primaryTabs, accentColor: UIColor(accentColor), titles: DockTab.primaryTabs.map { l10n.tabTitle($0) }, forceCompactTraits: horizontalSizeClass != .regular)
+                .frame(maxWidth: .infinity).frame(height: 58)
 #else
-            FrostedEdgeDock(selectedTab: $selectedTab, accentColor: accentColor, colorScheme: effectiveColorScheme, l10n: l10n, maxWidth: profile.dockMaxWidth)
+            FrostedEdgeDock(selectedTab: Binding(get: { selectedTab.primaryDockTab }, set: { selectedTab = $0 }), accentColor: accentColor, colorScheme: effectiveColorScheme, l10n: l10n, maxWidth: profile.dockMaxWidth)
 #endif
         } else {
             FrostedEdgeDock(selectedTab: $selectedTab, accentColor: accentColor, colorScheme: effectiveColorScheme, l10n: l10n, maxWidth: profile.dockMaxWidth)

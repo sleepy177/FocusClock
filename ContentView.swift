@@ -2251,9 +2251,10 @@ struct ContentView: View {
         .simultaneousGesture(
             DragGesture(minimumDistance: 24, coordinateSpace: .local)
                 .onEnded { value in
+                    let nativeEdgeBack = value.startLocation.x <= 36 && value.translation.width >= 78
+                    let leftSwipeBack = value.translation.width <= -78
                     guard selectedTab == .readiness,
-                          value.startLocation.x <= 36,
-                          value.translation.width >= 78,
+                          nativeEdgeBack || leftSwipeBack,
                           abs(value.translation.height) <= 60 else { return }
                     withAnimation(.easeInOut(duration: 0.22)) {
                         selectedTab = .timeline

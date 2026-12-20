@@ -1720,14 +1720,14 @@ private struct FocusBuddyView: View {
 
             let breathingSignal = breathingValue(at: time)
             let slowBreath: CGFloat = breathingSignal * motionScale
-            let settle = pulse(lowCycle, start: 7.4, peak: 8.4, end: 10.0) * motionScale
+            let settle = scaledPulse(lowCycle, start: 7.4, peak: 8.4, end: 10.0, scale: motionScale)
 
-            let lookLeft = pulse(balancedCycle, start: 4.0, peak: 4.9, end: 6.0) * motionScale
-            let lookRight = pulse(balancedCycle, start: 6.8, peak: 7.7, end: 8.8) * motionScale
-            let seatedNod = pulse(balancedCycle, start: 10.2, peak: 10.8, end: 12.0) * motionScale
+            let lookLeft = scaledPulse(balancedCycle, start: 4.0, peak: 4.9, end: 6.0, scale: motionScale)
+            let lookRight = scaledPulse(balancedCycle, start: 6.8, peak: 7.7, end: 8.8, scale: motionScale)
+            let seatedNod = scaledPulse(balancedCycle, start: 10.2, peak: 10.8, end: 12.0, scale: motionScale)
 
-            let stretch = pulse(highCycle, start: 3.2, peak: 4.4, end: 6.5) * motionScale
-            let weightShift = pulse(highCycle, start: 9.2, peak: 10.1, end: 12.5) * motionScale
+            let stretch = scaledPulse(highCycle, start: 3.2, peak: 4.4, end: 6.5, scale: motionScale)
+            let weightShift = scaledPulse(highCycle, start: 9.2, peak: 10.1, end: 12.5, scale: motionScale)
 
             let lowOpacity: CGFloat
             let balancedOpacity: CGFloat
@@ -1877,6 +1877,11 @@ private struct FocusBuddyView: View {
             return 1
         }
         return 1 - smoothStep((elapsed - 1.65) / 1.05)
+    }
+
+    private func scaledPulse(_ time: Double, start: Double, peak: Double, end: Double, scale: CGFloat) -> CGFloat {
+        let value: CGFloat = pulse(time, start: start, peak: peak, end: end)
+        return value * scale
     }
 
     private func pulse(_ time: Double, start: Double, peak: Double, end: Double) -> CGFloat {

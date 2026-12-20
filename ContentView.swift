@@ -226,6 +226,7 @@ struct L10n {
         switch tab {
         case .timer: return t(zh: "计时", en: "Timer", ko: "타이머", ja: "タイマー", ru: "Таймер")
         case .presets: return t(zh: "时长", en: "Duration", ko: "시간", ja: "時間", ru: "Время")
+        case .readiness: return t(zh: "状态", en: "Readiness", ko: "상태", ja: "状態", ru: "Состояние")
         case .tasks: return t(zh: "任务", en: "Tasks", ko: "작업", ja: "タスク", ru: "Задачи")
         case .timeline: return t(zh: "数据统计", en: "Stats", ko: "통계", ja: "統計", ru: "Статистика")
         case .settings: return t(zh: "设置", en: "Settings", ko: "설정", ja: "設定", ru: "Настройки")
@@ -458,12 +459,13 @@ enum GlassAppearance: String, CaseIterable, Identifiable {
 }
 
 enum DockTab: Int, CaseIterable, Identifiable {
-    case timer = 0, presets = 1, tasks = 2, timeline = 3, settings = 4
+    case timer = 0, presets = 1, readiness = 2, tasks = 3, timeline = 4, settings = 5
     var id: Int { rawValue }
     var icon: String {
         switch self {
         case .timer: return "timer"
         case .presets: return "clock.badge.checkmark"
+        case .readiness: return "heart.text.square"
         case .tasks: return "checklist"
         case .timeline: return "chart.pie"
         case .settings: return "gearshape"
@@ -473,6 +475,7 @@ enum DockTab: Int, CaseIterable, Identifiable {
         switch self {
         case .timer: return "timer"
         case .presets: return "clock.badge.checkmark.fill"
+        case .readiness: return "heart.text.square.fill"
         case .tasks: return "checklist"
         case .timeline: return "chart.pie.fill"
         case .settings: return "gearshape.fill"
@@ -2164,6 +2167,7 @@ struct ContentView: View {
         switch selectedTab {
         case .timer: timerTabView(profile: profile)
         case .presets: durationPresetsTabView(profile: profile)
+        case .readiness: readinessTabView(profile: profile)
         case .tasks:
             NavigationStack {
                 TaskBoardView(tasks: $tasks) { task in

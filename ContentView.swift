@@ -2001,7 +2001,7 @@ struct ContentView: View {
     private var todayRecords: [SessionRecord] { records.filter { Calendar.current.isDateInToday($0.completedAt) } }
     private var todayTotalSeconds: Int { todayRecords.reduce(0) { $0 + $1.durationSeconds } }
     private var lifetimeTotalSeconds: Int { records.reduce(0) { $0 + $1.durationSeconds } }
-    private var todayAbandonedCount: Int { todayRecords.filter { $0.wasInterrupted }.count }
+    private var todayAbandonedCount: Int { todayRecords.filter { $0.wasInterrupted == true }.count }
     private var dailyAverageSeconds: Int {
         guard !records.isEmpty else { return 0 }
         let cal = Calendar.current

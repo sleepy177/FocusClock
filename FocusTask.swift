@@ -1,5 +1,55 @@
 import SwiftUI
 
+
+private extension L10n {
+    var taskCreateTitle: String { taskText("新建任务", "New Task", "새 작업", "新しいタスク", "Новая задача") }
+    var taskEditTitle: String { taskText("编辑任务", "Edit Task", "작업 편집", "タスクを編集", "Изменить задачу") }
+    var taskBoardSubtitle: String { taskText("设置专注模式、时长和任务属性", "Set focus mode, duration, and task details", "집중 모드, 시간 및 작업 속성 설정", "集中モード、時間、タスク属性を設定", "Настройте режим, длительность и параметры задачи") }
+    var taskEmptyTitle: String { taskText("还没有进行中的任务", "No active tasks", "진행 중인 작업이 없습니다", "進行中のタスクはありません", "Нет активных задач") }
+    var taskEmptyHint: String { taskText("创建任务后，点击任务即可将它带入专注计时。", "Create a task, then tap it to use it in the focus timer.", "작업을 만든 뒤 탭하면 집중 타이머에 연결됩니다.", "タスクを作成してタップすると集中タイマーに設定できます。", "Создайте задачу и нажмите на неё, чтобы связать с таймером.") }
+    var taskActive: String { taskText("进行中", "Active", "진행 중", "進行中", "Активные") }
+    var taskCompleted: String { taskText("已完成", "Completed", "완료", "完了", "Завершённые") }
+    var taskContent: String { taskText("任务内容", "Task Details", "작업 내용", "タスク内容", "Описание задачи") }
+    var taskNamePlaceholder: String { taskText("任务名称", "Task name", "작업 이름", "タスク名", "Название задачи") }
+    var taskDescriptionHint: String { taskText("写下这次准备完成的具体事项，方便之后把专注记录归到对应任务。", "Describe what you plan to complete so focus sessions can be linked to this task.", "완료할 구체적인 내용을 적어 집중 기록을 이 작업에 연결하세요.", "取り組む内容を入力すると、集中記録をこのタスクに関連付けられます。", "Опишите задачу, чтобы связывать с ней сеансы фокусировки.") }
+    var taskCategoryPlaceholder: String { taskText("类别（例如：数学、工作、阅读）", "Category (e.g. study, work, reading)", "분류 (예: 공부, 업무, 독서)", "カテゴリ（例：勉強、仕事、読書）", "Категория (например, учёба, работа, чтение)") }
+    var taskCategoryHint: String { taskText("类别会作为任务类型数据，供助手理解你的任务内容，并用于后续专注表现与时间分配分析；不填写也可以。", "The category helps classify tasks and analyze focus performance and time allocation. It is optional.", "분류는 작업 유형과 집중 성과 및 시간 배분 분석에 사용되며 선택 사항입니다.", "カテゴリはタスクの分類や集中状況・時間配分の分析に使われます。入力は任意です。", "Категория помогает классифицировать задачи и анализировать фокус и распределение времени. Необязательно.") }
+    var taskModeDuration: String { taskText("模式与时长", "Mode & Duration", "모드 및 시간", "モードと時間", "Режим и длительность") }
+    var taskTimerMode: String { taskText("计时模式", "Timer Mode", "타이머 모드", "タイマーモード", "Режим таймера") }
+    var taskPlannedDuration: String { taskText("计划专注时长", "Planned Focus Duration", "계획 집중 시간", "予定集中時間", "Планируемое время фокуса") }
+    var taskTargetDuration: String { taskText("目标参考时长", "Target Duration", "목표 시간", "目標時間", "Целевое время") }
+    var taskProperties: String { taskText("任务属性", "Task Properties", "작업 속성", "タスク属性", "Параметры задачи") }
+    var taskPriority: String { taskText("优先级", "Priority", "우선순위", "優先度", "Приоритет") }
+    var prioritySuffix: String { taskText("优先级", "priority", "우선순위", "優先度", "приоритет") }
+    var taskCognitiveLoadHint: String { taskText("用于记录任务本身的思考强度，帮助助手分析不同负荷下的专注表现。", "Records the task's cognitive demand to help analyze focus performance at different load levels.", "작업의 인지적 부담을 기록해 부하 수준별 집중 성과를 분석합니다.", "タスクの思考負荷を記録し、負荷レベル別の集中状況を分析します。", "Фиксирует когнитивную нагрузку задачи для анализа эффективности фокуса.") }
+    var taskColor: String { taskText("任务颜色", "Task Color", "작업 색상", "タスクの色", "Цвет задачи") }
+    var taskChooseColor: String { taskText("选择任务颜色", "Choose task color", "작업 색상 선택", "タスクの色を選択", "Выбрать цвет задачи") }
+    var taskSetDueDate: String { taskText("设置截止日期", "Set Due Date", "마감일 설정", "期限を設定", "Установить срок") }
+    var taskDueDate: String { taskText("截止日期", "Due Date", "마감일", "期限", "Срок") }
+    var taskReopen: String { taskText("重新打开任务", "Reopen Task", "작업 다시 열기", "タスクを再開", "Открыть задачу снова") }
+    var taskMarkComplete: String { taskText("标记完成", "Mark Complete", "완료로 표시", "完了にする", "Отметить выполненной") }
+    var taskEdit: String { taskText("编辑任务", "Edit Task", "작업 편집", "タスクを編集", "Изменить задачу") }
+    var taskDelete: String { taskText("删除任务", "Delete Task", "작업 삭제", "タスクを削除", "Удалить задачу") }
+    func taskDurationStepper(_ minutes: Int) -> String { taskText("时长：\\(minutes) 分钟", "Duration: \\(minutes) min", "시간: \\(minutes)분", "時間：\\(minutes)分", "Длительность: \\(minutes) мин") }
+    func priorityName(_ priority: FocusTaskPriority) -> String {
+        switch priority {
+        case .low: return taskText("低", "Low", "낮음", "低", "Низкий")
+        case .normal: return taskText("普通", "Normal", "보통", "標準", "Обычный")
+        case .high: return taskText("高", "High", "높음", "高", "Высокий")
+        }
+    }
+    func taskText(_ zh: String, _ en: String, _ ko: String, _ ja: String, _ ru: String) -> String {
+        switch lang {
+        case .zhHans: return zh
+        case .en: return en
+        case .ko: return ko
+        case .ja: return ja
+        case .ru: return ru
+        }
+    }
+}
+
+
 enum FocusTaskPriority: String, Codable, CaseIterable, Identifiable {
     case low, normal, high
     var id: String { rawValue }
@@ -109,10 +159,10 @@ struct TaskBoardView: View {
                             .frame(width: 38, height: 38)
                             .background(Circle().fill(accentColor.opacity(0.14)))
                         VStack(alignment: .leading, spacing: 3) {
-                            Text("新建任务")
+                            Text(l10n.taskCreateTitle)
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(.primary)
-                            Text("设置专注模式、时长和任务属性")
+                            Text(l10n.taskBoardSubtitle)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -132,10 +182,10 @@ struct TaskBoardView: View {
                         Image(systemName: "checklist")
                             .font(.system(size: 30))
                             .foregroundStyle(.secondary.opacity(0.65))
-                        Text("还没有进行中的任务")
+                        Text(l10n.taskEmptyTitle)
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.primary)
-                        Text("创建任务后，点击任务即可将它带入专注计时。")
+                        Text(l10n.taskEmptyHint)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
@@ -144,14 +194,14 @@ struct TaskBoardView: View {
                     .padding(22)
                     .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, cornerRadius: 20)
                 } else {
-                    sectionHeader("进行中", count: activeTasks.count)
+                    sectionHeader(l10n.taskActive, count: activeTasks.count)
                     ForEach(activeTasks) { task in
                         taskRow(task)
                     }
                 }
 
                 if !completedTasks.isEmpty {
-                    sectionHeader("已完成", count: completedTasks.count)
+                    sectionHeader(l10n.taskCompleted, count: completedTasks.count)
                     ForEach(completedTasks) { task in
                         taskRow(task)
                     }
@@ -226,7 +276,7 @@ struct TaskBoardView: View {
                             Text(task.category)
                             Text("·")
                         }
-                        Text(task.priority.title + "优先级")
+                        Text(l10n.priorityName(task.priority) + " · " + l10n.prioritySuffix)
                         Text("·")
                         Text(l10n.formatMinutes(task.estimatedMinutes))
                     }
@@ -262,15 +312,15 @@ struct TaskBoardView: View {
         }
         .buttonStyle(.plain)
         .contextMenu {
-            Button(task.isCompleted ? "重新打开任务" : "标记完成", systemImage: task.isCompleted ? "arrow.uturn.backward" : "checkmark") {
+            Button(task.isCompleted ? l10n.taskReopen : l10n.taskMarkComplete, systemImage: task.isCompleted ? "arrow.uturn.backward" : "checkmark") {
                 if let index = tasks.firstIndex(where: { $0.id == task.id }) {
                     tasks[index].isCompleted.toggle()
                 }
             }
-            Button("编辑任务", systemImage: "pencil") {
+            Button(l10n.taskEdit, systemImage: "pencil") {
                 editorRoute = TaskEditorRoute(task: task)
             }
-            Button("删除任务", systemImage: "trash", role: .destructive) {
+            Button(l10n.taskDelete, systemImage: "trash", role: .destructive) {
                 tasks.removeAll { $0.id == task.id }
             }
         }
@@ -337,10 +387,10 @@ private struct TaskEditorSheet: View {
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 14) {
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("任务内容")
+                        Text(l10n.taskContent)
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.primary)
-                        TextField("任务名称", text: $title)
+                        TextField(l10n.taskNamePlaceholder, text: $title)
                             .font(.body)
                             .focused($titleFocused)
                             .submitLabel(.next)
@@ -348,17 +398,17 @@ private struct TaskEditorSheet: View {
                             .padding(.horizontal, 13)
                             .padding(.vertical, 12)
                             .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(Color.primary.opacity(0.06)))
-                        Text("写下这次准备完成的具体事项，方便之后把专注记录归到对应任务。")
+                        Text(l10n.taskDescriptionHint)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
-                        TextField("类别（例如：数学、工作、阅读）", text: $category)
+                        TextField(l10n.taskCategoryPlaceholder, text: $category)
                             .font(.subheadline)
                             .textInputAutocapitalization(.never)
                             .padding(.horizontal, 13)
                             .padding(.vertical, 12)
                             .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(Color.primary.opacity(0.06)))
-                        Text("类别会作为任务类型数据，供助手理解你的任务内容，并用于后续专注表现与时间分配分析；不填写也可以。")
+                        Text(l10n.taskCategoryHint)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -367,10 +417,10 @@ private struct TaskEditorSheet: View {
                     .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, cornerRadius: 22)
 
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("模式与时长")
+                        Text(l10n.taskModeDuration)
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.primary)
-                        Picker("计时模式", selection: $mode) {
+                        Picker(l10n.taskTimerMode, selection: $mode) {
                             ForEach(ClockMode.allCases) { item in
                                 Text(l10n.modeLabel(item)).tag(item)
                             }
@@ -378,7 +428,7 @@ private struct TaskEditorSheet: View {
                         .pickerStyle(.segmented)
 
                         HStack {
-                            Text(mode == .countdown ? "计划专注时长" : "目标参考时长")
+                            Text(mode == .countdown ? l10n.taskPlannedDuration : l10n.taskTargetDuration)
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                             Spacer()
@@ -405,7 +455,7 @@ private struct TaskEditorSheet: View {
                                 }
                             }
 #else
-                            Stepper("时长：\(durationMinutes) 分钟", value: Binding(
+                            Stepper(l10n.taskDurationStepper(durationMinutes), value: Binding(
                                 get: { durationMinutes },
                                 set: { value in
                                     let clamped = min(720, max(1, value))
@@ -420,14 +470,14 @@ private struct TaskEditorSheet: View {
                     .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, cornerRadius: 22)
 
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("任务属性")
+                        Text(l10n.taskProperties)
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.primary)
                         VStack(alignment: .leading, spacing: 7) {
-                            Text("优先级").font(.caption).foregroundStyle(.secondary)
-                            Picker("优先级", selection: $priority) {
+                            Text(l10n.taskPriority).font(.caption).foregroundStyle(.secondary)
+                            Picker(l10n.taskPriority, selection: $priority) {
                                 ForEach(FocusTaskPriority.allCases) { item in
-                                    Text(item.title).tag(item)
+                                    Text(l10n.priorityName(item)).tag(item)
                                 }
                             }
                             .pickerStyle(.segmented)
@@ -440,7 +490,7 @@ private struct TaskEditorSheet: View {
                                 }
                             }
                             .pickerStyle(.segmented)
-                            Text("用于记录任务本身的思考强度，帮助助手分析不同负荷下的专注表现。")
+                            Text(l10n.taskCognitiveLoadHint)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -450,7 +500,7 @@ private struct TaskEditorSheet: View {
                     .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, cornerRadius: 22)
 
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("任务颜色")
+                        Text(l10n.taskColor)
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.primary)
                         HStack(spacing: 0) {
@@ -474,7 +524,7 @@ private struct TaskEditorSheet: View {
                                         .contentShape(Rectangle())
                                 }
                                 .buttonStyle(SpringCapsuleStyle(shape: Circle(), pressedScale: 0.92))
-                                .accessibilityLabel("选择任务颜色")
+                                .accessibilityLabel(l10n.taskChooseColor)
                                 .accessibilityAddTraits(selected ? .isSelected : [])
                             }
                         }
@@ -483,10 +533,10 @@ private struct TaskEditorSheet: View {
                     .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, cornerRadius: 22)
 
                     VStack(alignment: .leading, spacing: 12) {
-                        Toggle("设置截止日期", isOn: $hasDueDate)
+                        Toggle(l10n.taskSetDueDate, isOn: $hasDueDate)
                             .font(.subheadline.weight(.medium))
                         if hasDueDate {
-                            DatePicker("截止日期", selection: $dueDate, displayedComponents: .date)
+                            DatePicker(l10n.taskDueDate, selection: $dueDate, displayedComponents: .date)
                                 .datePickerStyle(.compact)
                         }
                     }
@@ -500,14 +550,14 @@ private struct TaskEditorSheet: View {
                 .frame(maxWidth: .infinity)
             }
             .background(Color.clear)
-            .navigationTitle(task == nil ? "新建任务" : "编辑任务")
+            .navigationTitle(task == nil ? l10n.taskCreateTitle : l10n.taskEditTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { dismiss() }
+                    Button(l10n.cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("保存") { saveTask() }
+                    Button(l10n.save) { saveTask() }
                         .fontWeight(.semibold)
                         .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }

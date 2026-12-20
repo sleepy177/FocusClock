@@ -2069,7 +2069,10 @@ struct ContentView: View {
         let weekday = cal.component(.weekday, from: interval.start)
         let leadingEmpty = (weekday - cal.firstWeekday + 7) % 7
         let dates = dayRange.compactMap { cal.date(byAdding: .day, value: $0 - 1, to: interval.start) }
-        return Array(repeating: nil, count: leadingEmpty) + dates.map { Optional($0) }
+        var cells = Array(repeating: nil, count: leadingEmpty) + dates.map { Optional($0) }
+        let trailingEmpty = (7 - cells.count % 7) % 7
+        cells.append(contentsOf: Array(repeating: nil, count: trailingEmpty))
+        return cells
     }
 
     private func records(on date: Date) -> [SessionRecord] {
@@ -2177,6 +2180,9 @@ struct ContentView: View {
             .onChange(of: selectedTab) { _ in
                 activeSwipedKey = nil; confirmDeleteBgID = nil; confirmDeleteBgTask?.cancel()
                 showDurationWheel = false; isDraggingWheel = false
+            }
+            .onChange(of: statsRange) { _ in
+                selectedStatsDetailDate = nil
             }
             .onChange(of: scenePhase) { newPhase in if newPhase == .active { syncTimerWithClock() } }
             .onDisappear { confirmEndTask?.cancel(); confirmDeleteBgTask?.cancel(); mottoResetTask?.cancel(); photoLoadTask?.cancel() }
@@ -3164,6 +3170,17 @@ struct ContentView: View {
                             Text("\(rec.completedAt.formatted(date: .omitted, time: .shortened)) · \(l10n.modeLabel(rec.mode))")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
+                            if let taskName = rec.taskTitleSnapshot {
+                                Text(taskName)
+                                    .font(.caption2)
+                                    .foregroundStyle(accentColor)
+                                    .lineLimit(1)
+                            }
+                            if rec.wasInterrupted == true {
+                                Text("已中断")
+                                    .font(.caption2.weight(.medium))
+                                    .foregroundStyle(.orange)
+                            }
                         }
                         Spacer()
                         Text(l10n.formatShortDuration(rec.durationSeconds))

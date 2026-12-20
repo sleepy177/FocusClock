@@ -2021,7 +2021,6 @@ struct ContentView: View {
                 ZStack(alignment: .top) {
                     activeTabContent(profile: profile)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .padding(.bottom, useLiquidGlass ? 82 : 62)
                     headerBar.padding(.horizontal, profile.horizontalMargin).padding(.top, 10).padding(.bottom, 16).background(topEdgeProgressiveBlur)
                 }
                 bottomDock(profile: profile).id(useLiquidGlass)
@@ -2196,7 +2195,7 @@ struct ContentView: View {
             }
             .padding(.top, headerContentClearance)
             .padding(.horizontal, profile.horizontalMargin)
-            .padding(.bottom, 28)
+            .padding(.bottom, useLiquidGlass ? 110 : 86)
             .frame(maxWidth: .infinity)
         }
         .animation(.easeInOut(duration: 0.4), value: accentColor)
@@ -2375,7 +2374,7 @@ struct ContentView: View {
             }
             .padding(.top, headerContentClearance + 8)
             .padding(.horizontal, profile.horizontalMargin)
-            .padding(.bottom, 28)
+            .padding(.bottom, useLiquidGlass ? 110 : 86)
             .frame(maxWidth: profile.contentMaxWidth).frame(maxWidth: .infinity)
         }.animation(.easeInOut(duration: 0.4), value: accentColor)
     }
@@ -2441,7 +2440,7 @@ struct ContentView: View {
             }
             .padding(.top, headerContentClearance + 8)
             .padding(.horizontal, profile.horizontalMargin)
-            .padding(.bottom, 28)
+            .padding(.bottom, useLiquidGlass ? 110 : 86)
             .frame(maxWidth: profile.contentMaxWidth).frame(maxWidth: .infinity)
         }
     }
@@ -2483,7 +2482,7 @@ struct ContentView: View {
             }
             .padding(.top, headerContentClearance + 8)
             .padding(.horizontal, profile.horizontalMargin)
-            .padding(.bottom, 28)
+            .padding(.bottom, useLiquidGlass ? 110 : 86)
             .frame(maxWidth: profile.contentMaxWidth).frame(maxWidth: .infinity)
         }
     }
@@ -2641,7 +2640,7 @@ struct ContentView: View {
             }
             .padding(.top, headerContentClearance + 8)
             .padding(.horizontal, profile.horizontalMargin)
-            .padding(.bottom, 28)
+            .padding(.bottom, useLiquidGlass ? 110 : 86)
             .frame(maxWidth: profile.contentMaxWidth).frame(maxWidth: .infinity)
         }
     }

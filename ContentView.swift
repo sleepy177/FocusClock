@@ -84,7 +84,7 @@ private enum FocusLiveActivityManager {
         set { currentActivity = newValue }
     }
 #endif
-    static func start(mode: ClockMode, title: String, colorHex: String, totalSeconds: Int, endDate: Date?, startDate: Date?) {
+    static func start(mode: ClockMode, title: String, colorHex: String, totalSeconds: Int, endDate: Date?, startDate: Date?, langRaw: String) {
 #if canImport(ActivityKit)
         guard #available(iOS 16.2, *) else { return }
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
@@ -96,7 +96,8 @@ private enum FocusLiveActivityManager {
                 modeRaw: mode.rawValue, title: title, colorHex: colorHex,
                 isPaused: false, isCompleted: false, totalSeconds: totalSeconds,
                 endDate: endDate, startDate: startDate,
-                frozenSeconds: mode == .countdown ? totalSeconds : 0
+                frozenSeconds: mode == .countdown ? totalSeconds : 0,
+                langRaw: langRaw
             )
             let attributes = FocusActivityAttributes(sessionID: UUID().uuidString)
             let content = ActivityContent(state: state, staleDate: endDate)
@@ -107,7 +108,7 @@ private enum FocusLiveActivityManager {
         }
 #endif
     }
-    static func update(mode: ClockMode, title: String, colorHex: String, totalSeconds: Int, isPaused: Bool, endDate: Date?, startDate: Date?, frozenSeconds: Int) {
+    static func update(mode: ClockMode, title: String, colorHex: String, totalSeconds: Int, isPaused: Bool, endDate: Date?, startDate: Date?, frozenSeconds: Int, langRaw: String) {
 #if canImport(ActivityKit)
         guard #available(iOS 16.2, *) else { return }
         guard let activity = typedActivity else { return }
@@ -115,13 +116,14 @@ private enum FocusLiveActivityManager {
             modeRaw: mode.rawValue, title: title, colorHex: colorHex,
             isPaused: isPaused, isCompleted: false, totalSeconds: totalSeconds,
             endDate: isPaused ? nil : endDate, startDate: isPaused ? nil : startDate,
-            frozenSeconds: frozenSeconds
+            frozenSeconds: frozenSeconds,
+            langRaw: langRaw
         )
         let content = ActivityContent(state: state, staleDate: isPaused ? nil : endDate)
         Task { await activity.update(content) }
 #endif
     }
-    static func end(completedNaturally: Bool, mode: ClockMode, title: String, colorHex: String, totalSeconds: Int, recordedSeconds: Int) {
+    static func end(completedNaturally: Bool, mode: ClockMode, title: String, colorHex: String, totalSeconds: Int, recordedSeconds: Int, langRaw: String) {
 #if canImport(ActivityKit)
         guard #available(iOS 16.2, *) else { return }
         let activities = Activity<FocusActivityAttributes>.activities
@@ -129,7 +131,8 @@ private enum FocusLiveActivityManager {
         let finalState = FocusActivityAttributes.ContentState(
             modeRaw: mode.rawValue, title: title, colorHex: colorHex,
             isPaused: false, isCompleted: completedNaturally, totalSeconds: totalSeconds,
-            endDate: nil, startDate: nil, frozenSeconds: recordedSeconds
+            endDate: nil, startDate: nil, frozenSeconds: recordedSeconds,
+            langRaw: langRaw
         )
         let finalContent = ActivityContent(state: finalState, staleDate: nil)
         let policy: ActivityUIDismissalPolicy = completedNaturally ? .after(Date().addingTimeInterval(4)) : .immediate
@@ -224,7 +227,7 @@ struct L10n {
         case .timer: return t(zh: "计时", en: "Timer", ko: "타이머", ja: "タイマー", ru: "Таймер")
         case .presets: return t(zh: "时长", en: "Duration", ko: "시간", ja: "時間", ru: "Время")
         case .readiness: return t(zh: "状态", en: "Readiness", ko: "상태", ja: "状態", ru: "Состояние")
-        case .timeline: return t(zh: "历史", en: "History", ko: "기록", ja: "履歴", ru: "История")
+        case .timeline: return t(zh: "数据统计", en: "Stats", ko: "통계", ja: "統計", ru: "Статистика")
         case .settings: return t(zh: "设置", en: "Settings", ko: "설정", ja: "設定", ru: "Настройки")
         }
     }
@@ -388,6 +391,34 @@ struct L10n {
     var healthKitHint: String { t(zh: "只读，本地计算，不上传（免费签名包默认不开启权限，可使用状态卡片手动标记）", en: "Read-only, local only (optional; manual override works without HealthKit)", ko: "읽기 전용, 로컬 계산", ja: "読み取り専用、ローカル計算", ru: "Только чтение, локально") }
     var healthKitUnavailable: String { t(zh: "此设备不支持健康数据", en: "Health data not available on this device", ko: "이 기기에서 건강 데이터 사용 불가", ja: "このデバイスでは利用不可", ru: "Недоступно на этом устройстве") }
     var healthKitSection: String { t(zh: "健康数据", en: "Health Data", ko: "건강 데이터", ja: "ヘルスケア", ru: "Health") }
+    var totalStatsTitle: String { t(zh: "累计专注", en: "Total Focus", ko: "누적 집중", ja: "累計集中", ru: "Всего") }
+    var todayStatsTitle: String { t(zh: "今日专注", en: "Today", ko: "오늘의 집중", ja: "今日の集中", ru: "Сегодня") }
+    var statCountLabel: String { t(zh: "次数", en: "Sessions", ko: "횟수", ja: "回数", ru: "Сессии") }
+    var statDurationLabel: String { t(zh: "时长", en: "Duration", ko: "시간", ja: "時間", ru: "Время") }
+    var statDailyAvgLabel: String { t(zh: "日均时长", en: "Daily Avg", ko: "일 평균", ja: "1日平均", ru: "В день") }
+    var statAbandonedLabel: String { t(zh: "放弃次数", en: "Interrupted", ko: "중단", ja: "中断回数", ru: "Прервано") }
+    var statsDistributionTitle: String { t(zh: "专注时长分布", en: "Focus Distribution", ko: "집중 시간 분포", ja: "集中時間の分布", ru: "Распределение") }
+    var statsDay: String { t(zh: "日", en: "Day", ko: "일", ja: "日", ru: "День") }
+    var statsWeek: String { t(zh: "周", en: "Week", ko: "주", ja: "週", ru: "Нед") }
+    var statsMonth: String { t(zh: "月", en: "Month", ko: "월", ja: "月", ru: "Мес") }
+    var emptyRangeHint: String { t(zh: "当前时段暂无数据，点击计时开始专注吧", en: "No data for this period yet. Start a focus session!", ko: "이 기간의 기록이 없습니다. 집중을 시작해 보세요", ja: "この期間のデータはまだありません", ru: "Нет данных за период. Начните фокус!") }
+    var statsHistoryTitle: String { t(zh: "专注记录", en: "Session Records", ko: "집중 기록", ja: "集中記録", ru: "История сессий") }
+    func greetingTitle(hour: Int) -> String {
+        switch hour {
+        case 5..<12: return t(zh: "早上好，愿你今天从容开始", en: "Good morning", ko: "좋은 아침이에요", ja: "おはようございます", ru: "Доброе утро")
+        case 12..<18: return t(zh: "下午好，保持温柔的节奏", en: "Good afternoon", ko: "좋은 오후예요", ja: "こんにちは", ru: "Добрый день")
+        case 18..<23: return t(zh: "晚上好，辛苦了一整天", en: "Good evening", ko: "좋은 저녁이에요", ja: "こんばんは", ru: "Добрый вечер")
+        default: return t(zh: "夜深了，记得留点时间休息", en: "Rest well tonight", ko: "늦은 밤이에요, 푹 쉬세요", ja: "遅い時間です、ゆっくり休んで", ru: "Поздний час, берегите себя")
+        }
+    }
+    func greetingSubtitle(hour: Int) -> String {
+        switch hour {
+        case 5..<12: return t(zh: "先选一件最重要的事，慢慢进入状态就好。", en: "Pick one gentle priority and ease into focus.", ko: "가장 중요한 일 하나부터 천천히 시작해 보세요.", ja: "まずは大切なことを一つ、ゆっくり始めましょう。", ru: "Выберите одну задачу и спокойно начните.")
+        case 12..<18: return t(zh: "如果有点累，喝口水、做个短专注也没关系。", en: "Hydrate and take a short, calm session if you'd like.", ko: "조금 지쳤다면 물 한 잔 마시고 짧게 집중해도 좋아요.", ja: "少し疲れたら水を飲んで、短い集中でも大丈夫。", ru: "Если устали, сделайте короткую сессию.")
+        case 18..<23: return t(zh: "收尾今天的小目标，不用勉强自己冲刺。", en: "Wrap up what matters today—no need to rush.", ko: "오늘의 작은 목표를 차분히 마무리해 보세요.", ja: "今日の小さな目標を優しく締めくくりましょう。", ru: "Завершите главное на сегодня без спешки.")
+        default: return t(zh: "专注随时可以明天继续，早点睡也是自律。", en: "Focus can wait for tomorrow—rest counts too.", ko: "집중은 내일 이어가도 돼요. 일찍 쉬는 것도 꾸준함이에요.", ja: "続きは明日でも大丈夫。休むことも大切です。", ru: "Продолжить можно завтра — отдых тоже важен.")
+        }
+    }
 }
 
 // MARK: - Device Layout
@@ -1889,6 +1920,11 @@ struct ContentView: View {
     @State private var presets: [CustomTimerPreset] = CustomTimerPreset.defaults
     @State private var showPresetEditor: Bool = false
     @State private var editingPreset: CustomTimerPreset?
+    private enum StatsRange: String, CaseIterable, Identifiable {
+        case day, week, month
+        var id: String { rawValue }
+    }
+    @State private var statsRange: StatsRange = .day
     @State private var pieShowsName: Bool = false
     @State private var activeSwipedKey: String? = nil
     @State private var confirmDeleteBgID: String? = nil
@@ -1965,6 +2001,22 @@ struct ContentView: View {
     private var todayRecords: [SessionRecord] { records.filter { Calendar.current.isDateInToday($0.completedAt) } }
     private var todayTotalSeconds: Int { todayRecords.reduce(0) { $0 + $1.durationSeconds } }
     private var lifetimeTotalSeconds: Int { records.reduce(0) { $0 + $1.durationSeconds } }
+    private var todayAbandonedCount: Int { todayRecords.filter { $0.wasInterrupted }.count }
+    private var dailyAverageSeconds: Int {
+        guard !records.isEmpty else { return 0 }
+        let cal = Calendar.current
+        let uniqueDays = Set(records.map { cal.startOfDay(for: $0.completedAt) }).count
+        return lifetimeTotalSeconds / max(1, uniqueDays)
+    }
+    private var filteredStatsRecords: [SessionRecord] {
+        let cal = Calendar.current
+        let now = Date()
+        switch statsRange {
+        case .day: return todayRecords
+        case .week: return records.filter { cal.isDate($0.completedAt, equalTo: now, toGranularity: .weekOfYear) }
+        case .month: return records.filter { cal.isDate($0.completedAt, equalTo: now, toGranularity: .month) }
+        }
+    }
     private var homeHeaderTitle: String {
         let t = customMotto.trimmingCharacters(in: .whitespacesAndNewlines)
         return t.isEmpty ? l10n.appTitle : t
@@ -2379,9 +2431,48 @@ struct ContentView: View {
         }.animation(.easeInOut(duration: 0.4), value: accentColor)
     }
 
+    private func greetingSymbol(hour: Int) -> String {
+        switch hour {
+        case 5..<12: return "sunrise.fill"
+        case 12..<18: return "sun.max.fill"
+        case 18..<23: return "sunset.fill"
+        default: return "moon.stars.fill"
+        }
+    }
+
+    private func greetingTint(hour: Int) -> Color {
+        switch hour {
+        case 5..<12: return .orange
+        case 12..<18: return .yellow
+        case 18..<23: return .indigo
+        default: return .purple
+        }
+    }
+
     private func readinessTabView(profile: DeviceLayoutProfile) -> some View {
-        ScrollView(showsIndicators: false) {
+        let hour = Calendar.current.component(.hour, from: Date())
+        return ScrollView(showsIndicators: false) {
             VStack(spacing: 16) {
+                HStack(spacing: 12) {
+                    Image(systemName: greetingSymbol(hour: hour))
+                        .font(.system(size: 24, weight: .semibold))
+                        .foregroundStyle(greetingTint(hour: hour))
+                        .frame(width: 44, height: 44)
+                        .background(Circle().fill(greetingTint(hour: hour).opacity(0.14)))
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(l10n.greetingTitle(hour: hour))
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.primary)
+                        Text(l10n.greetingSubtitle(hour: hour))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(16)
+                .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
+
                 ReadinessCard(
                     snapshot: readinessSnapshot,
                     manualLevel: manualReadiness,
@@ -2445,20 +2536,134 @@ struct ContentView: View {
         }
     }
 
+    private func statMetricColumn(label: String, value: String) -> some View {
+        VStack(spacing: 6) {
+            Text(label)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            Text(value)
+                .font(.system(size: 18, weight: .bold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(accentColor)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func statsRangeLabel(_ range: StatsRange) -> String {
+        switch range {
+        case .day: return l10n.statsDay
+        case .week: return l10n.statsWeek
+        case .month: return l10n.statsMonth
+        }
+    }
+
     private func timelineTabView(profile: DeviceLayoutProfile) -> some View {
-        ScrollView(showsIndicators: false) {
-            VStack(spacing: 18) {
-                if !todayRecords.isEmpty { todayPieChartCard }
-                else {
-                    VStack(spacing: 8) {
-                        Image(systemName: "chart.pie").font(.system(size: 32)).foregroundStyle(.secondary.opacity(0.6))
-                        Text(l10n.emptyToday).font(.subheadline).foregroundStyle(.secondary)
-                    }.frame(maxWidth: .infinity).padding(.vertical, 36)
-                    .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
+        let rangeRecords = filteredStatsRecords
+        return ScrollView(showsIndicators: false) {
+            VStack(spacing: 16) {
+                // Card 1: Total Focus
+                VStack(alignment: .leading, spacing: 14) {
+                    HStack(spacing: 6) {
+                        Text(l10n.totalStatsTitle)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.primary)
+                        Image(systemName: "calendar.badge.clock")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(accentColor)
+                        Spacer()
+                    }
+                    HStack(spacing: 8) {
+                        statMetricColumn(label: l10n.statCountLabel, value: "\(records.count)")
+                        Divider().frame(height: 30).opacity(0.4)
+                        statMetricColumn(label: l10n.statDurationLabel, value: l10n.formatShortDuration(lifetimeTotalSeconds))
+                        Divider().frame(height: 30).opacity(0.4)
+                        statMetricColumn(label: l10n.statDailyAvgLabel, value: l10n.formatShortDuration(dailyAverageSeconds))
+                    }
                 }
+                .padding(16)
+                .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
+
+                // Card 2: Today Focus
+                VStack(alignment: .leading, spacing: 14) {
+                    Text(l10n.todayStatsTitle)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                    HStack(spacing: 8) {
+                        statMetricColumn(label: l10n.statCountLabel, value: "\(todayRecords.count)")
+                        Divider().frame(height: 30).opacity(0.4)
+                        statMetricColumn(label: l10n.statDurationLabel, value: l10n.formatShortDuration(todayTotalSeconds))
+                        Divider().frame(height: 30).opacity(0.4)
+                        statMetricColumn(label: l10n.statAbandonedLabel, value: "\(todayAbandonedCount)")
+                    }
+                }
+                .padding(16)
+                .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
+
+                // Card 3: Focus Duration Distribution with Day / Week / Month + tap ring to toggle
+                VStack(spacing: 14) {
+                    HStack {
+                        Text(l10n.statsDistributionTitle)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.primary)
+                        Spacer()
+                        Text(l10n.formatShortDuration(rangeRecords.reduce(0) { $0 + $1.durationSeconds }))
+                            .font(.caption.weight(.semibold))
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                    }
+                    Picker("", selection: $statsRange) {
+                        ForEach(StatsRange.allCases) { r in
+                            Text(statsRangeLabel(r)).tag(r)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .id("\(appLanguage.rawValue)-stats-range")
+
+                    if !rangeRecords.isEmpty {
+                        CustomTodayPieChart(records: rangeRecords, accentColor: accentColor, l10n: l10n, showsName: pieShowsName)
+                            .contentShape(Circle())
+                            .onTapGesture {
+                                withAnimation(.spring(response: 0.30, dampingFraction: 0.80)) {
+                                    pieShowsName.toggle()
+                                }
+                            }
+                        HStack(spacing: 6) {
+                            Image(systemName: "hand.tap").font(.caption2)
+                            Text(l10n.chartTapHint).font(.caption2.weight(.medium))
+                        }
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(Capsule().fill(Color.primary.opacity(0.08)))
+                    } else {
+                        VStack(spacing: 8) {
+                            Image(systemName: "chart.pie")
+                                .font(.system(size: 30))
+                                .foregroundStyle(.secondary.opacity(0.55))
+                            Text(l10n.emptyRangeHint)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 28)
+                    }
+                }
+                .padding(16)
+                .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
+
+                // Session records list (swipe to delete)
                 if !records.isEmpty {
                     VStack(spacing: 10) {
-                        HStack { Spacer(); Text(l10n.swipeHint).font(.caption).foregroundStyle(.secondary) }.padding(.horizontal, 4)
+                        HStack {
+                            Text(l10n.statsHistoryTitle).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                            Spacer()
+                            Text(l10n.swipeHint).font(.caption).foregroundStyle(.secondary)
+                        }.padding(.horizontal, 4)
                         ForEach(records.sorted(by: { $0.completedAt > $1.completedAt })) { rec in
                             LiquidSwipeDeleteRow(
                                 rowKey: "rec_\(rec.id.uuidString)", useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, l10n: l10n,
@@ -2485,21 +2690,6 @@ struct ContentView: View {
             .padding(.bottom, useLiquidGlass ? 110 : 86)
             .frame(maxWidth: profile.contentMaxWidth).frame(maxWidth: .infinity)
         }
-    }
-
-    private var todayPieChartCard: some View {
-        VStack(spacing: 12) {
-            CustomTodayPieChart(records: todayRecords, accentColor: accentColor, l10n: l10n, showsName: pieShowsName)
-            HStack(spacing: 6) {
-                Image(systemName: "hand.tap").font(.caption2)
-                Text(l10n.chartTapHint).font(.caption2.weight(.medium))
-            }.foregroundStyle(.secondary).padding(.horizontal, 10).padding(.vertical, 5)
-            .background(Capsule().fill(Color.primary.opacity(0.08)))
-        }
-        .padding(18)
-        .contentShape(RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
-        .onTapGesture { withAnimation(.spring(response: 0.30, dampingFraction: 0.80)) { pieShowsName.toggle() } }
-        .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
     }
 
     private func settingsTabView(profile: DeviceLayoutProfile) -> some View {
@@ -2757,7 +2947,7 @@ struct ContentView: View {
         }
         hapticMediumTrigger += 1
         withAnimation(.spring(response: 0.44, dampingFraction: 0.76)) { isRunning = true; isPaused = false }
-        FocusLiveActivityManager.start(mode: mode, title: currentSessionTitle, colorHex: activeColorHexString, totalSeconds: totalSessionSeconds, endDate: targetEndDate, startDate: sessionStartDate)
+        FocusLiveActivityManager.start(mode: mode, title: currentSessionTitle, colorHex: activeColorHexString, totalSeconds: totalSessionSeconds, endDate: targetEndDate, startDate: sessionStartDate, langRaw: appLanguage.rawValue)
     }
 
     private func togglePauseResume() {
@@ -2775,7 +2965,7 @@ struct ContentView: View {
                 isPaused = true; isRunning = false
             }
         }
-        FocusLiveActivityManager.update(mode: mode, title: currentSessionTitle, colorHex: activeColorHexString, totalSeconds: totalSessionSeconds, isPaused: isPaused, endDate: targetEndDate, startDate: sessionStartDate, frozenSeconds: mode == .countdown ? remainingSeconds : elapsedSeconds)
+        FocusLiveActivityManager.update(mode: mode, title: currentSessionTitle, colorHex: activeColorHexString, totalSeconds: totalSessionSeconds, isPaused: isPaused, endDate: targetEndDate, startDate: sessionStartDate, frozenSeconds: mode == .countdown ? remainingSeconds : elapsedSeconds, langRaw: appLanguage.rawValue)
     }
 
     private func finishSession(completedNaturally: Bool) {
@@ -2802,7 +2992,7 @@ struct ContentView: View {
             saveRecords()
         }
 
-        FocusLiveActivityManager.end(completedNaturally: completedNaturally, mode: sessionMode, title: sessionTitle, colorHex: sessionColorHex, totalSeconds: sessionTotal, recordedSeconds: recordedSeconds)
+        FocusLiveActivityManager.end(completedNaturally: completedNaturally, mode: sessionMode, title: sessionTitle, colorHex: sessionColorHex, totalSeconds: sessionTotal, recordedSeconds: recordedSeconds, langRaw: appLanguage.rawValue)
 
         if completedNaturally {
             hapticSuccessTrigger += 1

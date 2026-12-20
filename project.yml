@@ -16,7 +16,11 @@ targets:
       - FocusTask.swift
       - FocusActivityAttributes.swift
       - Assets.xcassets
-      - path: FocusBuddyReference.png
+      - path: FocusBuddyLow.webp
+        buildPhase: resources
+      - path: FocusBuddyBalanced.webp
+        buildPhase: resources
+      - path: FocusBuddyHigh.webp
         buildPhase: resources
     info:
       path: FocusClock-Info.plist

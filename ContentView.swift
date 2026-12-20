@@ -464,10 +464,10 @@ enum GlassAppearance: String, CaseIterable, Identifiable {
 
 enum DockTab: Int, CaseIterable, Identifiable {
     case timer = 0, presets = 1, readiness = 2, tasks = 3, timeline = 4, settings = 5
-    static let primaryTabs: [DockTab] = [.timer, .tasks, .timeline]
+    static let primaryTabs: [DockTab] = [.timer, .tasks, .timeline, .settings]
     var primaryDockTab: DockTab {
         switch self {
-        case .presets, .settings: return .timer
+        case .presets: return .timer
         case .readiness: return .timeline
         default: return self
         }
@@ -2180,21 +2180,25 @@ struct ContentView: View {
 
     @ViewBuilder
     private func activeTabContent(profile: DeviceLayoutProfile) -> some View {
-        switch selectedTab {
-        case .timer: timerTabView(profile: profile)
-        case .presets: durationPresetsTabView(profile: profile)
-        case .readiness: readinessTabView(profile: profile)
-        case .tasks:
-            NavigationStack {
-                TaskBoardView(tasks: $tasks) { task in
-                    selectedTaskID = task.id
-                    withAnimation(.spring(response: 0.34, dampingFraction: 0.80)) { selectedTab = .timer }
+        Group {
+            switch selectedTab {
+            case .timer: timerTabView(profile: profile)
+            case .presets: durationPresetsTabView(profile: profile)
+            case .readiness: readinessTabView(profile: profile)
+            case .tasks:
+                NavigationStack {
+                    TaskBoardView(tasks: $tasks) { task in
+                        selectedTaskID = task.id
+                        withAnimation(.spring(response: 0.34, dampingFraction: 0.80)) { selectedTab = .timer }
+                    }
                 }
+                .padding(.bottom, useLiquidGlass ? 72 : 64)
+            case .timeline: timelineTabView(profile: profile)
+            case .settings: settingsTabView(profile: profile)
             }
-            .padding(.bottom, useLiquidGlass ? 72 : 64)
-        case .timeline: timelineTabView(profile: profile)
-        case .settings: settingsTabView(profile: profile)
         }
+        .transition(.opacity.combined(with: .scale(scale: 0.985, anchor: .center)))
+        .animation(.spring(response: 0.36, dampingFraction: 0.88), value: selectedTab)
     }
 
     private var presetEditorSheetView: some View {
@@ -2261,32 +2265,9 @@ struct ContentView: View {
             Text(selectedTab == .timer ? homeHeaderTitle : l10n.tabTitle(selectedTab))
                 .font(.system(size: selectedTab == .timer && !customMotto.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 22 : 26, weight: .bold, design: .rounded))
                 .foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.75)
-            Spacer()
-            if selectedTab == .presets || selectedTab == .readiness || selectedTab == .settings {
-                Button {
-                    let destination: DockTab = selectedTab == .readiness ? .timeline : .timer
-                    withAnimation(.spring(response: 0.34, dampingFraction: 0.80)) { selectedTab = destination }
-                } label: {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 16, weight: .semibold))
-                        .frame(width: 38, height: 38)
-                        .background(Circle().fill(.ultraThinMaterial))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(l10n.cancel)
-            } else {
-                Button {
-                    withAnimation(.spring(response: 0.34, dampingFraction: 0.80)) { selectedTab = .settings }
-                } label: {
-                    Image(systemName: "gearshape")
-                        .font(.system(size: 18, weight: .medium))
-                        .frame(width: 38, height: 38)
-                        .background(Circle().fill(.ultraThinMaterial))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(l10n.tabTitle(.settings))
-            }
+            Spacer(minLength: 0)
         }
+        .accessibilityElement(children: .combine)
     }
 
     private var modeSwitcherID: String {

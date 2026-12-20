@@ -788,6 +788,27 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
     let onTapCard: (() -> Void)?
     let onConfirmDelete: () -> Void
     @ViewBuilder let content: () -> RowContent
+
+    init(
+        rowKey: String,
+        useLiquidGlass: Bool,
+        colorScheme: ColorScheme,
+        l10n: L10n,
+        activeSwipedKey: Binding<String?>,
+        onTapCard: (() -> Void)?,
+        onConfirmDelete: @escaping () -> Void,
+        @ViewBuilder content: @escaping () -> RowContent
+    ) {
+        self.rowKey = rowKey
+        self.useLiquidGlass = useLiquidGlass
+        self.colorScheme = colorScheme
+        self.l10n = l10n
+        self._activeSwipedKey = activeSwipedKey
+        self.onTapCard = onTapCard
+        self.onConfirmDelete = onConfirmDelete
+        self.content = content
+    }
+
     @State private var pullAmount: CGFloat = 0
     @State private var basePull: CGFloat = 0
     @State private var isConfirming: Bool = false

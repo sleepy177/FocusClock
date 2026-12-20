@@ -1696,6 +1696,23 @@ private enum FocusBuddyArtwork {
     }
 }
 
+private struct FocusBuddyPoseMotion {
+    let opacity: CGFloat
+    let scaleX: CGFloat
+    let scaleY: CGFloat
+    let rotation: Double
+    let offsetX: CGFloat
+    let offsetY: CGFloat
+}
+
+private struct FocusBuddyAnimationFrame {
+    let low: FocusBuddyPoseMotion
+    let balanced: FocusBuddyPoseMotion
+    let high: FocusBuddyPoseMotion
+    let sparkleOpacity: CGFloat
+    let sparkleScale: CGFloat
+}
+
 private struct FocusBuddyView: View {
     let level: ReadinessLevel
     let accentColor: Color
@@ -1709,64 +1726,7 @@ private struct FocusBuddyView: View {
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: false)) { timeline in
-            let time = timeline.date.timeIntervalSinceReferenceDate
-            let motionScale: CGFloat = reduceMotion ? 0 : 1
-            let interactionAge = time - interactionStartedAt
-            let interaction = interactionEnvelope(interactionAge)
-
-            let lowCycle = time.truncatingRemainder(dividingBy: 18)
-            let balancedCycle = time.truncatingRemainder(dividingBy: 14)
-            let highCycle = time.truncatingRemainder(dividingBy: 16)
-
-            let breathingSignal = breathingValue(at: time)
-            let slowBreath: CGFloat = breathingSignal * motionScale
-            let settle = scaledPulse(lowCycle, start: 7.4, peak: 8.4, end: 10.0, scale: motionScale)
-
-            let lookLeft = scaledPulse(balancedCycle, start: 4.0, peak: 4.9, end: 6.0, scale: motionScale)
-            let lookRight = scaledPulse(balancedCycle, start: 6.8, peak: 7.7, end: 8.8, scale: motionScale)
-            let seatedNod = scaledPulse(balancedCycle, start: 10.2, peak: 10.8, end: 12.0, scale: motionScale)
-
-            let stretch = scaledPulse(highCycle, start: 3.2, peak: 4.4, end: 6.5, scale: motionScale)
-            let weightShift = scaledPulse(highCycle, start: 9.2, peak: 10.1, end: 12.5, scale: motionScale)
-
-            let lowOpacity: CGFloat
-            let balancedOpacity: CGFloat
-            let highOpacity: CGFloat
-            switch level {
-            case .low:
-                lowOpacity = 1 - interaction
-                balancedOpacity = interaction
-                highOpacity = 0
-            case .moderate:
-                lowOpacity = 0
-                balancedOpacity = 1 - interaction
-                highOpacity = interaction
-            case .high:
-                lowOpacity = 0
-                balancedOpacity = interaction
-                highOpacity = 1 - interaction
-            }
-
-            let lowScaleX = 1 - settle * 0.014
-            let lowScaleY = 1 + slowBreath * 0.008 - settle * 0.012
-            let lowRotation = Double(-settle * 1.45)
-            let lowOffsetX = -settle * 1.4
-            let lowOffsetY = settle * 1.6 - slowBreath * 0.35
-
-            let balancedRotation = Double(-lookLeft * 2.2 + lookRight * 2.2 + seatedNod * 1.2)
-            let balancedOffsetX = -lookLeft * 2.0 + lookRight * 1.6
-            let balancedOffsetY = seatedNod * 1.7 - interaction * 2.2
-            let balancedScaleY = 1 + slowBreath * 0.004 - seatedNod * 0.012
-
-            let highRotation = Double(weightShift * 1.8 - interaction * 1.0)
-            let highOffsetX = weightShift * 2.2 + interaction * 1.0
-            let highOffsetY = -stretch * 4.0 - interaction * 1.3
-            let highScaleY = 1 + slowBreath * 0.003 + stretch * 0.052
-            let highScaleX = 1 + stretch * 0.012
-
-            let sparkleProgress = interactionAge >= 0 && interactionAge < 0.9
-                ? CGFloat(1 - interactionAge / 0.9)
-                : 0
+            let frame = animationFrame(at: timeline.date.timeIntervalSinceReferenceDate)
 
             ZStack {
                 Ellipse()
@@ -1775,42 +1735,16 @@ private struct FocusBuddyView: View {
                     .blur(radius: 7)
                     .offset(y: 57)
 
-                pose(
-                    image: FocusBuddyArtwork.low,
-                    opacity: lowOpacity,
-                    scaleX: lowScaleX,
-                    scaleY: lowScaleY,
-                    rotation: lowRotation,
-                    offsetX: lowOffsetX,
-                    offsetY: lowOffsetY
-                )
+                pose(image: FocusBuddyArtwork.low, motion: frame.low)
+                pose(image: FocusBuddyArtwork.balanced, motion: frame.balanced)
+                pose(image: FocusBuddyArtwork.high, motion: frame.high)
 
-                pose(
-                    image: FocusBuddyArtwork.balanced,
-                    opacity: balancedOpacity,
-                    scaleX: 1 + slowBreath * 0.002,
-                    scaleY: balancedScaleY,
-                    rotation: balancedRotation,
-                    offsetX: balancedOffsetX,
-                    offsetY: balancedOffsetY
-                )
-
-                pose(
-                    image: FocusBuddyArtwork.high,
-                    opacity: highOpacity,
-                    scaleX: highScaleX,
-                    scaleY: highScaleY,
-                    rotation: highRotation,
-                    offsetX: highOffsetX,
-                    offsetY: highOffsetY
-                )
-
-                if sparkleProgress > 0 {
+                if frame.sparkleOpacity > 0 {
                     Image(systemName: "sparkle")
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(accentColor.opacity(0.82))
-                        .scaleEffect(0.72 + (1 - sparkleProgress) * 0.38)
-                        .opacity(Double(sparkleProgress))
+                        .scaleEffect(frame.sparkleScale)
+                        .opacity(Double(frame.sparkleOpacity))
                         .offset(x: 53, y: -45)
                 }
             }
@@ -1827,16 +1761,114 @@ private struct FocusBuddyView: View {
         .accessibilityAction(.activate) { interact() }
     }
 
+    private func animationFrame(at time: Double) -> FocusBuddyAnimationFrame {
+        let motionScale: CGFloat = reduceMotion ? 0 : 1
+        let interactionAge: Double = time - interactionStartedAt
+        let interaction: CGFloat = interactionEnvelope(interactionAge)
+
+        let lowCycle: Double = time.truncatingRemainder(dividingBy: 18)
+        let balancedCycle: Double = time.truncatingRemainder(dividingBy: 14)
+        let highCycle: Double = time.truncatingRemainder(dividingBy: 16)
+
+        let breathingSignal: CGFloat = breathingValue(at: time)
+        let slowBreath: CGFloat = breathingSignal * motionScale
+
+        let settle: CGFloat = scaledPulse(
+            lowCycle, start: 7.4, peak: 8.4, end: 10.0, scale: motionScale
+        )
+        let lookLeft: CGFloat = scaledPulse(
+            balancedCycle, start: 4.0, peak: 4.9, end: 6.0, scale: motionScale
+        )
+        let lookRight: CGFloat = scaledPulse(
+            balancedCycle, start: 6.8, peak: 7.7, end: 8.8, scale: motionScale
+        )
+        let seatedNod: CGFloat = scaledPulse(
+            balancedCycle, start: 10.2, peak: 10.8, end: 12.0, scale: motionScale
+        )
+        let stretch: CGFloat = scaledPulse(
+            highCycle, start: 3.2, peak: 4.4, end: 6.5, scale: motionScale
+        )
+        let weightShift: CGFloat = scaledPulse(
+            highCycle, start: 9.2, peak: 10.1, end: 12.5, scale: motionScale
+        )
+
+        var lowOpacity: CGFloat = 0
+        var balancedOpacity: CGFloat = 0
+        var highOpacity: CGFloat = 0
+        switch level {
+        case .low:
+            lowOpacity = 1 - interaction
+            balancedOpacity = interaction
+        case .moderate:
+            balancedOpacity = 1 - interaction
+            highOpacity = interaction
+        case .high:
+            balancedOpacity = interaction
+            highOpacity = 1 - interaction
+        }
+
+        let lowScaleX: CGFloat = 1 - settle * 0.014
+        let lowScaleY: CGFloat = 1 + slowBreath * 0.008 - settle * 0.012
+        let lowRotation: Double = Double(-settle * 1.45)
+        let lowOffsetX: CGFloat = -settle * 1.4
+        let lowOffsetY: CGFloat = settle * 1.6 - slowBreath * 0.35
+
+        let balancedRotation: Double = Double(
+            -lookLeft * 2.2 + lookRight * 2.2 + seatedNod * 1.2
+        )
+        let balancedOffsetX: CGFloat = -lookLeft * 2.0 + lookRight * 1.6
+        let balancedOffsetY: CGFloat = seatedNod * 1.7 - interaction * 2.2
+        let balancedScaleY: CGFloat = 1 + slowBreath * 0.004 - seatedNod * 0.012
+
+        let highRotation: Double = Double(weightShift * 1.8 - interaction * 1.0)
+        let highOffsetX: CGFloat = weightShift * 2.2 + interaction * 1.0
+        let highOffsetY: CGFloat = -stretch * 4.0 - interaction * 1.3
+        let highScaleY: CGFloat = 1 + slowBreath * 0.003 + stretch * 0.052
+        let highScaleX: CGFloat = 1 + stretch * 0.012
+
+        let sparkleOpacity: CGFloat
+        if interactionAge >= 0 && interactionAge < 0.9 {
+            sparkleOpacity = CGFloat(1 - interactionAge / 0.9)
+        } else {
+            sparkleOpacity = 0
+        }
+
+        let low = FocusBuddyPoseMotion(
+            opacity: lowOpacity,
+            scaleX: lowScaleX,
+            scaleY: lowScaleY,
+            rotation: lowRotation,
+            offsetX: lowOffsetX,
+            offsetY: lowOffsetY
+        )
+        let balanced = FocusBuddyPoseMotion(
+            opacity: balancedOpacity,
+            scaleX: 1 + slowBreath * 0.002,
+            scaleY: balancedScaleY,
+            rotation: balancedRotation,
+            offsetX: balancedOffsetX,
+            offsetY: balancedOffsetY
+        )
+        let high = FocusBuddyPoseMotion(
+            opacity: highOpacity,
+            scaleX: highScaleX,
+            scaleY: highScaleY,
+            rotation: highRotation,
+            offsetX: highOffsetX,
+            offsetY: highOffsetY
+        )
+
+        return FocusBuddyAnimationFrame(
+            low: low,
+            balanced: balanced,
+            high: high,
+            sparkleOpacity: sparkleOpacity,
+            sparkleScale: 0.72 + (1 - sparkleOpacity) * 0.38
+        )
+    }
+
     @ViewBuilder
-    private func pose(
-        image: UIImage?,
-        opacity: CGFloat,
-        scaleX: CGFloat,
-        scaleY: CGFloat,
-        rotation: Double,
-        offsetX: CGFloat,
-        offsetY: CGFloat
-    ) -> some View {
+    private func pose(image: UIImage?, motion: FocusBuddyPoseMotion) -> some View {
         Group {
             if let image {
                 Image(uiImage: image)
@@ -1850,10 +1882,10 @@ private struct FocusBuddyView: View {
             }
         }
         .frame(width: buddyWidth, height: buddyHeight)
-        .opacity(Double(max(0, min(1, opacity))))
-        .scaleEffect(x: scaleX, y: scaleY)
-        .rotationEffect(.degrees(rotation))
-        .offset(x: offsetX, y: offsetY)
+        .opacity(Double(max(0, min(1, motion.opacity))))
+        .scaleEffect(x: motion.scaleX, y: motion.scaleY)
+        .rotationEffect(.degrees(motion.rotation))
+        .offset(x: motion.offsetX, y: motion.offsetY)
         .shadow(color: .black.opacity(0.035), radius: 3, y: 2)
     }
 

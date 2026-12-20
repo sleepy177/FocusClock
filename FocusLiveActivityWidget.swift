@@ -4,6 +4,10 @@ import WidgetKit
 #if canImport(ActivityKit)
 import ActivityKit
 
+/// 灵动岛与锁屏实时活动 Widget。
+/// 请将此文件添加到你的 Widget Extension Target 中，并在 WidgetBundle 里注册 `FocusLiveActivityWidget()`。
+/// 同时确保主 App 的 Info.plist 中已添加：
+/// `NSSupportsLiveActivities` = `YES`
 @available(iOS 16.2, *)
 struct FocusLiveActivityWidget: Widget {
     var body: some WidgetConfiguration {
@@ -31,6 +35,8 @@ struct FocusLiveActivityWidget: Widget {
                 DynamicIslandExpandedRegion(.trailing) {
                     FocusIslandTimerText(state: state, font: .system(size: 20, weight: .bold, design: .rounded))
                         .foregroundStyle(state.isPaused ? .secondary : tint)
+                        .multilineTextAlignment(.trailing)
+                        .frame(maxWidth: 96, alignment: .trailing)
                         .padding(.trailing, 4)
                 }
                 
@@ -61,7 +67,8 @@ struct FocusLiveActivityWidget: Widget {
             } compactTrailing: {
                 FocusIslandTimerText(state: state, font: .system(size: 13, weight: .semibold, design: .rounded))
                     .foregroundStyle(state.isPaused ? .secondary : tint)
-                    .frame(maxWidth: 56)
+                    .multilineTextAlignment(.trailing)
+                    .frame(minWidth: 38, maxWidth: 58, alignment: .trailing)
             } minimal: {
                 Image(systemName: statusIcon(for: state))
                     .font(.system(size: 13, weight: .semibold))
@@ -97,29 +104,44 @@ struct FocusLiveActivityWidget: Widget {
     }
 }
 
+// MARK: - Lock Screen / StandBy View
+
 @available(iOS 16.2, *)
 private struct FocusLockScreenView: View {
     let state: FocusActivityAttributes.ContentState
-    private var tint: Color { Color(hex: state.colorHex) ?? .blue }
+    
+    private var tint: Color {
+        Color(hex: state.colorHex) ?? .blue
+    }
     
     var body: some View {
         VStack(spacing: 10) {
             HStack(spacing: 12) {
                 ZStack {
-                    Circle().fill(tint.opacity(0.22)).frame(width: 38, height: 38)
+                    Circle()
+                        .fill(tint.opacity(0.22))
+                        .frame(width: 38, height: 38)
                     Image(systemName: state.isCompleted ? "checkmark" : (state.isPaused ? "pause.fill" : (state.modeRaw == "countdown" ? "timer" : "stopwatch")))
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(tint)
                 }
+                
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(state.title).font(.headline.weight(.semibold)).foregroundStyle(.white).lineLimit(1)
+                    Text(state.title)
+                        .font(.headline.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
                     Text(state.isCompleted ? "专注完成" : (state.isPaused ? "已暂停" : (state.modeRaw == "countdown" ? "专注倒计时" : "专注正计时")))
-                        .font(.caption).foregroundStyle(.white.opacity(0.72))
+                        .font(.caption)
+                        .foregroundStyle(.white.opacity(0.72))
                 }
+                
                 Spacer()
+                
                 FocusIslandTimerText(state: state, font: .system(size: 28, weight: .bold, design: .rounded))
                     .foregroundStyle(state.isPaused ? .white.opacity(0.72) : .white)
             }
+            
             if state.modeRaw == "countdown", state.totalSeconds > 0 {
                 FocusIslandProgressBar(state: state, tint: tint)
             }
@@ -129,10 +151,13 @@ private struct FocusLockScreenView: View {
     }
 }
 
+// MARK: - Native Live Timer Text & Progress Bar
+
 @available(iOS 16.2, *)
 private struct FocusIslandTimerText: View {
     let state: FocusActivityAttributes.ContentState
     let font: Font
+    
     var body: some View {
         Group {
             if state.isCompleted {
@@ -153,12 +178,16 @@ private struct FocusIslandTimerText: View {
         .minimumScaleFactor(0.7)
         .contentTransition(.numericText(countsDown: state.modeRaw == "countdown"))
     }
+    
     private func formatClock(_ totalSeconds: Int) -> String {
         let clamped = max(0, totalSeconds)
         let h = clamped / 3600
         let m = (clamped % 3600) / 60
         let s = clamped % 60
-        return h > 0 ? String(format: "%02d:%02d:%02d", h, m, s) : String(format: "%02d:%02d", m, s)
+        if h > 0 {
+            return String(format: "%02d:%02d:%02d", h, m, s)
+        }
+        return String(format: "%02d:%02d", m, s)
     }
 }
 
@@ -166,26 +195,39 @@ private struct FocusIslandTimerText: View {
 private struct FocusIslandProgressBar: View {
     let state: FocusActivityAttributes.ContentState
     let tint: Color
+    
     var body: some View {
         if state.isCompleted {
-            ProgressView(value: 1.0).tint(tint)
+            ProgressView(value: 1.0)
+                .tint(tint)
         } else if !state.isPaused, let end = state.endDate, end > Date() {
             let start = end.addingTimeInterval(-TimeInterval(max(1, state.totalSeconds)))
-            ProgressView(timerInterval: start...end, countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }
-                .tint(tint)
+            ProgressView(timerInterval: start...end, countsDown: false) {
+                EmptyView()
+            } currentValueLabel: {
+                EmptyView()
+            }
+            .tint(tint)
         } else {
             let elapsed = max(0, state.totalSeconds - state.frozenSeconds)
             let ratio = state.totalSeconds > 0 ? min(1, Double(elapsed) / Double(state.totalSeconds)) : 0
-            ProgressView(value: ratio).tint(tint.opacity(0.65))
+            ProgressView(value: ratio)
+                .tint(tint.opacity(0.65))
         }
     }
 }
 
+// MARK: - Local Hex Helper (Widget Extension Safe)
+
 private extension Color {
     init?(hex: String) {
-        let cleaned = hex.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "#", with: "")
+        let cleaned = hex.trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: "#", with: "")
         guard cleaned.count == 6, let value = UInt64(cleaned, radix: 16) else { return nil }
-        self.init(red: Double((value >> 16) & 0xFF) / 255.0, green: Double((value >> 8) & 0xFF) / 255.0, blue: Double(value & 0xFF) / 255.0)
+        let r = Double((value >> 16) & 0xFF) / 255.0
+        let g = Double((value >> 8) & 0xFF) / 255.0
+        let b = Double(value & 0xFF) / 255.0
+        self.init(red: r, green: g, blue: b)
     }
 }
 #endif

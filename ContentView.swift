@@ -1721,48 +1721,38 @@ private struct FocusBuddyView: View {
         let motionScale: CGFloat = reduceMotion ? 0 : 1
         let interactionAge = time - interactionStartedAt
 
-        let lowCycle = time.truncatingRemainder(dividingBy: 22)
-        let balancedCycle = time.truncatingRemainder(dividingBy: 20)
-        let highCycle = time.truncatingRemainder(dividingBy: 17)
+        // Each idle gesture is scheduled from a deterministic pseudo-random
+        // interval. Mori therefore has a quiet, varied rhythm instead of a
+        // visible 17/20/22-second animation loop.
+        let breath = breathingValue(at: time) * motionScale
+        let restSettle = organicPulse(at: time, seed: 2.1, interval: 23.0) * motionScale
+        let restNuzzle = organicPulse(at: time, seed: 8.4, interval: 31.0) * motionScale
 
-        let slowBreath = breathingValue(at: time) * motionScale
-        let lowSettle = scaledPulse(lowCycle, start: 10.0, peak: 11.4, end: 13.2, scale: motionScale)
+        let seatedLook = organicPulse(at: time, seed: 3.7, interval: 18.0) * motionScale
+        let seatedPause = organicPulse(at: time, seed: 9.2, interval: 27.0) * motionScale
+        let standingStretch = organicPulse(at: time, seed: 5.3, interval: 21.0) * motionScale
+        let standingShift = organicPulse(at: time, seed: 11.6, interval: 15.0) * motionScale
+        let standingStep = organicPulse(at: time, seed: 14.2, interval: 29.0) * motionScale
+        let stepDirection: CGFloat = organicDirection(at: time, seed: 6.8)
 
-        let lookLeft = scaledPulse(balancedCycle, start: 3.4, peak: 4.2, end: 5.6, scale: motionScale)
-        let lookRight = scaledPulse(balancedCycle, start: 8.0, peak: 8.9, end: 10.3, scale: motionScale)
-        let seatedNod = scaledPulse(balancedCycle, start: 14.4, peak: 15.2, end: 16.8, scale: motionScale)
-
-        let standingStretch = scaledPulse(highCycle, start: 2.8, peak: 4.2, end: 6.2, scale: motionScale)
-        let standingShift = scaledPulse(highCycle, start: 8.2, peak: 9.0, end: 10.4, scale: motionScale)
-        let standingStep = scaledPulse(highCycle, start: 12.2, peak: 12.8, end: 14.0, scale: motionScale)
-        let stepDirection: CGFloat = Int(time / 17.0) % 2 == 0 ? 1 : -1
-
-        // A low-energy Mori wakes, looks up, then curls back into its resting pose.
-        let wakeUp = scaledPulse(interactionAge, start: 0.0, peak: 0.78, end: 3.0, scale: motionScale)
-        // A balanced Mori rises to greet the user and then settles back into its seat.
-        let seatedGreeting = scaledPulse(interactionAge, start: 0.0, peak: 0.72, end: 2.65, scale: motionScale)
-
-        let interactionVariant = max(0, interactionCount - 1) % 3
-        let tapStretch = interactionVariant == 0
-            ? scaledPulse(interactionAge, start: 0.10, peak: 0.82, end: 2.05, scale: motionScale)
-            : 0
-        let tapStep = interactionVariant == 1
-            ? scaledPulse(interactionAge, start: 0.08, peak: 0.48, end: 1.15, scale: motionScale)
-            : 0
-        let tapHop = interactionVariant == 1
-            ? scaledPulse(interactionAge, start: 0.62, peak: 0.88, end: 1.34, scale: motionScale)
-            : 0
-        let tapLanding = interactionVariant == 1
-            ? scaledPulse(interactionAge, start: 1.30, peak: 1.52, end: 1.88, scale: motionScale)
-            : 0
-        let tapGreeting = interactionVariant == 2
-            ? scaledPulse(interactionAge, start: 0.05, peak: 0.62, end: 1.78, scale: motionScale)
-            : 0
+        // Touch is a small event with preparation, response and recovery.
+        let wakeUp = scaledPulse(interactionAge, start: 0.0, peak: 0.82, end: 3.0, scale: motionScale)
+        let seatedGreeting = scaledPulse(interactionAge, start: 0.0, peak: 0.70, end: 2.55, scale: motionScale)
+        let variant = max(0, interactionCount - 1) % 3
+        let touchStretch = variant == 0
+            ? scaledPulse(interactionAge, start: 0.10, peak: 0.78, end: 2.0, scale: motionScale) : 0
+        let touchStep = variant == 1
+            ? scaledPulse(interactionAge, start: 0.08, peak: 0.48, end: 1.2, scale: motionScale) : 0
+        let touchHop = variant == 1
+            ? scaledPulse(interactionAge, start: 0.62, peak: 0.86, end: 1.36, scale: motionScale) : 0
+        let touchLand = variant == 1
+            ? scaledPulse(interactionAge, start: 1.30, peak: 1.54, end: 1.9, scale: motionScale) : 0
+        let touchBow = variant == 2
+            ? scaledPulse(interactionAge, start: 0.05, peak: 0.62, end: 1.8, scale: motionScale) : 0
 
         var lowOpacity: CGFloat = 0
         var balancedOpacity: CGFloat = 0
         var highOpacity: CGFloat = 0
-
         switch level {
         case .low:
             lowOpacity = 1 - wakeUp
@@ -1774,81 +1764,45 @@ private struct FocusBuddyView: View {
             highOpacity = 1
         }
 
-        // Resting: slow breathing and one occasional settling motion, not a constant wobble.
+        // The complete original illustration moves as one intact character.
+        // No guessed crop, seam, or independently rotated piece is introduced.
         let low = FocusBuddyPoseMotion(
             opacity: lowOpacity,
-            scaleX: 1 - lowSettle * 0.018,
-            scaleY: 1 + slowBreath * 0.012 - lowSettle * 0.020,
-            rotation: Double(-lowSettle * 1.6),
-            offsetX: -lowSettle * 1.1,
-            offsetY: lowSettle * 2.3 - slowBreath * 0.45 - wakeUp * 3.0,
+            scaleX: 1 - restSettle * 0.010,
+            scaleY: 1 + breath * 0.009 - restSettle * 0.014 + restNuzzle * 0.006,
+            rotation: Double(-restSettle * 0.75 + restNuzzle * 0.45),
+            offsetX: -restNuzzle * 0.45,
+            offsetY: restSettle * 1.0 - breath * 0.28 + wakeUp * -2.0,
             headMotion: nil
         )
 
-        // Seated: the torso stays grounded while the head turns and acknowledges.
         let balanced = FocusBuddyPoseMotion(
             opacity: balancedOpacity,
-            scaleX: 1 + slowBreath * 0.002,
-            scaleY: 1 + slowBreath * 0.004 - seatedNod * 0.012,
-            rotation: Double(-lookLeft * 1.0 + lookRight * 1.0 + seatedNod * 0.7 - seatedGreeting * 1.0),
-            offsetX: -lookLeft * 1.2 + lookRight * 1.2,
-            offsetY: -seatedNod * 1.0 - wakeUp * 1.2,
-            headMotion: FocusBuddyHeadMotion(
-                rotation: Double(-lookLeft * 4.0 + lookRight * 4.0 + seatedNod * 2.8 - seatedGreeting * 3.2),
-                offsetX: -lookLeft * 1.8 + lookRight * 1.8,
-                offsetY: -seatedNod * 1.8 - seatedGreeting * 2.2
-            )
+            scaleX: 1 + breath * 0.0015,
+            scaleY: 1 + breath * 0.003 - seatedPause * 0.006,
+            rotation: Double(-seatedLook * 0.45 + seatedPause * 0.35 - seatedGreeting * 0.7),
+            offsetX: -seatedLook * 0.55,
+            offsetY: -seatedPause * 0.55 - seatedGreeting * 1.2,
+            headMotion: nil
         )
 
-        // Standing: stretch, transfer weight, and take a small step. Touches trigger
-        // one of three different actions: a stretch, a step-hop, or a friendly bow.
-        let highScaleY = 1
-            + slowBreath * 0.003
-            + standingStretch * 0.050
-            + tapStretch * 0.065
-            + tapHop * 0.030
-            - tapLanding * 0.014
-        let highScaleX = 1
-            + standingStretch * 0.012
-            - tapStretch * 0.012
-            + tapLanding * 0.008
-        let highRotation = Double(
-            standingShift * 1.6
-            + stepDirection * standingStep * 2.2
-            + stepDirection * tapStep * 2.8
-            - tapGreeting * 2.4
-        )
-        let highOffsetX = standingShift * 2.2
-            + stepDirection * standingStep * 4.2
-            + stepDirection * tapStep * 5.2
-            - tapGreeting * 1.8
-        let highOffsetY = -standingStretch * 4.6
-            - standingStep * 1.0
-            - tapStretch * 5.5
-            - tapHop * 6.0
-            + tapLanding * 1.2
-            - tapGreeting * 2.5
         let high = FocusBuddyPoseMotion(
             opacity: highOpacity,
-            scaleX: highScaleX,
-            scaleY: highScaleY,
-            rotation: highRotation,
-            offsetX: highOffsetX,
-            offsetY: highOffsetY,
-            headMotion: FocusBuddyHeadMotion(
-                rotation: Double(standingShift * 1.4 + stepDirection * tapStep * 1.2 - tapGreeting * 4.2),
-                offsetX: stepDirection * tapStep * 1.8 - tapGreeting * 1.8,
-                offsetY: -tapStretch * 2.0 - tapHop * 1.0 - tapGreeting * 1.8
-            )
+            scaleX: 1 + standingStretch * 0.006 - touchStretch * 0.008 + touchLand * 0.004,
+            scaleY: 1 + breath * 0.002 + standingStretch * 0.024 + touchStretch * 0.032 + touchHop * 0.018 - touchLand * 0.008,
+            rotation: Double(standingShift * 0.85 + stepDirection * standingStep * 1.1 + stepDirection * touchStep * 1.5 - touchBow * 1.8),
+            offsetX: standingShift * 0.9 + stepDirection * standingStep * 1.8 + stepDirection * touchStep * 2.6,
+            offsetY: -standingStretch * 1.8 - standingStep * 0.45 - touchStretch * 2.6 - touchHop * 3.0 + touchLand * 0.6 - touchBow * 1.2,
+            headMotion: nil
         )
 
-        let touchSparkle = scaledPulse(interactionAge, start: 0.12, peak: 0.38, end: 1.05, scale: motionScale)
+        let sparkle = scaledPulse(interactionAge, start: 0.12, peak: 0.38, end: 1.05, scale: motionScale)
         return FocusBuddyAnimationFrame(
             low: low,
             balanced: balanced,
             high: high,
-            sparkleOpacity: touchSparkle * 0.88,
-            sparkleScale: 0.78 + (1 - touchSparkle) * 0.28
+            sparkleOpacity: sparkle * 0.72,
+            sparkleScale: 0.82 + (1 - sparkle) * 0.22
         )
     }
 
@@ -1887,7 +1841,24 @@ private struct FocusBuddyView: View {
     }
 
     private func breathingValue(at time: Double) -> CGFloat {
-        CGFloat(sin(time * 0.62))
+        CGFloat(sin(time * 0.62 + sin(time * 0.073) * 0.28))
+    }
+
+    private func organicPulse(at time: Double, seed: Double, interval: Double) -> CGFloat {
+        let slot = floor(time / interval)
+        let phase = time - slot * interval
+        let rawA = sin(slot * 12.9898 + seed * 78.233) * 43758.5453
+        let rawB = sin(slot * 39.3467 + seed * 11.135) * 24634.6345
+        let unitA = rawA - floor(rawA)
+        let unitB = rawB - floor(rawB)
+        let start = 1.0 + unitA * interval * 0.38
+        let duration = 1.25 + unitB * 1.15
+        return pulse(phase, start: start, peak: start + duration * 0.42, end: start + duration)
+    }
+
+    private func organicDirection(at time: Double, seed: Double) -> CGFloat {
+        let slot = floor(time / 29.0)
+        return sin(slot * 17.173 + seed * 4.91) >= 0 ? 1 : -1
     }
 
     private func scaledPulse(_ time: Double, start: Double, peak: Double, end: Double, scale: CGFloat) -> CGFloat {

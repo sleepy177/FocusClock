@@ -378,6 +378,10 @@ struct L10n {
     var healthKitHint: String { t(zh: "只读，本地计算，不上传（免费签名包默认不开启权限，可使用状态卡片手动标记）", en: "Read-only, local only (optional; manual override works without HealthKit)", ko: "읽기 전용, 로컬 계산", ja: "読み取り専用、ローカル計算", ru: "Только чтение, локально") }
     var healthKitUnavailable: String { t(zh: "此设备不支持健康数据", en: "Health data not available on this device", ko: "이 기기에서 건강 데이터 사용 불가", ja: "このデバイスでは利用不可", ru: "Недоступно на этом устройстве") }
     var healthKitSection: String { t(zh: "健康数据", en: "Health Data", ko: "건강 데이터", ja: "ヘルスケア", ru: "Health") }
+    var secondaryBackLabel: String { t(zh: "返回", en: "Back", ko: "뒤로", ja: "戻る", ru: "Назад") }
+    var readinessActionLabel: String { t(zh: "查看状态分析", en: "View readiness", ko: "상태 분석 보기", ja: "状態分析を見る", ru: "Анализ состояния") }
+    var statsDetailSectionTitle: String { t(zh: "详细记录", en: "Session Details", ko: "상세 기록", ja: "詳細記録", ru: "Подробные записи") }
+    var statsEmptyDayRecords: String { t(zh: "当天暂无专注记录", en: "No focus sessions for this day", ko: "오늘 집중 기록이 없습니다", ja: "この日の集中記録はありません", ru: "За этот день записей нет") }
     var totalStatsTitle: String { t(zh: "累计专注", en: "Total Focus", ko: "누적 집중", ja: "累計集中", ru: "Всего") }
     var taskInsightsTitle: String { t(zh: "任务表现", en: "Task Performance", ko: "작업 성과", ja: "タスク実績", ru: "Результаты задач") }
     var taskInsightsEmpty: String { t(zh: "完成几次关联任务的专注后，这里会显示各项任务的投入时间。", en: "Focus on linked tasks a few times to see where your time goes.", ko: "작업을 연결해 몇 차례 집중하면 시간이 어떻게 사용되는지 표시됩니다.", ja: "タスクを関連付けて集中すると、投入時間が表示されます。", ru: "Свяжите задачи с несколькими сессиями, чтобы увидеть затраченное время.") }
@@ -1798,11 +1802,15 @@ struct ContentView: View {
         case day, week, month
         var id: String { rawValue }
     }
+    private struct StatsDayDetailRoute: Identifiable {
+        let id = UUID()
+        let date: Date
+    }
     @State private var statsRange: StatsRange = .day
     @State private var statsAnchorDate: Date = Date()
     @State private var pieShowsName: Bool = false
     @State private var selectedStatsDetailDate: Date? = nil
-    @State private var showStatsDayDetail: Bool = false
+    @State private var statsDayDetailRoute: StatsDayDetailRoute? = nil
     @State private var activeSwipedKey: String? = nil
     @State private var confirmDeleteBgID: String? = nil
     @State private var mottoDraft: String = ""
@@ -1938,6 +1946,8 @@ struct ContentView: View {
     private var statsRangeDateLabel: String {
         let cal = Calendar.current
         let df = DateFormatter()
+        df.locale = currentLocale
+        df.calendar = Calendar.current
         switch statsRange {
         case .day:
             df.dateFormat = "yyyy-MM-dd"
@@ -1954,6 +1964,8 @@ struct ContentView: View {
     }
     private var statsMonthLabel: String {
         let df = DateFormatter()
+        df.locale = currentLocale
+        df.calendar = Calendar.current
         df.dateFormat = "yyyy-MM"
         return df.string(from: statsAnchorDate)
     }
@@ -1973,7 +1985,7 @@ struct ContentView: View {
             withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
                 statsAnchorDate = next
                 selectedStatsDetailDate = nil
-                showStatsDayDetail = false
+                statsDayDetailRoute = nil
             }
         }
     }
@@ -2038,7 +2050,7 @@ struct ContentView: View {
             }
             .onChange(of: statsRange) { _ in
                 selectedStatsDetailDate = nil
-                showStatsDayDetail = false
+                statsDayDetailRoute = nil
             }
             .onChange(of: scenePhase) { newPhase in if newPhase == .active { syncTimerWithClock() } }
             .onDisappear { confirmEndTask?.cancel(); confirmDeleteBgTask?.cancel(); mottoResetTask?.cancel(); photoLoadTask?.cancel() }
@@ -2195,12 +2207,17 @@ struct ContentView: View {
                     Image(systemName: "chevron.left")
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(.primary)
-                        .frame(width: 34, height: 34)
-                        .background(Circle().fill(Color.primary.opacity(0.08)))
+                        .frame(width: 36, height: 36)
+                        .adaptiveRoundedSurface(
+                            useLiquidGlass: useLiquidGlass,
+                            colorScheme: effectiveColorScheme,
+                            cornerRadius: 18,
+                            interactive: true
+                        )
                         .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("返回")
+                .accessibilityLabel(l10n.secondaryBackLabel)
             }
             Text(selectedTab == .timer ? homeHeaderTitle : l10n.tabTitle(selectedTab))
                 .font(.system(size: selectedTab == .timer && !customMotto.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 22 : 26, weight: .bold, design: .rounded))
@@ -2609,15 +2626,17 @@ struct ContentView: View {
         .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
     }
 
-    @ViewBuilder
     private func timelineTabView(profile: DeviceLayoutProfile) -> some View {
-        if showStatsDayDetail, let detailDate = selectedStatsDetailDate {
-            statsDayDetailScreen(date: detailDate, profile: profile)
-                .transition(.opacity)
-        } else {
-            timelineOverviewView(profile: profile)
-                .transition(.opacity)
-        }
+        timelineOverviewView(profile: profile)
+            .sheet(item: $statsDayDetailRoute) { route in
+                NavigationStack {
+                    statsDayDetailScreen(date: route.date, profile: profile) {
+                        statsDayDetailRoute = nil
+                    }
+                }
+                .presentationDetents([.large])
+                .presentationDragIndicator(.hidden)
+            }
     }
 
     private func timelineOverviewView(profile: DeviceLayoutProfile) -> some View {
@@ -2632,7 +2651,7 @@ struct ContentView: View {
                     Button {
                         withAnimation(.spring(response: 0.34, dampingFraction: 0.80)) { selectedTab = .readiness }
                     } label: {
-                        Label("查看状态分析", systemImage: "arrow.up.right")
+                        Label(l10n.readinessActionLabel, systemImage: "arrow.up.right")
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(.primary)
                             .padding(.horizontal, 13)
@@ -2788,23 +2807,21 @@ struct ContentView: View {
                 let total = dayRecords.reduce(0) { $0 + $1.durationSeconds }
                 let selected = selectedStatsDetailDate.map { Calendar.current.isDate($0, inSameDayAs: date) } ?? false
                 Button {
-                    withAnimation(.easeInOut(duration: 0.22)) {
-                        selectedStatsDetailDate = date
-                        showStatsDayDetail = true
-                    }
+                    selectedStatsDetailDate = date
+                    statsDayDetailRoute = StatsDayDetailRoute(date: date)
                 } label: {
                     HStack(spacing: 12) {
-                        Text(date.formatted(.dateTime.day()))
+                        Text(date.formatted(.dateTime.day().locale(currentLocale)))
                             .font(.system(size: 16, weight: .semibold, design: .rounded))
                             .monospacedDigit()
                             .foregroundStyle(selected ? Color.white : .primary)
                             .frame(width: 40, height: 40)
                             .background(Circle().fill(selected ? accentColor : (total > 0 ? accentColor.opacity(0.13) : Color.primary.opacity(0.06))))
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(date.formatted(.dateTime.weekday(.wide)))
+                            Text(date.formatted(.dateTime.weekday(.wide).locale(currentLocale)))
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(.primary)
-                            Text(date.formatted(.dateTime.month(.abbreviated).day()))
+                            Text(date.formatted(.dateTime.month(.abbreviated).day().locale(currentLocale)))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -2813,7 +2830,7 @@ struct ContentView: View {
                             Text(l10n.formatShortDuration(total))
                                 .font(.subheadline.weight(.semibold).monospacedDigit())
                                 .foregroundStyle(total > 0 ? accentColor : .secondary)
-                            Text("\(dayRecords.count) 次专注")
+                            Text(l10n.taskSessionCount(dayRecords.count))
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                         }
@@ -2839,7 +2856,8 @@ struct ContentView: View {
     }
 
     private var statsMonthCalendar: some View {
-        let calendar = Calendar.current
+        var calendar = Calendar.current
+        calendar.locale = currentLocale
         let weekdaySymbols = calendar.shortStandaloneWeekdaySymbols
         let splitIndex = calendar.firstWeekday - 1
         let orderedSymbols = Array(weekdaySymbols[splitIndex...]) + Array(weekdaySymbols[..<splitIndex])
@@ -2858,10 +2876,8 @@ struct ContentView: View {
                         let total = dayRecords.reduce(0) { $0 + $1.durationSeconds }
                         let isSelected = selectedStatsDetailDate.map { calendar.isDate($0, inSameDayAs: date) } ?? false
                         Button {
-                            withAnimation(.easeInOut(duration: 0.22)) {
-                                selectedStatsDetailDate = date
-                                showStatsDayDetail = true
-                            }
+                            selectedStatsDetailDate = date
+                            statsDayDetailRoute = StatsDayDetailRoute(date: date)
                         } label: {
                             VStack(spacing: 4) {
                                 Text("\(calendar.component(.day, from: date))")
@@ -2897,7 +2913,7 @@ struct ContentView: View {
                             .contentShape(Circle())
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("\(date.formatted(date: .complete, time: .omitted))，\(dayRecords.count) 次专注，\(l10n.formatShortDuration(total))")
+                        .accessibilityLabel("\(date.formatted(.dateTime.year().month(.wide).day().weekday(.wide).locale(currentLocale)))，\(dayRecords.count) 次专注，\(l10n.formatShortDuration(total))")
                     } else {
                         Color.clear.frame(height: 46)
                     }
@@ -2910,7 +2926,7 @@ struct ContentView: View {
     private func statsRecordRows(date: Date) -> some View {
         let dayRecords = records(on: date)
         if dayRecords.isEmpty {
-            Text("当天暂无专注记录")
+            Text(l10n.statsEmptyDayRecords)
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity)
@@ -2938,7 +2954,7 @@ struct ContentView: View {
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(.primary)
                                 .lineLimit(1)
-                            Text("\(rec.completedAt.formatted(date: .omitted, time: .shortened)) · \(l10n.modeLabel(rec.mode))")
+                            Text("\(rec.completedAt.formatted(.dateTime.hour().minute().locale(currentLocale))) · \(l10n.modeLabel(rec.mode))")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                             if let taskName = rec.taskTitleSnapshot ?? tasks.first(where: { $0.id == rec.taskID })?.title {
@@ -2948,7 +2964,7 @@ struct ContentView: View {
                                     .lineLimit(1)
                             }
                             if rec.wasInterrupted == true {
-                                Text("已中断")
+                                Text(l10n.postSessionInterrupted)
                                     .font(.caption2.weight(.medium))
                                     .foregroundStyle(.orange)
                             }
@@ -2965,21 +2981,19 @@ struct ContentView: View {
         }
     }
 
-    private func statsDayDetailScreen(date: Date, profile: DeviceLayoutProfile) -> some View {
+    private func statsDayDetailScreen(date: Date, profile: DeviceLayoutProfile, onDismiss: @escaping () -> Void) -> some View {
         let dayRecords = records(on: date)
         let total = dayRecords.reduce(0) { $0 + $1.durationSeconds }
         return ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 12) {
                     Button {
-                        withAnimation(.easeInOut(duration: 0.22)) {
-                            showStatsDayDetail = false
-                        }
+                        onDismiss()
                     } label: {
                         HStack(spacing: 7) {
                             Image(systemName: "chevron.left")
                                 .font(.system(size: 12, weight: .semibold))
-                            Text("返回")
+                            Text(l10n.secondaryBackLabel)
                                 .font(.caption.weight(.semibold))
                         }
                         .foregroundStyle(.primary)
@@ -2993,17 +3007,17 @@ struct ContentView: View {
                     }
                     .buttonStyle(.plain)
                     Spacer()
-                    Text("\(dayRecords.count) 次 · \(l10n.formatShortDuration(total))")
+                    Text("\(l10n.taskSessionCount(dayRecords.count)) · \(l10n.formatShortDuration(total))")
                         .font(.caption.weight(.semibold).monospacedDigit())
                         .foregroundStyle(.secondary)
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(date.formatted(date: .complete, time: .omitted))
+                    Text(date.formatted(.dateTime.year().month(.wide).day().weekday(.wide).locale(currentLocale)))
                         .font(.title3.weight(.bold))
                         .foregroundStyle(.primary)
                     HStack(spacing: 8) {
-                        Label("\(dayRecords.count) 次专注", systemImage: "timer")
+                        Label(l10n.taskSessionCount(dayRecords.count), systemImage: "timer")
                         Spacer()
                         Text(l10n.formatShortDuration(total))
                             .font(.subheadline.weight(.semibold).monospacedDigit())
@@ -3020,7 +3034,7 @@ struct ContentView: View {
                 )
 
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("详细记录")
+                    Text(l10n.statsDetailSectionTitle)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.primary)
                     if dayRecords.isEmpty {
@@ -3036,9 +3050,9 @@ struct ContentView: View {
                     cornerRadius: AppRadius.card
                 )
             }
-            .padding(.top, headerContentClearance + 8)
+            .padding(.top, 16)
             .padding(.horizontal, profile.horizontalMargin)
-            .padding(.bottom, useLiquidGlass ? 110 : 86)
+            .padding(.bottom, 28)
             .frame(maxWidth: profile.contentMaxWidth)
             .frame(maxWidth: .infinity)
         }

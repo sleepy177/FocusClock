@@ -2079,36 +2079,28 @@ struct ContentView: View {
         switch selectedTab {
         case .timer:
             content = AnyView(timerTabView(profile: profile))
-        case .presets, .tasks:
+        case .tasks:
             content = AnyView(
                 TaskBoardView(
                     tasks: $tasks,
-                    presets: $presets,
                     l10n: l10n,
                     accentColor: accentColor,
+                    useLiquidGlass: useLiquidGlass,
+                    colorScheme: effectiveColorScheme,
                     onSelect: { task in
+                        guard !isRunning && !isPaused else { return }
                         selectedTaskID = task.id
-                        withAnimation(.spring(response: 0.34, dampingFraction: 0.80)) { selectedTab = .timer }
-                    },
-                    onApplyPreset: { applyPresetAndOpen($0) },
-                    onCreatePreset: {
-                        activeSwipedKey = nil
-                        editingPreset = nil
-                        showPresetEditor = true
-                    },
-                    onEditPreset: {
-                        activeSwipedKey = nil
-                        editingPreset = $0
-                        showPresetEditor = true
-                    },
-                    onDeletePreset: { preset in
-                        presets.removeAll { $0.id == preset.id }
-                        if activePresetID == preset.id && !isRunning && !isPaused {
-                            activePresetID = nil
-                            activeTitle = ""
-                            activeRecordColorHex = nil
+                        mode = task.mode
+                        focusMinutes = task.estimatedMinutes
+                        wheelHours = task.estimatedMinutes / 60
+                        wheelMinutes = task.estimatedMinutes % 60
+                        totalSessionSeconds = task.estimatedMinutes * 60
+                        remainingSeconds = totalSessionSeconds
+                        elapsedSeconds = 0
+                        postSessionKind = nil
+                        withAnimation(.spring(response: 0.34, dampingFraction: 0.80)) {
+                            selectedTab = .timer
                         }
-                        savePresets()
                     }
                 )
                 .padding(.top, headerContentClearance + 8)
@@ -2138,12 +2130,6 @@ struct ContentView: View {
                         }
                     }
             )
-    }
-
-    private var presetEditorSheetView: some View {
-        PresetEditorSheet(existing: editingPreset, l10n: l10n) { saved in upsertPreset(saved); editingPreset = nil }
-            .preferredColorScheme(effectivePreferredColorScheme)
-            .environment(\.locale, currentLocale)
     }
 
     private func handlePhotoSelection(_ newItem: PhotosPickerItem?) {

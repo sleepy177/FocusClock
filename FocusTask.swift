@@ -48,7 +48,14 @@ struct TaskFocusSummary: Identifiable {
 
 struct TaskBoardView: View {
     @Binding var tasks: [FocusTask]
+    @Binding var presets: [CustomTimerPreset]
+    let l10n: L10n
+    let accentColor: Color
     let onSelect: (FocusTask) -> Void
+    let onApplyPreset: (CustomTimerPreset) -> Void
+    let onCreatePreset: () -> Void
+    let onEditPreset: (CustomTimerPreset) -> Void
+    let onDeletePreset: (CustomTimerPreset) -> Void
     @State private var editorRoute: TaskEditorRoute?
 
     private var activeTasks: [FocusTask] { tasks.filter { !$0.isCompleted } }
@@ -73,6 +80,59 @@ struct TaskBoardView: View {
                     ForEach(activeTasks) { task in
                         taskRow(task)
                     }
+                }
+            }
+
+            Section {
+                if presets.isEmpty {
+                    Text("还没有自定义时长")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(presets) { preset in
+                        Button {
+                            onApplyPreset(preset)
+                        } label: {
+                            HStack(spacing: 10) {
+                                Circle()
+                                    .fill(Color(hex: preset.colorHex) ?? accentColor)
+                                    .frame(width: 10, height: 10)
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(preset.name)
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundStyle(.primary)
+                                    Text("\(l10n.modeLabel(preset.mode)) · \(l10n.formatMinutes(preset.durationMinutes)) · \(l10n.cognitiveLoadName(preset.cognitiveLoad))")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Image(systemName: "play.circle.fill")
+                                    .font(.title3)
+                                    .foregroundStyle(accentColor)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            Button(role: .destructive) { onDeletePreset(preset) } label: {
+                                Label("删除", systemImage: "trash")
+                            }
+                            Button { onEditPreset(preset) } label: {
+                                Label("编辑", systemImage: "pencil")
+                            }
+                            .tint(accentColor)
+                        }
+                    }
+                }
+            } header: {
+                HStack {
+                    Text(l10n.customPresetsSection)
+                    Spacer()
+                    Button(action: onCreatePreset) {
+                        Label("添加时长", systemImage: "plus")
+                            .font(.caption.weight(.semibold))
+                    }
+                    .textCase(nil)
                 }
             }
 
@@ -158,7 +218,7 @@ private struct TaskEditorSheet: View {
         self.task = task
         self.onSave = onSave
         _title = State(initialValue: task?.title ?? "")
-        _category = State(initialValue: task?.category ?? "学习")
+        _category = State(initialValue: task?.category ?? "其他")
         _priority = State(initialValue: task?.priority ?? .normal)
         _estimatedMinutes = State(initialValue: task?.estimatedMinutes ?? 25)
         _hasDueDate = State(initialValue: task?.dueDate != nil)

@@ -13,6 +13,7 @@ targets:
     sources:
       - FocusClockApp.swift
       - ContentView.swift
+      - FocusTask.swift
       - FocusActivityAttributes.swift
       - Assets.xcassets
     info:

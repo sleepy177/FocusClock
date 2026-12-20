@@ -403,6 +403,10 @@ struct L10n {
     var statsMonth: String { t(zh: "月", en: "Month", ko: "월", ja: "月", ru: "Мес") }
     var emptyRangeHint: String { t(zh: "当前时段暂无数据，点击计时开始专注吧", en: "No data for this period yet. Start a focus session!", ko: "이 기간의 기록이 없습니다. 집중을 시작해 보세요", ja: "この期間のデータはまだありません", ru: "Нет данных за период. Начните фокус!") }
     var statsHistoryTitle: String { t(zh: "专注记录", en: "Session Records", ko: "집중 기록", ja: "集中記録", ru: "История сессий") }
+    var statsHourlyTitle: String { t(zh: "本月专注时段分布", en: "Monthly Focus by Hour", ko: "월간 시간대별 집중", ja: "月間時間帯別の集中", ru: "По часам за месяц") }
+    var statsEmptyMonth: String { t(zh: "本月暂无时段数据", en: "No hourly data this month", ko: "이번 달 시간대 기록 없음", ja: "今月の時間帯データなし", ru: "Нет данных за месяц") }
+    func statsHourLabel(_ hour: Int) -> String { t(zh: "\(hour)点", en: "\(hour)h", ko: "\(hour)시", ja: "\(hour)時", ru: "\(hour)ч") }
+    var statsMinUnit: String { t(zh: "分钟", en: "min", ko: "분", ja: "分", ru: "мин") }
     func greetingTitle(hour: Int) -> String {
         switch hour {
         case 5..<12: return t(zh: "早上好，愿你今天从容开始", en: "Good morning", ko: "좋은 아침이에요", ja: "おはようございます", ru: "Доброе утро")
@@ -1925,6 +1929,8 @@ struct ContentView: View {
         var id: String { rawValue }
     }
     @State private var statsRange: StatsRange = .day
+    @State private var statsAnchorDate: Date = Date()
+    @State private var statsMonthAnchor: Date = Date()
     @State private var pieShowsName: Bool = false
     @State private var activeSwipedKey: String? = nil
     @State private var confirmDeleteBgID: String? = nil
@@ -2010,12 +2016,72 @@ struct ContentView: View {
     }
     private var filteredStatsRecords: [SessionRecord] {
         let cal = Calendar.current
+        let anchor = statsAnchorDate
+        switch statsRange {
+        case .day: return records.filter { cal.isDate($0.completedAt, inSameDayAs: anchor) }
+        case .week: return records.filter { cal.isDate($0.completedAt, equalTo: anchor, toGranularity: .weekOfYear) }
+        case .month: return records.filter { cal.isDate($0.completedAt, equalTo: anchor, toGranularity: .month) }
+        }
+    }
+    private var statsRangeDateLabel: String {
+        let cal = Calendar.current
+        let df = DateFormatter()
+        switch statsRange {
+        case .day:
+            df.dateFormat = "yyyy-MM-dd"
+            return df.string(from: statsAnchorDate)
+        case .week:
+            guard let interval = cal.dateInterval(of: .weekOfYear, for: statsAnchorDate) else { return "" }
+            df.dateFormat = "MM/dd"
+            let endDay = cal.date(byAdding: .day, value: -1, to: interval.end) ?? interval.end
+            return "\(df.string(from: interval.start))–\(df.string(from: endDay))"
+        case .month:
+            df.dateFormat = "yyyy-MM"
+            return df.string(from: statsAnchorDate)
+        }
+    }
+    private var statsMonthLabel: String {
+        let df = DateFormatter()
+        df.dateFormat = "yyyy-MM"
+        return df.string(from: statsMonthAnchor)
+    }
+    private var canShiftStatsForward: Bool {
+        let cal = Calendar.current
         let now = Date()
         switch statsRange {
-        case .day: return todayRecords
-        case .week: return records.filter { cal.isDate($0.completedAt, equalTo: now, toGranularity: .weekOfYear) }
-        case .month: return records.filter { cal.isDate($0.completedAt, equalTo: now, toGranularity: .month) }
+        case .day: return !cal.isDate(statsAnchorDate, inSameDayAs: now)
+        case .week: return !cal.isDate(statsAnchorDate, equalTo: now, toGranularity: .weekOfYear)
+        case .month: return !cal.isDate(statsAnchorDate, equalTo: now, toGranularity: .month)
         }
+    }
+    private var canShiftMonthForward: Bool {
+        !Calendar.current.isDate(statsMonthAnchor, equalTo: Date(), toGranularity: .month)
+    }
+    private func shiftStatsAnchor(_ delta: Int) {
+        let cal = Calendar.current
+        let comp: Calendar.Component = statsRange == .day ? .day : (statsRange == .week ? .weekOfYear : .month)
+        if let next = cal.date(byAdding: comp, value: delta, to: statsAnchorDate) {
+            withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
+                statsAnchorDate = next
+            }
+        }
+    }
+    private func shiftStatsMonth(_ delta: Int) {
+        if let next = Calendar.current.date(byAdding: .month, value: delta, to: statsMonthAnchor) {
+            withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
+                statsMonthAnchor = next
+            }
+        }
+    }
+    private var monthlyHourlyBins: [(hour: Int, minutes: Int)] {
+        let cal = Calendar.current
+        let monthRecs = records.filter { cal.isDate($0.completedAt, equalTo: statsMonthAnchor, toGranularity: .month) }
+        var buckets = Array(repeating: 0, count: 12) // 0, 2, 4, ..., 22
+        for rec in monthRecs {
+            let h = cal.component(.hour, from: rec.completedAt)
+            buckets[min(11, max(0, h / 2))] += rec.durationSeconds
+        }
+        return buckets.enumerated().map { (hour: $0.offset * 2, minutes: Int(round(Double($0.element) / 60.0))) }
     }
     private var homeHeaderTitle: String {
         let t = customMotto.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -2605,15 +2671,34 @@ struct ContentView: View {
 
                 // Card 3: Focus Duration Distribution with Day / Week / Month + tap ring to toggle
                 VStack(spacing: 14) {
-                    HStack {
+                    HStack(spacing: 8) {
                         Text(l10n.statsDistributionTitle)
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.primary)
-                        Spacer()
-                        Text(l10n.formatShortDuration(rangeRecords.reduce(0) { $0 + $1.durationSeconds }))
+                            .lineLimit(1)
+                        Text(statsRangeDateLabel)
                             .font(.caption.weight(.semibold))
                             .monospacedDigit()
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(accentColor)
+                            .lineLimit(1)
+                        Spacer(minLength: 4)
+                        Button { shiftStatsAnchor(-1) } label: {
+                            Image(systemName: "chevron.left")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(.primary)
+                                .frame(width: 28, height: 28)
+                                .background(Circle().fill(Color.primary.opacity(0.08)))
+                        }
+                        .buttonStyle(.plain)
+                        Button { shiftStatsAnchor(1) } label: {
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(canShiftStatsForward ? .primary : .secondary.opacity(0.35))
+                                .frame(width: 28, height: 28)
+                                .background(Circle().fill(Color.primary.opacity(0.08)))
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(!canShiftStatsForward)
                     }
                     Picker("", selection: $statsRange) {
                         ForEach(StatsRange.allCases) { r in
@@ -2656,6 +2741,9 @@ struct ContentView: View {
                 .padding(16)
                 .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
 
+                // Card 4: Monthly Hourly Focus Distribution Bar Chart (番茄 ToDo style)
+                hourlyBarChartCard
+
                 // Session records list (swipe to delete)
                 if !records.isEmpty {
                     VStack(spacing: 10) {
@@ -2690,6 +2778,101 @@ struct ContentView: View {
             .padding(.bottom, useLiquidGlass ? 110 : 86)
             .frame(maxWidth: profile.contentMaxWidth).frame(maxWidth: .infinity)
         }
+    }
+
+    private var hourlyBarChartCard: some View {
+        let bins = monthlyHourlyBins
+        let maxMinutes = max(1, bins.map(\.minutes).max() ?? 1)
+        let hasData = bins.contains(where: { $0.minutes > 0 })
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 8) {
+                Text(l10n.statsHourlyTitle)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                Text(statsMonthLabel)
+                    .font(.caption.weight(.semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(accentColor)
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                Button { shiftStatsMonth(-1) } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.primary)
+                        .frame(width: 28, height: 28)
+                        .background(Circle().fill(Color.primary.opacity(0.08)))
+                }
+                .buttonStyle(.plain)
+                Button { shiftStatsMonth(1) } label: {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(canShiftMonthForward ? .primary : .secondary.opacity(0.35))
+                        .frame(width: 28, height: 28)
+                        .background(Circle().fill(Color.primary.opacity(0.08)))
+                }
+                .buttonStyle(.plain)
+                .disabled(!canShiftMonthForward)
+            }
+
+            if hasData {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(alignment: .bottom, spacing: 12) {
+                        ForEach(bins, id: \.hour) { bin in
+                            let ratio = CGFloat(bin.minutes) / CGFloat(maxMinutes)
+                            let isPeak = bin.minutes > 0 && bin.minutes == maxMinutes
+                            VStack(spacing: 6) {
+                                Text(bin.minutes > 0 ? "\(bin.minutes)" : "")
+                                    .font(.system(size: 10, weight: .semibold, design: .rounded))
+                                    .monospacedDigit()
+                                    .foregroundStyle(isPeak ? accentColor : .secondary)
+                                    .frame(height: 14)
+                                ZStack(alignment: .bottom) {
+                                    Capsule()
+                                        .fill(Color.primary.opacity(0.06))
+                                        .frame(width: 20, height: 112)
+                                    if bin.minutes > 0 {
+                                        Capsule()
+                                            .fill(isPeak ? accentColor : accentColor.opacity(0.42))
+                                            .frame(width: 20, height: max(10, 112 * ratio))
+                                            .animation(.spring(response: 0.35, dampingFraction: 0.80), value: bin.minutes)
+                                    }
+                                }
+                                Text(l10n.statsHourLabel(bin.hour))
+                                    .font(.system(size: 10, weight: .medium))
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                                    .fixedSize()
+                            }
+                            .frame(minWidth: 28)
+                        }
+                    }
+                    .padding(.vertical, 4)
+                    .padding(.horizontal, 2)
+                }
+                HStack {
+                    Spacer()
+                    Text("\(maxMinutes) \(l10n.statsMinUnit)")
+                        .font(.caption2)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                }
+            } else {
+                VStack(spacing: 6) {
+                    Image(systemName: "chart.bar.xaxis")
+                        .font(.system(size: 28))
+                        .foregroundStyle(.secondary.opacity(0.5))
+                    Text(l10n.statsEmptyMonth)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 24)
+            }
+        }
+        .padding(16)
+        .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
     }
 
     private func settingsTabView(profile: DeviceLayoutProfile) -> some View {

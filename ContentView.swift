@@ -2205,11 +2205,14 @@ struct ContentView: View {
         }
     }
 
-    @ViewBuilder
     private func activeTabContent(profile: DeviceLayoutProfile) -> some View {
+        let content: AnyView
+
         switch selectedTab {
-            case .timer: timerTabView(profile: profile)
-            case .presets, .tasks:
+        case .timer:
+            content = AnyView(timerTabView(profile: profile))
+        case .presets, .tasks:
+            content = AnyView(
                 TaskBoardView(
                     tasks: $tasks,
                     presets: $presets,
@@ -2242,25 +2245,31 @@ struct ContentView: View {
                 )
                 .padding(.top, headerContentClearance + 8)
                 .padding(.bottom, useLiquidGlass ? 72 : 64)
-            case .readiness: readinessTabView(profile: profile)
-            case .timeline: timelineTabView(profile: profile)
-            case .settings: settingsTabView(profile: profile)
+            )
+        case .readiness:
+            content = AnyView(readinessTabView(profile: profile))
+        case .timeline:
+            content = AnyView(timelineTabView(profile: profile))
+        case .settings:
+            content = AnyView(settingsTabView(profile: profile))
         }
-        .transition(.opacity)
-        .animation(.easeInOut(duration: 0.22), value: selectedTab)
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 24, coordinateSpace: .local)
-                .onEnded { value in
-                    let nativeEdgeBack = value.startLocation.x <= 36 && value.translation.width >= 78
-                    let leftSwipeBack = value.translation.width <= -78
-                    guard selectedTab == .readiness,
-                          nativeEdgeBack || leftSwipeBack,
-                          abs(value.translation.height) <= 60 else { return }
-                    withAnimation(.easeInOut(duration: 0.22)) {
-                        selectedTab = .timeline
+
+        return content
+            .transition(.opacity)
+            .animation(.easeInOut(duration: 0.22), value: selectedTab)
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 24, coordinateSpace: .local)
+                    .onEnded { value in
+                        let nativeEdgeBack = value.startLocation.x <= 36 && value.translation.width >= 78
+                        let leftSwipeBack = value.translation.width <= -78
+                        guard selectedTab == .readiness,
+                              nativeEdgeBack || leftSwipeBack,
+                              abs(value.translation.height) <= 60 else { return }
+                        withAnimation(.easeInOut(duration: 0.22)) {
+                            selectedTab = .timeline
+                        }
                     }
-                }
-        )
+            )
     }
 
     private var presetEditorSheetView: some View {

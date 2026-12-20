@@ -1718,7 +1718,8 @@ private struct FocusBuddyView: View {
             let balancedCycle = time.truncatingRemainder(dividingBy: 14)
             let highCycle = time.truncatingRemainder(dividingBy: 16)
 
-            let slowBreath = CGFloat(sin(time * 0.78)) * motionScale
+            let breathingSignal = breathingValue(at: time)
+            let slowBreath: CGFloat = breathingSignal * motionScale
             let settle = pulse(lowCycle, start: 7.4, peak: 8.4, end: 10.0) * motionScale
 
             let lookLeft = pulse(balancedCycle, start: 4.0, peak: 4.9, end: 6.0) * motionScale
@@ -1859,6 +1860,12 @@ private struct FocusBuddyView: View {
     private func interact() {
         interactionStartedAt = Date().timeIntervalSinceReferenceDate
         HapticCompat.light()
+    }
+
+    private func breathingValue(at time: Double) -> CGFloat {
+        let phase: Double = time * 0.78
+        let value: Double = sin(phase)
+        return CGFloat(value)
     }
 
     private func interactionEnvelope(_ elapsed: Double) -> CGFloat {

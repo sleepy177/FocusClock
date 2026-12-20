@@ -1955,7 +1955,6 @@ struct ContentView: View {
     }
     @State private var statsRange: StatsRange = .day
     @State private var statsAnchorDate: Date = Date()
-    @State private var statsMonthAnchor: Date = Date()
     @State private var pieShowsName: Bool = false
     @State private var selectedStatsDetailDate: Date? = nil
     @State private var activeSwipedKey: String? = nil
@@ -2103,7 +2102,7 @@ struct ContentView: View {
     private var statsMonthLabel: String {
         let df = DateFormatter()
         df.dateFormat = "yyyy-MM"
-        return df.string(from: statsMonthAnchor)
+        return df.string(from: statsAnchorDate)
     }
     private var canShiftStatsForward: Bool {
         let cal = Calendar.current
@@ -2113,9 +2112,6 @@ struct ContentView: View {
         case .week: return !cal.isDate(statsAnchorDate, equalTo: now, toGranularity: .weekOfYear)
         case .month: return !cal.isDate(statsAnchorDate, equalTo: now, toGranularity: .month)
         }
-    }
-    private var canShiftMonthForward: Bool {
-        !Calendar.current.isDate(statsMonthAnchor, equalTo: Date(), toGranularity: .month)
     }
     private func shiftStatsAnchor(_ delta: Int) {
         let cal = Calendar.current
@@ -2127,16 +2123,9 @@ struct ContentView: View {
             }
         }
     }
-    private func shiftStatsMonth(_ delta: Int) {
-        if let next = Calendar.current.date(byAdding: .month, value: delta, to: statsMonthAnchor) {
-            withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
-                statsMonthAnchor = next
-            }
-        }
-    }
     private var monthlyHourlyBins: [(hour: Int, minutes: Int)] {
         let cal = Calendar.current
-        let monthRecs = records.filter { cal.isDate($0.completedAt, equalTo: statsMonthAnchor, toGranularity: .month) }
+        let monthRecs = records.filter { cal.isDate($0.completedAt, equalTo: statsAnchorDate, toGranularity: .month) }
         var buckets = Array(repeating: 0, count: 12) // 0, 2, 4, ..., 22
         for rec in monthRecs {
             let h = cal.component(.hour, from: rec.completedAt)
@@ -2962,6 +2951,7 @@ struct ContentView: View {
                             } else {
                                 statsEmptyState
                             }
+                            statsRecordRows(date: statsAnchorDate)
                         case .week:
                             statsWeekList
                         case .month:
@@ -2975,40 +2965,6 @@ struct ContentView: View {
                 // Card 4: Monthly Hourly Focus Distribution Bar Chart (番茄 ToDo style)
                 hourlyBarChartCard
 
-                // Session records list (swipe to delete)
-                if !records.isEmpty {
-                    VStack(spacing: 10) {
-                        HStack {
-                            Text(l10n.statsHistoryTitle).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
-                            Spacer()
-                            Text(l10n.swipeHint).font(.caption).foregroundStyle(.secondary)
-                        }.padding(.horizontal, 4)
-                        ForEach(records.sorted(by: { $0.completedAt > $1.completedAt })) { rec in
-                            LiquidSwipeDeleteRow(
-                                rowKey: "rec_\(rec.id.uuidString)", useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, l10n: l10n,
-                                activeSwipedKey: $activeSwipedKey, onTapCard: nil,
-                                onConfirmDelete: { records.removeAll { $0.id == rec.id }; saveRecords() }
-                            ) {
-                                HStack(spacing: 12) {
-                                    Circle().fill(Color(hex: rec.colorHex) ?? accentColor).frame(width: 10, height: 10)
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(rec.title).font(.subheadline.weight(.semibold)).lineLimit(1)
-                                        Text("\(l10n.modeLabel(rec.mode)) · \(rec.completedAt.formatted(date: .abbreviated, time: .shortened))")
-                                            .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                                        if let taskID = rec.taskID, let taskName = rec.taskTitleSnapshot ?? tasks.first(where: { $0.id == taskID })?.title {
-                                            Text(taskName)
-                                                .font(.caption2.weight(.medium))
-                                                .foregroundStyle(accentColor)
-                                                .lineLimit(1)
-                                        }
-                                    }
-                                    Spacer()
-                                    Text(l10n.formatShortDuration(rec.durationSeconds)).font(.subheadline.weight(.semibold)).monospacedDigit()
-                                }.padding(.horizontal, 16).padding(.vertical, 14)
-                            }
-                        }
-                    }
-                }
             }
             .padding(.top, headerContentClearance + 8)
             .padding(.horizontal, profile.horizontalMargin)
@@ -3132,6 +3088,65 @@ struct ContentView: View {
         }
     }
 
+    @ViewBuilder
+    private func statsRecordRows(date: Date) -> some View {
+        let dayRecords = records(on: date)
+        if dayRecords.isEmpty {
+            Text("当天暂无专注记录")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 12)
+        } else {
+            ForEach(dayRecords) { rec in
+                LiquidSwipeDeleteRow(
+                    rowKey: "rec_\(rec.id.uuidString)",
+                    useLiquidGlass: useLiquidGlass,
+                    colorScheme: effectiveColorScheme,
+                    l10n: l10n,
+                    activeSwipedKey: $activeSwipedKey,
+                    onTapCard: nil,
+                    onConfirmDelete: {
+                        records.removeAll { $0.id == rec.id }
+                        saveRecords()
+                    }
+                ) {
+                    HStack(spacing: 10) {
+                        RoundedRectangle(cornerRadius: 2)
+                            .fill(Color(hex: rec.colorHex) ?? accentColor)
+                            .frame(width: 4, height: 38)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(rec.title)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
+                            Text("\(rec.completedAt.formatted(date: .omitted, time: .shortened)) · \(l10n.modeLabel(rec.mode))")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            if let taskName = rec.taskTitleSnapshot ?? tasks.first(where: { $0.id == rec.taskID })?.title {
+                                Text(taskName)
+                                    .font(.caption2)
+                                    .foregroundStyle(accentColor)
+                                    .lineLimit(1)
+                            }
+                            if rec.wasInterrupted == true {
+                                Text("已中断")
+                                    .font(.caption2.weight(.medium))
+                                    .foregroundStyle(.orange)
+                            }
+                        }
+                        Spacer()
+                        Text(l10n.formatShortDuration(rec.durationSeconds))
+                            .font(.subheadline.weight(.semibold).monospacedDigit())
+                            .foregroundStyle(accentColor)
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 12)
+                }
+            }
+        }
+    }
+
     private func statsDayDetailView(date: Date) -> some View {
         let dayRecords = records(on: date)
         let total = dayRecords.reduce(0) { $0 + $1.durationSeconds }
@@ -3155,44 +3170,7 @@ struct ContentView: View {
             Text(date.formatted(date: .complete, time: .omitted))
                 .font(.headline.weight(.semibold))
                 .foregroundStyle(.primary)
-            if dayRecords.isEmpty {
-                statsEmptyState
-            } else {
-                ForEach(dayRecords) { rec in
-                    HStack(spacing: 10) {
-                        RoundedRectangle(cornerRadius: 2)
-                            .fill(Color(hex: rec.colorHex) ?? accentColor)
-                            .frame(width: 4, height: 34)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(rec.title)
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.primary)
-                                .lineLimit(1)
-                            Text("\(rec.completedAt.formatted(date: .omitted, time: .shortened)) · \(l10n.modeLabel(rec.mode))")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                            if let taskName = rec.taskTitleSnapshot {
-                                Text(taskName)
-                                    .font(.caption2)
-                                    .foregroundStyle(accentColor)
-                                    .lineLimit(1)
-                            }
-                            if rec.wasInterrupted == true {
-                                Text("已中断")
-                                    .font(.caption2.weight(.medium))
-                                    .foregroundStyle(.orange)
-                            }
-                        }
-                        Spacer()
-                        Text(l10n.formatShortDuration(rec.durationSeconds))
-                            .font(.subheadline.weight(.semibold).monospacedDigit())
-                            .foregroundStyle(accentColor)
-                    }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 8)
-                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.primary.opacity(0.045)))
-                }
-            }
+            statsRecordRows(date: date)
         }
     }
 
@@ -3213,23 +3191,6 @@ struct ContentView: View {
                     .foregroundStyle(accentColor)
                     .lineLimit(1)
                 Spacer(minLength: 4)
-                Button { shiftStatsMonth(-1) } label: {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(.primary)
-                        .frame(width: 28, height: 28)
-                        .background(Circle().fill(Color.primary.opacity(0.08)))
-                }
-                .buttonStyle(.plain)
-                Button { shiftStatsMonth(1) } label: {
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(Color.primary.opacity(canShiftMonthForward ? 1.0 : 0.3))
-                        .frame(width: 28, height: 28)
-                        .background(Circle().fill(Color.primary.opacity(0.08)))
-                }
-                .buttonStyle(.plain)
-                .disabled(!canShiftMonthForward)
             }
 
             if hasData {

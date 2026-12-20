@@ -1758,7 +1758,7 @@ private struct FocusBuddyView: View {
         .accessibilityLabel(l10n.assistantLabel)
         .accessibilityHint(l10n.assistantTouchHint)
         .accessibilityAddTraits(.isButton)
-        .accessibilityAction(.activate) { interact() }
+        .accessibilityAction { interact() }
     }
 
     private func animationFrame(at time: Double) -> FocusBuddyAnimationFrame {

@@ -5,6 +5,9 @@ import PhotosUI
 #if canImport(UIKit)
 import UIKit
 #endif
+#if canImport(ImageIO)
+import ImageIO
+#endif
 #if canImport(QuartzCore)
 import QuartzCore
 #endif
@@ -1561,9 +1564,24 @@ final class HealthKitService: ObservableObject {
 // MARK: - Readiness Card
 
 // MARK: - Living Focus Companion
-//
-// The character is taken directly from the approved three-state reference artwork.
-// Each pose is a crop of the same triptych image; no substitute character is drawn.
+
+private enum FocusBuddyArtwork {
+    static let low = load("FocusBuddyLow")
+    static let balanced = load("FocusBuddyBalanced")
+    static let high = load("FocusBuddyHigh")
+
+    private static func load(_ name: String) -> UIImage? {
+        guard
+            let url = Bundle.main.url(forResource: name, withExtension: "webp"),
+            let data = try? Data(contentsOf: url),
+            let source = CGImageSourceCreateWithData(data as CFData, nil),
+            let cgImage = CGImageSourceCreateImageAtIndex(source, 0, nil)
+        else {
+            return nil
+        }
+        return UIImage(cgImage: cgImage)
+    }
+}
 
 private struct FocusBuddyView: View {
     let level: ReadinessLevel
@@ -1571,45 +1589,54 @@ private struct FocusBuddyView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private let poseWidth: CGFloat = 118
-    private let poseHeight: CGFloat = 133
+    private let poseWidth: CGFloat = 116
+    private let poseHeight: CGFloat = 106
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: reduceMotion)) { timeline in
+        TimelineView(.animation(minimumInterval: 1.0 / 24.0, paused: reduceMotion)) { timeline in
             let time = reduceMotion ? 0 : timeline.date.timeIntervalSinceReferenceDate
-            let breathing = CGFloat(sin(time * 1.18))
-            let sway = CGFloat(sin(time * 0.72))
-            let softPulse = CGFloat(sin(time * 0.86))
+            let breathing = CGFloat(sin(time * 1.08))
+            let sittingSway = CGFloat(sin(time * 0.74))
+            let standingRhythm = CGFloat(sin(time * 1.16))
 
             ZStack {
                 Ellipse()
-                    .fill(accentColor.opacity(0.11))
-                    .frame(width: 78, height: 12)
+                    .fill(accentColor.opacity(0.075))
+                    .frame(width: 78, height: 10)
                     .blur(radius: 7)
-                    .offset(y: 58)
+                    .offset(y: 48)
 
-                poseSlice(
-                    index: 0,
+                // Low energy: the sprite rests and breathes slowly.
+                pose(
+                    image: FocusBuddyArtwork.low,
                     isActive: level == .low,
-                    breathing: breathing * 0.55,
-                    sway: sway * 0.25,
-                    verticalDrift: 1.0 + softPulse * 0.45
+                    scaleX: 1 + breathing * 0.002,
+                    scaleY: 1 + breathing * 0.012,
+                    rotation: 0,
+                    offsetX: 0,
+                    offsetY: -breathing * 0.45
                 )
 
-                poseSlice(
-                    index: 1,
+                // Balanced: a quiet seated pose with a barely perceptible sway.
+                pose(
+                    image: FocusBuddyArtwork.balanced,
                     isActive: level == .moderate,
-                    breathing: breathing * 0.34,
-                    sway: sway * 0.42,
-                    verticalDrift: softPulse * 0.8
+                    scaleX: 1 + breathing * 0.002,
+                    scaleY: 1 + breathing * 0.006,
+                    rotation: Double(sittingSway) * 0.34,
+                    offsetX: sittingSway * 0.55,
+                    offsetY: -breathing * 0.25
                 )
 
-                poseSlice(
-                    index: 2,
+                // High energy: a gentle, grounded rise rather than a constant bounce.
+                pose(
+                    image: FocusBuddyArtwork.high,
                     isActive: level == .high,
-                    breathing: breathing * 0.45,
-                    sway: sway * 0.62,
-                    verticalDrift: -1.1 + softPulse * 1.15
+                    scaleX: 1 + standingRhythm * 0.002,
+                    scaleY: 1 + standingRhythm * 0.005,
+                    rotation: Double(standingRhythm) * 0.48,
+                    offsetX: standingRhythm * 0.35,
+                    offsetY: -0.7 - max(0, standingRhythm) * 1.15
                 )
             }
             .frame(width: poseWidth, height: poseHeight)
@@ -1618,33 +1645,39 @@ private struct FocusBuddyView: View {
         .accessibilityHidden(true)
     }
 
-    private func poseSlice(
-        index: Int,
+    @ViewBuilder
+    private func pose(
+        image: UIImage?,
         isActive: Bool,
-        breathing: CGFloat,
-        sway: CGFloat,
-        verticalDrift: CGFloat
+        scaleX: CGFloat,
+        scaleY: CGFloat,
+        rotation: Double,
+        offsetX: CGFloat,
+        offsetY: CGFloat
     ) -> some View {
-        ZStack(alignment: .topLeading) {
-            Image("FocusBuddyTriptych")
-                .resizable()
-                .interpolation(.high)
-                .frame(width: poseWidth * 3, height: poseWidth * 1.5)
-                .offset(x: -CGFloat(index) * poseWidth)
+        Group {
+            if let image {
+                Image(uiImage: image)
+                    .resizable()
+                    .interpolation(.high)
+                    .scaledToFit()
+            } else {
+                Image(systemName: "leaf.fill")
+                    .resizable()
+                    .scaledToFit()
+                    .foregroundStyle(accentColor.opacity(0.6))
+                    .padding(36)
+            }
         }
-        .frame(width: poseWidth, height: poseHeight, alignment: .topLeading)
-        .clipped()
-        // The source artwork has a warm ivory background. Multiply lets that
-        // background blend into the readiness card instead of forming a tile.
-        .blendMode(.multiply)
+        .frame(width: poseWidth, height: poseHeight)
+        .scaleEffect(x: scaleX, y: scaleY)
+        .rotationEffect(.degrees(rotation))
+        .offset(x: offsetX, y: offsetY)
         .opacity(isActive ? 1 : 0)
-        .scaleEffect(
-            x: 1 + abs(breathing) * 0.0015,
-            y: 1 + breathing * 0.009
+        .animation(
+            reduceMotion ? nil : .spring(response: 0.78, dampingFraction: 0.84),
+            value: level
         )
-        .rotationEffect(.degrees(Double(sway) * 0.42))
-        .offset(y: verticalDrift)
-        .animation(.spring(response: 0.82, dampingFraction: 0.80), value: level)
     }
 }
 

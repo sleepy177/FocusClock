@@ -2207,8 +2207,7 @@ struct ContentView: View {
 
     @ViewBuilder
     private func activeTabContent(profile: DeviceLayoutProfile) -> some View {
-        Group {
-            switch selectedTab {
+        switch selectedTab {
             case .timer: timerTabView(profile: profile)
             case .presets, .tasks:
                 TaskBoardView(
@@ -2246,7 +2245,6 @@ struct ContentView: View {
             case .readiness: readinessTabView(profile: profile)
             case .timeline: timelineTabView(profile: profile)
             case .settings: settingsTabView(profile: profile)
-            }
         }
         .transition(.opacity)
         .animation(.easeInOut(duration: 0.22), value: selectedTab)

@@ -1560,68 +1560,212 @@ final class HealthKitService: ObservableObject {
 
 // MARK: - Readiness Card
 
+// MARK: - Living Focus Companion
+
 private struct FocusBuddyView: View {
     let level: ReadinessLevel
     let accentColor: Color
 
-    private var shirtColor: Color {
-        switch level {
-        case .low: return Color(red: 0.42, green: 0.57, blue: 0.78)
-        case .moderate: return Color(red: 0.30, green: 0.66, blue: 0.70)
-        case .high: return Color(red: 0.34, green: 0.68, blue: 0.48)
-        }
-    }
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        ZStack {
-            Circle().fill(accentColor.opacity(0.10)).frame(width: 82, height: 82)
+        TimelineView(.animation(minimumInterval: 1.0 / 24.0, paused: reduceMotion)) { timeline in
+            let time = timeline.date.timeIntervalSinceReferenceDate
+            let breath = reduceMotion ? 0 : CGFloat(sin(time * 1.25))
+            let bodySway = reduceMotion ? 0 : CGFloat(sin(time * 0.72))
+            let tailAmplitude: CGFloat = level == .low ? 1.6 : (level == .high ? 7.0 : 4.2)
+            let tailSway = reduceMotion ? 0 : CGFloat(sin(time * (level == .low ? 0.62 : 1.12))) * tailAmplitude
+            let blinkCycle = time.truncatingRemainder(dividingBy: level == .low ? 6.8 : 5.6)
+            let blink = reduceMotion ? 0 : max(0, 1 - abs(blinkCycle - 0.13) / 0.105)
+            let eyeHeight = max(0.07, (level == .low ? 0.76 : 1.0) * (1 - blink * 0.94))
+            let gaze = reduceMotion ? 0 : CGFloat(sin(time * 0.43)) * 0.8
+            let lift: CGFloat = level == .low ? 2.0 : (level == .high ? -1.8 : 0)
+            let breathingScale = 1 + breath * 0.012
+            let gentleTilt = reduceMotion ? 0 : Double(bodySway * 1.15) + (level == .low ? 1.2 : 0)
+
             ZStack {
-                Capsule().fill(shirtColor).frame(width: 9, height: 25)
-                    .rotationEffect(.degrees(level == .high ? -42 : 24))
-                    .offset(x: -23, y: level == .high ? 7 : 19)
-                Capsule().fill(shirtColor).frame(width: 9, height: 25)
-                    .rotationEffect(.degrees(level == .high ? 42 : -24))
-                    .offset(x: 23, y: level == .high ? 7 : 19)
-                RoundedRectangle(cornerRadius: 15, style: .continuous)
-                    .fill(shirtColor)
-                    .frame(width: 38, height: 34)
-                    .overlay(alignment: .top) {
-                        Capsule().fill(Color.white.opacity(0.75)).frame(width: 13, height: 3).padding(.top, 7)
+                Ellipse()
+                    .fill(accentColor.opacity(0.10))
+                    .frame(width: 72, height: 15)
+                    .blur(radius: 8)
+                    .offset(y: 43)
+
+                // The tail sits behind the body and moves independently.
+                MoriTailShape(sway: tailSway)
+                    .stroke(
+                        LinearGradient(
+                            colors: [accentColor.opacity(0.66), accentColor.opacity(0.88)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        style: StrokeStyle(lineWidth: 8.5, lineCap: .round, lineJoin: .round)
+                    )
+                    .frame(width: 100, height: 104)
+                    .shadow(color: accentColor.opacity(0.10), radius: 3, y: 2)
+
+                ZStack {
+                    MoriCreatureShape()
+                        .fill(
+                            LinearGradient(
+                                colors: [accentColor.opacity(0.82), accentColor.opacity(0.58)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        .overlay {
+                            MoriCreatureShape()
+                                .strokeBorder(Color.white.opacity(0.36), lineWidth: 1.0)
+                        }
+                        .overlay {
+                            MoriHighlightShape()
+                                .stroke(
+                                    LinearGradient(
+                                        colors: [Color.white.opacity(0.48), Color.white.opacity(0.04)],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    ),
+                                    style: StrokeStyle(lineWidth: 2.2, lineCap: .round)
+                                )
+                        }
+                        .overlay {
+                            MoriLimbShape()
+                                .stroke(
+                                    accentColor.opacity(0.72),
+                                    style: StrokeStyle(lineWidth: 6.5, lineCap: .round, lineJoin: .round)
+                                )
+                        }
+                        .shadow(color: accentColor.opacity(0.18), radius: 9, x: 0, y: 5)
+
+                    HStack(spacing: 15) {
+                        Ellipse()
+                            .fill(Color.primary.opacity(0.72))
+                            .frame(width: 4.2, height: 5.8)
+                            .scaleEffect(x: 1, y: eyeHeight)
+                        Ellipse()
+                            .fill(Color.primary.opacity(0.72))
+                            .frame(width: 4.2, height: 5.8)
+                            .scaleEffect(x: 1, y: eyeHeight)
                     }
-                    .offset(y: 23)
-                Circle().fill(Color(red: 1.0, green: 0.86, blue: 0.73))
-                    .frame(width: 45, height: 45).offset(y: -13)
-                Ellipse().fill(Color(red: 0.20, green: 0.22, blue: 0.29))
-                    .frame(width: 32, height: 15).rotationEffect(.degrees(-8)).offset(x: -1, y: -34)
-                HStack(spacing: 10) {
-                    if level == .low {
-                        Capsule().fill(Color(red: 0.20, green: 0.22, blue: 0.29)).frame(width: 6, height: 2)
-                        Capsule().fill(Color(red: 0.20, green: 0.22, blue: 0.29)).frame(width: 6, height: 2)
-                    } else {
-                        Circle().fill(Color(red: 0.20, green: 0.22, blue: 0.29)).frame(width: 4, height: 5)
-                        Circle().fill(Color(red: 0.20, green: 0.22, blue: 0.29)).frame(width: 4, height: 5)
-                    }
+                    .offset(x: gaze, y: -8)
+
+                    Circle()
+                        .fill(Color.primary.opacity(0.48))
+                        .frame(width: 2.6, height: 2.6)
+                        .offset(y: 1)
+
+                    MoriMouthShape()
+                        .stroke(
+                            Color.primary.opacity(0.58),
+                            style: StrokeStyle(lineWidth: 1.25, lineCap: .round)
+                        )
+                        .frame(width: 11, height: 6)
+                        .offset(y: 7)
                 }
-                .offset(y: -12)
-                Capsule().fill(Color(red: 0.70, green: 0.35, blue: 0.35))
-                    .frame(width: level == .high ? 10 : 6, height: 3)
-                    .offset(y: -2)
-                if level != .low {
-                    Circle().fill(Color.pink.opacity(0.28)).frame(width: 7, height: 4).offset(x: -13, y: -5)
-                    Circle().fill(Color.pink.opacity(0.28)).frame(width: 7, height: 4).offset(x: 13, y: -5)
-                }
-                if level == .high {
-                    Image(systemName: "sparkle").font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(Color.orange).offset(x: 31, y: -31)
-                } else if level == .low {
-                    Image(systemName: "zzz").font(.system(size: 12, weight: .bold))
-                        .foregroundStyle(.secondary).offset(x: 31, y: -31)
-                }
+                .frame(width: 82, height: 96)
+                .scaleEffect(x: 1 + breath * 0.006, y: breathingScale)
+                .rotationEffect(.degrees(gentleTilt))
+                .offset(x: bodySway * 1.1, y: lift + (reduceMotion ? 0 : CGFloat(sin(time * 1.25)) * 1.5))
             }
-            .frame(width: 76, height: 86)
+            .frame(width: 104, height: 110)
+            .animation(.spring(response: 0.72, dampingFraction: 0.78), value: level)
         }
-        .frame(width: 84, height: 88)
+        .frame(width: 104, height: 110)
         .accessibilityHidden(true)
+    }
+}
+
+private struct MoriCreatureShape: InsettableShape {
+    var insetAmount: CGFloat = 0
+
+    func path(in rect: CGRect) -> Path {
+        let r = rect.insetBy(dx: insetAmount, dy: insetAmount)
+        func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+            CGPoint(x: r.minX + r.width * x, y: r.minY + r.height * y)
+        }
+
+        var path = Path()
+        path.move(to: point(0.28, 0.88))
+        path.addCurve(to: point(0.15, 0.72), control1: point(0.18, 0.92), control2: point(0.10, 0.84))
+        path.addCurve(to: point(0.17, 0.34), control1: point(0.08, 0.56), control2: point(0.11, 0.42))
+        path.addCurve(to: point(0.21, 0.15), control1: point(0.15, 0.23), control2: point(0.15, 0.12))
+        path.addCurve(to: point(0.39, 0.24), control1: point(0.27, 0.10), control2: point(0.31, 0.22))
+        path.addCurve(to: point(0.61, 0.24), control1: point(0.47, 0.22), control2: point(0.53, 0.22))
+        path.addCurve(to: point(0.80, 0.14), control1: point(0.69, 0.22), control2: point(0.74, 0.10))
+        path.addCurve(to: point(0.83, 0.35), control1: point(0.86, 0.15), control2: point(0.87, 0.25))
+        path.addCurve(to: point(0.87, 0.71), control1: point(0.92, 0.48), control2: point(0.91, 0.62))
+        path.addCurve(to: point(0.72, 0.89), control1: point(0.84, 0.85), control2: point(0.80, 0.91))
+        path.addCurve(to: point(0.63, 0.85), control1: point(0.69, 0.92), control2: point(0.64, 0.92))
+        path.addCurve(to: point(0.53, 0.88), control1: point(0.60, 0.81), control2: point(0.56, 0.82))
+        path.addCurve(to: point(0.44, 0.88), control1: point(0.49, 0.89), control2: point(0.47, 0.89))
+        path.addCurve(to: point(0.34, 0.91), control1: point(0.41, 0.82), control2: point(0.39, 0.93))
+        path.addCurve(to: point(0.28, 0.88), control1: point(0.30, 0.91), control2: point(0.28, 0.90))
+        path.closeSubpath()
+        return path
+    }
+
+    func inset(by amount: CGFloat) -> some InsettableShape {
+        var copy = self
+        copy.insetAmount += amount
+        return copy
+    }
+}
+
+private struct MoriTailShape: Shape {
+    var sway: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+            CGPoint(x: rect.minX + rect.width * x, y: rect.minY + rect.height * y)
+        }
+
+        var path = Path()
+        path.move(to: point(0.76, 0.73))
+        path.addCurve(
+            to: point(0.97, 0.45),
+            control1: point(0.91, 0.79),
+            control2: point(0.99, 0.66 + sway * 0.0025)
+        )
+        return path
+    }
+}
+
+private struct MoriHighlightShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+            CGPoint(x: rect.minX + rect.width * x, y: rect.minY + rect.height * y)
+        }
+
+        var path = Path()
+        path.move(to: point(0.24, 0.43))
+        path.addCurve(to: point(0.49, 0.30), control1: point(0.29, 0.31), control2: point(0.40, 0.27))
+        return path
+    }
+}
+
+private struct MoriLimbShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+            CGPoint(x: rect.minX + rect.width * x, y: rect.minY + rect.height * y)
+        }
+
+        var path = Path()
+        path.move(to: point(0.20, 0.57))
+        path.addCurve(to: point(0.24, 0.73), control1: point(0.11, 0.62), control2: point(0.13, 0.73))
+        path.move(to: point(0.80, 0.57))
+        path.addCurve(to: point(0.76, 0.73), control1: point(0.89, 0.62), control2: point(0.87, 0.73))
+        return path
+    }
+}
+
+private struct MoriMouthShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.midY - 1))
+        path.addQuadCurve(
+            to: CGPoint(x: rect.maxX, y: rect.midY - 1),
+            control: CGPoint(x: rect.midX, y: rect.maxY + 1)
+        )
+        return path
     }
 }
 

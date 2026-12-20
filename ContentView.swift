@@ -2213,11 +2213,9 @@ struct ContentView: View {
             case .presets: durationPresetsTabView(profile: profile)
             case .readiness: readinessTabView(profile: profile)
             case .tasks:
-                NavigationStack {
-                    TaskBoardView(tasks: $tasks) { task in
-                        selectedTaskID = task.id
-                        withAnimation(.spring(response: 0.34, dampingFraction: 0.80)) { selectedTab = .timer }
-                    }
+                TaskBoardView(tasks: $tasks) { task in
+                    selectedTaskID = task.id
+                    withAnimation(.spring(response: 0.34, dampingFraction: 0.80)) { selectedTab = .timer }
                 }
                 .padding(.bottom, useLiquidGlass ? 72 : 64)
             case .timeline: timelineTabView(profile: profile)

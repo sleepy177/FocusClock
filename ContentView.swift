@@ -225,7 +225,6 @@ struct L10n {
     func tabTitle(_ tab: DockTab) -> String {
         switch tab {
         case .timer: return t(zh: "专注", en: "Focus", ko: "집중", ja: "集中", ru: "Фокус")
-        case .presets: return t(zh: "时长", en: "Duration", ko: "시간", ja: "時間", ru: "Время")
         case .readiness: return t(zh: "状态", en: "Readiness", ko: "상태", ja: "状態", ru: "Состояние")
         case .tasks: return t(zh: "任务", en: "Tasks", ko: "작업", ja: "タスク", ru: "Задачи")
         case .timeline: return t(zh: "洞察", en: "Insights", ko: "인사이트", ja: "インサイト", ru: "Аналитика")
@@ -463,11 +462,10 @@ enum GlassAppearance: String, CaseIterable, Identifiable {
 }
 
 enum DockTab: Int, CaseIterable, Identifiable {
-    case timer = 0, presets = 1, readiness = 2, tasks = 3, timeline = 4, settings = 5
+    case timer = 0, readiness = 2, tasks = 3, timeline = 4, settings = 5
     static let primaryTabs: [DockTab] = [.timer, .tasks, .timeline, .settings]
     var primaryDockTab: DockTab {
         switch self {
-        case .presets: return .tasks
         case .readiness: return .timeline
         default: return self
         }
@@ -476,7 +474,6 @@ enum DockTab: Int, CaseIterable, Identifiable {
     var icon: String {
         switch self {
         case .timer: return "timer"
-        case .presets: return "clock.badge.checkmark"
         case .readiness: return "heart.text.square"
         case .tasks: return "checklist"
         case .timeline: return "chart.pie"
@@ -486,7 +483,6 @@ enum DockTab: Int, CaseIterable, Identifiable {
     var selectedIcon: String {
         switch self {
         case .timer: return "timer"
-        case .presets: return "clock.badge.checkmark.fill"
         case .readiness: return "heart.text.square.fill"
         case .tasks: return "checklist"
         case .timeline: return "chart.pie.fill"

@@ -330,6 +330,14 @@ struct L10n {
 
     // MARK: Readiness strings
     var readinessCardTitle: String { t(zh: "今天状态", en: "Today's Readiness", ko: "오늘 상태", ja: "今日の状態", ru: "Состояние") }
+    var assistantLabel: String { t(zh: "Mori · 专注伙伴", en: "Mori · Focus buddy", ko: "Mori · 집중 파트너", ja: "Mori · 集中パートナー", ru: "Mori · помощник фокуса") }
+    func assistantMessage(_ level: ReadinessLevel) -> String {
+        switch level {
+        case .low: return t(zh: "今天先慢一点。把目标缩小，完成第一步就很好。", en: "Take it gently today. Make the goal smaller; one step is enough.", ko: "오늘은 천천히. 목표를 줄이고 첫 단계만 해도 충분해요.", ja: "今日はゆっくり。目標を小さくして、最初の一歩で十分です。", ru: "Сегодня не спешите. Уменьшите цель — одного шага достаточно.")
+        case .moderate: return t(zh: "状态平稳，选一件重要的事，专心做一会儿。", en: "You're steady. Pick one important thing and give it your attention.", ko: "안정적인 상태예요. 중요한 일 하나에 집중해 봐요.", ja: "安定しています。大切なことを一つ選んで集中しましょう。", ru: "Состояние ровное. Выберите одно важное дело.")
+        case .high: return t(zh: "状态不错！趁着这股劲，把重要任务向前推进。", en: "You're feeling good! Use the momentum on something important.", ko: "컨디션이 좋아요! 중요한 일을 앞으로 밀어 보세요.", ja: "調子がいいですね！大切なタスクを進めましょう。", ru: "Вы в хорошей форме! Продвиньте важную задачу.")
+        }
+    }
     func readinessLevelLabel(_ level: ReadinessLevel) -> String {
         switch level {
         case .low: return t(zh: "偏低", en: "Low", ko: "낮음", ja: "低め", ru: "Низкое")
@@ -1552,6 +1560,71 @@ final class HealthKitService: ObservableObject {
 
 // MARK: - Readiness Card
 
+private struct FocusBuddyView: View {
+    let level: ReadinessLevel
+    let accentColor: Color
+
+    private var shirtColor: Color {
+        switch level {
+        case .low: return Color(red: 0.42, green: 0.57, blue: 0.78)
+        case .moderate: return Color(red: 0.30, green: 0.66, blue: 0.70)
+        case .high: return Color(red: 0.34, green: 0.68, blue: 0.48)
+        }
+    }
+
+    var body: some View {
+        ZStack {
+            Circle().fill(accentColor.opacity(0.10)).frame(width: 82, height: 82)
+            ZStack {
+                Capsule().fill(shirtColor).frame(width: 9, height: 25)
+                    .rotationEffect(.degrees(level == .high ? -42 : 24))
+                    .offset(x: -23, y: level == .high ? 7 : 19)
+                Capsule().fill(shirtColor).frame(width: 9, height: 25)
+                    .rotationEffect(.degrees(level == .high ? 42 : -24))
+                    .offset(x: 23, y: level == .high ? 7 : 19)
+                RoundedRectangle(cornerRadius: 15, style: .continuous)
+                    .fill(shirtColor)
+                    .frame(width: 38, height: 34)
+                    .overlay(alignment: .top) {
+                        Capsule().fill(Color.white.opacity(0.75)).frame(width: 13, height: 3).padding(.top, 7)
+                    }
+                    .offset(y: 23)
+                Circle().fill(Color(red: 1.0, green: 0.86, blue: 0.73))
+                    .frame(width: 45, height: 45).offset(y: -13)
+                Ellipse().fill(Color(red: 0.20, green: 0.22, blue: 0.29))
+                    .frame(width: 32, height: 15).rotationEffect(.degrees(-8)).offset(x: -1, y: -34)
+                HStack(spacing: 10) {
+                    if level == .low {
+                        Capsule().fill(Color(red: 0.20, green: 0.22, blue: 0.29)).frame(width: 6, height: 2)
+                        Capsule().fill(Color(red: 0.20, green: 0.22, blue: 0.29)).frame(width: 6, height: 2)
+                    } else {
+                        Circle().fill(Color(red: 0.20, green: 0.22, blue: 0.29)).frame(width: 4, height: 5)
+                        Circle().fill(Color(red: 0.20, green: 0.22, blue: 0.29)).frame(width: 4, height: 5)
+                    }
+                }
+                .offset(y: -12)
+                Capsule().fill(Color(red: 0.70, green: 0.35, blue: 0.35))
+                    .frame(width: level == .high ? 10 : 6, height: 3)
+                    .offset(y: -2)
+                if level != .low {
+                    Circle().fill(Color.pink.opacity(0.28)).frame(width: 7, height: 4).offset(x: -13, y: -5)
+                    Circle().fill(Color.pink.opacity(0.28)).frame(width: 7, height: 4).offset(x: 13, y: -5)
+                }
+                if level == .high {
+                    Image(systemName: "sparkle").font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(Color.orange).offset(x: 31, y: -31)
+                } else if level == .low {
+                    Image(systemName: "zzz").font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(.secondary).offset(x: 31, y: -31)
+                }
+            }
+            .frame(width: 76, height: 86)
+        }
+        .frame(width: 84, height: 88)
+        .accessibilityHidden(true)
+    }
+}
+
 private struct ReadinessCard: View {
     let snapshot: ReadinessSnapshot?
     let manualLevel: ReadinessLevel?
@@ -1563,41 +1636,58 @@ private struct ReadinessCard: View {
     let onUseOriginal: () -> Void
     let onManualSelect: (ReadinessLevel?) -> Void
     @State private var showManualPicker: Bool = false
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 15) {
             HStack {
-                Text(l10n.readinessCardTitle).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                Text(l10n.readinessCardTitle).font(.headline.weight(.semibold)).foregroundStyle(.primary)
                 Spacer()
                 if let level = effectiveLevel {
                     Text(l10n.readinessLevelLabel(level))
                         .font(.caption.weight(.semibold)).foregroundStyle(.white)
-                        .padding(.horizontal, 8).padding(.vertical, 3)
+                        .padding(.horizontal, 10).padding(.vertical, 5)
                         .background(Capsule().fill(levelColor(level)))
                 }
             }
-            Text(effectiveReason).font(.caption).foregroundStyle(.secondary).lineLimit(2)
-            if let sug = effectiveSuggestion {
-                Text(sug).font(.caption.weight(.medium)).foregroundStyle(.primary)
+
+            HStack(spacing: 13) {
+                FocusBuddyView(level: effectiveLevel ?? .moderate, accentColor: accentColor)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(l10n.assistantLabel)
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                    Text(l10n.assistantMessage(effectiveLevel ?? .moderate))
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
             }
+            .padding(10)
+            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(accentColor.opacity(0.07)))
+
+            Text(effectiveReason).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if let sug = effectiveSuggestion {
+                Text(sug).font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+            }
+
             HStack(spacing: 8) {
                 if let mins = effectiveRecommendedMinutes {
                     Button { onApplySuggestion(mins) } label: {
                         Text(l10n.readinessApplySuggestion).font(.caption.weight(.semibold)).foregroundStyle(.white)
-                            .padding(.horizontal, 12).padding(.vertical, 8)
+                            .padding(.horizontal, 13).padding(.vertical, 9)
                             .background(Capsule().fill(accentColor))
                             .contentShape(Capsule())
                     }.buttonStyle(SpringCapsuleStyle())
                 }
                 Button { onUseOriginal() } label: {
                     Text(l10n.readinessUseOriginal).font(.caption.weight(.semibold)).foregroundStyle(.primary)
-                        .padding(.horizontal, 12).padding(.vertical, 8)
+                        .padding(.horizontal, 13).padding(.vertical, 9)
                         .background(Capsule().fill(Color.primary.opacity(0.10)))
                         .contentShape(Capsule())
                 }.buttonStyle(SpringCapsuleStyle())
-                Spacer()
+                Spacer(minLength: 0)
                 Button { withAnimation(.spring(response: 0.30, dampingFraction: 0.80)) { showManualPicker.toggle() } } label: {
-                    Image(systemName: "slider.horizontal.3").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
-                        .frame(width: 30, height: 30)
+                    Image(systemName: "slider.horizontal.3").font(.system(size: 14, weight: .semibold)).foregroundStyle(.secondary)
+                        .frame(width: 36, height: 36)
                         .background(Circle().fill(Color.primary.opacity(0.10)))
                         .contentShape(Circle())
                 }.buttonStyle(SpringCapsuleStyle(shape: Circle()))
@@ -1612,7 +1702,7 @@ private struct ReadinessCard: View {
                         } label: {
                             Text(l10n.readinessLevelLabel(level)).font(.caption.weight(.semibold))
                                 .foregroundStyle(selected ? .white : .primary)
-                                .padding(.horizontal, 10).padding(.vertical, 6)
+                                .padding(.horizontal, 10).padding(.vertical, 7)
                                 .background(Capsule().fill(selected ? accentColor : Color.primary.opacity(0.10)))
                                 .contentShape(Capsule())
                         }.buttonStyle(SpringCapsuleStyle())
@@ -1623,7 +1713,7 @@ private struct ReadinessCard: View {
                             withAnimation(.spring(response: 0.25, dampingFraction: 0.82)) { showManualPicker = false }
                         } label: {
                             Text(l10n.readinessAuto).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                                .padding(.horizontal, 10).padding(.vertical, 6)
+                                .padding(.horizontal, 10).padding(.vertical, 7)
                                 .background(Capsule().fill(Color.primary.opacity(0.08)))
                                 .contentShape(Capsule())
                         }.buttonStyle(SpringCapsuleStyle())
@@ -1632,9 +1722,10 @@ private struct ReadinessCard: View {
                 .transition(.opacity.combined(with: .scale(scale: 0.95, anchor: .top)))
             }
         }
-        .padding(14)
+        .padding(18)
         .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, cornerRadius: AppRadius.card)
     }
+
     private var effectiveLevel: ReadinessLevel? { manualLevel ?? snapshot?.level }
     private var effectiveReason: String {
         if let m = manualLevel { return l10n.readinessManualReason(m) }
@@ -1805,15 +1896,14 @@ struct ContentView: View {
         case day, week, month
         var id: String { rawValue }
     }
-    private struct StatsDayDetailRoute: Identifiable {
-        let id = UUID()
-        let date: Date
+    private enum TimelineRoute: Hashable {
+        case readiness
+        case day(Date)
     }
     @State private var statsRange: StatsRange = .day
     @State private var statsAnchorDate: Date = Date()
-    @State private var pieShowsName: Bool = false
     @State private var selectedStatsDetailDate: Date? = nil
-    @State private var statsDayDetailRoute: StatsDayDetailRoute? = nil
+    @State private var timelinePath: [TimelineRoute] = []
     @State private var activeSwipedKey: String? = nil
     @State private var confirmDeleteBgID: String? = nil
     @State private var mottoDraft: String = ""
@@ -1994,13 +2084,13 @@ struct ContentView: View {
             withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
                 statsAnchorDate = next
                 selectedStatsDetailDate = nil
-                statsDayDetailRoute = nil
+                timelinePath.removeAll()
             }
         }
     }
     private func openStatsDayDetail(_ date: Date) {
         selectedStatsDetailDate = date
-        statsDayDetailRoute = StatsDayDetailRoute(date: date)
+        timelinePath.append(.day(date))
     }
 
     private var monthlyHourlyBins: [(hour: Int, minutes: Int)] {
@@ -2038,7 +2128,6 @@ struct ContentView: View {
             .compatHapticSelection(mode)
             .compatHapticSelection(languageRaw)
             .compatHapticSelection(glassAppearanceRaw)
-            .compatHapticSelection(pieShowsName)
             .modifier(ActionHapticsModifier(mediumTrigger: hapticMediumTrigger, successTrigger: hapticSuccessTrigger, warningTrigger: hapticWarningTrigger))
             .onChange(of: tasks) { _ in
                 if let selectedTaskID {
@@ -2061,10 +2150,11 @@ struct ContentView: View {
             .onChange(of: selectedTab) { _ in
                 activeSwipedKey = nil; confirmDeleteBgID = nil; confirmDeleteBgTask?.cancel()
                 showDurationWheel = false; isDraggingWheel = false
+                timelinePath.removeAll()
             }
             .onChange(of: statsRange) { _ in
                 selectedStatsDetailDate = nil
-                statsDayDetailRoute = nil
+                timelinePath.removeAll()
             }
             .onChange(of: scenePhase) { newPhase in if newPhase == .active { syncTimerWithClock() } }
             .onDisappear { confirmEndTask?.cancel(); confirmDeleteBgTask?.cancel(); mottoResetTask?.cancel(); photoLoadTask?.cancel() }
@@ -2090,9 +2180,13 @@ struct ContentView: View {
                 ZStack(alignment: .top) {
                     activeTabContent(profile: profile)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    headerBar.padding(.horizontal, profile.horizontalMargin).padding(.top, 10).padding(.bottom, 16).background(topEdgeProgressiveBlur)
+                    if !(selectedTab == .timeline && !timelinePath.isEmpty) {
+                        headerBar.padding(.horizontal, profile.horizontalMargin).padding(.top, 10).padding(.bottom, 16).background(topEdgeProgressiveBlur)
+                    }
                 }
-                bottomDock(profile: profile).id(useLiquidGlass)
+                if !(selectedTab == .timeline && !timelinePath.isEmpty) {
+                    bottomDock(profile: profile).id(useLiquidGlass)
+                }
             }
         }
     }
@@ -2141,19 +2235,6 @@ struct ContentView: View {
         return content
             .transition(.opacity)
             .animation(.easeInOut(duration: 0.22), value: selectedTab)
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 24, coordinateSpace: .local)
-                    .onEnded { value in
-                        let nativeEdgeBack = value.startLocation.x <= 36 && value.translation.width >= 78
-                        let leftSwipeBack = value.translation.width <= -78
-                        guard selectedTab == .readiness,
-                              nativeEdgeBack || leftSwipeBack,
-                              abs(value.translation.height) <= 60 else { return }
-                        withAnimation(.easeInOut(duration: 0.22)) {
-                            selectedTab = .timeline
-                        }
-                    }
-            )
     }
 
     private func handlePhotoSelection(_ newItem: PhotosPickerItem?) {
@@ -2219,13 +2300,13 @@ struct ContentView: View {
                     }
                 } label: {
                     Image(systemName: "chevron.left")
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(.primary)
-                        .frame(width: 36, height: 36)
+                        .frame(width: 44, height: 44)
                         .adaptiveRoundedSurface(
                             useLiquidGlass: useLiquidGlass,
                             colorScheme: effectiveColorScheme,
-                            cornerRadius: 18,
+                            cornerRadius: 22,
                             interactive: true
                         )
                         .contentShape(Circle())
@@ -2461,7 +2542,7 @@ struct ContentView: View {
         }
     }
 
-    private func readinessTabView(profile: DeviceLayoutProfile) -> some View {
+    private func readinessTabView(profile: DeviceLayoutProfile, isPushed: Bool = false) -> some View {
         let hour = Calendar.current.component(.hour, from: Date())
         return ScrollView(showsIndicators: false) {
             VStack(spacing: 16) {
@@ -2519,6 +2600,8 @@ struct ContentView: View {
                     }
                 )
 
+                taskInsightsCard(records: records)
+
                 VStack(alignment: .leading, spacing: 10) {
                     Text(l10n.healthKitSection).font(.subheadline.weight(.semibold))
                     if healthKit.isAvailable {
@@ -2541,9 +2624,9 @@ struct ContentView: View {
                 .padding(16)
                 .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
             }
-            .padding(.top, headerContentClearance + 8)
+            .padding(.top, isPushed ? 16 : headerContentClearance + 8)
             .padding(.horizontal, profile.horizontalMargin)
-            .padding(.bottom, useLiquidGlass ? 110 : 86)
+            .padding(.bottom, isPushed ? 28 : (useLiquidGlass ? 110 : 86))
             .frame(maxWidth: profile.contentMaxWidth).frame(maxWidth: .infinity)
         }
     }
@@ -2641,16 +2724,24 @@ struct ContentView: View {
     }
 
     private func timelineTabView(profile: DeviceLayoutProfile) -> some View {
-        timelineOverviewView(profile: profile)
-            .sheet(item: $statsDayDetailRoute) { route in
-                NavigationStack {
-                    statsDayDetailScreen(date: route.date, profile: profile) {
-                        statsDayDetailRoute = nil
+        NavigationStack(path: $timelinePath) {
+            timelineOverviewView(profile: profile)
+                .navigationDestination(for: TimelineRoute.self) { route in
+                    switch route {
+                    case .readiness:
+                        readinessTabView(profile: profile, isPushed: true)
+                            .navigationTitle(l10n.tabTitle(.readiness))
+                            .navigationBarTitleDisplayMode(.inline)
+                            .toolbar(.visible, for: .navigationBar)
+                    case .day(let date):
+                        statsDayDetailScreen(date: date, profile: profile)
+                            .navigationTitle(date.formatted(.dateTime.month(.abbreviated).day().locale(currentLocale)))
+                            .navigationBarTitleDisplayMode(.inline)
+                            .toolbar(.visible, for: .navigationBar)
                     }
                 }
-                .presentationDetents([.large])
-                .presentationDragIndicator(.hidden)
-            }
+                .toolbar(.hidden, for: .navigationBar)
+        }
     }
 
     private func timelineOverviewView(profile: DeviceLayoutProfile) -> some View {
@@ -2663,7 +2754,7 @@ struct ContentView: View {
                         .foregroundStyle(accentColor)
                     Spacer()
                     Button {
-                        withAnimation(.spring(response: 0.34, dampingFraction: 0.80)) { selectedTab = .readiness }
+                        timelinePath.append(.readiness)
                     } label: {
                         Label(l10n.readinessActionLabel, systemImage: "arrow.up.right")
                             .font(.caption.weight(.semibold))
@@ -2717,9 +2808,7 @@ struct ContentView: View {
                 .padding(16)
                 .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
 
-                taskInsightsCard(records: rangeRecords)
-
-                // Card 3: Focus Duration Distribution with Day / Week / Month + tap ring to toggle
+                // Card 3: Focus Duration Distribution with Day / Week / Month
                 VStack(spacing: 14) {
                     HStack(spacing: 8) {
                         Text(l10n.statsDistributionTitle)
@@ -2775,21 +2864,6 @@ struct ContentView: View {
                     switch statsRange {
                     case .day:
                         if !rangeRecords.isEmpty {
-                            CustomTodayPieChart(records: rangeRecords, accentColor: accentColor, l10n: l10n, showsName: pieShowsName)
-                                .contentShape(Circle())
-                                .onTapGesture {
-                                    withAnimation(.spring(response: 0.30, dampingFraction: 0.80)) {
-                                        pieShowsName.toggle()
-                                    }
-                                }
-                            HStack(spacing: 6) {
-                                Image(systemName: "hand.tap").font(.caption2)
-                                Text(l10n.chartTapHint).font(.caption2.weight(.medium))
-                            }
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 5)
-                            .background(Capsule().fill(Color.primary.opacity(0.08)))
                             statsRecordRows(date: statsAnchorDate)
                         } else {
                             statsEmptyState
@@ -2838,12 +2912,9 @@ struct ContentView: View {
                     openStatsDayDetail(date)
                 } label: {
                     HStack(spacing: 12) {
-                        Text(date.formatted(.dateTime.day().locale(currentLocale)))
-                            .font(.system(size: 16, weight: .semibold, design: .rounded))
-                            .monospacedDigit()
-                            .foregroundStyle(selected ? Color.white : .primary)
-                            .frame(width: 40, height: 40)
-                            .background(Circle().fill(selected ? accentColor : (total > 0 ? accentColor.opacity(0.13) : Color.primary.opacity(0.06))))
+                        RoundedRectangle(cornerRadius: 2, style: .continuous)
+                            .fill(selected ? accentColor : (total > 0 ? accentColor.opacity(0.75) : Color.primary.opacity(0.12)))
+                            .frame(width: 4, height: 34)
                         VStack(alignment: .leading, spacing: 3) {
                             Text(date.formatted(.dateTime.weekday(.wide).locale(currentLocale)))
                                 .font(.subheadline.weight(.semibold))
@@ -3007,31 +3078,12 @@ struct ContentView: View {
         }
     }
 
-    private func statsDayDetailScreen(date: Date, profile: DeviceLayoutProfile, onDismiss: @escaping () -> Void) -> some View {
+    private func statsDayDetailScreen(date: Date, profile: DeviceLayoutProfile) -> some View {
         let dayRecords = records(on: date)
         let total = dayRecords.reduce(0) { $0 + $1.durationSeconds }
         return ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 16) {
-                HStack(spacing: 12) {
-                    Button {
-                        onDismiss()
-                    } label: {
-                        HStack(spacing: 7) {
-                            Image(systemName: "chevron.left")
-                                .font(.system(size: 12, weight: .semibold))
-                            Text(l10n.secondaryBackLabel)
-                                .font(.caption.weight(.semibold))
-                        }
-                        .foregroundStyle(.primary)
-                        .padding(.horizontal, 13)
-                        .padding(.vertical, 9)
-                        .adaptiveCapsuleSurface(
-                            useLiquidGlass: useLiquidGlass,
-                            colorScheme: effectiveColorScheme,
-                            interactive: true
-                        )
-                    }
-                    .buttonStyle(.plain)
+                HStack {
                     Spacer()
                     Text("\(l10n.taskSessionCount(dayRecords.count)) · \(l10n.formatShortDuration(total))")
                         .font(.caption.weight(.semibold).monospacedDigit())

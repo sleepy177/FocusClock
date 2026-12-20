@@ -779,7 +779,7 @@ private struct StandByClockDigits: View {
 
 // MARK: - Swipe Delete Row (Liquid Glass Morph Preserved)
 
-private struct LiquidSwipeDeleteRow<RowContent: View>: View {
+struct LiquidSwipeDeleteRow<RowContent: View>: View {
     let rowKey: String
     let useLiquidGlass: Bool
     let colorScheme: ColorScheme
@@ -839,7 +839,11 @@ private struct LiquidSwipeDeleteRow<RowContent: View>: View {
         .compatHapticWarning(warnTrigger)
         .simultaneousGesture(
             DragGesture(minimumDistance: 12, coordinateSpace: .local)
-                .updating($isDragging) { _, state, _ in state = true }
+                .updating($isDragging) { value, state, _ in
+                    let dx = value.translation.width
+                    let dy = value.translation.height
+                    state = abs(dx) > abs(dy) * 1.25 && abs(dx) > 6
+                }
                 .onChanged { value in
                     let dx = value.translation.width, dy = value.translation.height
                     guard basePull > 0 || pullAmount > 4 || (abs(dx) > abs(dy) * 1.4 && abs(dx) > 8) else { return }

@@ -148,6 +148,7 @@ struct TaskBoardView: View {
     let colorScheme: ColorScheme
     let onSelect: (FocusTask) -> Void
     @State private var editorRoute: TaskEditorRoute?
+    @State private var activeSwipedKey: String?
 
     private var activeTasks: [FocusTask] { tasks.filter { !$0.isCompleted } }
     private var completedTasks: [FocusTask] { tasks.filter { $0.isCompleted } }
@@ -219,6 +220,8 @@ struct TaskBoardView: View {
             .frame(maxWidth: 620)
             .frame(maxWidth: .infinity)
         }
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .adaptiveGlassContainer(useLiquidGlass: useLiquidGlass, spacing: 14)
         .sheet(item: $editorRoute) { route in
             TaskEditorSheet(
@@ -255,14 +258,25 @@ struct TaskBoardView: View {
     }
 
     private func taskRow(_ task: FocusTask) -> some View {
-        Button {
-            guard !task.isCompleted else { return }
-            onSelect(task)
-        } label: {
+        LiquidSwipeDeleteRow(
+            rowKey: "task_\(task.id.uuidString)",
+            useLiquidGlass: useLiquidGlass,
+            colorScheme: colorScheme,
+            l10n: l10n,
+            activeSwipedKey: $activeSwipedKey,
+            onTapCard: {
+                guard !task.isCompleted else { return }
+                onSelect(task)
+            },
+            onConfirmDelete: {
+                tasks.removeAll { $0.id == task.id }
+            }
+        ) {
             HStack(spacing: 12) {
                 RoundedRectangle(cornerRadius: 3, style: .continuous)
                     .fill(Color(hex: task.colorHex) ?? accentColor)
                     .frame(width: 5, height: 42)
+
                 VStack(alignment: .leading, spacing: 5) {
                     HStack(spacing: 7) {
                         Text(task.title)
@@ -277,6 +291,7 @@ struct TaskBoardView: View {
                                 .foregroundStyle(.orange)
                         }
                     }
+
                     HStack(spacing: 6) {
                         if !task.category.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                             Text(task.category)
@@ -288,6 +303,7 @@ struct TaskBoardView: View {
                     }
                     .font(.caption)
                     .foregroundStyle(.secondary)
+
                     HStack(spacing: 6) {
                         Text(l10n.modeLabel(task.mode))
                         Text("·")
@@ -300,6 +316,7 @@ struct TaskBoardView: View {
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                 }
+
                 if !task.isCompleted {
                     Image(systemName: "arrow.up.right")
                         .font(.caption.weight(.semibold))
@@ -313,21 +330,16 @@ struct TaskBoardView: View {
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 13)
-            .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, cornerRadius: 18, interactive: !task.isCompleted)
-        }
-        .buttonStyle(.plain)
-        .contextMenu {
-            Button(task.isCompleted ? l10n.taskReopen : l10n.taskMarkComplete, systemImage: task.isCompleted ? "arrow.uturn.backward" : "checkmark") {
-                if let index = tasks.firstIndex(where: { $0.id == task.id }) {
-                    tasks[index].isCompleted.toggle()
+            .contentShape(RoundedRectangle(cornerRadius: AppRadius.listRow, style: .continuous))
+            .contextMenu {
+                Button(task.isCompleted ? l10n.taskReopen : l10n.taskMarkComplete, systemImage: task.isCompleted ? "arrow.uturn.backward" : "checkmark") {
+                    if let index = tasks.firstIndex(where: { $0.id == task.id }) {
+                        tasks[index].isCompleted.toggle()
+                    }
                 }
-            }
-            Button(l10n.taskEdit, systemImage: "pencil") {
-                editorRoute = TaskEditorRoute(task: task)
-            }
-            Button(l10n.taskDelete, systemImage: "trash", role: .destructive) {
-                tasks.removeAll { $0.id == task.id }
+                Button(l10n.taskEdit, systemImage: "pencil") {
+                    editorRoute = TaskEditorRoute(task: task)
+                }
             }
         }
     }
@@ -403,7 +415,15 @@ private struct TaskEditorSheet: View {
                             .textInputAutocapitalization(.sentences)
                             .padding(.horizontal, 13)
                             .padding(.vertical, 12)
-                            .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(Color.primary.opacity(0.06)))
+                            .background {
+                                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                                    .fill(Color.primary.opacity(0.06))
+                            }
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                                    .strokeBorder(Color.primary.opacity(0.045), lineWidth: 0.7)
+                            }
+                            .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
                         Text(l10n.taskDescriptionHint)
                             .font(.caption)
                             .foregroundStyle(.secondary)
@@ -413,7 +433,15 @@ private struct TaskEditorSheet: View {
                             .textInputAutocapitalization(.never)
                             .padding(.horizontal, 13)
                             .padding(.vertical, 12)
-                            .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(Color.primary.opacity(0.06)))
+                            .background {
+                                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                                    .fill(Color.primary.opacity(0.06))
+                            }
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                                    .strokeBorder(Color.primary.opacity(0.045), lineWidth: 0.7)
+                            }
+                            .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
                         Text(l10n.taskCategoryHint)
                             .font(.caption)
                             .foregroundStyle(.secondary)
@@ -556,6 +584,9 @@ private struct TaskEditorSheet: View {
                 .frame(maxWidth: .infinity)
             }
             .background(Color.clear)
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollDismissesKeyboard(.interactively)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .navigationTitle(task == nil ? l10n.taskCreateTitle : l10n.taskEditTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

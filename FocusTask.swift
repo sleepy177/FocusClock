@@ -20,7 +20,6 @@ private extension L10n {
     var taskTargetDuration: String { taskText("目标参考时长", "Target Duration", "목표 시간", "目標時間", "Целевое время") }
     var taskProperties: String { taskText("任务属性", "Task Properties", "작업 속성", "タスク属性", "Параметры задачи") }
     var taskPriority: String { taskText("优先级", "Priority", "우선순위", "優先度", "Приоритет") }
-    var prioritySuffix: String { taskText("优先级", "priority", "우선순위", "優先度", "приоритет") }
     var taskCognitiveLoadHint: String { taskText("用于记录任务本身的思考强度，帮助助手分析不同负荷下的专注表现。", "Records the task's cognitive demand to help analyze focus performance at different load levels.", "작업의 인지적 부담을 기록해 부하 수준별 집중 성과를 분석합니다.", "タスクの思考負荷を記録し、負荷レベル別の集中状況を分析します。", "Фиксирует когнитивную нагрузку задачи для анализа эффективности фокуса.") }
     var taskColor: String { taskText("任务颜色", "Task Color", "작업 색상", "タスクの色", "Цвет задачи") }
     var taskChooseColor: String { taskText("选择任务颜色", "Choose task color", "작업 색상 선택", "タスクの色を選択", "Выбрать цвет задачи") }
@@ -30,7 +29,14 @@ private extension L10n {
     var taskMarkComplete: String { taskText("标记完成", "Mark Complete", "완료로 표시", "完了にする", "Отметить выполненной") }
     var taskEdit: String { taskText("编辑任务", "Edit Task", "작업 편집", "タスクを編集", "Изменить задачу") }
     var taskDelete: String { taskText("删除任务", "Delete Task", "작업 삭제", "タスクを削除", "Удалить задачу") }
-    func taskDurationStepper(_ minutes: Int) -> String { taskText("时长：\\(minutes) 分钟", "Duration: \\(minutes) min", "시간: \\(minutes)분", "時間：\\(minutes)分", "Длительность: \\(minutes) мин") }
+    func taskDurationStepper(_ minutes: Int) -> String { taskText("时长：\(minutes) 分钟", "Duration: \(minutes) min", "시간: \(minutes)분", "時間：\(minutes)分", "Длительность: \(minutes) мин") }
+    func taskPriorityDescription(_ priority: FocusTaskPriority) -> String {
+        switch priority {
+        case .low: return taskText("低优先级", "Low priority", "낮은 우선순위", "低優先度", "Низкий приоритет")
+        case .normal: return taskText("普通优先级", "Normal priority", "보통 우선순위", "標準の優先度", "Обычный приоритет")
+        case .high: return taskText("高优先级", "High priority", "높은 우선순위", "高優先度", "Высокий приоритет")
+        }
+    }
     func priorityName(_ priority: FocusTaskPriority) -> String {
         switch priority {
         case .low: return taskText("低", "Low", "낮음", "低", "Низкий")
@@ -276,7 +282,7 @@ struct TaskBoardView: View {
                             Text(task.category)
                             Text("·")
                         }
-                        Text(l10n.priorityName(task.priority) + " · " + l10n.prioritySuffix)
+                        Text(l10n.taskPriorityDescription(task.priority))
                         Text("·")
                         Text(l10n.formatMinutes(task.estimatedMinutes))
                     }

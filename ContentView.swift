@@ -261,9 +261,6 @@ struct L10n {
     var done: String { t(zh: "完成", en: "Done", ko: "완료", ja: "完了", ru: "Готово") }
     var hourUnitShort: String { t(zh: "时", en: "h", ko: "시", ja: "時", ru: "ч") }
     var minuteUnitShort: String { t(zh: "分", en: "m", ko: "분", ja: "分", ru: "м") }
-    var todaySessions: String { t(zh: "今日轮次", en: "Today", ko: "오늘 횟수", ja: "今日の回数", ru: "Сегодня") }
-    var todayTotal: String { t(zh: "今日总时长", en: "Today Total", ko: "오늘 누적", ja: "今日の合計", ru: "За сегодня") }
-    var lifetimeTotal: String { t(zh: "累计总时长", en: "Total Time", ko: "전체 누적", ja: "累計時間", ru: "Всего") }
     func formatMinutes(_ minutes: Int) -> String {
         let clamped = max(1, minutes)
         let h = clamped / 60, m = clamped % 60
@@ -1805,6 +1802,7 @@ struct ContentView: View {
     @State private var statsAnchorDate: Date = Date()
     @State private var pieShowsName: Bool = false
     @State private var selectedStatsDetailDate: Date? = nil
+    @State private var showStatsDayDetail: Bool = false
     @State private var activeSwipedKey: String? = nil
     @State private var confirmDeleteBgID: String? = nil
     @State private var mottoDraft: String = ""
@@ -1975,6 +1973,7 @@ struct ContentView: View {
             withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
                 statsAnchorDate = next
                 selectedStatsDetailDate = nil
+                showStatsDayDetail = false
             }
         }
     }
@@ -2039,6 +2038,7 @@ struct ContentView: View {
             }
             .onChange(of: statsRange) { _ in
                 selectedStatsDetailDate = nil
+                showStatsDayDetail = false
             }
             .onChange(of: scenePhase) { newPhase in if newPhase == .active { syncTimerWithClock() } }
             .onDisappear { confirmEndTask?.cancel(); confirmDeleteBgTask?.cancel(); mottoResetTask?.cancel(); photoLoadTask?.cancel() }
@@ -2297,7 +2297,6 @@ struct ContentView: View {
                     .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
                 }
 
-                statsSummaryCard.frame(maxWidth: profile.timerControlMaxWidth)
             }
             .padding(.top, headerContentClearance)
             .padding(.horizontal, profile.horizontalMargin)
@@ -2412,27 +2411,6 @@ struct ContentView: View {
             }
         }
     }
-
-    private var statsSummaryCard: some View {
-        HStack(spacing: 0) {
-            statColumn(value: "\(todayRecords.count)", label: l10n.todaySessions)
-            Divider().frame(height: 30)
-            statColumn(value: l10n.formatShortDuration(todayTotalSeconds), label: l10n.todayTotal)
-            Divider().frame(height: 30)
-            statColumn(value: l10n.formatShortDuration(lifetimeTotalSeconds), label: l10n.lifetimeTotal)
-        }
-        .padding(.vertical, 14)
-        .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
-    }
-
-    private func statColumn(value: String, label: String) -> some View {
-        VStack(spacing: 4) {
-            Text(value).font(.system(size: 16, weight: .bold, design: .rounded)).monospacedDigit().foregroundStyle(.primary)
-            Text(label).font(.caption2).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
-        }.frame(maxWidth: .infinity)
-    }
-
-
 
     private func greetingSymbol(hour: Int) -> String {
         switch hour {
@@ -2631,7 +2609,18 @@ struct ContentView: View {
         .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
     }
 
+    @ViewBuilder
     private func timelineTabView(profile: DeviceLayoutProfile) -> some View {
+        if showStatsDayDetail, let detailDate = selectedStatsDetailDate {
+            statsDayDetailScreen(date: detailDate, profile: profile)
+                .transition(.opacity)
+        } else {
+            timelineOverviewView(profile: profile)
+                .transition(.opacity)
+        }
+    }
+
+    private func timelineOverviewView(profile: DeviceLayoutProfile) -> some View {
         let rangeRecords = filteredStatsRecords
         return ScrollView(showsIndicators: false) {
             VStack(spacing: 16) {
@@ -2645,7 +2634,14 @@ struct ContentView: View {
                     } label: {
                         Label("查看状态分析", systemImage: "arrow.up.right")
                             .font(.caption.weight(.semibold))
-                            .foregroundStyle(accentColor)
+                            .foregroundStyle(.primary)
+                            .padding(.horizontal, 13)
+                            .padding(.vertical, 9)
+                            .adaptiveCapsuleSurface(
+                                useLiquidGlass: useLiquidGlass,
+                                colorScheme: effectiveColorScheme,
+                                interactive: true
+                            )
                     }
                     .buttonStyle(.plain)
                 }
@@ -2752,21 +2748,9 @@ struct ContentView: View {
                             statsEmptyState
                         }
                     case .week:
-                        VStack(spacing: 12) {
-                            statsWeekList
-                            if let detailDate = selectedStatsDetailDate {
-                                statsDayDetailView(date: detailDate)
-                                    .transition(.opacity)
-                            }
-                        }
+                        statsWeekList
                     case .month:
-                        VStack(spacing: 12) {
-                            statsMonthCalendar
-                            if let detailDate = selectedStatsDetailDate {
-                                statsDayDetailView(date: detailDate)
-                                    .transition(.opacity)
-                            }
-                        }
+                        statsMonthCalendar
                     }
                 }
                 .padding(16)
@@ -2804,8 +2788,9 @@ struct ContentView: View {
                 let total = dayRecords.reduce(0) { $0 + $1.durationSeconds }
                 let selected = selectedStatsDetailDate.map { Calendar.current.isDate($0, inSameDayAs: date) } ?? false
                 Button {
-                    withAnimation(.spring(response: 0.30, dampingFraction: 0.84)) {
-                        selectedStatsDetailDate = selected ? nil : date
+                    withAnimation(.easeInOut(duration: 0.22)) {
+                        selectedStatsDetailDate = date
+                        showStatsDayDetail = true
                     }
                 } label: {
                     HStack(spacing: 12) {
@@ -2858,9 +2843,9 @@ struct ContentView: View {
         let weekdaySymbols = calendar.shortStandaloneWeekdaySymbols
         let splitIndex = calendar.firstWeekday - 1
         let orderedSymbols = Array(weekdaySymbols[splitIndex...]) + Array(weekdaySymbols[..<splitIndex])
-        let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: 7)
-        return VStack(spacing: 8) {
-            LazyVGrid(columns: columns, spacing: 8) {
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 3), count: 7)
+        return VStack(spacing: 10) {
+            LazyVGrid(columns: columns, spacing: 7) {
                 ForEach(Array(orderedSymbols.enumerated()), id: \.offset) { _, symbol in
                     Text(symbol)
                         .font(.caption2.weight(.semibold))
@@ -2873,47 +2858,48 @@ struct ContentView: View {
                         let total = dayRecords.reduce(0) { $0 + $1.durationSeconds }
                         let isSelected = selectedStatsDetailDate.map { calendar.isDate($0, inSameDayAs: date) } ?? false
                         Button {
-                            withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
-                                selectedStatsDetailDate = isSelected ? nil : date
+                            withAnimation(.easeInOut(duration: 0.22)) {
+                                selectedStatsDetailDate = date
+                                showStatsDayDetail = true
                             }
                         } label: {
-                            VStack(spacing: 3) {
+                            VStack(spacing: 4) {
                                 Text("\(calendar.component(.day, from: date))")
                                     .font(.system(size: 13, weight: isSelected ? .bold : .medium, design: .rounded))
                                     .foregroundStyle(isSelected ? Color.white : .primary)
-                                    .frame(width: 27, height: 27)
-                                    .background(Circle().fill(isSelected ? accentColor : Color.clear))
-                                if total > 0 {
-                                    Text(l10n.formatShortDuration(total))
-                                        .font(.system(size: 8, weight: .semibold))
-                                        .monospacedDigit()
-                                        .foregroundStyle(accentColor)
-                                        .lineLimit(1)
-                                        .minimumScaleFactor(0.65)
-                                        .frame(maxWidth: .infinity)
-                                } else {
-                                    Circle().fill(Color.clear).frame(width: 3, height: 3)
+                                    .frame(width: 34, height: 34)
+                                    .background {
+                                        Circle()
+                                            .fill(isSelected ? accentColor : Color.primary.opacity(0.045))
+                                    }
+                                    .overlay {
+                                        Circle().strokeBorder(
+                                            isSelected ? Color.clear : accentColor.opacity(total > 0 ? 0.48 : 0.12),
+                                            lineWidth: total > 0 ? 1.25 : 0.75
+                                        )
+                                    }
+                                HStack(spacing: 2) {
+                                    ForEach(0..<min(dayRecords.count, 3), id: \.self) { _ in
+                                        Circle()
+                                            .fill(isSelected ? accentColor : (total > 0 ? accentColor : Color.clear))
+                                            .frame(width: 3, height: 3)
+                                    }
+                                    if dayRecords.count > 3 {
+                                        Text("+")
+                                            .font(.system(size: 7, weight: .bold))
+                                            .foregroundStyle(accentColor)
+                                    }
                                 }
-                                Circle()
-                                    .fill(dayRecords.isEmpty ? Color.clear : accentColor.opacity(0.8))
-                                    .frame(width: 3, height: 3)
+                                .frame(height: 5)
                             }
-                            .padding(.vertical, 3)
                             .frame(maxWidth: .infinity)
-                            .frame(height: 56)
-                            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                            .adaptiveRoundedSurface(
-                                useLiquidGlass: useLiquidGlass,
-                                colorScheme: effectiveColorScheme,
-                                cornerRadius: 12,
-                                tint: isSelected ? accentColor.opacity(0.13) : nil,
-                                interactive: true
-                            )
+                            .frame(height: 46)
+                            .contentShape(Circle())
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("\(date.formatted(date: .complete, time: .omitted))，\(l10n.formatShortDuration(total))")
+                        .accessibilityLabel("\(date.formatted(date: .complete, time: .omitted))，\(dayRecords.count) 次专注，\(l10n.formatShortDuration(total))")
                     } else {
-                        Color.clear.frame(height: 52)
+                        Color.clear.frame(height: 46)
                     }
                 }
             }
@@ -2979,30 +2965,84 @@ struct ContentView: View {
         }
     }
 
-    private func statsDayDetailView(date: Date) -> some View {
+    private func statsDayDetailScreen(date: Date, profile: DeviceLayoutProfile) -> some View {
         let dayRecords = records(on: date)
         let total = dayRecords.reduce(0) { $0 + $1.durationSeconds }
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(date.formatted(date: .complete, time: .omitted))
-                        .font(.subheadline.weight(.semibold))
+        return ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(spacing: 12) {
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.22)) {
+                            showStatsDayDetail = false
+                        }
+                    } label: {
+                        HStack(spacing: 7) {
+                            Image(systemName: "chevron.left")
+                                .font(.system(size: 12, weight: .semibold))
+                            Text("返回")
+                                .font(.caption.weight(.semibold))
+                        }
                         .foregroundStyle(.primary)
-                    Text(dayRecords.isEmpty ? "当天暂无专注记录" : "\(dayRecords.count) 次专注")
-                        .font(.caption)
+                        .padding(.horizontal, 13)
+                        .padding(.vertical, 9)
+                        .adaptiveCapsuleSurface(
+                            useLiquidGlass: useLiquidGlass,
+                            colorScheme: effectiveColorScheme,
+                            interactive: true
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    Spacer()
+                    Text("\(dayRecords.count) 次 · \(l10n.formatShortDuration(total))")
+                        .font(.caption.weight(.semibold).monospacedDigit())
                         .foregroundStyle(.secondary)
                 }
-                Spacer()
-                Text(l10n.formatShortDuration(total))
-                    .font(.subheadline.weight(.semibold).monospacedDigit())
-                    .foregroundStyle(accentColor)
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(date.formatted(date: .complete, time: .omitted))
+                        .font(.title3.weight(.bold))
+                        .foregroundStyle(.primary)
+                    HStack(spacing: 8) {
+                        Label("\(dayRecords.count) 次专注", systemImage: "timer")
+                        Spacer()
+                        Text(l10n.formatShortDuration(total))
+                            .font(.subheadline.weight(.semibold).monospacedDigit())
+                            .foregroundStyle(accentColor)
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                }
+                .padding(16)
+                .adaptiveRoundedSurface(
+                    useLiquidGlass: useLiquidGlass,
+                    colorScheme: effectiveColorScheme,
+                    cornerRadius: AppRadius.card
+                )
+
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("详细记录")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                    if dayRecords.isEmpty {
+                        statsEmptyState
+                    } else {
+                        statsRecordRows(date: date)
+                    }
+                }
+                .padding(16)
+                .adaptiveRoundedSurface(
+                    useLiquidGlass: useLiquidGlass,
+                    colorScheme: effectiveColorScheme,
+                    cornerRadius: AppRadius.card
+                )
             }
-            if !dayRecords.isEmpty {
-                statsRecordRows(date: date)
-            }
+            .padding(.top, headerContentClearance + 8)
+            .padding(.horizontal, profile.horizontalMargin)
+            .padding(.bottom, useLiquidGlass ? 110 : 86)
+            .frame(maxWidth: profile.contentMaxWidth)
+            .frame(maxWidth: .infinity)
         }
-        .padding(14)
-        .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: 18)
+        .adaptiveGlassContainer(useLiquidGlass: useLiquidGlass, spacing: 12)
     }
 
     private var hourlyBarChartCard: some View {
@@ -3112,6 +3152,10 @@ struct ContentView: View {
                         .background(RoundedRectangle(cornerRadius: AppRadius.inner, style: .continuous).fill(Color.primary.opacity(0.08)))
                         .contentShape(RoundedRectangle(cornerRadius: AppRadius.inner, style: .continuous))
                         .onTapGesture { mottoFocused = true }
+                    Text("这段文字会显示在首页左上角，用来替代应用名称；留空则显示默认标题。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 10) {
                         Button { mottoDraft = ""; customMotto = "" } label: {
                             Text(l10n.clear).font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 8)

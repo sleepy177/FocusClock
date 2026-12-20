@@ -21,7 +21,7 @@ struct FocusLiveActivityWidget: Widget {
                         Image(systemName: statusIcon(for: state))
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(tint)
-                        Text(state.modeRaw == "countdown" ? "倒计时" : "正计时")
+                        Text(WidgetL10n.modeLabel(state.modeRaw, lang: state.langRaw))
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.white)
                             .lineLimit(1)
@@ -44,7 +44,7 @@ struct FocusLiveActivityWidget: Widget {
                                 .foregroundStyle(.white)
                                 .lineLimit(1)
                             Spacer(minLength: 8)
-                            Text(statusText(for: state))
+                            Text(WidgetL10n.statusText(state))
                                 .font(.caption.weight(.medium))
                                 .foregroundStyle(.white.opacity(0.75))
                                 .lineLimit(1)
@@ -84,11 +84,53 @@ struct FocusLiveActivityWidget: Widget {
         if state.isPaused { return "pause.fill" }
         return state.modeRaw == "countdown" ? "timer" : "stopwatch"
     }
+}
+
+@available(iOS 16.2, *)
+private enum WidgetL10n {
+    static func t(lang: String, zh: String, en: String, ko: String, ja: String, ru: String) -> String {
+        switch lang {
+        case "en": return en
+        case "ko": return ko
+        case "ja": return ja
+        case "ru": return ru
+        default: return zh
+        }
+    }
     
-    private func statusText(for state: FocusActivityAttributes.ContentState) -> String {
-        if state.isCompleted { return "已完成" }
-        if state.isPaused { return "已暂停" }
-        return state.modeRaw == "countdown" ? "专注中" : "正计时中"
+    static func modeLabel(_ modeRaw: String, lang: String) -> String {
+        if modeRaw == "countdown" {
+            return t(lang: lang, zh: "倒计时", en: "Timer", ko: "타이머", ja: "タイマー", ru: "Таймер")
+        }
+        return t(lang: lang, zh: "正计时", en: "Stopwatch", ko: "스톱워치", ja: "ストップ", ru: "Секундомер")
+    }
+    
+    static func statusText(_ state: FocusActivityAttributes.ContentState) -> String {
+        let lang = state.langRaw
+        if state.isCompleted {
+            return t(lang: lang, zh: "已完成", en: "Done", ko: "완료", ja: "完了", ru: "Готово")
+        }
+        if state.isPaused {
+            return t(lang: lang, zh: "已暂停", en: "Paused", ko: "일시정지", ja: "一時停止", ru: "Пауза")
+        }
+        if state.modeRaw == "countdown" {
+            return t(lang: lang, zh: "专注中", en: "Focusing", ko: "집중 중", ja: "集中中", ru: "В фокусе")
+        }
+        return t(lang: lang, zh: "正计时中", en: "Running", ko: "진행 중", ja: "計測中", ru: "Идёт")
+    }
+    
+    static func lockSubtitle(_ state: FocusActivityAttributes.ContentState) -> String {
+        let lang = state.langRaw
+        if state.isCompleted {
+            return t(lang: lang, zh: "专注完成", en: "Session Complete", ko: "집중 완료", ja: "集中完了", ru: "Завершено")
+        }
+        if state.isPaused {
+            return t(lang: lang, zh: "已暂停", en: "Paused", ko: "일시정지", ja: "一時停止", ru: "Пауза")
+        }
+        if state.modeRaw == "countdown" {
+            return t(lang: lang, zh: "专注倒计时", en: "Focus Countdown", ko: "집중 카운트다운", ja: "集中カウントダウン", ru: "Обратный отсчёт")
+        }
+        return t(lang: lang, zh: "专注正计时", en: "Focus Stopwatch", ko: "집중 스톱워치", ja: "集中ストップウォッチ", ru: "Секундомер")
     }
 }
 
@@ -108,7 +150,7 @@ private struct FocusLockScreenView: View {
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(state.title).font(.headline.weight(.semibold)).foregroundStyle(.white).lineLimit(1)
-                    Text(state.isCompleted ? "专注完成" : (state.isPaused ? "已暂停" : (state.modeRaw == "countdown" ? "专注倒计时" : "专注正计时")))
+                    Text(WidgetL10n.lockSubtitle(state))
                         .font(.caption).foregroundStyle(.white.opacity(0.72))
                 }
                 Spacer(minLength: 8)

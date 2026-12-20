@@ -330,7 +330,7 @@ struct TaskBoardView: View {
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 13)
-            .contentShape(RoundedRectangle(cornerRadius: AppRadius.listRow, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
             .contextMenu {
                 Button(task.isCompleted ? l10n.taskReopen : l10n.taskMarkComplete, systemImage: task.isCompleted ? "arrow.uturn.backward" : "checkmark") {
                     if let index = tasks.firstIndex(where: { $0.id == task.id }) {

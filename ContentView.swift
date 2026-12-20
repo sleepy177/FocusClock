@@ -1957,6 +1957,7 @@ struct ContentView: View {
     @State private var statsAnchorDate: Date = Date()
     @State private var statsMonthAnchor: Date = Date()
     @State private var pieShowsName: Bool = false
+    @State private var selectedStatsDetailDate: Date? = nil
     @State private var activeSwipedKey: String? = nil
     @State private var confirmDeleteBgID: String? = nil
     @State private var mottoDraft: String = ""
@@ -2044,10 +2045,40 @@ struct ContentView: View {
         let cal = Calendar.current
         let anchor = statsAnchorDate
         switch statsRange {
-        case .day: return records.filter { cal.isDate($0.completedAt, inSameDayAs: anchor) }
-        case .week: return records.filter { cal.isDate($0.completedAt, equalTo: anchor, toGranularity: .weekOfYear) }
-        case .month: return records.filter { cal.isDate($0.completedAt, equalTo: anchor, toGranularity: .month) }
+        case .day:
+            return records.filter { cal.isDate($0.completedAt, inSameDayAs: anchor) }
+        case .week:
+            guard let interval = cal.dateInterval(of: .weekOfYear, for: anchor) else { return [] }
+            return records.filter { $0.completedAt >= interval.start && $0.completedAt < interval.end }
+        case .month:
+            guard let interval = cal.dateInterval(of: .month, for: anchor) else { return [] }
+            return records.filter { $0.completedAt >= interval.start && $0.completedAt < interval.end }
         }
+    }
+
+    private var statsWeekDates: [Date] {
+        let cal = Calendar.current
+        guard let interval = cal.dateInterval(of: .weekOfYear, for: statsAnchorDate) else { return [] }
+        return (0..<7).compactMap { cal.date(byAdding: .day, value: $0, to: interval.start) }
+    }
+
+    private var statsMonthCalendarCells: [Date?] {
+        let cal = Calendar.current
+        guard let interval = cal.dateInterval(of: .month, for: statsAnchorDate),
+              let dayRange = cal.range(of: .day, in: .month, for: statsAnchorDate) else { return [] }
+        let weekday = cal.component(.weekday, from: interval.start)
+        let leadingEmpty = (weekday - cal.firstWeekday + 7) % 7
+        let dates = dayRange.compactMap { cal.date(byAdding: .day, value: $0 - 1, to: interval.start) }
+        return Array(repeating: nil, count: leadingEmpty) + dates.map { Optional($0) }
+    }
+
+    private func records(on date: Date) -> [SessionRecord] {
+        records.filter { Calendar.current.isDate($0.completedAt, inSameDayAs: date) }
+            .sorted { $0.completedAt < $1.completedAt }
+    }
+
+    private func totalSeconds(on date: Date) -> Int {
+        records(on: date).reduce(0) { $0 + $1.durationSeconds }
     }
     private var statsRangeDateLabel: String {
         let cal = Calendar.current
@@ -2089,6 +2120,7 @@ struct ContentView: View {
         if let next = cal.date(byAdding: comp, value: delta, to: statsAnchorDate) {
             withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
                 statsAnchorDate = next
+                selectedStatsDetailDate = nil
             }
         }
     }
@@ -2261,13 +2293,30 @@ struct ContentView: View {
     }
 
     private var headerBar: some View {
-        HStack {
+        HStack(spacing: 10) {
+            if selectedTab == .presets || selectedTab == .readiness {
+                Button {
+                    let destination: DockTab = selectedTab == .presets ? .timer : .timeline
+                    withAnimation(.spring(response: 0.34, dampingFraction: 0.82)) {
+                        selectedTab = destination
+                    }
+                } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(.primary)
+                        .frame(width: 34, height: 34)
+                        .background(Circle().fill(Color.primary.opacity(0.08)))
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("返回")
+            }
             Text(selectedTab == .timer ? homeHeaderTitle : l10n.tabTitle(selectedTab))
                 .font(.system(size: selectedTab == .timer && !customMotto.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 22 : 26, weight: .bold, design: .rounded))
                 .foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.75)
             Spacer(minLength: 0)
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
     }
 
     private var modeSwitcherID: String {
@@ -2881,34 +2930,36 @@ struct ContentView: View {
                     .pickerStyle(.segmented)
                     .id("\(appLanguage.rawValue)-stats-range")
 
-                    if !rangeRecords.isEmpty {
-                        CustomTodayPieChart(records: rangeRecords, accentColor: accentColor, l10n: l10n, showsName: pieShowsName)
-                            .contentShape(Circle())
-                            .onTapGesture {
-                                withAnimation(.spring(response: 0.30, dampingFraction: 0.80)) {
-                                    pieShowsName.toggle()
-                                }
-                            }
-                        HStack(spacing: 6) {
-                            Image(systemName: "hand.tap").font(.caption2)
-                            Text(l10n.chartTapHint).font(.caption2.weight(.medium))
-                        }
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(Capsule().fill(Color.primary.opacity(0.08)))
+                    if let detailDate = selectedStatsDetailDate, statsRange != .day {
+                        statsDayDetailView(date: detailDate)
+                            .transition(.opacity.combined(with: .move(edge: .trailing)))
                     } else {
-                        VStack(spacing: 8) {
-                            Image(systemName: "chart.pie")
-                                .font(.system(size: 30))
-                                .foregroundStyle(.secondary.opacity(0.55))
-                            Text(l10n.emptyRangeHint)
-                                .font(.caption)
+                        switch statsRange {
+                        case .day:
+                            if !rangeRecords.isEmpty {
+                                CustomTodayPieChart(records: rangeRecords, accentColor: accentColor, l10n: l10n, showsName: pieShowsName)
+                                    .contentShape(Circle())
+                                    .onTapGesture {
+                                        withAnimation(.spring(response: 0.30, dampingFraction: 0.80)) {
+                                            pieShowsName.toggle()
+                                        }
+                                    }
+                                HStack(spacing: 6) {
+                                    Image(systemName: "hand.tap").font(.caption2)
+                                    Text(l10n.chartTapHint).font(.caption2.weight(.medium))
+                                }
                                 .foregroundStyle(.secondary)
-                                .multilineTextAlignment(.center)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 5)
+                                .background(Capsule().fill(Color.primary.opacity(0.08)))
+                            } else {
+                                statsEmptyState
+                            }
+                        case .week:
+                            statsWeekList
+                        case .month:
+                            statsMonthCalendar
                         }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 28)
                     }
                 }
                 .padding(16)
@@ -2956,6 +3007,174 @@ struct ContentView: View {
             .padding(.horizontal, profile.horizontalMargin)
             .padding(.bottom, useLiquidGlass ? 110 : 86)
             .frame(maxWidth: profile.contentMaxWidth).frame(maxWidth: .infinity)
+        }
+    }
+
+    private var statsEmptyState: some View {
+        VStack(spacing: 8) {
+            Image(systemName: "chart.pie")
+                .font(.system(size: 30))
+                .foregroundStyle(.secondary.opacity(0.55))
+            Text(l10n.emptyRangeHint)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 28)
+    }
+
+    private var statsWeekList: some View {
+        VStack(spacing: 8) {
+            ForEach(statsWeekDates, id: \.self) { date in
+                let dayRecords = records(on: date)
+                let total = dayRecords.reduce(0) { $0 + $1.durationSeconds }
+                Button {
+                    withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
+                        selectedStatsDetailDate = date
+                    }
+                } label: {
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(date.formatted(.dateTime.weekday(.wide)))
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.primary)
+                            Text(date.formatted(.dateTime.month(.abbreviated).day()))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        VStack(alignment: .trailing, spacing: 3) {
+                            Text(l10n.formatShortDuration(total))
+                                .font(.subheadline.weight(.semibold).monospacedDigit())
+                                .foregroundStyle(total > 0 ? accentColor : .secondary)
+                            Text("\(dayRecords.count) 次专注")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.tertiary)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 10)
+                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.primary.opacity(0.045)))
+                    .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private var statsMonthCalendar: some View {
+        let calendar = Calendar.current
+        let weekdaySymbols = calendar.shortStandaloneWeekdaySymbols
+        let splitIndex = calendar.firstWeekday - 1
+        let orderedSymbols = Array(weekdaySymbols[splitIndex...]) + Array(weekdaySymbols[..<splitIndex])
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: 7)
+        return VStack(spacing: 8) {
+            LazyVGrid(columns: columns, spacing: 8) {
+                ForEach(Array(orderedSymbols.enumerated()), id: \.offset) { _, symbol in
+                    Text(symbol)
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity)
+                }
+                ForEach(Array(statsMonthCalendarCells.enumerated()), id: \.offset) { _, cellDate in
+                    if let date = cellDate {
+                        let dayRecords = records(on: date)
+                        let total = dayRecords.reduce(0) { $0 + $1.durationSeconds }
+                        let isSelected = selectedStatsDetailDate.map { calendar.isDate($0, inSameDayAs: date) } ?? false
+                        Button {
+                            withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
+                                selectedStatsDetailDate = date
+                            }
+                        } label: {
+                            VStack(spacing: 4) {
+                                Text("\(calendar.component(.day, from: date))")
+                                    .font(.system(size: 13, weight: isSelected ? .bold : .medium, design: .rounded))
+                                    .foregroundStyle(isSelected ? Color.white : .primary)
+                                    .frame(width: 28, height: 28)
+                                    .background(Circle().fill(isSelected ? accentColor : Color.clear))
+                                if total > 0 {
+                                    Text(l10n.formatShortDuration(total))
+                                        .font(.system(size: 8, weight: .semibold))
+                                        .monospacedDigit()
+                                        .foregroundStyle(accentColor)
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.65)
+                                        .frame(maxWidth: .infinity)
+                                } else {
+                                    Circle().fill(Color.clear).frame(width: 3, height: 3)
+                                }
+                                Circle()
+                                    .fill(dayRecords.isEmpty ? Color.clear : accentColor.opacity(0.8))
+                                    .frame(width: 3, height: 3)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 52)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("\(date.formatted(date: .complete, time: .omitted))，\(l10n.formatShortDuration(total))")
+                    } else {
+                        Color.clear.frame(height: 52)
+                    }
+                }
+            }
+        }
+    }
+
+    private func statsDayDetailView(date: Date) -> some View {
+        let dayRecords = records(on: date)
+        let total = dayRecords.reduce(0) { $0 + $1.durationSeconds }
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Button {
+                    withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
+                        selectedStatsDetailDate = nil
+                    }
+                } label: {
+                    Label("返回日历", systemImage: "chevron.left")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(accentColor)
+                }
+                .buttonStyle(.plain)
+                Spacer()
+                Text("\(dayRecords.count) 次 · \(l10n.formatShortDuration(total))")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            }
+            Text(date.formatted(date: .complete, time: .omitted))
+                .font(.headline.weight(.semibold))
+                .foregroundStyle(.primary)
+            if dayRecords.isEmpty {
+                statsEmptyState
+            } else {
+                ForEach(dayRecords) { rec in
+                    HStack(spacing: 10) {
+                        RoundedRectangle(cornerRadius: 2)
+                            .fill(Color(hex: rec.colorHex) ?? accentColor)
+                            .frame(width: 4, height: 34)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(rec.title)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
+                            Text("\(rec.completedAt.formatted(date: .omitted, time: .shortened)) · \(l10n.modeLabel(rec.mode))")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Text(l10n.formatShortDuration(rec.durationSeconds))
+                            .font(.subheadline.weight(.semibold).monospacedDigit())
+                            .foregroundStyle(accentColor)
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 8)
+                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.primary.opacity(0.045)))
+                }
+            }
         }
     }
 

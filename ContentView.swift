@@ -1904,7 +1904,8 @@ struct ContentView: View {
         return lifetimeTotalSeconds / max(1, uniqueDays)
     }
     private var filteredStatsRecords: [SessionRecord] {
-        let cal = Calendar.current
+        var cal = Calendar.current
+        cal.locale = currentLocale
         let anchor = statsAnchorDate
         switch statsRange {
         case .day:
@@ -1919,13 +1920,15 @@ struct ContentView: View {
     }
 
     private var statsWeekDates: [Date] {
-        let cal = Calendar.current
+        var cal = Calendar.current
+        cal.locale = currentLocale
         guard let interval = cal.dateInterval(of: .weekOfYear, for: statsAnchorDate) else { return [] }
         return (0..<7).compactMap { cal.date(byAdding: .day, value: $0, to: interval.start) }
     }
 
     private var statsMonthCalendarCells: [Date?] {
-        let cal = Calendar.current
+        var cal = Calendar.current
+        cal.locale = currentLocale
         guard let interval = cal.dateInterval(of: .month, for: statsAnchorDate),
               let dayRange = cal.range(of: .day, in: .month, for: statsAnchorDate) else { return [] }
         let weekday = cal.component(.weekday, from: interval.start)
@@ -1946,7 +1949,8 @@ struct ContentView: View {
         records(on: date).reduce(0) { $0 + $1.durationSeconds }
     }
     private var statsRangeDateLabel: String {
-        let cal = Calendar.current
+        var cal = Calendar.current
+        cal.locale = currentLocale
         let df = DateFormatter()
         df.locale = currentLocale
         df.calendar = Calendar.current
@@ -1972,7 +1976,8 @@ struct ContentView: View {
         return df.string(from: statsAnchorDate)
     }
     private var canShiftStatsForward: Bool {
-        let cal = Calendar.current
+        var cal = Calendar.current
+        cal.locale = currentLocale
         let now = Date()
         switch statsRange {
         case .day: return !cal.isDate(statsAnchorDate, inSameDayAs: now)
@@ -1981,7 +1986,8 @@ struct ContentView: View {
         }
     }
     private func shiftStatsAnchor(_ delta: Int) {
-        let cal = Calendar.current
+        var cal = Calendar.current
+        cal.locale = currentLocale
         let comp: Calendar.Component = statsRange == .day ? .day : (statsRange == .week ? .weekOfYear : .month)
         if let next = cal.date(byAdding: comp, value: delta, to: statsAnchorDate) {
             withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {

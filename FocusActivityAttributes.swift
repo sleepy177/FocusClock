@@ -21,6 +21,8 @@ struct FocusActivityAttributes: ActivityAttributes {
         var startDate: Date?
         /// 暂停或结束时的定格秒数
         var frozenSeconds: Int
+        /// App 当前语言标识（"zh-Hans", "en", "ko", "ja", "ru"），让灵动岛同步多语言
+        var langRaw: String = "zh-Hans"
     }
     
     var sessionID: String

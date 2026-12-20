@@ -226,7 +226,7 @@ struct L10n {
         switch tab {
         case .timer: return t(zh: "计时", en: "Timer", ko: "타이머", ja: "タイマー", ru: "Таймер")
         case .presets: return t(zh: "时长", en: "Duration", ko: "시간", ja: "時間", ru: "Время")
-        case .readiness: return t(zh: "状态", en: "Readiness", ko: "상태", ja: "状態", ru: "Состояние")
+        case .tasks: return t(zh: "任务", en: "Tasks", ko: "작업", ja: "タスク", ru: "Задачи")
         case .timeline: return t(zh: "数据统计", en: "Stats", ko: "통계", ja: "統計", ru: "Статистика")
         case .settings: return t(zh: "设置", en: "Settings", ko: "설정", ja: "設定", ru: "Настройки")
         }
@@ -458,13 +458,13 @@ enum GlassAppearance: String, CaseIterable, Identifiable {
 }
 
 enum DockTab: Int, CaseIterable, Identifiable {
-    case timer = 0, presets = 1, readiness = 2, timeline = 3, settings = 4
+    case timer = 0, presets = 1, tasks = 2, timeline = 3, settings = 4
     var id: Int { rawValue }
     var icon: String {
         switch self {
         case .timer: return "timer"
         case .presets: return "clock.badge.checkmark"
-        case .readiness: return "heart.text.square"
+        case .tasks: return "checklist"
         case .timeline: return "chart.pie"
         case .settings: return "gearshape"
         }
@@ -473,7 +473,7 @@ enum DockTab: Int, CaseIterable, Identifiable {
         switch self {
         case .timer: return "timer"
         case .presets: return "clock.badge.checkmark.fill"
-        case .readiness: return "heart.text.square.fill"
+        case .tasks: return "checklist"
         case .timeline: return "chart.pie.fill"
         case .settings: return "gearshape.fill"
         }
@@ -521,11 +521,12 @@ struct SessionRecord: Identifiable, Codable, Equatable {
     var plannedSeconds: Int?
     var wasInterrupted: Bool?
     var stateRaw: String?
+    var taskID: UUID?
 
-    init(id: UUID = UUID(), title: String, mode: ClockMode, durationSeconds: Int, colorHex: String, completedAt: Date = Date(), plannedSeconds: Int? = nil, wasInterrupted: Bool? = nil, stateRaw: String? = nil) {
+    init(id: UUID = UUID(), title: String, mode: ClockMode, durationSeconds: Int, colorHex: String, completedAt: Date = Date(), plannedSeconds: Int? = nil, wasInterrupted: Bool? = nil, stateRaw: String? = nil, taskID: UUID? = nil) {
         self.id = id; self.title = title; self.mode = mode
         self.durationSeconds = durationSeconds; self.colorHex = colorHex; self.completedAt = completedAt
-        self.plannedSeconds = plannedSeconds; self.wasInterrupted = wasInterrupted; self.stateRaw = stateRaw
+        self.plannedSeconds = plannedSeconds; self.wasInterrupted = wasInterrupted; self.stateRaw = stateRaw; self.taskID = taskID
     }
 
     init(from decoder: Decoder) throws {
@@ -539,6 +540,7 @@ struct SessionRecord: Identifiable, Codable, Equatable {
         plannedSeconds = try c.decodeIfPresent(Int.self, forKey: .plannedSeconds)
         wasInterrupted = try c.decodeIfPresent(Bool.self, forKey: .wasInterrupted)
         stateRaw = try c.decodeIfPresent(String.self, forKey: .stateRaw)
+        taskID = try c.decodeIfPresent(UUID.self, forKey: .taskID)
     }
 }
 
@@ -1890,6 +1892,7 @@ struct ContentView: View {
     @AppStorage("zilvzhong.v7.savedBgImagesJSON") private var savedBgImagesJSON: String = "[]"
     @AppStorage("zilvzhong.v7.activeBgImageID") private var activeBgImageID: String = ""
     @AppStorage("zilvzhong.v7.recordsJSON") private var recordsJSON: String = "[]"
+    @AppStorage("focusclock.tasks.v1") private var tasksJSON: String = "[]"
     @AppStorage("zilvzhong.v7.presetsJSON") private var presetsJSON: String = ""
     @AppStorage("zilvzhong.v7.healthKitEnabled") private var healthKitEnabled: Bool = false
     @AppStorage("zilvzhong.v7.manualReadiness") private var manualReadinessRaw: String = ""
@@ -1921,6 +1924,8 @@ struct ContentView: View {
     @State private var wheelMinutes: Int = 25
     @State private var isDraggingWheel: Bool = false
     @State private var records: [SessionRecord] = []
+    @State private var tasks: [FocusTask] = []
+    @State private var selectedTaskID: UUID? = nil
     @State private var presets: [CustomTimerPreset] = CustomTimerPreset.defaults
     @State private var showPresetEditor: Bool = false
     @State private var editingPreset: CustomTimerPreset?
@@ -2004,6 +2009,7 @@ struct ContentView: View {
             return Double(remainingSeconds) / Double(totalSessionSeconds)
         } else { return Double(elapsedSeconds % 3600) / 3600.0 }
     }
+    private var selectedTask: FocusTask? { tasks.first { $0.id == selectedTaskID && !$0.isCompleted } }
     private var todayRecords: [SessionRecord] { records.filter { Calendar.current.isDateInToday($0.completedAt) } }
     private var todayTotalSeconds: Int { todayRecords.reduce(0) { $0 + $1.durationSeconds } }
     private var lifetimeTotalSeconds: Int { records.reduce(0) { $0 + $1.durationSeconds } }
@@ -2110,6 +2116,7 @@ struct ContentView: View {
             .compatHapticSelection(glassAppearanceRaw)
             .compatHapticSelection(pieShowsName)
             .modifier(ActionHapticsModifier(mediumTrigger: hapticMediumTrigger, successTrigger: hapticSuccessTrigger, warningTrigger: hapticWarningTrigger))
+            .onChange(of: tasks) { _ in saveTasks() }
             .onChange(of: selectedTab) { _ in
                 activeSwipedKey = nil; confirmDeleteBgID = nil; confirmDeleteBgTask?.cancel()
                 showDurationWheel = false; isDraggingWheel = false
@@ -2151,7 +2158,12 @@ struct ContentView: View {
         switch selectedTab {
         case .timer: timerTabView(profile: profile)
         case .presets: durationPresetsTabView(profile: profile)
-        case .readiness: readinessTabView(profile: profile)
+        case .tasks:
+            TaskBoardView(tasks: $tasks) { task in
+                selectedTaskID = task.id
+                withAnimation(.spring(response: 0.34, dampingFraction: 0.80)) { selectedTab = .timer }
+            }
+            .padding(.bottom, useLiquidGlass ? 72 : 64)
         case .timeline: timelineTabView(profile: profile)
         case .settings: settingsTabView(profile: profile)
         }
@@ -2270,6 +2282,8 @@ struct ContentView: View {
             VStack(spacing: 18) {
                 modeSwitcher.padding(.top, 6)
 
+                taskSelectionCard
+
                 ringDialSection(profile: profile)
 
                 if showDurationWheel && mode == .countdown && !isRunning && !isPaused {
@@ -2317,6 +2331,35 @@ struct ContentView: View {
             .frame(maxWidth: .infinity)
         }
         .animation(.easeInOut(duration: 0.4), value: accentColor)
+    }
+
+    private var taskSelectionCard: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "checklist").foregroundStyle(accentColor)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("当前任务").font(.caption).foregroundStyle(.secondary)
+                Text(selectedTask?.title ?? "未关联任务")
+                    .font(.subheadline.weight(.medium)).foregroundStyle(.primary).lineLimit(1)
+            }
+            Spacer(minLength: 4)
+            Menu {
+                Button("不关联任务") { selectedTaskID = nil }
+                let availableTasks = tasks.filter { !$0.isCompleted }
+                if !availableTasks.isEmpty {
+                    Divider()
+                    ForEach(availableTasks) { task in
+                        Button(task.title) { selectedTaskID = task.id }
+                    }
+                }
+                Divider()
+                Button("管理任务") { selectedTab = .tasks }
+            } label: {
+                Label("选择任务", systemImage: "chevron.down")
+                    .font(.caption.weight(.semibold)).foregroundStyle(accentColor)
+            }
+        }
+        .padding(.horizontal, 14).padding(.vertical, 11)
+        .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
     }
 
     private func ringDialSection(profile: DeviceLayoutProfile) -> some View {
@@ -3169,7 +3212,8 @@ struct ContentView: View {
                 colorHex: sessionColorHex,
                 plannedSeconds: sessionTotal,
                 wasInterrupted: !completedNaturally,
-                stateRaw: stateRaw
+                stateRaw: stateRaw,
+                taskID: selectedTaskID
             )
             records.append(rec)
             saveRecords()
@@ -3250,6 +3294,7 @@ struct ContentView: View {
             totalSessionSeconds = safeMins * 60; remainingSeconds = totalSessionSeconds
         }
         if let data = recordsJSON.data(using: .utf8), let decoded = try? JSONDecoder().decode([SessionRecord].self, from: data) { records = decoded }
+        if let data = tasksJSON.data(using: .utf8), let decoded = try? JSONDecoder().decode([FocusTask].self, from: data) { tasks = decoded }
         if let data = presetsJSON.data(using: .utf8), !presetsJSON.isEmpty, let decoded = try? JSONDecoder().decode([CustomTimerPreset].self, from: data) { presets = decoded }
         else { presets = CustomTimerPreset.defaults }
         if let data = readinessSnapshotJSON.data(using: .utf8), let decoded = try? JSONDecoder().decode(ReadinessSnapshot.self, from: data) { readinessSnapshot = decoded }
@@ -3280,6 +3325,10 @@ struct ContentView: View {
 
     private func saveRecords() {
         if let data = try? JSONEncoder().encode(records), let json = String(data: data, encoding: .utf8) { recordsJSON = json }
+    }
+
+    private func saveTasks() {
+        if let data = try? JSONEncoder().encode(tasks), let json = String(data: data, encoding: .utf8) { tasksJSON = json }
     }
 
     private func savePresets() {

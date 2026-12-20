@@ -28,7 +28,7 @@ struct FocusTask: Identifiable, Codable, Equatable {
     init(
         id: UUID = UUID(),
         title: String,
-        category: String = "其他",
+        category: String = "",
         priority: FocusTaskPriority = .normal,
         estimatedMinutes: Int = 25,
         dueDate: Date? = nil,
@@ -60,7 +60,7 @@ struct FocusTask: Identifiable, Codable, Equatable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decode(UUID.self, forKey: .id)
         title = try container.decode(String.self, forKey: .title)
-        category = (try? container.decode(String.self, forKey: .category)) ?? "其他"
+        category = (try? container.decode(String.self, forKey: .category)) ?? ""
         priority = (try? container.decode(FocusTaskPriority.self, forKey: .priority)) ?? .normal
         estimatedMinutes = min(720, max(1, (try? container.decode(Int.self, forKey: .estimatedMinutes)) ?? 25))
         dueDate = try? container.decodeIfPresent(Date.self, forKey: .dueDate)
@@ -222,8 +222,10 @@ struct TaskBoardView: View {
                         }
                     }
                     HStack(spacing: 6) {
-                        Text(task.category)
-                        Text("·")
+                        if !task.category.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            Text(task.category)
+                            Text("·")
+                        }
                         Text(task.priority.title + "优先级")
                         Text("·")
                         Text(l10n.formatMinutes(task.estimatedMinutes))
@@ -319,7 +321,7 @@ private struct TaskEditorSheet: View {
 
         let minutes = min(720, max(1, task?.estimatedMinutes ?? 25))
         _title = State(initialValue: task?.title ?? "")
-        _category = State(initialValue: task?.category ?? "其他")
+        _category = State(initialValue: task?.category ?? "")
         _priority = State(initialValue: task?.priority ?? .normal)
         _mode = State(initialValue: task?.mode ?? .countdown)
         _wheelHours = State(initialValue: minutes / 60)
@@ -346,11 +348,20 @@ private struct TaskEditorSheet: View {
                             .padding(.horizontal, 13)
                             .padding(.vertical, 12)
                             .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(Color.primary.opacity(0.06)))
-                        TextField("类别（学习、工作、阅读等）", text: $category)
+                        Text("写下这次准备完成的具体事项，方便之后把专注记录归到对应任务。")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        TextField("类别（例如：数学、工作、阅读）", text: $category)
                             .font(.subheadline)
+                            .textInputAutocapitalization(.never)
                             .padding(.horizontal, 13)
                             .padding(.vertical, 12)
                             .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(Color.primary.opacity(0.06)))
+                        Text("类别会作为任务类型数据，供助手理解你的任务内容，并用于后续专注表现与时间分配分析；不填写也可以。")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     .padding(16)
                     .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, cornerRadius: 22)
@@ -429,6 +440,10 @@ private struct TaskEditorSheet: View {
                                 }
                             }
                             .pickerStyle(.segmented)
+                            Text("用于记录任务本身的思考强度，帮助助手分析不同负荷下的专注表现。")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     .padding(16)
@@ -520,7 +535,7 @@ private struct TaskEditorSheet: View {
         let saved = FocusTask(
             id: task?.id ?? UUID(),
             title: cleanedTitle,
-            category: cleanedCategory.isEmpty ? "其他" : cleanedCategory,
+            category: cleanedCategory,
             priority: priority,
             estimatedMinutes: durationMinutes,
             dueDate: hasDueDate ? dueDate : nil,

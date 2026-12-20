@@ -23,42 +23,47 @@ struct FocusLiveActivityWidget: Widget {
                 DynamicIslandExpandedRegion(.leading) {
                     HStack(spacing: 6) {
                         Image(systemName: statusIcon(for: state))
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(tint)
-                        Text(state.title)
+                        Text(state.modeRaw == "countdown" ? "倒计时" : "正计时")
                             .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.white)
                             .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
                     }
-                    .padding(.leading, 4)
+                    .padding(.leading, 8)
+                    .padding(.top, 2)
                 }
                 
                 DynamicIslandExpandedRegion(.trailing) {
                     FocusIslandTimerText(state: state, font: .system(size: 20, weight: .bold, design: .rounded))
-                        .foregroundStyle(state.isPaused ? .secondary : tint)
-                        .multilineTextAlignment(.trailing)
-                        .frame(maxWidth: 96, alignment: .trailing)
-                        .padding(.trailing, 4)
+                        .foregroundStyle(state.isPaused ? .white.opacity(0.7) : tint)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .padding(.trailing, 8)
+                        .padding(.top, 2)
                 }
                 
                 DynamicIslandExpandedRegion(.bottom) {
-                    VStack(spacing: 6) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text(state.title)
+                                .font(.headline.weight(.semibold))
+                                .foregroundStyle(.white)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                            Spacer(minLength: 6)
+                            Text(statusText(for: state))
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(.white.opacity(0.72))
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
+                        }
                         if state.modeRaw == "countdown", state.totalSeconds > 0 {
                             FocusIslandProgressBar(state: state, tint: tint)
                         }
-                        HStack {
-                            Text(statusText(for: state))
-                                .font(.caption2.weight(.medium))
-                                .foregroundStyle(.secondary)
-                            Spacer()
-                            if state.modeRaw == "countdown" {
-                                Text(formatShortMinutes(state.totalSeconds))
-                                    .font(.caption2.monospacedDigit())
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
                     }
-                    .padding(.horizontal, 4)
-                    .padding(.top, 2)
+                    .padding(.horizontal, 8)
+                    .padding(.bottom, 6)
                 }
             } compactLeading: {
                 Image(systemName: statusIcon(for: state))
@@ -66,9 +71,8 @@ struct FocusLiveActivityWidget: Widget {
                     .foregroundStyle(tint)
             } compactTrailing: {
                 FocusIslandTimerText(state: state, font: .system(size: 13, weight: .semibold, design: .rounded))
-                    .foregroundStyle(state.isPaused ? .secondary : tint)
-                    .multilineTextAlignment(.trailing)
-                    .frame(minWidth: 38, maxWidth: 58, alignment: .trailing)
+                    .foregroundStyle(state.isPaused ? .white.opacity(0.7) : tint)
+                    .fixedSize(horizontal: true, vertical: false)
             } minimal: {
                 Image(systemName: statusIcon(for: state))
                     .font(.system(size: 13, weight: .semibold))

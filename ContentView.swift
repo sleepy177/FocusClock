@@ -1698,6 +1698,7 @@ private struct FocusBuddyView: View {
     let l10n: L10n
     var action: MoriAction? = nil
     var motionIntensity: Double = 0.3
+    var isActive: Bool = true
     let onInteract: (Int) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -1709,7 +1710,7 @@ private struct FocusBuddyView: View {
     private let buddyHeight: CGFloat = 126
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: false)) { timeline in
+        TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: !isActive || reduceMotion)) { timeline in
             let frame = animationFrame(
                 at: timeline.date.timeIntervalSinceReferenceDate,
                 interactionCount: interactionCount,
@@ -1963,6 +1964,7 @@ private struct MoriDetailSpaceView: View {
     let l10n: L10n
     let recentFocusMinutes: Double
     let motionIntensity: Double
+    let isActive: Bool
     let sessionCount: Int
     let onInteract: (Int) -> Void
 
@@ -1991,6 +1993,7 @@ private struct MoriDetailSpaceView: View {
                 l10n: l10n,
                 action: action,
                 motionIntensity: motionIntensity,
+                isActive: isActive,
                 onInteract: { sequence in
                     reactionIndex = sequence
                     onInteract(sequence)
@@ -2710,6 +2713,7 @@ struct ContentView: View {
                 l10n: l10n,
                 recentFocusMinutes: moriUserSignals.recentFocusMinutes ?? 0,
                 motionIntensity: moriBehaviorFrame.motionIntensity,
+                isActive: scenePhase == .active,
                 sessionCount: records.filter { $0.completedAt >= Date().addingTimeInterval(-7 * 24 * 60 * 60) }.count,
                 onInteract: { _ in interactWithMori() }
             )
@@ -2897,6 +2901,7 @@ struct ContentView: View {
                 l10n: l10n,
                 action: moriBehaviorFrame.action,
                 motionIntensity: moriBehaviorFrame.motionIntensity,
+                isActive: scenePhase == .active && selectedTab == .timer && !showMoriSpace,
                 onInteract: { _ in
                     interactWithMori()
                     showMoriSpace = true

@@ -131,7 +131,7 @@ private enum WidgetL10n {
         if state.modeRaw == "countdown" {
             return t(lang: lang, zh: "专注倒计时", en: "Focus Countdown", ko: "집중 카운트다운", ja: "集中カウントダウン", ru: "Обратный отсчёт")
         }
-        return t(lang: lang, zh: "专注正计时", en: "Focus Stopwatch", ko: "집중 스톱ウォッチ", ja: "集中ストップウォッチ", ru: "Секундомер")
+        return t(lang: lang, zh: "专注正计时", en: "Focus Stopwatch", ko: "집중 스톱워치", ja: "集中ストップウォッチ", ru: "Секундомер")
     }
 }
 

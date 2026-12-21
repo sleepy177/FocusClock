@@ -3160,6 +3160,7 @@ struct ContentView: View {
                             sessionCount: records.filter { $0.completedAt >= Date().addingTimeInterval(-7 * 24 * 60 * 60) }.count,
                             healthSignals: healthKitEnabled ? healthKit.latestSignals : nil,
                             healthAccessEnabled: healthKitEnabled && healthKit.isAuthorized,
+                            aiEndpoint: moriAIEndpoint,
                             onRequestHealthAccess: {
                                 if !healthKitEnabled {
                                     healthKitEnabled = true
@@ -3170,7 +3171,6 @@ struct ContentView: View {
                                     }
                                 }
                             },
-                            aiEndpoint: moriAIEndpoint,
                             heroNamespace: moriHeroNamespace,
                             onInteract: { _ in interactWithMori() },
                             onSendMessage: { _ in interactWithMori() },

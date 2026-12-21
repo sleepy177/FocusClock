@@ -27,11 +27,11 @@ targets:
       - FocusWidgetSnapshot.swift
       - MoriLifeSystem.swift
       - Assets.xcassets
-      - path: FocusBuddyLow.webp
+      - path: mori_low_energy_2048.png
         buildPhase: resources
-      - path: FocusBuddyBalanced.webp
+      - path: mori_balanced_2048.png
         buildPhase: resources
-      - path: FocusBuddyHigh.webp
+      - path: mori_high_energy_2048.png
         buildPhase: resources
     info:
       path: FocusClock-Info.plist

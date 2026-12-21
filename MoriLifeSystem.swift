@@ -119,6 +119,12 @@ struct MoriBehaviorContext: Equatable {
     }
 }
 
+enum MoriEnergyBand: String, Codable {
+    case low
+    case balanced
+    case high
+}
+
 enum MoriAction: String, Codable, CaseIterable {
     case quietIdle
     case breathe
@@ -240,6 +246,19 @@ enum MoriBehaviorEngine {
             break
         }
         return next
+    }
+
+    /// Maps Mori's slowly changing internal tendencies to the three canonical poses.
+    /// Contextual events and instant actions never directly select an energy pose.
+    static func energyBand(for state: MoriIndividualState, at now: Date = Date()) -> MoriEnergyBand {
+        let settled = decayed(state, at: now)
+        if settled.restTendency >= 0.62 && settled.restTendency > settled.activityTendency {
+            return .low
+        }
+        if settled.activityTendency >= 0.62 && settled.activityTendency > settled.restTendency {
+            return .high
+        }
+        return .balanced
     }
 
     static func makeFrame(

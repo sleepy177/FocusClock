@@ -250,4 +250,25 @@ final class MoriLifeSystemTests: XCTestCase {
         XCTAssertEqual(reduced.action, .quietIdle)
         XCTAssertLessThanOrEqual(reduced.motionIntensity, 0.12)
     }
+
+    func testEnergyPoseIsIndependentFromInstantaneousActivity() {
+        let state = MoriIndividualState(activity: .curious, activityTendency: 0.5, restTendency: 0.5)
+        XCTAssertEqual(MoriBehaviorEngine.energyBand(for: state, at: now), .balanced)
+    }
+
+    func testLowEnergyPoseRequiresSustainedRestTendency() {
+        let state = MoriIndividualState(activity: .observing, activityTendency: 0.45, restTendency: 0.72)
+        XCTAssertEqual(MoriBehaviorEngine.energyBand(for: state, at: now), .low)
+    }
+
+    func testHighEnergyPoseRequiresSustainedActivityTendency() {
+        let state = MoriIndividualState(activity: .resting, activityTendency: 0.74, restTendency: 0.42)
+        XCTAssertEqual(MoriBehaviorEngine.energyBand(for: state, at: now), .high)
+    }
+
+    func testEnergyPoseReturnsTowardBalancedAsTendenciesDecay() {
+        var state = MoriIndividualState(activity: .resting, activityTendency: 0.42, restTendency: 0.82)
+        state.lastStateChangeAt = now.addingTimeInterval(-24 * 60 * 60)
+        XCTAssertEqual(MoriBehaviorEngine.energyBand(for: state, at: now), .balanced)
+    }
 }

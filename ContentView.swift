@@ -2597,6 +2597,15 @@ struct ContentView: View {
     private var currentLocale: Locale { Locale(identifier: appLanguage.localeIdentifier) }
     private var manualReadiness: ReadinessLevel? { ReadinessLevel(rawValue: manualReadinessRaw) }
 
+    private var moriEnergyPoseLevel: ReadinessLevel {
+        _ = moriClockTick
+        switch MoriBehaviorEngine.energyBand(for: moriIndividualState) {
+        case .low: return .low
+        case .balanced: return .moderate
+        case .high: return .high
+        }
+    }
+
     private var moriUserSignals: MoriUserSignals {
         let recent = records.filter { $0.completedAt >= Date().addingTimeInterval(-7 * 24 * 60 * 60) }
         let recentTen = records.sorted { $0.completedAt > $1.completedAt }.prefix(10)
@@ -2758,7 +2767,7 @@ struct ContentView: View {
         .sheet(isPresented: $showMoriSpace) {
             MoriDetailSpaceView(
                 action: moriBehaviorFrame.action,
-                level: manualReadiness ?? readinessSnapshot?.level ?? .moderate,
+                level: moriEnergyPoseLevel,
                 accentColor: accentColor,
                 l10n: l10n,
                 recentFocusMinutes: moriUserSignals.recentFocusMinutes ?? 0,
@@ -2946,7 +2955,7 @@ struct ContentView: View {
     private var moriHomePresence: some View {
         VStack(spacing: 2) {
             FocusBuddyView(
-                level: manualReadiness ?? readinessSnapshot?.level ?? .moderate,
+                level: moriEnergyPoseLevel,
                 accentColor: accentColor,
                 l10n: l10n,
                 action: moriBehaviorFrame.action,
@@ -3343,7 +3352,7 @@ struct ContentView: View {
     }
 
     private func insightsBuddyEntryCard() -> some View {
-        let level = manualReadiness ?? readinessSnapshot?.level ?? .moderate
+        let level = moriEnergyPoseLevel
         return HStack(spacing: 12) {
             // Mori receives touches directly; only the text/chevron area opens
             // the detailed analysis page.

@@ -990,6 +990,7 @@ private struct ColorSwatchCapsuleRow: View {
     var onSelectPreset: (() -> Void)? = nil
     @State private var selectionTrigger: Int = 0
     private var isCustomSelected: Bool { !isSuppressed && !swatches.contains { $0.hex.uppercased() == selectedHex.uppercased() } }
+    private var selectionTint: Color { Color(hex: selectedHex) ?? accentColor }
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 10) {
@@ -1035,8 +1036,8 @@ private struct ColorSwatchCapsuleRow: View {
             Text(title).font(.caption.weight(.semibold)).foregroundStyle(.primary).lineLimit(1).fixedSize()
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
-        .background(Capsule().fill(selected ? accentColor.opacity(0.22) : Color.primary.opacity(effectiveColorScheme == .dark ? 0.14 : 0.08)))
-        .overlay(Capsule().strokeBorder(selected ? accentColor : Color.primary.opacity(0.16), lineWidth: selected ? 1.5 : 0.75))
+        .background(Capsule().fill(selected ? selectionTint.opacity(0.22) : Color.primary.opacity(effectiveColorScheme == .dark ? 0.14 : 0.08)))
+        .overlay(Capsule().strokeBorder(selected ? selectionTint : Color.primary.opacity(0.16), lineWidth: selected ? 1.5 : 0.75))
     }
 }
 

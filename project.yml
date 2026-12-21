@@ -1,3 +1,12 @@
+schemes:
+  FocusClock:
+    build:
+      targets:
+        FocusClock: all
+    test:
+      targets:
+        - FocusClockTests
+
 name: FocusClock
 options:
   bundleIdPrefix: com.focusclock.user
@@ -44,6 +53,17 @@ targets:
     dependencies:
       - target: FocusWidget
         embed: true
+
+  FocusClockTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - Tests
+    dependencies:
+      - target: FocusClock
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.focusclock.user.app.tests
 
   FocusWidget:
     type: app-extension

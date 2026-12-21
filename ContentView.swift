@@ -874,10 +874,10 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
     @State private var revertTask: Task<Void, Never>?
     @GestureState private var isDragging: Bool = false
     @Namespace private var swipeMorphNS
-    private let restOpenPull: CGFloat = 88
-    private let confirmOpenPull: CGFloat = 114
+    private let restOpenPull: CGFloat = 76
+    private let confirmOpenPull: CGFloat = 94
     private var isOpen: Bool { activeSwipedKey == rowKey }
-    private var actionWidth: CGFloat { isConfirming ? 82 : 62 }
+    private var actionWidth: CGFloat { isConfirming ? 74 : 58 }
     private var revealProgress: CGFloat { min(1, max(0, (pullAmount - 10) / 46)) }
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: AppRadius.listRow, style: .continuous)
@@ -890,8 +890,9 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                 .foregroundStyle(isConfirming ? Color.white : Color.red)
                 .opacity(Double(revealProgress))
                 .frame(width: actionWidth, height: 38)
-                .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, cornerRadius: 19, tint: isConfirming ? Color.red : nil, interactive: true)
-                .clipShape(Capsule()).contentShape(Capsule())
+                .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, cornerRadius: 10, tint: isConfirming ? Color.red : nil, interactive: true)
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
             .buttonStyle(SpringCapsuleStyle(shape: shape))
             .adaptiveGlassID("action_\(rowKey)", in: swipeMorphNS, useLiquidGlass: useLiquidGlass)
@@ -2096,11 +2097,6 @@ private struct ReadinessCard: View {
     let colorScheme: ColorScheme
     let accentColor: Color
     let l10n: L10n
-    let moriAction: MoriAction?
-    let moriMotionIntensity: Double
-    let moriIsActive: Bool
-    let buddyReactionIndex: Int
-    let onBuddyInteract: (Int) -> Void
     let onApplySuggestion: (Int) -> Void
     let onUseOriginal: () -> Void
     let onManualSelect: (ReadinessLevel?) -> Void
@@ -2118,30 +2114,6 @@ private struct ReadinessCard: View {
                         .background(Capsule().fill(levelColor(level)))
                 }
             }
-
-            HStack(spacing: 13) {
-                FocusBuddyView(
-                    level: effectiveLevel ?? .moderate,
-                    accentColor: accentColor,
-                    l10n: l10n,
-                    action: moriAction,
-                    motionIntensity: moriMotionIntensity,
-                    isActive: moriIsActive,
-                    onInteract: onBuddyInteract
-                )
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(l10n.assistantLabel)
-                        .font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
-                    Text(buddyReactionIndex == 0
-                         ? l10n.assistantMessage(effectiveLevel ?? .moderate)
-                         : l10n.assistantTouchResponse(buddyReactionIndex))
-                        .font(.caption).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(10)
-            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(accentColor.opacity(0.07)))
 
             Text(effectiveReason).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if let sug = effectiveSuggestion {
@@ -2401,7 +2373,6 @@ struct ContentView: View {
     @State private var hapticSuccessTrigger: Int = 0
     @State private var hapticWarningTrigger: Int = 0
     @State private var readinessSnapshot: ReadinessSnapshot? = nil
-    @State private var buddyReactionIndex: Int = 0
     @State private var moriIndividualState = MoriIndividualState()
     @State private var moriTouchUntil: Date = .distantPast
     @State private var moriClockTick: Int = 0
@@ -2787,7 +2758,7 @@ struct ContentView: View {
                 }
             }
         }
-        .sheet(isPresented: $showMoriSpace) {
+        .fullScreenCover(isPresented: $showMoriSpace) {
             MoriDetailSpaceView(
                 action: moriBehaviorFrame.action,
                 level: moriEnergyPoseLevel,
@@ -2799,8 +2770,6 @@ struct ContentView: View {
                 sessionCount: records.filter { $0.completedAt >= Date().addingTimeInterval(-7 * 24 * 60 * 60) }.count,
                 onInteract: { _ in interactWithMori() }
             )
-            .presentationDetents([.medium, .large])
-            .presentationDragIndicator(.visible)
         }
     }
 
@@ -2975,38 +2944,12 @@ struct ContentView: View {
         .opacity((isRunning || isPaused) ? 0.78 : 1.0)
     }
 
-    private var moriHomePresence: some View {
-        VStack(spacing: 2) {
-            FocusBuddyView(
-                level: moriEnergyPoseLevel,
-                accentColor: accentColor,
-                l10n: l10n,
-                action: moriBehaviorFrame.action,
-                motionIntensity: moriBehaviorFrame.motionIntensity,
-                isActive: scenePhase == .active && selectedTab == .timer && !showMoriSpace,
-                isFocusActive: isRunning && !isBreakMode,
-                onInteract: { _ in
-                    interactWithMori()
-                    showMoriSpace = true
-                }
-            )
-            .frame(width: 158, height: 138)
-            Text(l10n.moriActionDescription(moriBehaviorFrame.action))
-                .font(.caption.weight(.medium))
-                .foregroundStyle(.secondary)
-                .contentTransition(.opacity)
-        }
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .contain)
-    }
-
     private func timerTabView(profile: DeviceLayoutProfile) -> some View {
         ScrollView(showsIndicators: false) {
             VStack(spacing: 18) {
                 HStack {
                     Spacer()
                 }
-                moriHomePresence
                 modeSwitcher.padding(.top, 6)
 
                 ringDialSection(profile: profile)
@@ -3214,15 +3157,6 @@ struct ContentView: View {
                     colorScheme: effectiveColorScheme,
                     accentColor: accentColor,
                     l10n: l10n,
-                    moriAction: moriBehaviorFrame.action,
-                    moriMotionIntensity: moriBehaviorFrame.motionIntensity,
-                    moriIsActive: scenePhase == .active && !showMoriSpace,
-                    buddyReactionIndex: buddyReactionIndex,
-                    onBuddyInteract: { sequence in
-                        buddyReactionIndex = sequence
-                        interactWithMori()
-                        showMoriSpace = true
-                    },
                     onApplySuggestion: { mins in
                         postSessionKind = nil
                         isBreakMode = false
@@ -3375,65 +3309,38 @@ struct ContentView: View {
     }
 
     private func insightsBuddyEntryCard() -> some View {
-        let level = moriEnergyPoseLevel
-        return HStack(spacing: 12) {
-            // Mori receives touches directly; only the text/chevron area opens
-            // the detailed analysis page.
-            FocusBuddyView(
-                level: level,
-                accentColor: accentColor,
-                l10n: l10n,
-                action: moriBehaviorFrame.action,
-                motionIntensity: moriBehaviorFrame.motionIntensity,
-                isActive: scenePhase == .active && selectedTab == .timeline && !showMoriSpace,
-                prefersReducedCadence: true,
-                onInteract: { sequence in
-                    buddyReactionIndex = sequence
-                    interactWithMori()
-                    showMoriSpace = true
-                }
-            )
-            .frame(width: 130, height: 118)
-
-            Button {
-                timelinePath.append(.readiness)
-            } label: {
-                HStack(spacing: 8) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(l10n.assistantLabel)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.primary)
-                        Text(buddyReactionIndex == 0
-                             ? l10n.assistantMessage(level)
-                             : l10n.assistantTouchResponse(buddyReactionIndex))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Text(l10n.readinessActionLabel)
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(accentColor)
-                    }
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.right")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.tertiary)
-                }
-                .contentShape(Rectangle())
+        FocusBuddyView(
+            level: moriEnergyPoseLevel,
+            accentColor: accentColor,
+            l10n: l10n,
+            action: moriBehaviorFrame.action,
+            motionIntensity: moriBehaviorFrame.motionIntensity,
+            isActive: scenePhase == .active && selectedTab == .timeline && !showMoriSpace,
+            prefersReducedCadence: true,
+            onInteract: { _ in
+                interactWithMori()
+                showMoriSpace = true
             }
-            .buttonStyle(.plain)
-        }
-        .padding(14)
+        )
+        .frame(width: 150, height: 134)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 10)
         .adaptiveRoundedSurface(
             useLiquidGlass: useLiquidGlass,
             colorScheme: effectiveColorScheme,
             cornerRadius: AppRadius.card,
             interactive: true
         )
+        .accessibilityLabel(l10n.assistantLabel)
+        .accessibilityHint(l10n.assistantTouchHint)
     }
 
     private func timelineTabView(profile: DeviceLayoutProfile) -> some View {
         NavigationStack(path: $timelinePath) {
-            timelineOverviewView(profile: profile)
+            GeometryReader { viewport in
+                timelineOverviewView(profile: profile)
+                    .frame(width: viewport.size.width, height: viewport.size.height, alignment: .top)
+            }
                 .navigationDestination(for: TimelineRoute.self) { route in
                     switch route {
                     case .readiness:
@@ -3455,7 +3362,7 @@ struct ContentView: View {
 
     private func timelineOverviewView(profile: DeviceLayoutProfile) -> some View {
         let rangeRecords = filteredStatsRecords
-        return ScrollView(showsIndicators: false) {
+        return ScrollView(.vertical, showsIndicators: false) {
             VStack(spacing: 16) {
                 insightsBuddyEntryCard()
                 // Card 1: Total Focus
@@ -3574,8 +3481,9 @@ struct ContentView: View {
             .padding(.bottom, useLiquidGlass ? 110 : 86)
             .frame(maxWidth: profile.contentMaxWidth).frame(maxWidth: .infinity)
         }
-        .scrollBounceBehavior(.always)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .scrollDisabled(false)
+        .scrollBounceBehavior(.always, axes: .vertical)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
     private var statsEmptyState: some View {

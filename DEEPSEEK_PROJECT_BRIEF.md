@@ -69,6 +69,7 @@ The user has personally reviewed and approved the replacement package: `mori_low
 - `FocusWidgetSnapshotTests` now covers idle defaults, Codable round-trip of timer state, and paused-stopwatch frozen-time preservation.
 - The app republishes the widget snapshot after timer lifecycle changes, restores an active/paused timer from the shared snapshot on cold launch, and consumes widget commands on launch, scene activation and the app ticker. Widget start/pause/resume buttons are present in all three widget families; the command bridge has a one-shot unit test.
 - Weekly insights now use a seven-column horizontal bar chart: days with records use the current theme color, days without records have no accent fill. Delete controls were reduced, the insights navigation/scroll viewport was made explicit, and selected color swatches derive their tint from the bound selected hex value.
+- Tinted Liquid Glass surfaces now receive a subtle persistent color underlay so their intended color is visible before touch, rather than appearing only after interaction.
 - Main remains stable; do not merge development work without explicit release validation.
 
 ## CI — latest known state

@@ -883,17 +883,15 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
     private let restOpenPull: CGFloat = 64
     private let confirmOpenPull: CGFloat = 64
     private var isOpen: Bool { activeSwipedKey == rowKey }
-    private var actionWidth: CGFloat { 56 }
+    private var actionWidth: CGFloat { 40 }
     private var actionShape: RoundedRectangle { RoundedRectangle(cornerRadius: 10, style: .continuous) }
     private var revealProgress: CGFloat { min(1, max(0, (pullAmount - 10) / 46)) }
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: AppRadius.listRow, style: .continuous)
         ZStack(alignment: .trailing) {
             Button { handleActionTap() } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: isConfirming ? "checkmark" : "trash").font(.system(size: 12, weight: .semibold))
-                    Text(isConfirming ? l10n.done : l10n.delete).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
-                }
+                Image(systemName: isConfirming ? "checkmark" : "trash")
+                    .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(isConfirming ? Color.white : Color.red)
                 .opacity(Double(revealProgress))
                 .frame(width: actionWidth, height: 36)
@@ -902,6 +900,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                 .contentShape(actionShape)
             }
             .buttonStyle(SpringCapsuleStyle(shape: actionShape))
+            .accessibilityLabel(isConfirming ? l10n.done : l10n.delete)
             .adaptiveGlassID("action_\(rowKey)", in: swipeMorphNS, useLiquidGlass: useLiquidGlass)
             .opacity(Double(revealProgress))
             .allowsHitTesting(pullAmount > 28 || isOpen)

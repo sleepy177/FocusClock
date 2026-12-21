@@ -15,6 +15,7 @@ targets:
       - ContentView.swift
       - FocusTask.swift
       - FocusActivityAttributes.swift
+      - MoriLifeSystem.swift
       - Assets.xcassets
       - path: FocusBuddyLow.webp
         buildPhase: resources

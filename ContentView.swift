@@ -1675,13 +1675,13 @@ private struct FocusBuddyHeadMotion {
 }
 
 private struct FocusBuddyPoseMotion {
-    let opacity: CGFloat
-    let scaleX: CGFloat
-    let scaleY: CGFloat
-    let rotation: Double
-    let offsetX: CGFloat
-    let offsetY: CGFloat
-    let headMotion: FocusBuddyHeadMotion?
+    var opacity: CGFloat
+    var scaleX: CGFloat
+    var scaleY: CGFloat
+    var rotation: Double
+    var offsetX: CGFloat
+    var offsetY: CGFloat
+    var headMotion: FocusBuddyHeadMotion?
 }
 
 private struct FocusBuddyAnimationFrame {

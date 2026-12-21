@@ -1654,12 +1654,21 @@ private enum FocusBuddyArtwork {
 #if canImport(UIKit) && canImport(ImageIO)
         guard
             let url = Bundle.main.url(forResource: name, withExtension: "webp"),
-            let data = try? Data(contentsOf: url),
-            let source = CGImageSourceCreateWithData(data as CFData, nil),
-            let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
+            let data = try? Data(contentsOf: url)
         else {
             return nil
         }
+
+        // Keep a UIKit decoding fallback as a compatibility path for devices
+        // whose ImageIO WebP decoder cannot create a CGImage for this resource.
+        let fallback = UIImage(data: data, scale: 1)
+        guard
+            let source = CGImageSourceCreateWithData(data as CFData, nil),
+            let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
+        else {
+            return fallback?.preparingForDisplay() ?? fallback
+        }
+
         let decoded = UIImage(cgImage: image, scale: 1, orientation: .up)
         return decoded.preparingForDisplay() ?? decoded
 #else

@@ -51,8 +51,10 @@ final class MoriLifeSystemTests: XCTestCase {
     }
 
     func testFocusSelectsSupportivePresenceEvenWhenAutonomyIsDisabled() {
+        var signals = MoriUserSignals()
+        signals.focusPhase = .focusing
         let frame = MoriBehaviorEngine.makeFrame(
-            user: MoriUserSignals(focusPhase: .focusing),
+            user: signals,
             individual: MoriIndividualState(),
             context: MoriBehaviorContext(isAppVisible: true, isFocusActive: true, allowsProactiveBehavior: false, now: now)
         )

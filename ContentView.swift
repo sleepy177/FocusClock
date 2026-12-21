@@ -4237,34 +4237,23 @@ struct ContentView: View {
     }
 
     private func handleWidgetCommand() {
-        // Only consume widget commands after persisted app state is loaded and the app is foregrounded.
-        // This prevents the background timer publisher from consuming a command before the UI scene is ready.
         guard didLoadData, scenePhase == .active,
               let command = FocusWidgetSharedStore.consumeCommand() else { return }
-        switch command {
-        case "start":
-            if !isRunning && !isPaused { startSession() }
-        case "toggle":
-            if isRunning, mode == .countdown, let end = targetEndDate, end <= Date() {
-                syncTimerWithClock()
-            } else if isRunning || isPaused {
-                togglePauseResume()
-            } else {
-                startSession()
-            }
-        default:
-            break
+        if command == "sync" {
+            restoreTimerFromWidgetSnapshotIfNeeded(force: true)
         }
     }
 
-    private func restoreTimerFromWidgetSnapshotIfNeeded() {
-        guard !isRunning && !isPaused else { return }
+    private func restoreTimerFromWidgetSnapshotIfNeeded(force: Bool = false) {
+        guard force || (!isRunning && !isPaused) else { return }
         let snapshot = FocusWidgetSharedStore.load()
         guard snapshot.isRunning || snapshot.isPaused else { return }
         mode = ClockMode(rawValue: snapshot.modeRaw) ?? .countdown
         totalSessionSeconds = max(1, snapshot.totalSeconds)
         activeSessionTaskTitle = snapshot.title
         activeSessionColorHex = snapshot.colorHex
+        activeSessionTaskID = nil
+        isBreakMode = false
         isPaused = snapshot.isPaused
         isRunning = snapshot.isRunning
         if mode == .countdown {
@@ -4300,10 +4289,12 @@ struct ContentView: View {
             endDate: targetEndDate,
             startDate: sessionStartDate,
             frozenSeconds: mode == .countdown ? remainingSeconds : elapsedSeconds,
-            updatedAt: Date()
+            updatedAt: Date(),
+            todayFocusSeconds: records.filter { Calendar.current.isDate($0.completedAt, inSameDayAs: Date()) }.reduce(0) { $0 + $1.durationSeconds },
+            isFocusSession: !isBreakMode
         )
         FocusWidgetSharedStore.save(snapshot)
-        WidgetCenter.shared.reloadTimelines(ofKind: "FocusClockHomeWidget")
+        WidgetCenter.shared.reloadAllTimelines()
     }
 
     private func switchMode(to newMode: ClockMode) {

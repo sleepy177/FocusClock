@@ -4055,7 +4055,10 @@ struct ContentView: View {
     }
 
     private func handleWidgetCommand() {
-        guard let command = FocusWidgetSharedStore.consumeCommand() else { return }
+        // Only consume widget commands after persisted app state is loaded and the app is foregrounded.
+        // This prevents the background timer publisher from consuming a command before the UI scene is ready.
+        guard didLoadData, scenePhase == .active,
+              let command = FocusWidgetSharedStore.consumeCommand() else { return }
         switch command {
         case "start":
             if !isRunning && !isPaused { startSession() }

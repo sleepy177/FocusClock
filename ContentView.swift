@@ -876,15 +876,15 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
         .compatHapticMedium(mediumTrigger)
         .compatHapticWarning(warnTrigger)
         .simultaneousGesture(
-            DragGesture(minimumDistance: 12, coordinateSpace: .local)
+            DragGesture(minimumDistance: 16, coordinateSpace: .local)
                 .updating($isDragging) { value, state, _ in
                     let dx = value.translation.width
                     let dy = value.translation.height
-                    state = abs(dx) > abs(dy) * 1.35 && abs(dx) > 10
+                    state = abs(dx) > abs(dy) * 1.5 && abs(dx) > 10
                 }
                 .onChanged { value in
                     let dx = value.translation.width, dy = value.translation.height
-                    guard abs(dx) > abs(dy) * 1.25 && (abs(dx) > 8 || basePull > 0) else { return }
+                    guard abs(dx) > abs(dy) * 1.5 && (abs(dx) > 8 || basePull > 0) else { return }
                     let target = basePull - dx
                     let maxPull = isConfirming ? confirmOpenPull : restOpenPull
                     if target < 0 { pullAmount = 0 }
@@ -894,7 +894,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                 .onEnded { value in
                     let dx = value.translation.width
                     let dy = value.translation.height
-                    guard abs(dx) > abs(dy) * 1.25 && abs(dx) > 12 else { return }
+                    guard abs(dx) > abs(dy) * 1.5 && abs(dx) > 12 else { return }
                     let projected = basePull - value.predictedEndTranslation.width
                     let shouldOpen = projected > 44 || (basePull > 0 && dx < 28)
                     if shouldOpen {

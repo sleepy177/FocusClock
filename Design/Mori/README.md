@@ -1,26 +1,28 @@
-# Mori — Canonical Visual Source
+# Mori — Canonical Visual Reference
 
 ## Single source of truth
 
-The only approved Mori design reference is the user's latest multi-pose sheet uploaded on 2026-12-21:
+The only approved Mori visual reference is the user's `IMG_7836.jpeg`, uploaded on 2026-12-21 (1444 × 1536).
 
-- Original filename: `IMG_7836.jpeg`
-- Original dimensions: 1444 × 1536
-- Required repository filename: `Design/Mori/Mori-Visual-Reference.jpeg`
-- Preserve the original bytes. Do not crop, recompress, recolor, redraw, or replace this source file.
+Important clarification from the user: this image is a **composite assembled from two earlier images**. It is a visual reference, not a high-resolution production asset, not a clean sprite atlas, and not a transparent source that can simply be dropped into the app.
 
-**Repository status:** the canonical image is not yet present in this directory. It remains in the user's ChatGPT Library. The older root-level `FocusBuddyReference.png` (1774 × 887) is obsolete and must not be used as Mori's visual authority.
+The image remains in the user's ChatGPT Library and is not yet committed to this repository. The old root-level `FocusBuddyReference.png` (1774 × 887) is obsolete and must not be used as the design authority.
+
+## Required production assets
+
+Reconstruct three separate high-resolution transparent poses from the canonical reference:
+- Low energy: curled/lying down, eyes closed.
+- Balanced: calm seated posture.
+- High energy: upright standing pose as shown in the reference.
+
+Preserve the exact identity: cream-white rounded body, dark oval eyes, original small top sprout, blue-gray/teal side leaf silhouette, layered teal cape, original proportions, palette, shading and material.
+
+Do not add facial features, blush, extra leaves, ornaments or a redesigned green hood. Do not substitute an AI-generated character that merely looks similar. Validate each pose against the reference before integration. If fidelity is uncertain, do not ship the asset.
 
 ## Runtime assets
 
-The three root-level runtime files `FocusBuddyLow.webp`, `FocusBuddyBalanced.webp`, and `FocusBuddyHigh.webp` are legacy 216 × 194 assets. They remain in the app only until high-resolution replacements are extracted and reviewed.
+The bundled `FocusBuddyLow.webp`, `FocusBuddyBalanced.webp` and `FocusBuddyHigh.webp` are legacy 216 × 194 assets and have not been replaced. They must remain identified as legacy until all three replacement poses pass visual and alpha-edge review.
 
-Do not use this README or the old reference sheet as runtime artwork. Do not create an AI-generated approximation. Replacement assets must be alpha-clean, high-resolution extractions from the exact canonical image and must preserve the character's silhouette, proportions, face, leaf shapes, cape, colors, and shading.
+## Animation architecture
 
-## Approved energy poses
-
-- Low Energy — Rest & Recharge: curled / lying down, eyes closed.
-- Balanced — Focus On: calm seated posture, attentive and quiet.
-- High Energy — Keep Going: upright standing posture, open and lively.
-
-Instant actions (breathing, looking, touch response, stretching, cape adjustment) must not change the slow energy pose. They are separate animation behaviors.
+Slow energy pose (low/balanced/high) is separate from instant behavior (breathing, looking, touch response, stretching, cape adjustment). Instant actions must not cause energy-state crossfades. Full skeletal animation, independent eyelid/limb/cape articulation and cape physics are not yet implemented.

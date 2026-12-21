@@ -74,12 +74,12 @@ The user has personally reviewed and approved the replacement package: `mori_low
 
 ## CI — latest known state
 
-Latest development commit with source/test changes: `6a3446dfb6566747b9ebdb6d5d7ca7d47bffa598`.
-- Run #229 (`be38da46`) completed successfully: XcodeGen, Release App build, Mori behavior unit tests, IPA packaging and artifact upload all passed. A `FocusClock-IPA` artifact exists for that run. This validates that earlier WidgetKit target configuration built and packaged; it does not validate the later widget registration/timer-sync/test additions.
-- Run #231 (`b9599d23`) has passed XcodeGen and Release App build; Mori behavior tests were still running at last inspection, with IPA packaging pending.
-- Run #237 (`6a3446df`) is queued and includes the new widget snapshot regression tests. Its outcome is not yet known.
-- Documentation-only pushes are now excluded from the build workflow, and CI concurrency is configured to keep only the newest source revision per branch.
-- The Mori PNG integration push triggered run #242 (ID `50824531142`); its final status must be checked before claiming build verification or a new IPA.
+Latest source/test commit: `bd0a89805a590463a3de722a1565acd22ad12ea7`.
+- Run #238 succeeded for an earlier source revision and produced `FocusClock-IPA`; it predates the approved PNG asset integration and the interactive widget/UI repairs. Do not use it to validate those changes.
+- Runs #242–#252 were superseded/cancelled by newer commits through the branch concurrency rule.
+- Run #253 (ID `50827636281`) targets the latest source/test commit. Its last checked state was pending/queued, with no job steps started and no IPA artifact.
+- Documentation-only pushes are excluded from the build workflow, and CI concurrency keeps only the newest source revision per branch.
+- Do not claim build verification or provide a new test IPA until Run #253 passes XcodeGen, Release build, unit tests, IPA packaging and artifact upload.
 
 ## Review checklist for DeepSeek
 

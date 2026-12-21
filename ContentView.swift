@@ -2368,6 +2368,7 @@ struct ContentView: View {
     @State private var buddyReactionIndex: Int = 0
     @State private var moriIndividualState = MoriIndividualState()
     @State private var moriTouchUntil: Date = .distantPast
+    @State private var moriClockTick: Int = 0
     @State private var showMoriSpace: Bool = false
     @State private var postSessionKind: PostSessionKind? = nil
 
@@ -2608,6 +2609,7 @@ struct ContentView: View {
     }
 
     private var moriBehaviorFrame: MoriBehaviorFrame {
+        _ = moriClockTick
         MoriBehaviorEngine.makeFrame(
             user: moriUserSignals,
             individual: moriIndividualState,
@@ -2700,7 +2702,12 @@ struct ContentView: View {
                 applyMoriEvent(.readinessChanged(mapped))
             }
             .onAppear { loadDataIfNeeded() }
-            .onReceive(ticker) { _ in handleTick() }
+            .onReceive(ticker) { _ in
+                if scenePhase == .active && (selectedTab == .timer || selectedTab == .readiness || selectedTab == .timeline) {
+                    moriClockTick = (moriClockTick + 1) % 10_000
+                }
+                handleTick()
+            }
             .task {
                 if healthKitEnabled && healthKit.isAvailable {
                     if !healthKit.isAuthorized { _ = await healthKit.requestAuthorization() }

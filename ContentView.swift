@@ -883,7 +883,8 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
     private let restOpenPull: CGFloat = 64
     private let confirmOpenPull: CGFloat = 64
     private var isOpen: Bool { activeSwipedKey == rowKey }
-    private var actionWidth: CGFloat { 52 }
+    private var actionWidth: CGFloat { 48 }
+    private var actionShape: RoundedRectangle { RoundedRectangle(cornerRadius: 10, style: .continuous) }
     private var revealProgress: CGFloat { min(1, max(0, (pullAmount - 10) / 46)) }
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: AppRadius.listRow, style: .continuous)
@@ -897,10 +898,10 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                 .opacity(Double(revealProgress))
                 .frame(width: actionWidth, height: 38)
                 .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, cornerRadius: 10, tint: isConfirming ? Color.red : nil, interactive: true)
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .clipShape(actionShape)
+                .contentShape(actionShape)
             }
-            .buttonStyle(SpringCapsuleStyle(shape: shape))
+            .buttonStyle(SpringCapsuleStyle(shape: actionShape))
             .adaptiveGlassID("action_\(rowKey)", in: swipeMorphNS, useLiquidGlass: useLiquidGlass)
             .opacity(Double(revealProgress))
             .allowsHitTesting(pullAmount > 28 || isOpen)
@@ -926,11 +927,11 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                 .updating($isDragging) { value, state, _ in
                     let dx = value.translation.width
                     let dy = value.translation.height
-                    state = abs(dx) > abs(dy) * horizontalIntentRatio && abs(dx) > 10
+                    state = abs(dx) > abs(dy) * horizontalIntentRatio && abs(dx) > 8
                 }
                 .onChanged { value in
                     let dx = value.translation.width, dy = value.translation.height
-                    guard abs(dx) > abs(dy) * 1.75 && (abs(dx) > 10 || basePull > 0) else { return }
+                    guard abs(dx) > abs(dy) * horizontalIntentRatio && (abs(dx) > 8 || basePull > 0) else { return }
                     let target = basePull - dx
                     let maxPull = isConfirming ? confirmOpenPull : restOpenPull
                     if target < 0 { pullAmount = 0 }
@@ -940,7 +941,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                 .onEnded { value in
                     let dx = value.translation.width
                     let dy = value.translation.height
-                    guard abs(dx) > abs(dy) * 1.75 && abs(dx) > 14 else { return }
+                    guard abs(dx) > abs(dy) * horizontalIntentRatio && abs(dx) > 12 else { return }
                     let projected = basePull - value.predictedEndTranslation.width
                     let shouldOpen = projected > 44 || (basePull > 0 && dx < 28)
                     if shouldOpen {

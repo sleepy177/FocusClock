@@ -336,7 +336,6 @@ struct L10n {
     var assistantLabel: String { t(zh: "Mori · 专注伙伴", en: "Mori · Focus buddy", ko: "Mori · 집중 파트너", ja: "Mori · 集中パートナー", ru: "Mori · помощник фокуса") }
     var moriSpaceIntro: String { t(zh: "Mori 有自己的节奏。你的状态会影响它，但不会决定它的一切；专注时，它会安静陪伴。", en: "Mori has its own rhythm. Your state influences it, but never defines everything it does. During focus, it stays quietly nearby.", ko: "Mori는 자신만의 리듬이 있습니다. 당신의 상태가 영향을 주지만 모든 행동을 결정하지는 않으며, 집중할 때는 조용히 곁에 있습니다.", ja: "Moriには自分のリズムがあります。あなたの状態は影響しますが、すべてを決めるわけではありません。集中中は静かにそばにいます。", ru: "У Mori есть собственный ритм. Ваше состояние влияет на него, но не определяет всё. Во время фокуса он тихо рядом.") }
     var assistantTouchHint: String { t(zh: "轻点 Mori，让它回应你", en: "Tap Mori to interact", ko: "Mori를 탭해 상호작용하세요", ja: "Moriをタップしてふれあいましょう", ru: "Коснитесь Mori, чтобы взаимодействовать") }
-    var moriSpaceIntro: String { t(zh: "Mori 会记住自己的节奏，也会在你专注时安静陪伴。你的状态会影响它，但不会决定它的一切。", en: "Mori keeps its own rhythm. Your patterns influence it, but never define everything it does.", ko: "Mori는 자신만의 리듬을 유지합니다. 당신의 상태가 영향을 주지만 모든 행동을 결정하지는 않습니다.", ja: "Moriには自分のリズムがあります。あなたの状態は影響しますが、すべてを決めるわけではありません。", ru: "У Mori есть собственный ритм. Ваше состояние влияет на него, но не определяет каждое действие.") }
     func moriActionDescription(_ action: MoriAction) -> String {
         switch action {
         case .quietIdle: return t(zh: "安静地待在你身边", en: "Quietly here with you", ko: "조용히 곁에 있어요", ja: "静かにそばにいます", ru: "Тихо рядом с вами")

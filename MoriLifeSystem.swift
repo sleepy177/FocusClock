@@ -281,6 +281,28 @@ enum MoriBehaviorEngine {
                          explanation: "Avoid repeating the previous action too soon.")
         }
 
+        // A slow, deterministic idle rhythm gives Mori small independent
+        // gestures between larger state-driven actions.
+        let rhythmSlot = Int(context.now.timeIntervalSince1970 / 38) % 5
+        if individual.activity != .resting {
+            switch rhythmSlot {
+            case 0:
+                return frame(.blink, intensity: 0.18, cooldown: 12,
+                             proactive: false, influence: userInfluence,
+                             explanation: "A brief natural blink in Mori's idle rhythm.")
+            case 1:
+                return frame(.breathe, intensity: 0.22, cooldown: 14,
+                             proactive: false, influence: userInfluence,
+                             explanation: "Mori settles into a slow breathing rhythm.")
+            case 2:
+                return frame(.observe, intensity: 0.24, cooldown: 18,
+                             proactive: false, influence: userInfluence,
+                             explanation: "Mori is quietly observing.")
+            default:
+                break
+            }
+        }
+
         switch individual.activity {
         case .resting:
             return frame(.rest, intensity: 0.18, cooldown: 28,

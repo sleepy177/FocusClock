@@ -31,6 +31,20 @@ struct FocusWidgetSnapshot: Codable {
 enum FocusWidgetSharedStore {
     static let suiteName = "group.com.focusclock.user.app"
     static let snapshotKey = "focusclock.widget.snapshot.v1"
+    static let commandKey = "focusclock.widget.command.v1"
+
+    static func postCommand(_ action: String) {
+        guard let defaults = UserDefaults(suiteName: suiteName) else { return }
+        defaults.set(["action": action, "id": UUID().uuidString], forKey: commandKey)
+    }
+
+    static func consumeCommand() -> String? {
+        guard let defaults = UserDefaults(suiteName: suiteName),
+              let command = defaults.dictionary(forKey: commandKey),
+              let action = command["action"] as? String else { return nil }
+        defaults.removeObject(forKey: commandKey)
+        return action
+    }
 
     static func save(_ snapshot: FocusWidgetSnapshot) {
         guard let defaults = UserDefaults(suiteName: suiteName),

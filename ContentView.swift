@@ -4150,8 +4150,13 @@ struct ContentView: View {
         case "start":
             if !isRunning && !isPaused { startSession() }
         case "toggle":
-            if isRunning || isPaused { togglePauseResume() }
-            else { startSession() }
+            if isRunning, mode == .countdown, let end = targetEndDate, end <= Date() {
+                syncTimerWithClock()
+            } else if isRunning || isPaused {
+                togglePauseResume()
+            } else {
+                startSession()
+            }
         default:
             break
         }

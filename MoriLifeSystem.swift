@@ -1,0 +1,236 @@
+import Foundation
+
+/// User-derived signals. HealthKit values are optional and remain local by default.
+struct MoriUserSignals: Codable, Equatable {
+    enum FocusPhase: String, Codable {
+        case inactive
+        case preparing
+        case focusing
+        case paused
+        case completed
+        case interrupted
+    }
+
+    var focusPhase: FocusPhase = .inactive
+    var recentFocusMinutes: Double?
+    var recentInterruptionRate: Double?
+    var readiness: MoriReadiness?
+    var observedAt: Date = Date()
+
+    /// A readiness estimate is useful only when the source provides enough data.
+    struct MoriReadiness: Codable, Equatable {
+        enum Level: String, Codable {
+            case low
+            case moderate
+            case high
+        }
+
+        var level: Level
+        var confidence: Double
+        var source: String
+
+        var normalizedConfidence: Double {
+            min(1, max(0, confidence))
+        }
+    }
+}
+
+/// Mori's own continuity. These values are not measurements of the user's health.
+struct MoriIndividualState: Codable, Equatable {
+    enum Activity: String, Codable {
+        case resting
+        case observing
+        case curious
+        case stretching
+        case settling
+    }
+
+    var activity: Activity = .observing
+    var activityTendency: Double = 0.5
+    var restTendency: Double = 0.5
+    var curiosity: Double = 0.5
+    var interactionCount: Int = 0
+    var lastInteractionAt: Date?
+    var lastActionAt: Date?
+    var lastAction: MoriAction = .quietIdle
+
+    init(
+        activity: Activity = .observing,
+        activityTendency: Double = 0.5,
+        restTendency: Double = 0.5,
+        curiosity: Double = 0.5,
+        interactionCount: Int = 0,
+        lastInteractionAt: Date? = nil,
+        lastActionAt: Date? = nil,
+        lastAction: MoriAction = .quietIdle
+    ) {
+        self.activity = activity
+        self.activityTendency = min(1, max(0, activityTendency))
+        self.restTendency = min(1, max(0, restTendency))
+        self.curiosity = min(1, max(0, curiosity))
+        self.interactionCount = max(0, interactionCount)
+        self.lastInteractionAt = lastInteractionAt
+        self.lastActionAt = lastActionAt
+        self.lastAction = lastAction
+    }
+}
+
+struct MoriBehaviorContext: Equatable {
+    var isAppVisible: Bool
+    var isFocusActive: Bool
+    var isQuietModeEnabled: Bool
+    var reduceMotion: Bool
+    var userDidInteract: Bool
+    var now: Date
+
+    init(
+        isAppVisible: Bool,
+        isFocusActive: Bool,
+        isQuietModeEnabled: Bool = false,
+        reduceMotion: Bool = false,
+        userDidInteract: Bool = false,
+        now: Date = Date()
+    ) {
+        self.isAppVisible = isAppVisible
+        self.isFocusActive = isFocusActive
+        self.isQuietModeEnabled = isQuietModeEnabled
+        self.reduceMotion = reduceMotion
+        self.userDidInteract = userDidInteract
+        self.now = now
+    }
+}
+
+enum MoriAction: String, Codable, CaseIterable {
+    case quietIdle
+    case breathe
+    case blink
+    case observe
+    case curiousLook
+    case stretch
+    case adjustCape
+    case acknowledgeTouch
+    case supportivePresence
+    case rest
+}
+
+struct MoriBehaviorFrame: Equatable {
+    let action: MoriAction
+    let motionIntensity: Double
+    let actionCooldown: TimeInterval
+    let mayInitiateInteraction: Bool
+    let userInfluence: Double
+    let explanation: String
+}
+
+/// Deterministic behavior policy. It intentionally does not render animation;
+/// it decides what Mori is doing, leaving motion to the animation layer.
+enum MoriBehaviorEngine {
+    static func makeFrame(
+        user: MoriUserSignals,
+        individual: MoriIndividualState,
+        context: MoriBehaviorContext
+    ) -> MoriBehaviorFrame {
+        let readinessInfluence = user.readiness.map {
+            $0.normalizedConfidence * 0.35
+        } ?? 0
+        let focusInfluence = user.focusPhase == .focusing ? 0.45 : 0.15
+        let userInfluence = min(0.8, focusInfluence + readinessInfluence)
+
+        guard context.isAppVisible else {
+            return frame(.quietIdle, intensity: 0, cooldown: 60,
+                         proactive: false, influence: userInfluence,
+                         explanation: "App is not visible; preserve continuity without animating.")
+        }
+
+        if context.reduceMotion {
+            return frame(.quietIdle, intensity: 0.12, cooldown: 30,
+                         proactive: false, influence: userInfluence,
+                         explanation: "Reduce Motion is enabled.")
+        }
+
+        if context.userDidInteract {
+            return frame(.acknowledgeTouch, intensity: 0.72, cooldown: 4,
+                         proactive: false, influence: userInfluence,
+                         explanation: "Respond to direct user interaction.")
+        }
+
+        if context.isFocusActive || user.focusPhase == .focusing {
+            return frame(.supportivePresence, intensity: 0.16, cooldown: 18,
+                         proactive: false, influence: userInfluence,
+                         explanation: "Stay visibly present while keeping focus interruptions low.")
+        }
+
+        if context.isQuietModeEnabled {
+            return frame(.quietIdle, intensity: 0.12, cooldown: 24,
+                         proactive: false, influence: userInfluence,
+                         explanation: "Quiet mode suppresses proactive behavior.")
+        }
+
+        if let readiness = user.readiness, readiness.normalizedConfidence >= 0.65 {
+            switch readiness.level {
+            case .low:
+                if individual.restTendency >= 0.45 {
+                    return frame(.rest, intensity: 0.24, cooldown: 26,
+                                 proactive: false, influence: userInfluence,
+                                 explanation: "Reliable low-readiness trend gently biases Mori toward rest.")
+                }
+            case .high:
+                if individual.activityTendency >= 0.45 {
+                    return frame(.stretch, intensity: 0.42, cooldown: 20,
+                                 proactive: false, influence: userInfluence,
+                                 explanation: "Reliable high-readiness trend gently supports more active movement.")
+                }
+            case .moderate:
+                break
+            }
+        }
+
+        let elapsed = context.now.timeIntervalSince(individual.lastActionAt ?? .distantPast)
+        if elapsed < max(3, individual.lastAction == .curiousLook ? 18 : 8) {
+            return frame(.quietIdle, intensity: 0.18, cooldown: 8,
+                         proactive: false, influence: userInfluence,
+                         explanation: "Avoid repeating the previous action too soon.")
+        }
+
+        switch individual.activity {
+        case .resting:
+            return frame(.rest, intensity: 0.18, cooldown: 28,
+                         proactive: false, influence: userInfluence,
+                         explanation: "Mori is independently choosing a resting rhythm.")
+        case .observing:
+            return frame(.observe, intensity: 0.25, cooldown: 18,
+                         proactive: false, influence: userInfluence,
+                         explanation: "Mori is quietly observing.")
+        case .curious:
+            return frame(.curiousLook, intensity: 0.34, cooldown: 22,
+                         proactive: false, influence: userInfluence,
+                         explanation: "Mori's own curiosity drives a brief look-around.")
+        case .stretching:
+            return frame(.stretch, intensity: 0.42, cooldown: 24,
+                         proactive: false, influence: userInfluence,
+                         explanation: "Mori is following its own activity rhythm.")
+        case .settling:
+            return frame(.adjustCape, intensity: 0.28, cooldown: 20,
+                         proactive: false, influence: userInfluence,
+                         explanation: "Mori is settling into a comfortable posture.")
+        }
+    }
+
+    private static func frame(
+        _ action: MoriAction,
+        intensity: Double,
+        cooldown: TimeInterval,
+        proactive: Bool,
+        influence: Double,
+        explanation: String
+    ) -> MoriBehaviorFrame {
+        MoriBehaviorFrame(
+            action: action,
+            motionIntensity: min(1, max(0, intensity)),
+            actionCooldown: max(0, cooldown),
+            mayInitiateInteraction: proactive,
+            userInfluence: min(1, max(0, influence)),
+            explanation: explanation
+        )
+    }
+}

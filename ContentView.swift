@@ -2667,9 +2667,9 @@ struct ContentView: View {
     }
 
     private func recordMoriAction(_ action: MoriAction) {
-        guard action != .quietIdle, action != moriIndividualState.lastAction else { return }
-        moriIndividualState.lastAction = action
-        moriIndividualState.lastActionAt = Date()
+        let updated = MoriBehaviorEngine.recording(action, in: moriIndividualState)
+        guard updated != moriIndividualState else { return }
+        moriIndividualState = updated
         persistMoriState()
     }
 

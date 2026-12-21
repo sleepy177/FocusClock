@@ -271,4 +271,27 @@ final class MoriLifeSystemTests: XCTestCase {
         state.lastStateChangeAt = now.addingTimeInterval(-24 * 60 * 60)
         XCTAssertEqual(MoriBehaviorEngine.energyBand(for: state, at: now), .balanced)
     }
+
+    func testRecordingActionWritesCooldownTimestamp() {
+        let recorded = MoriBehaviorEngine.recording(.stretch, in: MoriIndividualState(), at: now)
+        XCTAssertEqual(recorded.lastAction, .stretch)
+        XCTAssertEqual(recorded.lastActionAt, now)
+    }
+
+    func testRecordingQuietIdleDoesNotErasePreviousActionCooldown() {
+        var state = MoriIndividualState()
+        state.lastAction = .rest
+        state.lastActionAt = now
+        let recorded = MoriBehaviorEngine.recording(.quietIdle, in: state, at: now.addingTimeInterval(5))
+        XCTAssertEqual(recorded.lastAction, .rest)
+        XCTAssertEqual(recorded.lastActionAt, now)
+    }
+
+    func testRecordingRepeatedActionDoesNotResetCooldownTimestamp() {
+        var state = MoriIndividualState()
+        state.lastAction = .observe
+        state.lastActionAt = now
+        let recorded = MoriBehaviorEngine.recording(.observe, in: state, at: now.addingTimeInterval(10))
+        XCTAssertEqual(recorded.lastActionAt, now)
+    }
 }

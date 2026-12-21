@@ -261,6 +261,16 @@ enum MoriBehaviorEngine {
         return .balanced
     }
 
+    /// Records an emitted action so the next decision can enforce its cooldown.
+    /// Quiet idle frames and repeated identical actions must not reset the cooldown clock.
+    static func recording(_ action: MoriAction, in state: MoriIndividualState, at now: Date = Date()) -> MoriIndividualState {
+        guard action != .quietIdle, action != state.lastAction else { return state }
+        var next = state
+        next.lastAction = action
+        next.lastActionAt = now
+        return next
+    }
+
     static func makeFrame(
         user: MoriUserSignals,
         individual currentIndividual: MoriIndividualState,

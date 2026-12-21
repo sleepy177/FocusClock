@@ -47,9 +47,9 @@ private struct FocusTodayWidgetView: View {
         let active: Int
         if snapshot.modeRaw == "countdown" {
             if snapshot.isPaused {
-                active = max(0, snapshot.totalSeconds - snapshot.frozenSeconds)
+                active = min(max(0, snapshot.totalSeconds), max(0, snapshot.totalSeconds - snapshot.frozenSeconds))
             } else if let end = snapshot.endDate {
-                active = max(0, snapshot.totalSeconds - Int(ceil(end.timeIntervalSince(date))))
+                active = min(max(0, snapshot.totalSeconds), max(0, snapshot.totalSeconds - Int(ceil(end.timeIntervalSince(date)))))
             } else {
                 active = 0
             }

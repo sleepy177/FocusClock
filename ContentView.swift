@@ -2717,6 +2717,8 @@ struct ContentView: View {
             }
             .onChange(of: scenePhase) { newPhase in
                 if newPhase == .active {
+                    loadDataIfNeeded()
+                    handleWidgetCommand()
                     syncTimerWithClock()
                     syncHomeWidget()
                 }
@@ -2736,6 +2738,7 @@ struct ContentView: View {
             .onChange(of: moriBehaviorFrame.action) { action in recordMoriAction(action) }
             .onAppear {
                 loadDataIfNeeded()
+                handleWidgetCommand()
                 syncHomeWidget()
             }
             .onReceive(ticker) { _ in
@@ -4114,6 +4117,51 @@ struct ContentView: View {
         if let data = try? JSONEncoder().encode(savedBgImages), let json = String(data: data, encoding: .utf8) { savedBgImagesJSON = json }
     }
 
+    private func handleWidgetCommand() {
+        guard let command = FocusWidgetSharedStore.consumeCommand() else { return }
+        switch command {
+        case "start":
+            if !isRunning && !isPaused { startSession() }
+        case "toggle":
+            if isRunning || isPaused { togglePauseResume() }
+            else { startSession() }
+        default:
+            break
+        }
+    }
+
+    private func restoreTimerFromWidgetSnapshotIfNeeded() {
+        guard !isRunning && !isPaused else { return }
+        let snapshot = FocusWidgetSharedStore.load()
+        guard snapshot.isRunning || snapshot.isPaused else { return }
+        mode = ClockMode(rawValue: snapshot.modeRaw) ?? .countdown
+        totalSessionSeconds = max(1, snapshot.totalSeconds)
+        activeSessionTaskTitle = snapshot.title
+        activeSessionColorHex = snapshot.colorHex
+        isPaused = snapshot.isPaused
+        isRunning = snapshot.isRunning
+        if mode == .countdown {
+            if snapshot.isRunning, let end = snapshot.endDate {
+                targetEndDate = end
+                remainingSeconds = max(0, Int(ceil(end.timeIntervalSinceNow)))
+            } else {
+                targetEndDate = nil
+                remainingSeconds = max(0, snapshot.frozenSeconds)
+            }
+            sessionStartDate = nil
+        } else {
+            if snapshot.isRunning, let start = snapshot.startDate {
+                sessionStartDate = start
+                elapsedSeconds = max(0, Int(Date().timeIntervalSince(start)))
+            } else {
+                sessionStartDate = nil
+                elapsedSeconds = max(0, snapshot.frozenSeconds)
+            }
+            accumulatedElapsedSeconds = elapsedSeconds
+            targetEndDate = nil
+        }
+    }
+
     private func syncHomeWidget() {
         let snapshot = FocusWidgetSnapshot(
             modeRaw: mode.rawValue,
@@ -4315,6 +4363,7 @@ struct ContentView: View {
            let decoded = try? JSONDecoder().decode(MoriIndividualState.self, from: data) {
             moriIndividualState = decoded
         }
+        restoreTimerFromWidgetSnapshotIfNeeded()
 #if canImport(UIKit)
         if let data = savedBgImagesJSON.data(using: .utf8), let decoded = try? JSONDecoder().decode([SavedBgImageItem].self, from: data), !decoded.isEmpty {
             let originalCount = decoded.count

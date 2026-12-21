@@ -336,7 +336,10 @@ struct L10n {
     // MARK: Readiness strings
     var readinessCardTitle: String { t(zh: "今天状态", en: "Today's Readiness", ko: "오늘 상태", ja: "今日の状態", ru: "Состояние") }
     var assistantLabel: String { t(zh: "Mori · 专注伙伴", en: "Mori · Focus buddy", ko: "Mori · 집중 파트너", ja: "Mori · 集中パートナー", ru: "Mori · помощник фокуса") }
-    var moriSpaceIntro: String { t(zh: "Mori 有自己的节奏。你的状态会影响它，但不会决定它的一切；专注时，它会安静陪伴。", en: "Mori has its own rhythm. Your state influences it, but never defines everything it does. During focus, it stays quietly nearby.", ko: "Mori는 자신만의 리듬이 있습니다. 당신의 상태가 영향을 주지만 모든 행동을 결정하지는 않으며, 집중할 때는 조용히 곁에 있습니다.", ja: "Moriには自分のリズムがあります。あなたの状態は影響しますが、すべてを決めるわけではありません。集中中は静かにそばにいます。", ru: "У Mori есть собственный ритм. Ваше состояние влияет на него, но не определяет всё. Во время фокуса он тихо рядом.") }
+    var moriSpaceIntro: String { t(zh: "Mori 会结合你的专注记录、精力与状态变化，逐步理解你的个人节奏。它不会催促或评判你：专注时安静陪伴，你需要时可以向它表达或提问。", en: "Mori uses your focus history and the changes in your energy and readiness to understand your personal rhythm over time. It does not rush or judge you: it stays quiet while you focus and is here when you want to reflect or ask a question.", ko: "Mori는 집중 기록과 에너지 및 컨디션의 변화를 바탕으로 당신만의 리듬을 조금씩 이해합니다. 재촉하거나 평가하지 않으며, 집중할 때는 조용히 곁에 있고 필요할 때 이야기를 나눌 수 있습니다.", ja: "Moriは集中記録やエネルギー、コンディションの変化から、あなた自身のリズムを少しずつ理解します。急かしたり評価したりせず、集中中は静かに寄り添い、必要なときに気持ちや質問を伝えられます。", ru: "Mori постепенно изучает ваш ритм по истории фокус-сессий, уровню энергии и изменениям самочувствия. Он не торопит и не оценивает: спокойно рядом во время фокуса и готов выслушать, когда это нужно.") }
+    var moriChatTitle: String { t(zh: "和 Mori 聊聊", en: "Talk with Mori", ko: "Mori와 대화하기", ja: "Moriと話す", ru: "Поговорить с Mori") }
+    var moriChatPlaceholder: String { t(zh: "输入你想问 Mori 的内容…", en: "Ask Mori something…", ko: "Mori에게 물어보세요…", ja: "Moriへの質問を入力…", ru: "Задайте вопрос Mori…") }
+    var moriChatPreparing: String { t(zh: "对话入口已准备；AI 回复能力尚未接入。", en: "The chat entry is ready; AI responses are not connected yet.", ko: "대화 입력창이 준비되었습니다. AI 응답 기능은 아직 연결되지 않았습니다.", ja: "入力欄を用意しました。AIによる返信機能はまだ接続されていません。", ru: "Поле для сообщений готово; ответы ИИ пока не подключены.") }
     var moriSettingsTitle: String { t(zh: "Mori 行为", en: "Mori Behavior", ko: "Mori 행동", ja: "Mori の行動", ru: "Поведение Mori") }
     var moriQuietModeTitle: String { t(zh: "安静模式", en: "Quiet Mode", ko: "조용한 모드", ja: "静音モード", ru: "Тихий режим") }
     var moriQuietModeHint: String { t(zh: "减少自主动作，只保留安静陪伴；专注时始终不会主动打扰。", en: "Reduce autonomous gestures and keep Mori quietly present. Mori never interrupts an active focus session.", ko: "자율 동작을 줄이고 조용히 곁에 머뭅니다. 집중 중에는 방해하지 않습니다.", ja: "自発的な動きを減らし、静かに寄り添います。集中中に邪魔することはありません。", ru: "Меньше самостоятельных движений, больше спокойного присутствия. Во время фокуса Mori не отвлекает.") }
@@ -875,10 +878,10 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
     @State private var revertTask: Task<Void, Never>?
     @GestureState private var isDragging: Bool = false
     @Namespace private var swipeMorphNS
-    private let restOpenPull: CGFloat = 76
-    private let confirmOpenPull: CGFloat = 94
+    private let restOpenPull: CGFloat = 64
+    private let confirmOpenPull: CGFloat = 64
     private var isOpen: Bool { activeSwipedKey == rowKey }
-    private var actionWidth: CGFloat { isConfirming ? 74 : 58 }
+    private var actionWidth: CGFloat { 52 }
     private var revealProgress: CGFloat { min(1, max(0, (pullAmount - 10) / 46)) }
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: AppRadius.listRow, style: .continuous)
@@ -886,7 +889,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
             Button { handleActionTap() } label: {
                 HStack(spacing: 5) {
                     Image(systemName: isConfirming ? "checkmark" : "trash").font(.system(size: 11, weight: .semibold))
-                    Text(isConfirming ? l10n.confirmDelete : l10n.delete).font(.caption.weight(.semibold)).fixedSize()
+                    Text(isConfirming ? l10n.done : l10n.delete).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
                 }
                 .foregroundStyle(isConfirming ? Color.white : Color.red)
                 .opacity(Double(revealProgress))
@@ -925,7 +928,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                 }
                 .onChanged { value in
                     let dx = value.translation.width, dy = value.translation.height
-                    guard abs(dx) > abs(dy) * 1.5 && (abs(dx) > 8 || basePull > 0) else { return }
+                    guard abs(dx) > abs(dy) * 1.75 && (abs(dx) > 10 || basePull > 0) else { return }
                     let target = basePull - dx
                     let maxPull = isConfirming ? confirmOpenPull : restOpenPull
                     if target < 0 { pullAmount = 0 }
@@ -935,7 +938,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                 .onEnded { value in
                     let dx = value.translation.width
                     let dy = value.translation.height
-                    guard abs(dx) > abs(dy) * 1.5 && abs(dx) > 12 else { return }
+                    guard abs(dx) > abs(dy) * 1.75 && abs(dx) > 14 else { return }
                     let projected = basePull - value.predictedEndTranslation.width
                     let shouldOpen = projected > 44 || (basePull > 0 && dx < 28)
                     if shouldOpen {
@@ -2024,79 +2027,157 @@ private struct MoriDetailSpaceView: View {
     let motionIntensity: Double
     let isActive: Bool
     let sessionCount: Int
+    let heroNamespace: Namespace.ID
     let onInteract: (Int) -> Void
+    let onSendMessage: (String) -> Void
     let onClose: () -> Void
 
     @State private var reactionIndex: Int = 0
+    @State private var draftMessage: String = ""
+    @State private var submittedMessages: [String] = []
 
     var body: some View {
-        VStack(spacing: 14) {
-            HStack {
-                Text(l10n.assistantLabel)
-                    .font(.headline.weight(.semibold))
-                Spacer()
-                Button { onClose() } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 32, height: 32)
-                        .background(Circle().fill(Color.primary.opacity(0.07)))
-                }
-                .buttonStyle(.plain)
-            }
+        VStack(spacing: 0) {
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(spacing: 16) {
+                    HStack {
+                        Text(l10n.assistantLabel)
+                            .font(.headline.weight(.semibold))
+                        Spacer()
+                        Button { onClose() } label: {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(.secondary)
+                                .frame(width: 36, height: 36)
+                                .background(Circle().fill(Color.primary.opacity(0.07)))
+                                .contentShape(Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(l10n.close)
+                    }
+                    .padding(.top, 8)
 
-            FocusBuddyView(
-                level: level,
-                accentColor: accentColor,
-                l10n: l10n,
-                action: action,
-                motionIntensity: motionIntensity,
-                isActive: isActive,
-                onInteract: { sequence in
-                    reactionIndex = sequence
-                    onInteract(sequence)
-                }
-            )
-            .frame(width: 190, height: 158)
+                    FocusBuddyView(
+                        level: level,
+                        accentColor: accentColor,
+                        l10n: l10n,
+                        action: action,
+                        motionIntensity: motionIntensity,
+                        isActive: isActive,
+                        onInteract: { sequence in
+                            reactionIndex = sequence
+                            onInteract(sequence)
+                        }
+                    )
+                    .frame(width: 218, height: 190)
+                    .matchedGeometryEffect(id: "mori-hero", in: heroNamespace, isSource: false)
+                    .contentShape(Rectangle())
 
-            Text(reactionIndex == 0 ? l10n.moriActionDescription(action) : l10n.assistantTouchResponse(reactionIndex))
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(.primary)
-                .contentTransition(.opacity)
-
-            Text(l10n.moriSpaceIntro)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-
-            HStack(spacing: 12) {
-                VStack(spacing: 4) {
-                    Text(l10n.statDurationLabel)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                    Text(l10n.formatShortDuration(Int(recentFocusMinutes * 60)))
-                        .font(.subheadline.weight(.semibold).monospacedDigit())
-                }
-                .frame(maxWidth: .infinity)
-                Divider().frame(height: 32)
-                VStack(spacing: 4) {
-                    Text(l10n.statCountLabel)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                    Text(l10n.taskSessionCount(sessionCount))
+                    Text(reactionIndex == 0 ? l10n.moriActionDescription(action) : l10n.assistantTouchResponse(reactionIndex))
                         .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .multilineTextAlignment(.center)
+                        .contentTransition(.opacity)
+
+                    Text(l10n.moriSpaceIntro)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    HStack(spacing: 12) {
+                        VStack(spacing: 4) {
+                            Text(l10n.statDurationLabel)
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                            Text(l10n.formatShortDuration(Int(recentFocusMinutes * 60)))
+                                .font(.subheadline.weight(.semibold).monospacedDigit())
+                        }
+                        .frame(maxWidth: .infinity)
+                        Divider().frame(height: 32)
+                        VStack(spacing: 4) {
+                            Text(l10n.statCountLabel)
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                            Text(l10n.taskSessionCount(sessionCount))
+                                .font(.subheadline.weight(.semibold))
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(accentColor.opacity(0.07)))
+
+                    if !submittedMessages.isEmpty {
+                        VStack(alignment: .trailing, spacing: 8) {
+                            ForEach(Array(submittedMessages.enumerated()), id: \.offset) { _, message in
+                                HStack {
+                                    Spacer(minLength: 36)
+                                    Text(message)
+                                        .font(.subheadline)
+                                        .foregroundStyle(.primary)
+                                        .padding(.horizontal, 13)
+                                        .padding(.vertical, 9)
+                                        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(accentColor.opacity(0.12)))
+                                }
+                            }
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
                 }
+                .padding(.horizontal, 22)
+                .padding(.top, 16)
+                .padding(.bottom, 14)
                 .frame(maxWidth: .infinity)
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(accentColor.opacity(0.07)))
+            .scrollBounceBehavior(.basedOnSize, axes: .vertical)
+
+            VStack(alignment: .leading, spacing: 7) {
+                Text(l10n.moriChatTitle)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                HStack(alignment: .center, spacing: 10) {
+                    TextField(l10n.moriChatPlaceholder, text: $draftMessage, axis: .vertical)
+                        .font(.subheadline)
+                        .lineLimit(1...3)
+                        .submitLabel(.send)
+                        .onSubmit(sendMessage)
+                        .textFieldStyle(.plain)
+                        .accessibilityLabel(l10n.moriChatPlaceholder)
+
+                    Button(action: sendMessage) {
+                        Image(systemName: "arrow.up")
+                            .font(.system(size: 14, weight: .bold))
+                            .foregroundStyle(.white)
+                            .frame(width: 34, height: 34)
+                            .background(Circle().fill(accentColor))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(draftMessage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .opacity(draftMessage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.45 : 1)
+                    .accessibilityLabel(l10n.send)
+                }
+                .padding(.horizontal, 13)
+                .padding(.vertical, 8)
+                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.primary.opacity(0.065)))
+                Text(l10n.moriChatPreparing)
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+            }
+            .padding(.horizontal, 18)
+            .padding(.top, 10)
+            .padding(.bottom, 12)
+            .background(.ultraThinMaterial)
         }
-        .padding(.horizontal, 22)
-        .padding(.top, 18)
-        .padding(.bottom, 24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func sendMessage() {
+        let message = draftMessage.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !message.isEmpty else { return }
+        submittedMessages.append(message)
+        draftMessage = ""
+        onSendMessage(message)
     }
 }
 
@@ -2398,6 +2479,7 @@ struct ContentView: View {
 
     @Namespace private var modePillNamespace
     @Namespace private var actionMorphNamespace
+    @Namespace private var moriHeroNamespace
     private let ticker = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
     private let headerContentClearance: CGFloat = 68
 
@@ -2784,34 +2866,60 @@ struct ContentView: View {
             if healthKit.isAuthorized { await healthKit.refresh() }
             }
             }
-                DistortionWave(
-                    isRevealed: showMoriSpace,
-                    source: moriSourceFrame,
-                    style: moriWaveStyle,
-                    appearance: .automatic,
-                    onFinish: {
-                        if !showMoriSpace { moriWaveIsActive = false }
+                if moriWaveIsActive {
+                    DistortionWave(
+                        isRevealed: showMoriSpace,
+                        source: moriSourceFrame,
+                        style: moriWaveStyle,
+                        appearance: .automatic,
+                        onFinish: {
+                            if !showMoriSpace { moriWaveIsActive = false }
+                        }
+                    ) {
+                        Color.clear
+                    } revealed: {
+                        MoriDetailSpaceView(
+                            action: moriBehaviorFrame.action,
+                            level: moriEnergyPoseLevel,
+                            accentColor: accentColor,
+                            l10n: l10n,
+                            recentFocusMinutes: moriUserSignals.recentFocusMinutes ?? 0,
+                            motionIntensity: moriBehaviorFrame.motionIntensity,
+                            isActive: scenePhase == .active,
+                            sessionCount: records.filter { $0.completedAt >= Date().addingTimeInterval(-7 * 24 * 60 * 60) }.count,
+                            heroNamespace: moriHeroNamespace,
+                            onInteract: { _ in interactWithMori() },
+                            onSendMessage: { _ in
+                                // AI conversation adapter: connect the message pipeline here.
+                                interactWithMori()
+                            },
+                            onClose: { showMoriSpace = false }
+                        )
+                        .background(Color(uiColor: .systemBackground).ignoresSafeArea())
                     }
-                ) {
-                    Color.clear
-                } revealed: {
-                    MoriDetailSpaceView(
-                        action: moriBehaviorFrame.action,
-                        level: moriEnergyPoseLevel,
-                        accentColor: accentColor,
-                        l10n: l10n,
-                        recentFocusMinutes: moriUserSignals.recentFocusMinutes ?? 0,
-                        motionIntensity: moriBehaviorFrame.motionIntensity,
-                        isActive: scenePhase == .active,
-                        sessionCount: records.filter { $0.completedAt >= Date().addingTimeInterval(-7 * 24 * 60 * 60) }.count,
-                        onInteract: { _ in interactWithMori() },
-                        onClose: { showMoriSpace = false }
-                    )
-                    .background(Color(uiColor: .systemBackground).ignoresSafeArea())
+                    .frame(width: transitionGeometry.size.width, height: transitionGeometry.size.height)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(true)
                 }
-                .frame(width: transitionGeometry.size.width, height: transitionGeometry.size.height)
-                .allowsHitTesting(moriWaveIsActive)
             }
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 26, coordinateSpace: .local)
+                    .onEnded { value in
+                        guard !moriWaveIsActive, !isDraggingWheel, activeSwipedKey == nil,
+                              selectedTab != .readiness, timelinePath.isEmpty else { return }
+                        let dx = value.translation.width
+                        let dy = value.translation.height
+                        let beganAtEdge = value.startLocation.x < 28 || value.startLocation.x > transitionGeometry.size.width - 28
+                        guard beganAtEdge, abs(dx) > 72, abs(dx) > abs(dy) * 1.35 else { return }
+                        let tabs = DockTab.primaryTabs
+                        guard let index = tabs.firstIndex(of: selectedTab) else { return }
+                        let nextIndex = dx < 0 ? index + 1 : index - 1
+                        guard tabs.indices.contains(nextIndex) else { return }
+                        withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) {
+                            selectedTab = tabs[nextIndex]
+                        }
+                    }
+            )
         }
         .coordinateSpace(name: "focusclock-mori-wave")
         .onPreferenceChange(MoriSourceFramePreferenceKey.self) { frame in
@@ -3384,11 +3492,14 @@ struct ContentView: View {
             prefersReducedCadence: true,
             onInteract: { _ in
                 interactWithMori()
-                moriWaveIsActive = true
-                showMoriSpace = true
+                withAnimation(.spring(response: 0.82, dampingFraction: 0.84)) {
+                    moriWaveIsActive = true
+                    showMoriSpace = true
+                }
             }
         )
         .frame(width: 150, height: 134)
+        .matchedGeometryEffect(id: "mori-hero", in: moriHeroNamespace, isSource: true)
         .background(GeometryReader { proxy in
             Color.clear.preference(
                 key: MoriSourceFramePreferenceKey.self,
@@ -3409,10 +3520,7 @@ struct ContentView: View {
 
     private func timelineTabView(profile: DeviceLayoutProfile) -> some View {
         NavigationStack(path: $timelinePath) {
-            GeometryReader { viewport in
-                timelineOverviewView(profile: profile)
-                    .frame(width: viewport.size.width, height: viewport.size.height, alignment: .top)
-            }
+            timelineOverviewView(profile: profile)
                 .navigationDestination(for: TimelineRoute.self) { route in
                     switch route {
                     case .readiness:

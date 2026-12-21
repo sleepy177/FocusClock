@@ -1647,21 +1647,21 @@ final class HealthKitService: ObservableObject {
 private enum FocusBuddyArtwork {
     // The three transparent poses are decoded once and cached for the life of the app.
     // The shared illustration keeps Mori's face, cape, leaf and material consistent.
-    static let low = load("FocusBuddyLow")
-    static let balanced = load("FocusBuddyBalanced")
-    static let high = load("FocusBuddyHigh")
+    static let low = load("mori_low_energy_2048")
+    static let balanced = load("mori_balanced_2048")
+    static let high = load("mori_high_energy_2048")
 
     private static func load(_ name: String) -> UIImage? {
 #if canImport(UIKit) && canImport(ImageIO)
         guard
-            let url = Bundle.main.url(forResource: name, withExtension: "webp"),
+            let url = Bundle.main.url(forResource: name, withExtension: "png"),
             let data = try? Data(contentsOf: url)
         else {
             return nil
         }
 
         // Keep a UIKit decoding fallback as a compatibility path for devices
-        // whose ImageIO WebP decoder cannot create a CGImage for this resource.
+        // whose ImageIO decoder cannot create a CGImage for this resource.
         let fallback = UIImage(data: data, scale: 1)
         guard
             let source = CGImageSourceCreateWithData(data as CFData, nil),

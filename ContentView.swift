@@ -796,6 +796,8 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
     let colorScheme: ColorScheme
     let interactiveContent: Bool
     let wrapsGlassContainer: Bool
+    let swipeMinimumDistance: CGFloat
+    let horizontalIntentRatio: CGFloat
     let l10n: L10n
     @Binding var activeSwipedKey: String?
     let onTapCard: (() -> Void)?
@@ -808,6 +810,8 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
         colorScheme: ColorScheme,
         interactiveContent: Bool = false,
         wrapsGlassContainer: Bool = true,
+        swipeMinimumDistance: CGFloat = 10,
+        horizontalIntentRatio: CGFloat = 1.25,
         l10n: L10n,
         activeSwipedKey: Binding<String?>,
         onTapCard: (() -> Void)?,
@@ -819,6 +823,8 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
         self.colorScheme = colorScheme
         self.interactiveContent = interactiveContent
         self.wrapsGlassContainer = wrapsGlassContainer
+        self.swipeMinimumDistance = swipeMinimumDistance
+        self.horizontalIntentRatio = horizontalIntentRatio
         self.l10n = l10n
         self._activeSwipedKey = activeSwipedKey
         self.onTapCard = onTapCard
@@ -876,11 +882,11 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
         .compatHapticMedium(mediumTrigger)
         .compatHapticWarning(warnTrigger)
         .simultaneousGesture(
-            DragGesture(minimumDistance: 16, coordinateSpace: .local)
+            DragGesture(minimumDistance: swipeMinimumDistance, coordinateSpace: .local)
                 .updating($isDragging) { value, state, _ in
                     let dx = value.translation.width
                     let dy = value.translation.height
-                    state = abs(dx) > abs(dy) * 1.5 && abs(dx) > 10
+                    state = abs(dx) > abs(dy) * horizontalIntentRatio && abs(dx) > 10
                 }
                 .onChanged { value in
                     let dx = value.translation.width, dy = value.translation.height

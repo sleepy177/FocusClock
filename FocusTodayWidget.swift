@@ -43,7 +43,7 @@ private struct FocusTodayWidgetView: View {
     private var tint: Color { Color(hex: snapshot.colorHex) ?? .blue }
     private var totalSeconds: Int {
         let completed = max(0, snapshot.todayFocusSeconds ?? 0)
-        guard snapshot.isFocusSession, snapshot.isRunning || snapshot.isPaused else { return completed }
+        guard (snapshot.isFocusSession ?? true), snapshot.isRunning || snapshot.isPaused else { return completed }
         let active: Int
         if snapshot.modeRaw == "countdown" {
             if snapshot.isPaused {
@@ -86,7 +86,7 @@ private struct FocusTodayWidgetView: View {
                     Spacer(minLength: 0)
                     valueBlock
                     Spacer(minLength: 0)
-                    Text(snapshot.isRunning && snapshot.isFocusSession ? "正在累计" : "累计时长")
+                    Text(snapshot.isRunning && (snapshot.isFocusSession ?? true) ? "正在累计" : "累计时长")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }

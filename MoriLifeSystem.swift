@@ -368,7 +368,13 @@ enum MoriBehaviorEngine {
                          explanation: "Recent interrupted sessions gently bias Mori toward a calmer settling action.")
         }
 
-        let elapsed = context.now.timeIntervalSince(individual.lastActionAt ?? .distantPast)
+        let elapsed: TimeInterval
+        if let lastActionAt = individual.lastActionAt, lastActionAt <= context.now {
+            elapsed = max(0, context.now.timeIntervalSince(lastActionAt))
+        } else {
+            // Missing or future action timestamps must not suppress the idle rhythm.
+            elapsed = .infinity
+        }
         let interactionElapsed = context.now.timeIntervalSince(individual.lastInteractionAt ?? .distantPast)
 
         if let readiness = user.readiness, readiness.normalizedConfidence >= 0.65 {

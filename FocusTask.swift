@@ -277,61 +277,54 @@ struct TaskBoardView: View {
             HStack(spacing: 12) {
                 RoundedRectangle(cornerRadius: 3, style: .continuous)
                     .fill(Color(hex: task.colorHex) ?? accentColor)
-                    .frame(width: 5, height: 42)
+                    .frame(width: 4, height: 38)
 
-                VStack(alignment: .leading, spacing: 5) {
+                VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 7) {
                         Text(task.title)
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.primary)
                             .lineLimit(1)
                             .strikethrough(task.isCompleted)
-                        Spacer(minLength: 4)
+
                         if task.priority == .high {
                             Image(systemName: "exclamationmark.circle.fill")
                                 .font(.caption)
                                 .foregroundStyle(.orange)
+                                .accessibilityLabel(l10n.priorityName(.high))
+                        } else if task.priority == .low {
+                            Text(l10n.priorityName(.low))
+                                .font(.caption2.weight(.medium))
+                                .foregroundStyle(.tertiary)
                         }
+
+                        Spacer(minLength: 4)
                     }
 
                     HStack(spacing: 6) {
                         if !task.category.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                             Text(task.category)
+                                .lineLimit(1)
                             Text("·")
+                                .foregroundStyle(.tertiary)
                         }
-                        Text(l10n.taskPriorityDescription(task.priority))
-                        Text("·")
                         Text(l10n.formatMinutes(task.estimatedMinutes))
+                            .monospacedDigit()
+                        Spacer(minLength: 0)
                     }
                     .font(.caption)
                     .foregroundStyle(.secondary)
-
-                    HStack(spacing: 6) {
-                        Text(l10n.modeLabel(task.mode))
-                        Text("·")
-                        Text(l10n.cognitiveLoadName(task.cognitiveLoad))
-                        if let dueDate = task.dueDate {
-                            Text("·")
-                            Text("\(l10n.dueDatePrefix) \(dueDate.formatted(.dateTime.year().month(.abbreviated).day().locale(Locale(identifier: l10n.lang.localeIdentifier))))")
-                        }
-                    }
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
                 }
 
-                if !task.isCompleted {
-                    Image(systemName: "arrow.up.right")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(accentColor)
-                        .padding(.leading, 2)
-                } else {
+                if task.isCompleted {
                     Image(systemName: "checkmark.circle.fill")
-                        .font(.caption)
+                        .font(.system(size: 16, weight: .medium))
                         .foregroundStyle(.green)
+                        .accessibilityLabel(l10n.taskCompleted)
                 }
             }
             .padding(.horizontal, 14)
-            .padding(.vertical, 13)
+            .padding(.vertical, 14)
             .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
             .contextMenu {
                 Button(task.isCompleted ? l10n.taskReopen : l10n.taskMarkComplete, systemImage: task.isCompleted ? "arrow.uturn.backward" : "checkmark") {

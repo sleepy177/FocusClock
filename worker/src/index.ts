@@ -99,7 +99,11 @@ export default {
       });
 
       if (!upstream.ok) {
-        return json({ error: "模型服务暂时不可用，请稍后重试。" }, 502);
+        // Expose only the upstream status, never the provider response body or credentials.
+        console.error("DeepSeek upstream returned HTTP", upstream.status);
+        return json({
+          error: `模型服务暂时不可用（上游 HTTP ${upstream.status}）。请检查 DeepSeek API 凭据与账户状态。`,
+        }, 502);
       }
 
       const result = await upstream.json() as {

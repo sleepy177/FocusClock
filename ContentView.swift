@@ -2561,6 +2561,7 @@ struct ContentView: View {
         let recentTen = records.sorted { $0.completedAt > $1.completedAt }.prefix(10)
         let interruptionRate = recentTen.isEmpty ? nil : Double(recentTen.filter { $0.wasInterrupted == true }.count) / Double(recentTen.count)
         let focusPhase: MoriUserSignals.FocusPhase = isRunning ? .focusing : (isPaused ? .paused : .inactive)
+        let currentTask = tasks.first { $0.id == (activeSessionTaskID ?? selectedTaskID) }
         let readiness: MoriUserSignals.MoriReadiness? = {
             let level = manualReadiness ?? readinessSnapshot?.level
             guard let level else { return nil }
@@ -2583,6 +2584,9 @@ struct ContentView: View {
             focusPhase: focusPhase,
             recentFocusMinutes: recent.isEmpty ? nil : Double(recent.reduce(0) { $0 + $1.durationSeconds }) / 60.0,
             recentInterruptionRate: interruptionRate,
+            currentTaskCategory: currentTask?.category,
+            currentTaskLoad: currentTask?.cognitiveLoad.rawValue,
+            plannedFocusMinutes: mode == .countdown ? Double(currentTask?.estimatedMinutes ?? max(1, totalSessionSeconds / 60)) : nil,
             readiness: readiness
         )
     }
@@ -2594,6 +2598,7 @@ struct ContentView: View {
             context: MoriBehaviorContext(
                 isAppVisible: scenePhase == .active,
                 isFocusActive: isRunning && !isBreakMode,
+                isBreakActive: isBreakMode,
                 isQuietModeEnabled: moriQuietMode,
                 allowsProactiveBehavior: moriAutonomousEnabled,
                 reduceMotion: accessibilityReduceMotion,

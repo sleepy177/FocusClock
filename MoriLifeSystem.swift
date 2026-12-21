@@ -256,6 +256,12 @@ enum MoriBehaviorEngine {
                          explanation: "Autonomous gestures are disabled by the user.")
         }
 
+        if user.focusPhase == .paused {
+            return frame(.observe, intensity: 0.20, cooldown: 22,
+                         proactive: false, influence: userInfluence,
+                         explanation: "The focus session is paused; Mori stays nearby without urging the user on.")
+        }
+
         if let interruptionRate = user.recentInterruptionRate,
            interruptionRate >= 0.5,
            (user.recentFocusMinutes ?? 0) < 90,
@@ -263,12 +269,6 @@ enum MoriBehaviorEngine {
             return frame(.adjustCape, intensity: 0.22, cooldown: 24,
                          proactive: false, influence: userInfluence,
                          explanation: "Recent interrupted sessions gently bias Mori toward a calmer settling action.")
-        }
-
-        if user.focusPhase == .paused {
-            return frame(.observe, intensity: 0.20, cooldown: 22,
-                         proactive: false, influence: userInfluence,
-                         explanation: "The focus session is paused; Mori stays nearby without urging the user on.")
         }
 
         let elapsed = context.now.timeIntervalSince(individual.lastActionAt ?? .distantPast)

@@ -2743,6 +2743,7 @@ struct ContentView: View {
                 syncHomeWidget()
             }
             .onReceive(ticker) { _ in
+                handleWidgetCommand()
                 if scenePhase == .active && (selectedTab == .timer || selectedTab == .readiness || selectedTab == .timeline) {
                     moriClockTick = (moriClockTick + 1) % 10_000
                 }
@@ -3435,6 +3436,7 @@ struct ContentView: View {
                 }
                 .toolbar(.hidden, for: .navigationBar)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func timelineOverviewView(profile: DeviceLayoutProfile) -> some View {

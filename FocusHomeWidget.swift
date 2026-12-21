@@ -40,6 +40,9 @@ private struct FocusStartWidgetView: View {
 
     private var tint: Color { Color(hex: snapshot.colorHex) ?? .blue }
     private var active: Bool { snapshot.isRunning || snapshot.isPaused }
+    private var countdownExpired: Bool {
+        snapshot.isRunning && snapshot.modeRaw == "countdown" && (snapshot.endDate.map { $0 <= Date() } ?? false)
+    }
 
     var body: some View {
         Group {
@@ -98,7 +101,14 @@ private struct FocusStartWidgetView: View {
 
     @ViewBuilder
     private var actionButton: some View {
-        if active {
+        if countdownExpired {
+            Text("已结束")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 10)
+                .background(tint.opacity(0.08), in: Capsule())
+        } else if active {
             Button(intent: ToggleFocusWidgetIntent()) {
                 Label(snapshot.isPaused ? "继续" : "暂停", systemImage: snapshot.isPaused ? "play.fill" : "pause.fill")
                     .font(.subheadline.weight(.semibold))

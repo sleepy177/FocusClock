@@ -1690,6 +1690,8 @@ private struct FocusBuddyAnimationFrame {
     let high: FocusBuddyPoseMotion
     let sparkleOpacity: CGFloat
     let sparkleScale: CGFloat
+    let shadowScale: CGFloat
+    let shadowOpacity: CGFloat
 }
 
 private struct FocusBuddyView: View {
@@ -1720,9 +1722,9 @@ private struct FocusBuddyView: View {
 
             ZStack {
                 Ellipse()
-                    .fill(accentColor.opacity(0.10))
-                    .frame(width: 96, height: 11)
-                    .blur(radius: 7)
+                    .fill(accentColor.opacity(Double(frame.shadowOpacity)))
+                    .frame(width: 96 * frame.shadowScale, height: 11 * frame.shadowScale)
+                    .blur(radius: 7 + (1 - frame.shadowOpacity) * 5)
                     .offset(y: 57)
 
                 pose(image: FocusBuddyArtwork.low, motion: frame.low)
@@ -1849,23 +1851,32 @@ private struct FocusBuddyView: View {
         )
 
         let actionPulse = scaledPulse(actionAge, start: 0.02, peak: 0.48, end: 1.35, scale: motionScale)
+        var shadowScale: CGFloat = 1
+        var shadowOpacity: CGFloat = 0.10
         switch action {
         case .rest:
             low.scaleY += actionPulse * 0.012
             low.offsetY += actionPulse * 1.2
+            shadowScale += actionPulse * 0.08
+            shadowOpacity -= actionPulse * 0.015
         case .stretch:
             high.scaleY += actionPulse * 0.045
             high.offsetY -= actionPulse * 3.0
             high.rotation -= Double(actionPulse * 1.2)
+            shadowScale -= actionPulse * 0.12
+            shadowOpacity -= actionPulse * 0.035
         case .curiousLook:
             balanced.offsetX += organicDirection(at: time, seed: 22.4) * actionPulse * 2.6
             balanced.rotation += Double(actionPulse * 1.5)
+            shadowScale -= actionPulse * 0.035
         case .adjustCape:
             high.rotation -= Double(actionPulse * 1.0)
             high.offsetY += actionPulse * 0.8
         case .acknowledgeTouch:
             balanced.scaleY += actionPulse * 0.018
             balanced.offsetY -= actionPulse * 2.2
+            shadowScale -= actionPulse * 0.08
+            shadowOpacity -= actionPulse * 0.025
         case .observe:
             balanced.rotation += Double(actionPulse * 0.55)
             balanced.offsetX += organicDirection(at: time, seed: 17.2) * actionPulse * 1.2
@@ -1879,7 +1890,9 @@ private struct FocusBuddyView: View {
             balanced: balanced,
             high: high,
             sparkleOpacity: sparkle * 0.72,
-            sparkleScale: 0.82 + (1 - sparkle) * 0.22
+            sparkleScale: 0.82 + (1 - sparkle) * 0.22,
+            shadowScale: shadowScale,
+            shadowOpacity: shadowOpacity
         )
     }
 

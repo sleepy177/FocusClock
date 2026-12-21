@@ -93,24 +93,31 @@ This is a hard product constraint, not an optional art direction suggestion. Avo
 
 ## Latest development progress (2026-12-21)
 
-Active branch HEAD: `0ce4265e23e2a646ea3657deafd0371b9d5304da`.
+Active branch HEAD: `69ee3cceae0aebd2369541e307335bc59b4222cc`.
 
-Recent changes on the active branch:
-- `15a8618`: corrected the influence value passed through the autonomous cooldown fallback. Its CI run #208 completed successfully, including build, Mori behavior tests, and unsigned IPA packaging/upload.
-- `f1136569`: separated the energy pose layer from contextual actions so actions such as rest/focus/curiosity do not force a different energy pose.
-- `13618db0`: handled missing/future action timestamps in the idle scheduler so an invalid future timestamp does not suppress autonomous behavior.
-- `33a5e035`: added a regression test for idle rhythm when the previous action timestamp is in the future and readiness is absent.
-- `f03421cc`: simplified pose-independent rest motion across the three poses.
-- `61582cdf`: added a UIKit image-decoding fallback if ImageIO cannot create a CGImage from the bundled Mori WebP. This is a loading-compatibility fallback, **not** a resolution upgrade; the three bundled pose assets remain low-resolution WebP.
-- `0ce4265e`: added a focus-context cadence input to `FocusBuddyView`; the timer animation cadence is reduced to 30 FPS during an active focus session and remains at 60 FPS outside focus when active. This is a power/performance measure, not a completed animation rig.
+Recent verified source changes:
+- `15a8618`: corrected influence handling through the autonomous cooldown fallback. CI run #208 completed successfully.
+- `f1136569` and `13618db0`: separated pose selection from contextual activity and hardened idle scheduling against missing/future timestamps.
+- `33a5e035`: added a regression test for idle rhythm when a prior action timestamp is in the future.
+- `f03421cc`: simplified pose-independent rest motion across all three poses.
+- `61582cdf`: added a UIKit image-decoding fallback for bundled WebP resources. This is only a compatibility fallback, not a resolution upgrade.
+- `0ce4265e`: introduced a 30 FPS cadence during active focus; its Actions run #215 ended with the build job cancelled and must not be treated as a successful verification.
+- `dc1d0a38`: documented the canonical Mori design rules. The latest uploaded reference sheet is 1444×1536 and is currently in the user's ChatGPT Library; it has **not yet been committed as a binary asset in this repository**.
+- `69ee3cce`: added `MoriEnergyBand` and derived the three visual poses from Mori's decayed `activityTendency` / `restTendency`, rather than the user's manual/HealthKit readiness label or instantaneous activity. The home presence, detail sheet, and insights companion now use this derived pose level. Four tests cover activity/energy separation, low/high thresholds, and decay back toward balanced.
 
-Latest CI status at 2026-12-21 12:45 UTC:
-- Run #212 for `61582cdf`: XcodeGen project generation passed; unsigned app build was still running at last check; tests and IPA packaging had not started.
-- Run #213 for current HEAD `0ce4265e`: queued at last check.
-- Therefore the two latest code commits are **not yet fully CI-verified**. Recheck the linked Actions run before relying on them.
-- The earlier code HEAD `f03421c` completed CI successfully in run #211, including build, Mori behavior tests, and unsigned IPA packaging/upload.
+Visual asset audit:
+- The repository's `FocusBuddyReference.png` is an older 1774×887 atlas, not the latest canonical 1444×1536 user sheet.
+- `FocusBuddyLow.webp`, `FocusBuddyBalanced.webp`, and `FocusBuddyHigh.webp` are still the legacy runtime assets (approximately 5–7 KB each). They have **not** been replaced because a verified, identity-faithful extraction pipeline has not yet been completed. Do not treat the old atlas or a generated approximation as the new source.
+- The latest canonical sheet must be preserved unchanged. Only high-resolution, alpha-clean pose assets extracted from that exact source may replace the legacy WebP files.
 
-The stable `main` branch has not been modified by this development work. Do not merge automatically.
+CI status at the latest check:
+- Run #218 for current HEAD `69ee3cce` is in progress. XcodeGen project generation passed; the unsigned app build was still running. Unit tests and IPA packaging had not yet completed.
+- Run #217 for `dc1d0a38` is also still in progress; its app build passed and Mori behavior tests were running.
+- Run #216 for `b15a6392` completed successfully.
+- Run #214 for `61582cdf` completed successfully.
+- Run #215 for `0ce4265e` did not complete successfully (job cancelled); do not cite it as a pass.
+
+The stable `main` branch remains at `41c4adc73f7888e806444b3792d71ef84c9ee17b` and has not been modified or merged. The current development work remains isolated on `work/mori-life-system`.
 
 ## Current technical design principles
 

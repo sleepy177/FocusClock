@@ -47,3 +47,14 @@ Branch: `work/mori-life-system`
 - Authored multi-phase keyframe sequences for wake, stretch, turn, cape adjustment, playful movement, and settle.
 - Automated unit tests cover core behavior policy, readiness confidence, motion suppression, and tendency decay. Full lifecycle/UI integration still requires device QA.
 - Physical-device performance and visual QA.
+
+## Latest update — 2026-12-21
+
+- Energy-pose selection is now derived from Mori's own slowly decaying activity/rest tendencies via `MoriBehaviorEngine.energyBand(for:at:)`.
+- Instantaneous activities (curious, resting, stretching, settling) no longer directly choose the low/balanced/high visual pose.
+- The home presence, Mori detail sheet, and insights companion consume the derived energy pose.
+- Four regression tests cover instant-activity independence, low/high thresholds, and decay back to balanced.
+- The canonical 1444×1536 `IMG_7836.jpeg` remains in the user's Library and has not yet been added to the repository. The existing `FocusBuddyReference.png` is an older 1774×887 atlas and is not authoritative.
+- The three bundled WebP poses remain legacy low-resolution runtime assets. They are not marked as replaced. High-resolution, transparent assets must be extracted from the exact canonical sheet before replacing them.
+- Latest code commit: `69ee3cceae0aebd2369541e307335bc59b4222cc`. CI run #218 is still in progress; no device-test-ready claim is made.
+

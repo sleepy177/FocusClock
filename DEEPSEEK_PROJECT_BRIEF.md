@@ -39,17 +39,17 @@ The image is a composite visual reference, not a production sprite atlas guarant
 - Mori behavior model, local continuity state, energy-band pose selection, touch response and cooldown writeback.
 - HealthKit signals are processed locally for a basic confidence-aware readiness estimate; this is not medical or clinically validated.
 - Live Activity / Dynamic Island implementation.
-- First WidgetKit home-screen widget implementation for small, medium and large families. It shares a snapshot through an App Group and reads the app's existing timer state; it is display-oriented and does not yet provide direct start/pause controls.
+- WidgetKit home-screen widgets for small, medium and large families. They share timer state through the App Group and now expose Start / Pause / Resume AppIntent controls that hand commands back to the app; fresh CI and physical-device verification are pending.
 
 ### Implemented but incomplete
 - Energy poses derive from Mori's slowly decaying activity/rest tendencies, not instantaneous activity or raw readiness.
 - Touch feedback does not switch energy poses.
 - Deterministic action timestamp writeback and cooldown regression tests.
-- Widget target, App Group configuration and timer snapshot synchronization have been added, but full CI, IPA packaging and real-device validation are not yet confirmed.
+- Widget target, matching App Group entitlements, shared timer snapshot, one-shot command bridge, cold-launch timer restoration and interactive controls are implemented in the development source. CI build/test and physical-device validation are pending.
 - Existing character animation is primarily SwiftUI/programmatic movement over full-pose images. There is no completed skeletal rig, independent cape/limb articulation, or true eyelid animation.
 
 ### Not implemented / roadmap
-- Three production-quality high-resolution transparent Mori pose assets.
+
 - Face-safe blink/eye rig, head/leaf/cape/limb rig, cape physics and authored multi-phase keyframe sequences.
 - Full lifecycle/UI and physical-device QA.
 - Robust local personal baseline model and confidence-gated recommendations.
@@ -67,7 +67,8 @@ The user has personally reviewed and approved the replacement package: `mori_low
 - Regression tests cover energy-band policy and action → timestamp writeback → cooldown.
 - WidgetKit extension and App Group snapshot synchronization have been added on the development branch.
 - `FocusWidgetSnapshotTests` now covers idle defaults, Codable round-trip of timer state, and paused-stopwatch frozen-time preservation.
-- The app now republishes the widget snapshot on initial appearance after stored state is loaded and again when returning to the active scene, after reconciling the timer clock. This addresses stale widget data after app relaunch/background restoration; real-device behavior still needs validation.
+- The app republishes the widget snapshot after timer lifecycle changes, restores an active/paused timer from the shared snapshot on cold launch, and consumes widget commands on launch, scene activation and the app ticker. Widget start/pause/resume buttons are present in all three widget families; the command bridge has a one-shot unit test.
+- Weekly insights now use a seven-column horizontal bar chart: days with records use the current theme color, days without records have no accent fill. Delete controls were reduced, the insights navigation/scroll viewport was made explicit, and selected color swatches derive their tint from the bound selected hex value.
 - Main remains stable; do not merge development work without explicit release validation.
 
 ## CI — latest known state

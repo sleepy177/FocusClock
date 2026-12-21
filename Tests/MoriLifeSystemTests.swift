@@ -136,6 +136,26 @@ final class MoriLifeSystemTests: XCTestCase {
         XCTAssertEqual(settled.activityTendency, 0.7, accuracy: 0.0001)
     }
 
+    func testRepeatedReadinessSnapshotDoesNotAccumulateTheSameInfluence() {
+        let first = MoriBehaviorEngine.applying(.readinessChanged(.low), to: MoriIndividualState(), at: now)
+        let repeated = MoriBehaviorEngine.applying(.readinessChanged(.low), to: first, at: now.addingTimeInterval(60))
+
+        XCTAssertEqual(first.restTendency, 0.6, accuracy: 0.0001)
+        XCTAssertEqual(repeated.restTendency, first.restTendency, accuracy: 0.0001)
+        XCTAssertEqual(repeated.activityTendency, first.activityTendency, accuracy: 0.0001)
+        XCTAssertEqual(repeated.lastStateChangeAt, first.lastStateChangeAt)
+        XCTAssertEqual(repeated.lastAppliedReadinessLevel, .low)
+    }
+
+    func testChangedReadinessLevelCanInfluenceMoriAgain() {
+        let low = MoriBehaviorEngine.applying(.readinessChanged(.low), to: MoriIndividualState(), at: now)
+        let high = MoriBehaviorEngine.applying(.readinessChanged(.high), to: low, at: now.addingTimeInterval(60))
+
+        XCTAssertEqual(high.lastAppliedReadinessLevel, .high)
+        XCTAssertGreaterThan(high.activityTendency, low.activityTendency)
+        XCTAssertLessThan(high.restTendency, low.restTendency)
+    }
+
     func testApplyingEventRecordsStateChangeTimestamp() {
         let updated = MoriBehaviorEngine.applying(.focusPaused, to: MoriIndividualState(), at: now)
         XCTAssertEqual(updated.lastStateChangeAt, now)

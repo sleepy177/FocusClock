@@ -59,6 +59,9 @@ struct MoriIndividualState: Codable, Equatable {
     var lastStateChangeAt: Date?
     var lastActionAt: Date?
     var lastAction: MoriAction = .quietIdle
+    /// Prevent repeated HealthKit snapshots with the same category from
+    /// accumulating the same behavioral influence.
+    var lastAppliedReadinessLevel: MoriUserSignals.MoriReadiness.Level?
 
     init(
         activity: Activity = .observing,
@@ -69,7 +72,8 @@ struct MoriIndividualState: Codable, Equatable {
         lastInteractionAt: Date? = nil,
         lastStateChangeAt: Date? = nil,
         lastActionAt: Date? = nil,
-        lastAction: MoriAction = .quietIdle
+        lastAction: MoriAction = .quietIdle,
+        lastAppliedReadinessLevel: MoriUserSignals.MoriReadiness.Level? = nil
     ) {
         self.activity = activity
         self.activityTendency = min(1, max(0, activityTendency))
@@ -80,6 +84,7 @@ struct MoriIndividualState: Codable, Equatable {
         self.lastStateChangeAt = lastStateChangeAt
         self.lastActionAt = lastActionAt
         self.lastAction = lastAction
+        self.lastAppliedReadinessLevel = lastAppliedReadinessLevel
     }
 }
 
@@ -157,6 +162,10 @@ enum MoriBehaviorEngine {
         at now: Date = Date()
     ) -> MoriIndividualState {
         var next = current
+        if case .readinessChanged(let incomingLevel) = event,
+           current.lastAppliedReadinessLevel == incomingLevel {
+            return current
+        }
         next.lastStateChangeAt = now
         switch event {
         case .userInteraction:
@@ -184,6 +193,7 @@ enum MoriBehaviorEngine {
             next.restTendency = min(1, next.restTendency + (minutes < 5 ? 0.10 : 0.06))
             next.activityTendency = max(0, next.activityTendency - 0.025)
         case .readinessChanged(let level):
+            next.lastAppliedReadinessLevel = level
             switch level {
             case .low:
                 next.restTendency = min(1, next.restTendency + 0.10)

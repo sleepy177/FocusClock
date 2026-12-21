@@ -715,7 +715,13 @@ extension View {
                     if let tint { g = g.tint(tint) }
                     return interactive ? g.interactive() : g
                 }()
-                self.glassEffect(glass, in: Capsule())
+                self
+                    .background {
+                        if let tint {
+                            Capsule().fill(tint.opacity(0.16))
+                        }
+                    }
+                    .glassEffect(glass, in: Capsule())
             } else { self.frostedCapsuleFallback(tint: tint, colorScheme: colorScheme) }
         } else { self.frostedCapsuleFallback(tint: tint, colorScheme: colorScheme) }
     }
@@ -754,7 +760,13 @@ extension View {
                     if let tint { g = g.tint(tint) }
                     return interactive ? g.interactive() : g
                 }()
-                self.glassEffect(glass, in: shape)
+                self
+                    .background {
+                        if let tint {
+                            shape.fill(tint.opacity(0.16))
+                        }
+                    }
+                    .glassEffect(glass, in: shape)
             } else { self.frostedRoundedFallback(shape: shape, tint: tint, colorScheme: colorScheme) }
         } else { self.frostedRoundedFallback(shape: shape, tint: tint, colorScheme: colorScheme) }
     }

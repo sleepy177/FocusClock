@@ -54,3 +54,38 @@ jobs:
       - name: Deploy Worker
         working-directory: worker
         run: wrangler deploy --config wrangler.toml
+
+      - name: Verify Worker health and DeepSeek chat
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          const base = "https://zhixu-mori-ai.zhixu-mori.workers.dev";
+          const health = await fetch(`${base}/health`, {
+            signal: AbortSignal.timeout(15000)
+          });
+          if (!health.ok) {
+            console.error(`Worker health check failed: HTTP ${health.status}`);
+            process.exit(1);
+          }
+          const healthBody = await health.json();
+          if (healthBody.status !== "ok" || healthBody.service !== "zhixu-mori-ai") {
+            console.error("Worker health check returned an unexpected response.");
+            process.exit(1);
+          }
+
+          const chat = await fetch(`${base}/chat`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "Accept": "application/json" },
+            body: JSON.stringify({
+              messages: [{ role: "user", content: "请只回复：连接测试成功" }]
+            }),
+            signal: AbortSignal.timeout(45000)
+          });
+          const body = await chat.json().catch(() => ({}));
+          if (!chat.ok || typeof body.reply !== "string" || body.reply.trim().length === 0) {
+            console.error(`DeepSeek chat smoke test failed: HTTP ${chat.status}; ${body.error || "empty or invalid reply"}`);
+            process.exit(1);
+          }
+          console.log("Worker health OK; DeepSeek chat OK.");
+          NODE

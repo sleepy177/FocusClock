@@ -2800,7 +2800,7 @@ struct ContentView: View {
         // Mount the wave while collapsed first; then reveal it in a separate
         // transaction so the opening distortion has a real initial state.
         moriTransitionTask = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 60_000_000)
+            try? await Task.sleep(nanoseconds: 170_000_000)
             guard !Task.isCancelled else { return }
             withAnimation(.spring(response: 0.82, dampingFraction: 0.84)) {
                 showMoriSpace = true

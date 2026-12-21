@@ -57,7 +57,7 @@ The image is a composite visual reference, not a production sprite atlas guarant
 
 ## Asset audit
 
-The runtime files `FocusBuddyLow.webp`, `FocusBuddyBalanced.webp`, and `FocusBuddyHigh.webp` remain legacy 216×194 assets in the app. The user has personally reviewed and approved the supplied replacement package: `mori_low_energy_2048.png`, `mori_balanced_2048.png`, and `mori_high_energy_2048.png`, each 2048×2048 RGBA with transparency. Visual identity acceptance is complete. The approved PNG binaries are present in the working session but are not yet committed to the repository or referenced by the app. Do not call this runtime integration complete until the binaries are committed, the loader/project resources are updated, and a new CI run passes. The old root `FocusBuddyReference.png` is obsolete; `IMG_7836.jpeg` remains the canonical visual reference.
+The user has personally reviewed and approved the replacement package: `mori_low_energy_2048.png`, `mori_balanced_2048.png`, and `mori_high_energy_2048.png`, each 2048×2048 RGBA with transparency. The ZIP is committed at repository root on `work/mori-life-system`; the workflow unpacks it before XcodeGen. `project.yml` registers all three PNG resources and `FocusBuddyArtwork` now loads the PNG names instead of the legacy WebP files. Runtime integration is implemented; a fresh CI build/test run is pending. The old root `FocusBuddyReference.png` is obsolete; `IMG_7836.jpeg` remains the canonical visual reference.
 
 ## Recent code work
 
@@ -77,7 +77,7 @@ Latest development commit with source/test changes: `6a3446dfb6566747b9ebdb6d5d7
 - Run #231 (`b9599d23`) has passed XcodeGen and Release App build; Mori behavior tests were still running at last inspection, with IPA packaging pending.
 - Run #237 (`6a3446df`) is queued and includes the new widget snapshot regression tests. Its outcome is not yet known.
 - Documentation-only pushes are now excluded from the build workflow, and CI concurrency is configured to keep only the newest source revision per branch.
-- Do not claim the latest branch has a completed green CI or a verified latest IPA until run #237 succeeds.
+- The Mori PNG integration push triggered run #242 (ID `50824531142`); its final status must be checked before claiming build verification or a new IPA.
 
 ## Review checklist for DeepSeek
 
@@ -86,5 +86,5 @@ Latest development commit with source/test changes: `6a3446dfb6566747b9ebdb6d5d7
 3. Check that the widget does not introduce a second timer or regress Live Activity.
 4. Check gesture conflicts, navigation transitions, Liquid Glass consistency, Dock scrolling, history swipe/delete, interrupted-session dismissal, localization and layout.
 5. Check Mori energy-state and cooldown tests.
-6. Treat all three low-resolution WebP files as legacy until identity-faithful replacements pass visual review.
+6. Treat the three WebP files as legacy; the user-approved transparent PNG replacements are now wired into the development build pipeline.
 7. Clearly distinguish code presence, CI success, simulator behavior, physical-device validation and release readiness.

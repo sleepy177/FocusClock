@@ -198,7 +198,9 @@ enum MoriBehaviorEngine {
             $0.normalizedConfidence * 0.35
         } ?? 0
         let focusInfluence = user.focusPhase == .focusing ? 0.45 : 0.15
-        let userInfluence = min(0.8, focusInfluence + readinessInfluence)
+        let interruptionInfluence = min(0.12, max(0, user.recentInterruptionRate ?? 0) * 0.12)
+        let historyInfluence = min(0.10, max(0, user.recentFocusMinutes ?? 0) / 300.0 * 0.10)
+        let userInfluence = min(0.85, focusInfluence + readinessInfluence + interruptionInfluence + historyInfluence)
 
         guard context.isAppVisible else {
             return frame(.quietIdle, intensity: 0, cooldown: 60,
@@ -228,6 +230,15 @@ enum MoriBehaviorEngine {
             return frame(.quietIdle, intensity: 0.12, cooldown: 24,
                          proactive: false, influence: userInfluence,
                          explanation: "Quiet mode suppresses proactive behavior.")
+        }
+
+        if let interruptionRate = user.recentInterruptionRate,
+           interruptionRate >= 0.5,
+           (user.recentFocusMinutes ?? 0) < 90,
+           individual.restTendency >= 0.48 {
+            return frame(.settle, intensity: 0.22, cooldown: 24,
+                         proactive: false, influence: userInfluence,
+                         explanation: "Recent interrupted sessions gently bias Mori toward a calmer settling action.")
         }
 
         if user.focusPhase == .paused {

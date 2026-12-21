@@ -87,6 +87,7 @@ private struct FocusHomeWidgetView: View {
                 .minimumScaleFactor(0.65)
                 .lineLimit(1)
             statusLabel
+            widgetControl
         }
     }
 
@@ -114,6 +115,7 @@ private struct FocusHomeWidgetView: View {
                         .font(.system(size: 34, weight: .light))
                         .foregroundStyle(tint)
                 }
+                widgetControl
             }
         }
     }
@@ -147,9 +149,37 @@ private struct FocusHomeWidgetView: View {
                 Label("FocusClock", systemImage: "timer")
                 Spacer()
                 Text(isActive ? "保持自己的节奏" : "准备进入专注")
+                widgetControl
             }
             .font(.caption)
             .foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder
+    private var widgetControl: some View {
+        if snapshot.isRunning || snapshot.isPaused {
+            Button(intent: ToggleFocusWidgetIntent()) {
+                Label(snapshot.isPaused ? "继续" : "暂停", systemImage: snapshot.isPaused ? "play.fill" : "pause.fill")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(tint)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(Capsule().fill(tint.opacity(0.14)))
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+        } else {
+            Button(intent: StartFocusWidgetIntent()) {
+                Label("开始", systemImage: "play.fill")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(tint)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(Capsule().fill(tint.opacity(0.14)))
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
         }
     }
 

@@ -2715,7 +2715,12 @@ struct ContentView: View {
                 selectedStatsDetailDate = nil
                 timelinePath.removeAll()
             }
-            .onChange(of: scenePhase) { newPhase in if newPhase == .active { syncTimerWithClock() } }
+            .onChange(of: scenePhase) { newPhase in
+                if newPhase == .active {
+                    syncTimerWithClock()
+                    syncHomeWidget()
+                }
+            }
             .onDisappear { confirmEndTask?.cancel(); confirmDeleteBgTask?.cancel(); mottoResetTask?.cancel(); photoLoadTask?.cancel() }
             .onChange(of: selectedPhotoItem) { newItem in handlePhotoSelection(newItem) }
             .onChange(of: healthKit.snapshot) { snap in
@@ -2729,7 +2734,10 @@ struct ContentView: View {
                 }
             }
             .onChange(of: moriBehaviorFrame.action) { action in recordMoriAction(action) }
-            .onAppear { loadDataIfNeeded() }
+            .onAppear {
+                loadDataIfNeeded()
+                syncHomeWidget()
+            }
             .onReceive(ticker) { _ in
                 if scenePhase == .active && (selectedTab == .timer || selectedTab == .readiness || selectedTab == .timeline) {
                     moriClockTick = (moriClockTick + 1) % 10_000

@@ -1845,19 +1845,12 @@ private struct FocusBuddyView: View {
         switch action {
         case .rest:
             // Rest is a contextual behavior, not a command to change energy pose.
-            for pose in [low, balanced, high].indices {
-                switch pose {
-                case 0:
-                    low.scaleY += actionPulse * 0.008
-                    low.offsetY += actionPulse * 0.7
-                case 1:
-                    balanced.scaleY += actionPulse * 0.008
-                    balanced.offsetY += actionPulse * 0.7
-                default:
-                    high.scaleY += actionPulse * 0.008
-                    high.offsetY += actionPulse * 0.7
-                }
-            }
+            low.scaleY += actionPulse * 0.008
+            balanced.scaleY += actionPulse * 0.008
+            high.scaleY += actionPulse * 0.008
+            low.offsetY += actionPulse * 0.7
+            balanced.offsetY += actionPulse * 0.7
+            high.offsetY += actionPulse * 0.7
             shadowScale += actionPulse * 0.06
             shadowOpacity -= actionPulse * 0.012
         case .stretch:

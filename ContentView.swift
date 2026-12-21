@@ -2065,6 +2065,7 @@ private struct ReadinessCard: View {
     let l10n: L10n
     let moriAction: MoriAction?
     let moriMotionIntensity: Double
+    let moriIsActive: Bool
     let buddyReactionIndex: Int
     let onBuddyInteract: (Int) -> Void
     let onApplySuggestion: (Int) -> Void
@@ -2092,6 +2093,7 @@ private struct ReadinessCard: View {
                     l10n: l10n,
                     action: moriAction,
                     motionIntensity: moriMotionIntensity,
+                    isActive: moriIsActive,
                     onInteract: onBuddyInteract
                 )
                 VStack(alignment: .leading, spacing: 5) {
@@ -3159,6 +3161,7 @@ struct ContentView: View {
                     l10n: l10n,
                     moriAction: moriBehaviorFrame.action,
                     moriMotionIntensity: moriBehaviorFrame.motionIntensity,
+                    moriIsActive: scenePhase == .active && !showMoriSpace,
                     buddyReactionIndex: buddyReactionIndex,
                     onBuddyInteract: { sequence in
                         buddyReactionIndex = sequence
@@ -3327,6 +3330,7 @@ struct ContentView: View {
                 l10n: l10n,
                 action: moriBehaviorFrame.action,
                 motionIntensity: moriBehaviorFrame.motionIntensity,
+                isActive: scenePhase == .active && selectedTab == .timeline && !showMoriSpace,
                 onInteract: { sequence in
                     buddyReactionIndex = sequence
                     interactWithMori()

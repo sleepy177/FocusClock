@@ -287,15 +287,13 @@ struct TaskBoardView: View {
                             .lineLimit(1)
                             .strikethrough(task.isCompleted)
 
-                        if task.priority == .high {
-                            Image(systemName: "exclamationmark.circle.fill")
-                                .font(.caption)
-                                .foregroundStyle(.orange)
-                                .accessibilityLabel(l10n.priorityName(.high))
-                        } else if task.priority == .low {
-                            Text(l10n.priorityName(.low))
-                                .font(.caption2.weight(.medium))
-                                .foregroundStyle(.tertiary)
+                        if task.priority != .normal {
+                            Text(l10n.priorityName(task.priority))
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(task.priority == .high ? .orange : .tertiary)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(Capsule().fill(task.priority == .high ? Color.orange.opacity(0.12) : Color.primary.opacity(0.06)))
                         }
 
                         Spacer(minLength: 4)

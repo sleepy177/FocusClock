@@ -307,11 +307,62 @@ enum MoriBehaviorEngine {
                          explanation: "The focus session is paused; Mori stays nearby without urging the user on.")
         }
 
+        // Autonomous gestures respect the cooldown of the previous action.
+        // Direct touch, focus, break, visibility and quiet-mode responses above
+        // remain immediate so cooldown never delays an explicit user-facing state.
+        func autonomousFrame(
+            _ action: MoriAction,
+            intensity: Double,
+            cooldown: TimeInterval,
+            proactive: Bool,
+            explanation: String
+        ) -> MoriBehaviorFrame {
+            if action == currentIndividual.lastAction {
+                return frame(action, intensity: intensity, cooldown: cooldown,
+                             proactive: proactive, influence: userInfluence,
+                             explanation: explanation)
+            }
+
+            let elapsedSincePreviousAction: TimeInterval
+            if let lastActionAt = currentIndividual.lastActionAt,
+               lastActionAt <= context.now {
+                elapsedSincePreviousAction = max(0, context.now.timeIntervalSince(lastActionAt))
+            } else {
+                // Missing or future timestamps must not freeze Mori's behavior.
+                elapsedSincePreviousAction = .infinity
+            }
+
+            let previousCooldown: TimeInterval
+            switch currentIndividual.lastAction {
+            case .quietIdle: previousCooldown = 0
+            case .breathe: previousCooldown = 14
+            case .blink: previousCooldown = 8
+            case .observe: previousCooldown = 18
+            case .curiousLook: previousCooldown = 34
+            case .stretch: previousCooldown = 20
+            case .adjustCape: previousCooldown = 24
+            case .acknowledgeTouch: previousCooldown = 4
+            case .supportivePresence: previousCooldown = 18
+            case .rest: previousCooldown = 26
+            }
+
+            if elapsedSincePreviousAction < previousCooldown {
+                return frame(.quietIdle, intensity: 0.12,
+                             cooldown: previousCooldown - elapsedSincePreviousAction,
+                             proactive: false, influence: userInfluence,
+                             explanation: "Mori is allowing the previous gesture to settle before changing action.")
+            }
+
+            return frame(action, intensity: intensity, cooldown: cooldown,
+                         proactive: proactive, influence: userInfluence,
+                         explanation: explanation)
+        }
+
         if let interruptionRate = user.recentInterruptionRate,
            interruptionRate >= 0.5,
            (user.recentFocusMinutes ?? 0) < 90,
            individual.restTendency >= 0.48 {
-            return frame(.adjustCape, intensity: 0.22, cooldown: 24,
+            return autonomousFrame(.adjustCape, intensity: 0.22, cooldown: 24,
                          proactive: false, influence: userInfluence,
                          explanation: "Recent interrupted sessions gently bias Mori toward a calmer settling action.")
         }
@@ -323,13 +374,13 @@ enum MoriBehaviorEngine {
             switch readiness.level {
             case .low:
                 if individual.restTendency >= 0.45 {
-                    return frame(.rest, intensity: 0.24, cooldown: 26,
+                    return autonomousFrame(.rest, intensity: 0.24, cooldown: 26,
                                  proactive: false, influence: userInfluence,
                                  explanation: "Reliable low-readiness trend gently biases Mori toward rest.")
                 }
             case .high:
                 if individual.activityTendency >= 0.45 {
-                    return frame(.stretch, intensity: 0.42, cooldown: 20,
+                    return autonomousFrame(.stretch, intensity: 0.42, cooldown: 20,
                                  proactive: false, influence: userInfluence,
                                  explanation: "Reliable high-readiness trend gently supports more active movement.")
                 }
@@ -342,13 +393,13 @@ enum MoriBehaviorEngine {
            interactionElapsed >= 180,
            individual.curiosity >= 0.72,
            elapsed >= 45 {
-            return frame(.curiousLook, intensity: 0.30, cooldown: 34,
+            return autonomousFrame(.curiousLook, intensity: 0.30, cooldown: 34,
                          proactive: true, influence: userInfluence,
                          explanation: "After a long quiet interval, Mori may make one small autonomous observation.")
         }
 
         if elapsed < max(3, individual.lastAction == .curiousLook ? 18 : 8) {
-            return frame(.quietIdle, intensity: 0.18, cooldown: 8,
+            return autonomousFrame(.quietIdle, intensity: 0.18, cooldown: 8,
                          proactive: false, influence: userInfluence,
                          explanation: "Avoid repeating the previous action too soon.")
         }
@@ -360,11 +411,11 @@ enum MoriBehaviorEngine {
         if individual.activity != .resting {
             switch rhythmSlot {
             case 0, 1:
-                return frame(.breathe, intensity: 0.22, cooldown: 14,
+                return autonomousFrame(.breathe, intensity: 0.22, cooldown: 14,
                              proactive: false, influence: userInfluence,
                              explanation: "Mori settles into a slow breathing rhythm.")
             case 2:
-                return frame(.observe, intensity: 0.24, cooldown: 18,
+                return autonomousFrame(.observe, intensity: 0.24, cooldown: 18,
                              proactive: false, influence: userInfluence,
                              explanation: "Mori is quietly observing.")
             default:
@@ -374,23 +425,23 @@ enum MoriBehaviorEngine {
 
         switch individual.activity {
         case .resting:
-            return frame(.rest, intensity: 0.18, cooldown: 28,
+            return autonomousFrame(.rest, intensity: 0.18, cooldown: 28,
                          proactive: false, influence: userInfluence,
                          explanation: "Mori is independently choosing a resting rhythm.")
         case .observing:
-            return frame(.observe, intensity: 0.25, cooldown: 18,
+            return autonomousFrame(.observe, intensity: 0.25, cooldown: 18,
                          proactive: false, influence: userInfluence,
                          explanation: "Mori is quietly observing.")
         case .curious:
-            return frame(.curiousLook, intensity: 0.34, cooldown: 22,
+            return autonomousFrame(.curiousLook, intensity: 0.34, cooldown: 22,
                          proactive: false, influence: userInfluence,
                          explanation: "Mori's own curiosity drives a brief look-around.")
         case .stretching:
-            return frame(.stretch, intensity: 0.42, cooldown: 24,
+            return autonomousFrame(.stretch, intensity: 0.42, cooldown: 24,
                          proactive: false, influence: userInfluence,
                          explanation: "Mori is following its own activity rhythm.")
         case .settling:
-            return frame(.adjustCape, intensity: 0.28, cooldown: 20,
+            return autonomousFrame(.adjustCape, intensity: 0.28, cooldown: 20,
                          proactive: false, influence: userInfluence,
                          explanation: "Mori is settling into a comfortable posture.")
         }

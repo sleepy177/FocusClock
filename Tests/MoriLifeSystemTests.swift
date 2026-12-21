@@ -136,6 +136,49 @@ final class MoriLifeSystemTests: XCTestCase {
         XCTAssertEqual(settled.activityTendency, 0.7, accuracy: 0.0001)
     }
 
+    func testAutonomousActionCooldownPreventsRapidActionSwitching() {
+        var individual = MoriIndividualState(activityTendency: 0.7, restTendency: 0.5)
+        individual.lastAction = .rest
+        individual.lastActionAt = now
+
+        let frame = MoriBehaviorEngine.makeFrame(
+            user: MoriUserSignals(readiness: .init(level: .high, confidence: 1, source: "test")),
+            individual: individual,
+            context: MoriBehaviorContext(isAppVisible: true, isFocusActive: false, now: now.addingTimeInterval(5))
+        )
+
+        XCTAssertEqual(frame.action, .quietIdle)
+        XCTAssertEqual(frame.actionCooldown, 21, accuracy: 0.0001)
+    }
+
+    func testAutonomousActionCanChangeAfterPreviousCooldownExpires() {
+        var individual = MoriIndividualState(activityTendency: 0.7, restTendency: 0.5)
+        individual.lastAction = .rest
+        individual.lastActionAt = now
+
+        let frame = MoriBehaviorEngine.makeFrame(
+            user: MoriUserSignals(readiness: .init(level: .high, confidence: 1, source: "test")),
+            individual: individual,
+            context: MoriBehaviorContext(isAppVisible: true, isFocusActive: false, now: now.addingTimeInterval(27))
+        )
+
+        XCTAssertEqual(frame.action, .stretch)
+    }
+
+    func testFutureActionTimestampDoesNotFreezeAutonomousBehavior() {
+        var individual = MoriIndividualState(activityTendency: 0.7, restTendency: 0.5)
+        individual.lastAction = .rest
+        individual.lastActionAt = now.addingTimeInterval(60 * 60)
+
+        let frame = MoriBehaviorEngine.makeFrame(
+            user: MoriUserSignals(readiness: .init(level: .high, confidence: 1, source: "test")),
+            individual: individual,
+            context: MoriBehaviorContext(isAppVisible: true, isFocusActive: false, now: now)
+        )
+
+        XCTAssertEqual(frame.action, .stretch)
+    }
+
     func testRepeatedReadinessSnapshotDoesNotAccumulateTheSameInfluence() {
         let first = MoriBehaviorEngine.applying(.readinessChanged(.low), to: MoriIndividualState(), at: now)
         let repeated = MoriBehaviorEngine.applying(.readinessChanged(.low), to: first, at: now.addingTimeInterval(60))

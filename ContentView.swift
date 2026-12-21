@@ -2561,7 +2561,8 @@ struct ContentView: View {
         let recentTen = records.sorted { $0.completedAt > $1.completedAt }.prefix(10)
         let interruptionRate = recentTen.isEmpty ? nil : Double(recentTen.filter { $0.wasInterrupted == true }.count) / Double(recentTen.count)
         let focusPhase: MoriUserSignals.FocusPhase = isRunning ? .focusing : (isPaused ? .paused : .inactive)
-        let currentTask = tasks.first { $0.id == (activeSessionTaskID ?? selectedTaskID) }
+        let currentTaskID = activeSessionTaskID ?? selectedTaskID
+        let currentTask = currentTaskID.flatMap { id in tasks.first { $0.id == id } }
         let readiness: MoriUserSignals.MoriReadiness? = {
             let level = manualReadiness ?? readinessSnapshot?.level
             guard let level else { return nil }

@@ -553,6 +553,11 @@ struct ReadinessSignals: Codable, Equatable {
     var rhrDelta: Double?
     var hrvRatio: Double?
     var yesterdayLoad: Double?
+    // Raw HealthKit measurements are retained for the companion detail view.
+    var sleepHours: Double? = nil
+    var restingHeartRateBPM: Double? = nil
+    var hrvMilliseconds: Double? = nil
+    var yesterdayActiveEnergyKcal: Double? = nil
 }
 
 struct ReadinessSnapshot: Codable, Equatable {
@@ -1545,7 +1550,11 @@ final class HealthKitService: ObservableObject {
             sleepRatio: (sL != nil && sM != nil && sM! > 0) ? sL! / sM! : nil,
             rhrDelta: (rT != nil && rM != nil) ? rT! - rM! : nil,
             hrvRatio: (hT != nil && hM != nil && hM! > 0) ? hT! / hM! : nil,
-            yesterdayLoad: (aY != nil && aM != nil && aM! > 0) ? aY! / aM! : nil
+            yesterdayLoad: (aY != nil && aM != nil && aM! > 0) ? aY! / aM! : nil,
+            sleepHours: sL,
+            restingHeartRateBPM: rT,
+            hrvMilliseconds: hT,
+            yesterdayActiveEnergyKcal: aY
         )
         self.latestSignals = signals
         let snap = ReadinessEngine.evaluate(signals)
@@ -2059,6 +2068,7 @@ private struct MoriDetailSpaceView: View {
     let motionIntensity: Double
     let isActive: Bool
     let sessionCount: Int
+    let healthSignals: ReadinessSignals?
     let heroNamespace: Namespace.ID
     let onInteract: (Int) -> Void
     let onSendMessage: (String) -> Void
@@ -2116,6 +2126,8 @@ private struct MoriDetailSpaceView: View {
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
+
+                    healthMetricsSection
 
                     HStack(spacing: 12) {
                         VStack(spacing: 4) {
@@ -2202,6 +2214,117 @@ private struct MoriDetailSpaceView: View {
             .background(.ultraThinMaterial)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var healthMetricsSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 7) {
+                Image(systemName: "heart.text.square.fill")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(accentColor)
+                Text(localized(
+                    zh: "健康数据",
+                    en: "Health metrics",
+                    ko: "건강 데이터",
+                    ja: "健康データ",
+                    ru: "Показатели здоровья"
+                ))
+                .font(.subheadline.weight(.semibold))
+                Spacer(minLength: 0)
+                Text(localized(
+                    zh: "Apple 健康",
+                    en: "Apple Health",
+                    ko: "Apple 건강",
+                    ja: "Apple ヘルス",
+                    ru: "Apple Здоровье"
+                ))
+                .font(.caption2.weight(.medium))
+                .foregroundStyle(.secondary)
+            }
+
+            if let signals = healthSignals,
+               signals.sleepHours != nil ||
+               signals.restingHeartRateBPM != nil ||
+               signals.hrvMilliseconds != nil ||
+               signals.yesterdayActiveEnergyKcal != nil {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                    healthMetricTile(
+                        title: localized(zh: "昨夜睡眠", en: "Sleep", ko: "수면", ja: "睡眠", ru: "Сон"),
+                        value: signals.sleepHours.map { String(format: "%.1f h", $0) } ?? "—",
+                        detail: signals.sleepRatio.map {
+                            localized(zh: "近 7 日中位数的", en: "of 7-day median", ko: "최근 7일 중앙값 대비", ja: "7日中央値比", ru: "от медианы за 7 дней") + " \(Int(($0 * 100).rounded()))%"
+                        } ?? localized(zh: "暂无对比数据", en: "No comparison yet", ko: "비교 데이터 없음", ja: "比較データなし", ru: "Нет данных для сравнения")
+                    )
+                    healthMetricTile(
+                        title: localized(zh: "静息心率", en: "Resting heart rate", ko: "안정 시 심박수", ja: "安静時心拍数", ru: "Пульс в покое"),
+                        value: signals.restingHeartRateBPM.map { String(format: "%.0f bpm", $0) } ?? "—",
+                        detail: signals.rhrDelta.map {
+                            localized(zh: "较近 7 日中位数", en: "vs 7-day median", ko: "최근 7일 중앙값 대비", ja: "7日中央値との差", ru: "к медиане за 7 дней") + " \(String(format: "%+.0f bpm", $0))"
+                        } ?? localized(zh: "暂无对比数据", en: "No comparison yet", ko: "비교 데이터 없음", ja: "比較データなし", ru: "Нет данных для сравнения")
+                    )
+                    healthMetricTile(
+                        title: "HRV",
+                        value: signals.hrvMilliseconds.map { String(format: "%.0f ms", $0) } ?? "—",
+                        detail: signals.hrvRatio.map {
+                            localized(zh: "近 7 日中位数的", en: "of 7-day median", ko: "최근 7일 중앙값 대비", ja: "7日中央値比", ru: "от медианы за 7 дней") + " \(Int(($0 * 100).rounded()))%"
+                        } ?? localized(zh: "暂无对比数据", en: "No comparison yet", ko: "비교 데이터 없음", ja: "比較データなし", ru: "Нет данных для сравнения")
+                    )
+                    healthMetricTile(
+                        title: localized(zh: "昨日活动能量", en: "Active energy", ko: "활동 에너지", ja: "アクティブエネルギー", ru: "Активная энергия"),
+                        value: signals.yesterdayActiveEnergyKcal.map { String(format: "%.0f kcal", $0) } ?? "—",
+                        detail: signals.yesterdayLoad.map {
+                            localized(zh: "近 7 日中位数的", en: "of 7-day median", ko: "최근 7일 중앙값 대비", ja: "7日中央値比", ru: "от медианы за 7 дней") + " \(Int(($0 * 100).rounded()))%"
+                        } ?? localized(zh: "暂无对比数据", en: "No comparison yet", ko: "비교 데이터 없음", ja: "比較データなし", ru: "Нет данных для сравнения")
+                    )
+                }
+            } else {
+                Text(localized(
+                    zh: "授权 Apple 健康并完成数据读取后，这里会显示睡眠、静息心率、HRV 和活动能量。",
+                    en: "Connect and authorize Apple Health to see sleep, resting heart rate, HRV and active energy here.",
+                    ko: "Apple 건강을 연결하고 권한을 허용하면 수면, 안정 시 심박수, HRV 및 활동 에너지가 표시됩니다.",
+                    ja: "Apple ヘルスを接続して許可すると、睡眠・安静時心拍数・HRV・アクティブエネルギーが表示されます。",
+                    ru: "Подключите Apple Здоровье и разрешите доступ, чтобы видеть сон, пульс в покое, HRV и активную энергию."
+                ))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(accentColor.opacity(0.055)))
+    }
+
+    private func healthMetricTile(title: String, value: String, detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(title)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            Text(value)
+                .font(.system(size: 18, weight: .bold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+            Text(detail)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, minHeight: 76, alignment: .leading)
+        .padding(11)
+        .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(Color.primary.opacity(0.045)))
+    }
+
+    private func localized(zh: String, en: String, ko: String, ja: String, ru: String) -> String {
+        switch l10n.lang {
+        case .zhHans: return zh
+        case .en: return en
+        case .ko: return ko
+        case .ja: return ja
+        case .ru: return ru
+        }
     }
 
     private func sendMessage() {
@@ -2786,36 +2909,9 @@ struct ContentView: View {
         persistMoriState()
     }
 
-    private var moriWaveStyle: DistortionWaveStyle {
-        var style = DistortionWaveStyle.center
-        style.cornerRadius = 0
-        style.palette = .ocean
-        style.anticipation = 0.18
-        style.travel = 1.8
-        style.linger = -0.20
-        style.rimFade = 1.20
-        style.hairlineLinger = 0.15
-        style.hairlineFade = 1.30
-        style.particleLife = 1.35
-        style.particleCount = 36
-        style.particleSize = 1.35
-        style.pull = 10
-        style.inhale = 24
-        style.amplitude = 17
-        style.lensWidth = 108
-        style.swell = 11
-        style.blur = 10
-        style.blurAhead = 52
-        style.blurBehind = 112
-        style.strength = 0.52
-        style.rimWidth = 10
-        style.rimStrength = 0.42
-        style.rimSoftness = 190
-        style.hairlineWidth = 1
-        style.hairlineOpacity = 0.58
-        style.returnSpeed = 1.65
-        return style
-    }
+    // Use the library's tuned center preset unchanged: its full anticipation,
+    // green wave front, rim, hairline and particle system remain intact.
+    private var moriWaveStyle: DistortionWaveStyle { .center }
 
     private func interactWithMori() {
         applyMoriEvent(.userInteraction)
@@ -2831,7 +2927,9 @@ struct ContentView: View {
         moriTransitionTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: 170_000_000)
             guard !Task.isCancelled else { return }
-            withAnimation(.spring(response: 0.82, dampingFraction: 0.84)) {
+            // Match the hero's matched-geometry travel to the library's own
+            // linear wave timeline so Mori moves as the wave leaves the source.
+            withAnimation(.linear(duration: moriWaveStyle.duration)) {
                 showMoriSpace = true
             }
         }
@@ -2839,13 +2937,19 @@ struct ContentView: View {
 
     private func closeMoriSpace() {
         moriTransitionTask?.cancel()
-        withAnimation(.spring(response: 0.82, dampingFraction: 0.84)) {
+        // Use the same return curve and duration as DistortionWaveKit so the
+        // hero morph and the full reverse wave collapse together.
+        withAnimation(.timingCurve(
+            0.22, 1.0, 0.36, 1.0,
+            duration: moriWaveStyle.duration / moriWaveStyle.returnSpeed
+        )) {
             showMoriSpace = false
         }
-        // Keep the wave mounted for its reverse animation. This fallback also
-        // releases the overlay if the package completion callback is missed.
+        // Keep the overlay mounted until the library has had time to finish
+        // its complete reverse pass; onFinish normally releases it first.
         moriTransitionTask = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 1_200_000_000)
+            let fallback = moriWaveStyle.duration / moriWaveStyle.returnSpeed + 0.25
+            try? await Task.sleep(nanoseconds: UInt64(fallback * 1_000_000_000))
             guard !Task.isCancelled, !showMoriSpace else { return }
             moriWaveIsActive = false
         }
@@ -2950,6 +3054,7 @@ struct ContentView: View {
                             motionIntensity: moriBehaviorFrame.motionIntensity,
                             isActive: scenePhase == .active,
                             sessionCount: records.filter { $0.completedAt >= Date().addingTimeInterval(-7 * 24 * 60 * 60) }.count,
+                            healthSignals: healthKitEnabled ? healthKit.latestSignals : nil,
                             heroNamespace: moriHeroNamespace,
                             onInteract: { _ in interactWithMori() },
                             onSendMessage: { _ in

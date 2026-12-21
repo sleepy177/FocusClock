@@ -54,6 +54,9 @@ struct MoriIndividualState: Codable, Equatable {
     var curiosity: Double = 0.5
     var interactionCount: Int = 0
     var lastInteractionAt: Date?
+    /// Timestamp of the last event that changed Mori's internal tendencies.
+    /// Optional to preserve decoding of previously persisted state.
+    var lastStateChangeAt: Date?
     var lastActionAt: Date?
     var lastAction: MoriAction = .quietIdle
 
@@ -64,6 +67,7 @@ struct MoriIndividualState: Codable, Equatable {
         curiosity: Double = 0.5,
         interactionCount: Int = 0,
         lastInteractionAt: Date? = nil,
+        lastStateChangeAt: Date? = nil,
         lastActionAt: Date? = nil,
         lastAction: MoriAction = .quietIdle
     ) {
@@ -73,6 +77,7 @@ struct MoriIndividualState: Codable, Equatable {
         self.curiosity = min(1, max(0, curiosity))
         self.interactionCount = max(0, interactionCount)
         self.lastInteractionAt = lastInteractionAt
+        self.lastStateChangeAt = lastStateChangeAt
         self.lastActionAt = lastActionAt
         self.lastAction = lastAction
     }
@@ -152,6 +157,7 @@ enum MoriBehaviorEngine {
         at now: Date = Date()
     ) -> MoriIndividualState {
         var next = current
+        next.lastStateChangeAt = now
         switch event {
         case .userInteraction:
             next.interactionCount += 1
@@ -202,7 +208,7 @@ enum MoriBehaviorEngine {
     /// This is a presentation-time decay only; it never changes or uploads user data.
     static func decayed(_ state: MoriIndividualState, at now: Date) -> MoriIndividualState {
         var next = state
-        let referenceDate = [state.lastInteractionAt, state.lastActionAt].compactMap { $0 }.max() ?? now
+        let referenceDate = state.lastStateChangeAt ?? state.lastInteractionAt ?? .distantPast
         let elapsed = max(0, now.timeIntervalSince(referenceDate))
         let tendencyRetention = pow(0.5, elapsed / (6 * 60 * 60))
         let curiosityRetention = pow(0.5, elapsed / (3 * 60 * 60))

@@ -3610,7 +3610,7 @@ struct ContentView: View {
                         Text(total > 0 ? l10n.formatShortDuration(total) : "—")
                             .font(.system(size: 9, weight: .semibold, design: .rounded))
                             .monospacedDigit()
-                            .foregroundStyle(total > 0 ? accentColor : .tertiary)
+                            .foregroundStyle(total > 0 ? accentColor : Color.secondary)
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
                             .frame(maxWidth: .infinity)

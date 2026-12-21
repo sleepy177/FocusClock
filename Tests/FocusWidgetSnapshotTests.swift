@@ -1,0 +1,71 @@
+import XCTest
+@testable import FocusClock
+
+final class FocusWidgetSnapshotTests: XCTestCase {
+    func testIdleSnapshotHasSafeInitialTimerState() {
+        let snapshot = FocusWidgetSnapshot.idle
+
+        XCTAssertEqual(snapshot.modeRaw, "countdown")
+        XCTAssertFalse(snapshot.isRunning)
+        XCTAssertFalse(snapshot.isPaused)
+        XCTAssertNil(snapshot.endDate)
+        XCTAssertNil(snapshot.startDate)
+        XCTAssertGreaterThan(snapshot.totalSeconds, 0)
+        XCTAssertEqual(snapshot.frozenSeconds, snapshot.totalSeconds)
+    }
+
+    func testSnapshotRoundTripsThroughSharedStoreEncodingFormat() throws {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let end = start.addingTimeInterval(25 * 60)
+        let snapshot = FocusWidgetSnapshot(
+            modeRaw: "countdown",
+            title: "Deep work",
+            colorHex: "7C9BCE",
+            isRunning: true,
+            isPaused: false,
+            totalSeconds: 25 * 60,
+            endDate: end,
+            startDate: nil,
+            frozenSeconds: 25 * 60,
+            updatedAt: start
+        )
+
+        let data = try JSONEncoder().encode(snapshot)
+        let decoded = try JSONDecoder().decode(FocusWidgetSnapshot.self, from: data)
+
+        XCTAssertEqual(decoded.modeRaw, snapshot.modeRaw)
+        XCTAssertEqual(decoded.title, snapshot.title)
+        XCTAssertEqual(decoded.colorHex, snapshot.colorHex)
+        XCTAssertEqual(decoded.isRunning, snapshot.isRunning)
+        XCTAssertEqual(decoded.isPaused, snapshot.isPaused)
+        XCTAssertEqual(decoded.totalSeconds, snapshot.totalSeconds)
+        XCTAssertEqual(decoded.endDate, snapshot.endDate)
+        XCTAssertEqual(decoded.startDate, snapshot.startDate)
+        XCTAssertEqual(decoded.frozenSeconds, snapshot.frozenSeconds)
+        XCTAssertEqual(decoded.updatedAt, snapshot.updatedAt)
+    }
+
+    func testPausedStopwatchSnapshotPreservesFrozenElapsedTime() throws {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let snapshot = FocusWidgetSnapshot(
+            modeRaw: "stopwatch",
+            title: "Reading",
+            colorHex: "7C9BCE",
+            isRunning: false,
+            isPaused: true,
+            totalSeconds: 0,
+            endDate: nil,
+            startDate: nil,
+            frozenSeconds: 937,
+            updatedAt: start
+        )
+
+        let data = try JSONEncoder().encode(snapshot)
+        let decoded = try JSONDecoder().decode(FocusWidgetSnapshot.self, from: data)
+
+        XCTAssertTrue(decoded.isPaused)
+        XCTAssertFalse(decoded.isRunning)
+        XCTAssertEqual(decoded.modeRaw, "stopwatch")
+        XCTAssertEqual(decoded.frozenSeconds, 937)
+    }
+}

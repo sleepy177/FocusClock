@@ -22,7 +22,7 @@ The only approved visual reference is the user's `IMG_7836.jpeg` (1444×1536). T
 
 Use it as a visual specification only. Reconstruct three separate transparent production poses while preserving exact character identity, proportions, top sprout, side leaf silhouette, layered cape, face, palette and shading. Do not add features or redesign the character. Validate each pose against the reference before integrating.
 
-The repository's `FocusBuddyLow.webp`, `FocusBuddyBalanced.webp` and `FocusBuddyHigh.webp` remain legacy 216×194 runtime assets. The user has personally inspected and approved the three supplied 2048×2048 RGBA transparent PNGs (`mori_low_energy_2048.png`, `mori_balanced_2048.png`, `mori_high_energy_2048.png`); visual identity acceptance is complete. The approved PNG binaries are available in the working session but are not yet committed to the repository or wired into the app. Do not describe them as integrated until binary asset commit, resource-loader update and a fresh successful CI build are complete. The old root `FocusBuddyReference.png` is obsolete.
+The user has personally inspected and approved the three 2048×2048 RGBA transparent PNGs (`mori_low_energy_2048.png`, `mori_balanced_2048.png`, `mori_high_energy_2048.png`). Their ZIP is committed at repository root on `work/mori-life-system`; CI unpacks it before XcodeGen. `project.yml` registers the three PNGs as app resources and `FocusBuddyArtwork` loads them by their new names. Runtime integration is implemented; fresh CI verification is pending. The old root `FocusBuddyReference.png` is obsolete.
 
 ## Animation status
 
@@ -61,5 +61,5 @@ The renderer still uses conservative full-character SwiftUI/programmatic motion 
 - Touch no longer switches energy pose.
 - Action timestamp writeback and cooldown enforcement have regression coverage.
 - First WidgetKit implementation and App Group snapshot synchronization are in the development branch.
-- Current branch CI is not yet green: run #229 passed project generation and unsigned Release app build, but Mori tests are still in progress and IPA packaging/upload are pending. Runs #230–#232 are queued.
+- Current Mori PNG integration commit is `704b28d3ca953e3114536f93072dca4dbee85e63`. GitHub Actions run #242 (ID `50824531142`) was queued after the integration push; update this status after checking the run result.
 - Main remains unchanged; all work is isolated to `work/mori-life-system`.

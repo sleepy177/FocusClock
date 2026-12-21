@@ -21,7 +21,7 @@ Do not add facial features, blush, extra leaves, ornaments or a redesigned green
 
 ## Runtime assets
 
-The bundled `FocusBuddyLow.webp`, `FocusBuddyBalanced.webp` and `FocusBuddyHigh.webp` are legacy 216 × 194 assets and have not been replaced. They must remain identified as legacy until all three replacement poses pass visual and alpha-edge review.
+The bundled `FocusBuddyLow.webp`, `FocusBuddyBalanced.webp` and `FocusBuddyHigh.webp` remain the legacy 216 × 194 runtime assets. The user has now personally reviewed and approved the three-image package `mori_low_energy_2048.png`, `mori_balanced_2048.png`, and `mori_high_energy_2048.png` (each 2048 × 2048 RGBA PNG with transparency). Visual identity approval is complete. The approved PNGs are present in the working session but have not yet been committed to this repository; do not claim runtime integration or replace the legacy assets until the binary files are actually added and a new CI build passes.
 
 ## Animation architecture
 

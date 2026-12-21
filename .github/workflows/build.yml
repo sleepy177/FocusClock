@@ -30,6 +30,16 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             build
 
+      - name: Run Mori behavior unit tests
+        run: |
+          xcodebuild test \
+            -project FocusClock.xcodeproj \
+            -scheme FocusClock \
+            -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
+            -derivedDataPath build-tests \
+            CODE_SIGNING_ALLOWED=NO \
+            -parallel-testing-enabled NO
+
       - name: Package IPA
         run: |
           mkdir -p Payload

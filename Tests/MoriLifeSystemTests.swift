@@ -113,6 +113,27 @@ final class MoriLifeSystemTests: XCTestCase {
         XCTAssertEqual(frame.action, .rest)
     }
 
+    func testIndividualTendenciesNaturallyReturnTowardBaseline() {
+        var individual = MoriIndividualState()
+        individual.activityTendency = 0.9
+        individual.restTendency = 0.1
+        individual.curiosity = 1.0
+        individual.lastInteractionAt = now
+
+        let settled = MoriBehaviorEngine.decayed(individual, at: now.addingTimeInterval(6 * 60 * 60))
+        XCTAssertEqual(settled.activityTendency, 0.7, accuracy: 0.0001)
+        XCTAssertEqual(settled.restTendency, 0.3, accuracy: 0.0001)
+        XCTAssertEqual(settled.curiosity, 0.625, accuracy: 0.0001)
+    }
+
+    func testFutureTimestampDoesNotAmplifyTendencies() {
+        var individual = MoriIndividualState()
+        individual.activityTendency = 0.9
+        individual.lastActionAt = now.addingTimeInterval(60)
+        let settled = MoriBehaviorEngine.decayed(individual, at: now)
+        XCTAssertEqual(settled.activityTendency, 0.9, accuracy: 0.0001)
+    }
+
     func testReduceMotionAndAppVisibilitySuppressAnimationIntensity() {
         let hidden = MoriBehaviorEngine.makeFrame(
             user: MoriUserSignals(),

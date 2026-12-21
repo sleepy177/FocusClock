@@ -335,6 +335,11 @@ struct L10n {
     var readinessCardTitle: String { t(zh: "今天状态", en: "Today's Readiness", ko: "오늘 상태", ja: "今日の状態", ru: "Состояние") }
     var assistantLabel: String { t(zh: "Mori · 专注伙伴", en: "Mori · Focus buddy", ko: "Mori · 집중 파트너", ja: "Mori · 集中パートナー", ru: "Mori · помощник фокуса") }
     var moriSpaceIntro: String { t(zh: "Mori 有自己的节奏。你的状态会影响它，但不会决定它的一切；专注时，它会安静陪伴。", en: "Mori has its own rhythm. Your state influences it, but never defines everything it does. During focus, it stays quietly nearby.", ko: "Mori는 자신만의 리듬이 있습니다. 당신의 상태가 영향을 주지만 모든 행동을 결정하지는 않으며, 집중할 때는 조용히 곁에 있습니다.", ja: "Moriには自分のリズムがあります。あなたの状態は影響しますが、すべてを決めるわけではありません。集中中は静かにそばにいます。", ru: "У Mori есть собственный ритм. Ваше состояние влияет на него, но не определяет всё. Во время фокуса он тихо рядом.") }
+    var moriSettingsTitle: String { t(zh: "Mori 行为", en: "Mori Behavior", ko: "Mori 행동", ja: "Mori の行動", ru: "Поведение Mori") }
+    var moriQuietModeTitle: String { t(zh: "安静模式", en: "Quiet Mode", ko: "조용한 모드", ja: "静音モード", ru: "Тихий режим") }
+    var moriQuietModeHint: String { t(zh: "减少自主动作，只保留安静陪伴；专注时始终不会主动打扰。", en: "Reduce autonomous gestures and keep Mori quietly present. Mori never interrupts an active focus session.", ko: "자율 동작을 줄이고 조용히 곁에 머뭅니다. 집중 중에는 방해하지 않습니다.", ja: "自発的な動きを減らし、静かに寄り添います。集中中に邪魔することはありません。", ru: "Меньше самостоятельных движений, больше спокойного присутствия. Во время фокуса Mori не отвлекает.") }
+    var moriAutonomousTitle: String { t(zh: "自主动作", en: "Autonomous Gestures", ko: "자율 동작", ja: "自発的な動き", ru: "Самостоятельные жесты") }
+    var moriAutonomousHint: String { t(zh: "允许 Mori 在你暂时没有互动时，按自己的节奏观察、呼吸和活动。", en: "Let Mori observe, breathe, and move gently on its own when you're not interacting.", ko: "상호작용하지 않을 때 Mori가 스스로 관찰하고 호흡하며 움직이도록 합니다.", ja: "操作していないとき、Moriが自分のリズムで観察し、呼吸し、動けるようにします。", ru: "Позволяет Mori самостоятельно наблюдать, дышать и мягко двигаться, когда вы не взаимодействуете.") }
     var assistantTouchHint: String { t(zh: "轻点 Mori，让它回应你", en: "Tap Mori to interact", ko: "Mori를 탭해 상호작용하세요", ja: "Moriをタップしてふれあいましょう", ru: "Коснитесь Mori, чтобы взаимодействовать") }
     func moriActionDescription(_ action: MoriAction) -> String {
         switch action {
@@ -2285,6 +2290,8 @@ struct ContentView: View {
     @AppStorage("zilvzhong.v7.manualReadiness") private var manualReadinessRaw: String = ""
     @AppStorage("zilvzhong.v7.readinessSnapshotJSON") private var readinessSnapshotJSON: String = ""
     @AppStorage("focusclock.mori.individualState.v1") private var moriIndividualStateJSON: String = ""
+    @AppStorage("focusclock.mori.quietMode.v1") private var moriQuietMode: Bool = false
+    @AppStorage("focusclock.mori.autonomous.v1") private var moriAutonomousEnabled: Bool = true
 
     @StateObject private var healthKit = HealthKitService()
 
@@ -2554,12 +2561,12 @@ struct ContentView: View {
         let readiness: MoriUserSignals.MoriReadiness? = {
             let level = manualReadiness ?? readinessSnapshot?.level
             guard let level else { return nil }
-            let healthCoverage = healthKit.latestSignals.map { signals in
+            let healthCoverage = healthKitEnabled ? (healthKit.latestSignals.map { signals in
                 (signals.sleepRatio == nil ? 0.0 : 0.45)
                 + (signals.rhrDelta == nil ? 0.0 : 0.25)
                 + (signals.hrvRatio == nil ? 0.0 : 0.15)
                 + (signals.yesterdayLoad == nil ? 0.0 : 0.15)
-            } ?? 0
+            } ?? 0) : 0
             let confidence = manualReadiness != nil ? 0.35 : (healthCoverage > 0 ? healthCoverage : 0.55)
             let mapped: MoriUserSignals.MoriReadiness.Level
             switch level {
@@ -2584,6 +2591,8 @@ struct ContentView: View {
             context: MoriBehaviorContext(
                 isAppVisible: scenePhase == .active,
                 isFocusActive: isRunning && !isBreakMode,
+                isQuietModeEnabled: moriQuietMode,
+                allowsProactiveBehavior: moriAutonomousEnabled,
                 reduceMotion: accessibilityReduceMotion,
                 userDidInteract: Date() < moriTouchUntil
             )
@@ -3844,6 +3853,26 @@ struct ContentView: View {
                         }.buttonStyle(SpringCapsuleStyle())
                     }
                 }.padding(16).adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
+
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(l10n.moriSettingsTitle).font(.subheadline.weight(.semibold))
+                    Toggle(isOn: $moriQuietMode) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(l10n.moriQuietModeTitle).font(.subheadline.weight(.medium))
+                            Text(l10n.moriQuietModeHint).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    Divider().opacity(0.35)
+                    Toggle(isOn: $moriAutonomousEnabled) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(l10n.moriAutonomousTitle).font(.subheadline.weight(.medium))
+                            Text(l10n.moriAutonomousHint).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .disabled(moriQuietMode)
+                }
+                .padding(16)
+                .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
 
                 VStack(alignment: .leading, spacing: 6) {
                     Text(l10n.languageSection).font(.subheadline.weight(.semibold)).padding(.horizontal, 16)

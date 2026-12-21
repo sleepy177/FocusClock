@@ -889,9 +889,9 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                 }
                 .foregroundStyle(isConfirming ? Color.white : Color.red)
                 .opacity(Double(revealProgress))
-                .frame(width: actionWidth).frame(maxHeight: .infinity)
-                .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, cornerRadius: AppRadius.listRow, tint: isConfirming ? Color.red : nil, interactive: true)
-                .clipShape(shape).contentShape(shape)
+                .frame(width: actionWidth, height: 38)
+                .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, cornerRadius: 19, tint: isConfirming ? Color.red : nil, interactive: true)
+                .clipShape(Capsule()).contentShape(Capsule())
             }
             .buttonStyle(SpringCapsuleStyle(shape: shape))
             .adaptiveGlassID("action_\(rowKey)", in: swipeMorphNS, useLiquidGlass: useLiquidGlass)

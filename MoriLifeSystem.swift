@@ -122,9 +122,73 @@ struct MoriBehaviorFrame: Equatable {
     let explanation: String
 }
 
+enum MoriBehaviorEvent {
+    case userInteraction
+    case focusStarted
+    case focusPaused
+    case focusResumed
+    case focusCompleted(minutes: Double)
+    case focusInterrupted(minutes: Double)
+    case readinessChanged(MoriUserSignals.MoriReadiness.Level)
+}
+
 /// Deterministic behavior policy. It intentionally does not render animation;
 /// it decides what Mori is doing, leaving motion to the animation layer.
 enum MoriBehaviorEngine {
+    /// Updates Mori's own continuity in response to events. User measurements
+    /// influence tendencies, but never overwrite Mori's individual state.
+    static func applying(
+        _ event: MoriBehaviorEvent,
+        to current: MoriIndividualState,
+        at now: Date = Date()
+    ) -> MoriIndividualState {
+        var next = current
+        switch event {
+        case .userInteraction:
+            next.interactionCount += 1
+            next.lastInteractionAt = now
+            next.curiosity = min(1, next.curiosity + 0.12)
+            switch next.interactionCount % 3 {
+            case 1: next.activity = .curious
+            case 2: next.activity = .stretching
+            default: next.activity = .settling
+            }
+        case .focusStarted, .focusResumed:
+            next.activity = .observing
+            next.activityTendency = min(1, next.activityTendency + 0.025)
+        case .focusPaused:
+            next.activity = .settling
+            next.restTendency = min(1, next.restTendency + 0.04)
+        case .focusCompleted(let minutes):
+            next.activity = minutes >= 20 ? .stretching : .curious
+            next.activityTendency = min(1, next.activityTendency + (minutes >= 20 ? 0.08 : 0.03))
+            next.restTendency = min(1, next.restTendency + 0.035)
+            next.curiosity = min(1, next.curiosity + 0.025)
+        case .focusInterrupted(let minutes):
+            next.activity = .settling
+            next.restTendency = min(1, next.restTendency + (minutes < 5 ? 0.10 : 0.06))
+            next.activityTendency = max(0, next.activityTendency - 0.025)
+        case .readinessChanged(let level):
+            switch level {
+            case .low:
+                next.restTendency = min(1, next.restTendency + 0.10)
+                next.activityTendency = max(0, next.activityTendency - 0.025)
+                if next.restTendency >= 0.62 { next.activity = .resting }
+            case .moderate:
+                next.restTendency += (0.5 - next.restTendency) * 0.12
+                next.activityTendency += (0.5 - next.activityTendency) * 0.12
+            case .high:
+                next.activityTendency = min(1, next.activityTendency + 0.09)
+                next.restTendency = max(0, next.restTendency - 0.025)
+                if next.activityTendency >= 0.62 { next.activity = .stretching }
+            }
+        }
+        next.activityTendency = min(1, max(0, next.activityTendency))
+        next.restTendency = min(1, max(0, next.restTendency))
+        next.curiosity = min(1, max(0, next.curiosity))
+        return next
+    }
+
     static func makeFrame(
         user: MoriUserSignals,
         individual: MoriIndividualState,
@@ -166,6 +230,15 @@ enum MoriBehaviorEngine {
                          explanation: "Quiet mode suppresses proactive behavior.")
         }
 
+        if user.focusPhase == .paused {
+            return frame(.observe, intensity: 0.20, cooldown: 22,
+                         proactive: false, influence: userInfluence,
+                         explanation: "The focus session is paused; Mori stays nearby without urging the user on.")
+        }
+
+        let elapsed = context.now.timeIntervalSince(individual.lastActionAt ?? .distantPast)
+        let interactionElapsed = context.now.timeIntervalSince(individual.lastInteractionAt ?? .distantPast)
+
         if let readiness = user.readiness, readiness.normalizedConfidence >= 0.65 {
             switch readiness.level {
             case .low:
@@ -185,7 +258,12 @@ enum MoriBehaviorEngine {
             }
         }
 
-        let elapsed = context.now.timeIntervalSince(individual.lastActionAt ?? .distantPast)
+        if interactionElapsed >= 180, individual.curiosity >= 0.72, elapsed >= 45 {
+            return frame(.curiousLook, intensity: 0.30, cooldown: 34,
+                         proactive: true, influence: userInfluence,
+                         explanation: "After a long quiet interval, Mori may make one small autonomous observation.")
+        }
+
         if elapsed < max(3, individual.lastAction == .curiousLook ? 18 : 8) {
             return frame(.quietIdle, intensity: 0.18, cooldown: 8,
                          proactive: false, influence: userInfluence,

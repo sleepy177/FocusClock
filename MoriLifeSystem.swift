@@ -215,6 +215,20 @@ enum MoriBehaviorEngine {
         next.activityTendency = 0.5 + (state.activityTendency - 0.5) * tendencyRetention
         next.restTendency = 0.5 + (state.restTendency - 0.5) * tendencyRetention
         next.curiosity = 0.5 + (state.curiosity - 0.5) * curiosityRetention
+
+        // Let temporary moods resolve as their underlying tendencies settle.
+        switch state.activity {
+        case .resting where next.restTendency <= 0.55:
+            next.activity = .observing
+        case .stretching where next.activityTendency <= 0.55:
+            next.activity = .observing
+        case .curious where next.curiosity <= 0.55:
+            next.activity = .observing
+        case .settling where next.restTendency <= 0.515:
+            next.activity = .observing
+        default:
+            break
+        }
         return next
     }
 

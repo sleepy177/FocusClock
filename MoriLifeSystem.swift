@@ -79,6 +79,7 @@ struct MoriBehaviorContext: Equatable {
     var isAppVisible: Bool
     var isFocusActive: Bool
     var isQuietModeEnabled: Bool
+    var allowsProactiveBehavior: Bool
     var reduceMotion: Bool
     var userDidInteract: Bool
     var now: Date
@@ -87,6 +88,7 @@ struct MoriBehaviorContext: Equatable {
         isAppVisible: Bool,
         isFocusActive: Bool,
         isQuietModeEnabled: Bool = false,
+        allowsProactiveBehavior: Bool = true,
         reduceMotion: Bool = false,
         userDidInteract: Bool = false,
         now: Date = Date()
@@ -94,6 +96,7 @@ struct MoriBehaviorContext: Equatable {
         self.isAppVisible = isAppVisible
         self.isFocusActive = isFocusActive
         self.isQuietModeEnabled = isQuietModeEnabled
+        self.allowsProactiveBehavior = allowsProactiveBehavior
         self.reduceMotion = reduceMotion
         self.userDidInteract = userDidInteract
         self.now = now
@@ -269,7 +272,10 @@ enum MoriBehaviorEngine {
             }
         }
 
-        if interactionElapsed >= 180, individual.curiosity >= 0.72, elapsed >= 45 {
+        if context.allowsProactiveBehavior,
+           interactionElapsed >= 180,
+           individual.curiosity >= 0.72,
+           elapsed >= 45 {
             return frame(.curiousLook, intensity: 0.30, cooldown: 34,
                          proactive: true, influence: userInfluence,
                          explanation: "After a long quiet interval, Mori may make one small autonomous observation.")

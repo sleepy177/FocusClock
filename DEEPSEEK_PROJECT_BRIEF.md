@@ -1,9 +1,11 @@
 # FocusClock / Mori — Project Brief for External Review
 
-Last verified: 2026-12-21 (UTC)
+Last verified: 2026-12-21 12:45 UTC
 Repository: https://github.com/sleepy177/FocusClock
 Active development branch: `work/mori-life-system`
 Stable branch: `main` (do not treat the development branch as released)
+
+**This brief is the live review handoff for DeepSeek.** Re-read the branch and Actions links before each review; this file is updated after meaningful development batches.
 
 ## How to review this project
 
@@ -17,8 +19,8 @@ Do not describe roadmap items as existing capabilities. Do not assume a successf
 Useful links:
 - Repository: https://github.com/sleepy177/FocusClock
 - Active branch source: https://github.com/sleepy177/FocusClock/tree/work/mori-life-system
-- Latest commit: https://github.com/sleepy177/FocusClock/commit/f03421cc4f7712106544ace29bbb8ad66918f744
-- Latest CI run: https://github.com/sleepy177/FocusClock/actions/runs/50799118165
+- Latest commit: https://github.com/sleepy177/FocusClock/commit/0ce4265e23e2a646ea3657deafd0371b9d5304da
+- Latest CI run: https://github.com/sleepy177/FocusClock/actions/runs/50803309181
 - Previous verified CI run for commit 15a8618: https://github.com/sleepy177/FocusClock/actions/runs/50796966672
 
 ## Product intent
@@ -63,7 +65,7 @@ Core product principle: the companion is the interaction carrier; measurable imp
 
 ## Latest development progress (2026-12-21)
 
-Active branch HEAD: `f03421cc4f7712106544ace29bbb8ad66918f744`.
+Active branch HEAD: `0ce4265e23e2a646ea3657deafd0371b9d5304da`.
 
 Recent changes on the active branch:
 - `15a8618`: corrected the influence value passed through the autonomous cooldown fallback. Its CI run #208 completed successfully, including build, Mori behavior tests, and unsigned IPA packaging/upload.
@@ -71,13 +73,14 @@ Recent changes on the active branch:
 - `13618db0`: handled missing/future action timestamps in the idle scheduler so an invalid future timestamp does not suppress autonomous behavior.
 - `33a5e035`: added a regression test for idle rhythm when the previous action timestamp is in the future and readiness is absent.
 - `f03421cc`: simplified pose-independent rest motion across the three poses.
+- `61582cdf`: added a UIKit image-decoding fallback if ImageIO cannot create a CGImage from the bundled Mori WebP. This is a loading-compatibility fallback, **not** a resolution upgrade; the three bundled pose assets remain low-resolution WebP.
+- `0ce4265e`: added a focus-context cadence input to `FocusBuddyView`; the timer animation cadence is reduced to 30 FPS during an active focus session and remains at 60 FPS outside focus when active. This is a power/performance measure, not a completed animation rig.
 
-Latest CI run #211 for HEAD `f03421c`:
-- XcodeGen project generation: passed.
-- Unsigned app build: passed.
-- Mori behavior unit tests: running at last check.
-- IPA packaging/upload: pending at last check.
-Therefore this HEAD is **not yet fully CI-verified**. Recheck the linked Actions run for the final conclusion before relying on it.
+Latest CI status at 2026-12-21 12:45 UTC:
+- Run #212 for `61582cdf`: XcodeGen project generation passed; unsigned app build was still running at last check; tests and IPA packaging had not started.
+- Run #213 for current HEAD `0ce4265e`: queued at last check.
+- Therefore the two latest code commits are **not yet fully CI-verified**. Recheck the linked Actions run before relying on them.
+- The earlier code HEAD `f03421c` completed CI successfully in run #211, including build, Mori behavior tests, and unsigned IPA packaging/upload.
 
 The stable `main` branch has not been modified by this development work. Do not merge automatically.
 

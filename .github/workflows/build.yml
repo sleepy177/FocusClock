@@ -4,6 +4,15 @@ on:
   workflow_dispatch:
   push:
     branches: [ main, 'dev/**', 'work/**' ]
+    paths-ignore:
+      - '**/*.md'
+      - 'Docs/**'
+      - 'Design/**'
+
+# Keep only the newest source revision building; superseded queued builds waste runners.
+concurrency:
+  group: focusclock-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:

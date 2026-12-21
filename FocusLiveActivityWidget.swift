@@ -9,12 +9,13 @@ struct FocusLiveActivityWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: FocusActivityAttributes.self) { context in
             FocusLockScreenView(state: context.state)
-                .activityBackgroundTint(Color.black.opacity(0.75))
+                // Let iOS provide its native adaptive Live Activity material.
+                // An explicit black tint forces the card to remain dark in Light Mode.
                 .activitySystemActionForegroundColor(accentColor(for: context.state))
         } dynamicIsland: { context in
             let state = context.state
             let tint = accentColor(for: state)
-            
+
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     HStack(spacing: 6) {
@@ -23,30 +24,30 @@ struct FocusLiveActivityWidget: Widget {
                             .foregroundStyle(tint)
                         Text(WidgetL10n.modeLabel(state.modeRaw, lang: state.langRaw))
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(.primary)
                             .lineLimit(1)
                     }
                     .padding(.leading, 8)
                 }
-                
+
                 DynamicIslandExpandedRegion(.trailing) {
-                    FocusIslandTimerText(state: state, font: .system(size: 20, weight: .bold, design: .rounded))
-                        .foregroundStyle(state.isPaused ? .white.opacity(0.72) : tint)
-                        .frame(maxWidth: 88, alignment: .trailing)
+                    FocusIslandTimerText(state: state, font: .system(size: 21, weight: .bold, design: .rounded))
+                        .foregroundStyle(state.isPaused ? .secondary : tint)
+                        .frame(maxWidth: 104, alignment: .trailing)
                         .padding(.trailing, 8)
                 }
-                
+
                 DynamicIslandExpandedRegion(.bottom) {
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: 9) {
                         HStack(alignment: .center, spacing: 8) {
                             Text(state.title)
                                 .font(.headline.weight(.semibold))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(.primary)
                                 .lineLimit(1)
                             Spacer(minLength: 8)
                             Text(WidgetL10n.statusText(state))
                                 .font(.caption.weight(.medium))
-                                .foregroundStyle(.white.opacity(0.75))
+                                .foregroundStyle(.secondary)
                                 .lineLimit(1)
                         }
                         if state.modeRaw == "countdown", state.totalSeconds > 0 {
@@ -54,7 +55,7 @@ struct FocusLiveActivityWidget: Widget {
                         }
                     }
                     .padding(.horizontal, 8)
-                    .padding(.bottom, 4)
+                    .padding(.bottom, 5)
                 }
             } compactLeading: {
                 Image(systemName: statusIcon(for: state))
@@ -63,8 +64,8 @@ struct FocusLiveActivityWidget: Widget {
                     .padding(.leading, 2)
             } compactTrailing: {
                 FocusIslandTimerText(state: state, font: .system(size: 13, weight: .semibold, design: .rounded))
-                    .foregroundStyle(state.isPaused ? .white.opacity(0.72) : tint)
-                    .frame(width: 50, alignment: .trailing)
+                    .foregroundStyle(state.isPaused ? .secondary : tint)
+                    .frame(width: 54, alignment: .trailing)
                     .padding(.trailing, 2)
             } minimal: {
                 Image(systemName: statusIcon(for: state))
@@ -74,11 +75,11 @@ struct FocusLiveActivityWidget: Widget {
             .keylineTint(tint)
         }
     }
-    
+
     private func accentColor(for state: FocusActivityAttributes.ContentState) -> Color {
         Color(hex: state.colorHex) ?? .blue
     }
-    
+
     private func statusIcon(for state: FocusActivityAttributes.ContentState) -> String {
         if state.isCompleted { return "checkmark.circle.fill" }
         if state.isPaused { return "pause.fill" }
@@ -97,14 +98,14 @@ private enum WidgetL10n {
         default: return zh
         }
     }
-    
+
     static func modeLabel(_ modeRaw: String, lang: String) -> String {
         if modeRaw == "countdown" {
             return t(lang: lang, zh: "倒计时", en: "Timer", ko: "타이머", ja: "タイマー", ru: "Таймер")
         }
         return t(lang: lang, zh: "正计时", en: "Stopwatch", ko: "스톱워치", ja: "ストップ", ru: "Секундомер")
     }
-    
+
     static func statusText(_ state: FocusActivityAttributes.ContentState) -> String {
         let lang = state.langRaw
         if state.isCompleted {
@@ -118,7 +119,7 @@ private enum WidgetL10n {
         }
         return t(lang: lang, zh: "正计时中", en: "Running", ko: "진행 중", ja: "計測中", ru: "Идёт")
     }
-    
+
     static func lockSubtitle(_ state: FocusActivityAttributes.ContentState) -> String {
         let lang = state.langRaw
         if state.isCompleted {
@@ -130,7 +131,7 @@ private enum WidgetL10n {
         if state.modeRaw == "countdown" {
             return t(lang: lang, zh: "专注倒计时", en: "Focus Countdown", ko: "집중 카운트다운", ja: "集中カウントダウン", ru: "Обратный отсчёт")
         }
-        return t(lang: lang, zh: "专注正计时", en: "Focus Stopwatch", ko: "집중 스톱워치", ja: "集中ストップウォッチ", ru: "Секундомер")
+        return t(lang: lang, zh: "专注正计时", en: "Focus Stopwatch", ko: "집중 스톱ウォッチ", ja: "集中ストップウォッチ", ru: "Секундомер")
     }
 }
 
@@ -138,32 +139,52 @@ private enum WidgetL10n {
 private struct FocusLockScreenView: View {
     let state: FocusActivityAttributes.ContentState
     private var tint: Color { Color(hex: state.colorHex) ?? .blue }
-    
+
     var body: some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 12) {
-                ZStack {
-                    Circle().fill(tint.opacity(0.22)).frame(width: 38, height: 38)
-                    Image(systemName: state.isCompleted ? "checkmark" : (state.isPaused ? "pause.fill" : (state.modeRaw == "countdown" ? "timer" : "stopwatch")))
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(tint)
-                }
+        VStack(alignment: .leading, spacing: 13) {
+            // Header: identity and current state.
+            HStack(spacing: 9) {
+                Image(systemName: state.isCompleted ? "checkmark.circle.fill" : (state.isPaused ? "pause.fill" : (state.modeRaw == "countdown" ? "timer" : "stopwatch")))
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(tint)
+                    .frame(width: 30, height: 30)
+                    .background(tint.opacity(0.14), in: Circle())
+
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(state.title).font(.headline.weight(.semibold)).foregroundStyle(.white).lineLimit(1)
+                    Text(state.title)
+                        .font(.headline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
                     Text(WidgetL10n.lockSubtitle(state))
-                        .font(.caption).foregroundStyle(.white.opacity(0.72))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
                 }
-                Spacer(minLength: 8)
-                FocusIslandTimerText(state: state, font: .system(size: 26, weight: .bold, design: .rounded))
-                    .foregroundStyle(state.isPaused ? .white.opacity(0.72) : .white)
-                    .frame(maxWidth: 112, alignment: .trailing)
+                Spacer(minLength: 6)
+                Text(WidgetL10n.statusText(state))
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(tint)
+                    .lineLimit(1)
             }
+
+            // The timer is the primary element and gets its own full-width row.
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                FocusIslandTimerText(
+                    state: state,
+                    font: .system(size: 39, weight: .bold, design: .rounded)
+                )
+                .foregroundStyle(state.isPaused ? .secondary : .primary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
             if state.modeRaw == "countdown", state.totalSeconds > 0 {
                 FocusIslandProgressBar(state: state, tint: tint)
+                    .frame(height: 5)
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 14)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 17)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -171,6 +192,7 @@ private struct FocusLockScreenView: View {
 private struct FocusIslandTimerText: View {
     let state: FocusActivityAttributes.ContentState
     let font: Font
+
     var body: some View {
         Group {
             if state.isCompleted {
@@ -195,6 +217,7 @@ private struct FocusIslandTimerText: View {
         .lineLimit(1)
         .minimumScaleFactor(0.7)
     }
+
     private func formatClock(_ totalSeconds: Int) -> String {
         let clamped = max(0, totalSeconds)
         let h = clamped / 3600
@@ -208,6 +231,7 @@ private struct FocusIslandTimerText: View {
 private struct FocusIslandProgressBar: View {
     let state: FocusActivityAttributes.ContentState
     let tint: Color
+
     var body: some View {
         if state.isCompleted {
             ProgressView(value: 1.0).tint(tint)

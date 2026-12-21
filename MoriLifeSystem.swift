@@ -354,7 +354,7 @@ enum MoriBehaviorEngine {
             }
 
             return frame(action, intensity: intensity, cooldown: cooldown,
-                         proactive: proactive, influence: userInfluence,
+                         proactive: proactive, influence: influence,
                          explanation: explanation)
         }
 

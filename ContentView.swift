@@ -880,12 +880,12 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
     @State private var revertTask: Task<Void, Never>?
     @GestureState private var isDragging: Bool = false
     @Namespace private var swipeMorphNS
-    private let restOpenPull: CGFloat = 64
-    private let confirmOpenPull: CGFloat = 64
+    private let restOpenPull: CGFloat = 48
+    private let confirmOpenPull: CGFloat = 48
     private var isOpen: Bool { activeSwipedKey == rowKey }
     private var actionWidth: CGFloat { 40 }
     private var actionShape: RoundedRectangle { RoundedRectangle(cornerRadius: 10, style: .continuous) }
-    private var revealProgress: CGFloat { min(1, max(0, (pullAmount - 10) / 46)) }
+    private var revealProgress: CGFloat { min(1, max(0, (pullAmount - 8) / 40)) }
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: AppRadius.listRow, style: .continuous)
         ZStack(alignment: .trailing) {

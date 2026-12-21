@@ -53,6 +53,14 @@ private enum FocusWidgetIntentController {
         var snapshot = FocusWidgetSharedStore.load()
         let now = Date()
 
+        if snapshot.isRunning, snapshot.modeRaw == "countdown",
+           let end = snapshot.endDate, end <= now {
+            // Let the app reconcile and record a naturally completed session.
+            FocusWidgetSharedStore.postCommand("sync")
+            WidgetCenter.shared.reloadAllTimelines()
+            return
+        }
+
         if !snapshot.isRunning && !snapshot.isPaused {
             await start()
             return

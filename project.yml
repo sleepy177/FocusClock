@@ -25,6 +25,7 @@ targets:
       - FocusTask.swift
       - FocusActivityAttributes.swift
       - FocusWidgetSnapshot.swift
+      - FocusWidgetIntents.swift
       - MoriLifeSystem.swift
       - Assets.xcassets
       - path: mori_low_energy_2048.png

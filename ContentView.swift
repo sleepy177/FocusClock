@@ -335,6 +335,21 @@ struct L10n {
     var readinessCardTitle: String { t(zh: "今天状态", en: "Today's Readiness", ko: "오늘 상태", ja: "今日の状態", ru: "Состояние") }
     var assistantLabel: String { t(zh: "Mori · 专注伙伴", en: "Mori · Focus buddy", ko: "Mori · 집중 파트너", ja: "Mori · 集中パートナー", ru: "Mori · помощник фокуса") }
     var assistantTouchHint: String { t(zh: "轻点 Mori，让它回应你", en: "Tap Mori to interact", ko: "Mori를 탭해 상호작용하세요", ja: "Moriをタップしてふれあいましょう", ru: "Коснитесь Mori, чтобы взаимодействовать") }
+    var moriSpaceIntro: String { t(zh: "Mori 会记住自己的节奏，也会在你专注时安静陪伴。你的状态会影响它，但不会决定它的一切。", en: "Mori keeps its own rhythm. Your patterns influence it, but never define everything it does.", ko: "Mori는 자신만의 리듬을 유지합니다. 당신의 상태가 영향을 주지만 모든 행동을 결정하지는 않습니다.", ja: "Moriには自分のリズムがあります。あなたの状態は影響しますが、すべてを決めるわけではありません。", ru: "У Mori есть собственный ритм. Ваше состояние влияет на него, но не определяет каждое действие.") }
+    func moriActionDescription(_ action: MoriAction) -> String {
+        switch action {
+        case .quietIdle: return t(zh: "安静地待在你身边", en: "Quietly here with you", ko: "조용히 곁에 있어요", ja: "静かにそばにいます", ru: "Тихо рядом с вами")
+        case .breathe: return t(zh: "轻轻呼吸", en: "Breathing softly", ko: "천천히 숨 쉬어요", ja: "静かに呼吸しています", ru: "Спокойно дышит")
+        case .blink: return t(zh: "眨眨眼睛", en: "A gentle blink", ko: "살짝 눈을 깜빡여요", ja: "そっとまばたき", ru: "Мягко моргает")
+        case .observe: return t(zh: "安静地观察周围", en: "Quietly observing", ko: "주변을 조용히 살펴봐요", ja: "静かに周りを見ています", ru: "Спокойно наблюдает")
+        case .curiousLook: return t(zh: "好奇地看看四周", en: "Curiously looking around", ko: "호기심 있게 둘러봐요", ja: "興味深そうに見回します", ru: "С любопытством оглядывается")
+        case .stretch: return t(zh: "舒展一下身体", en: "Stretching a little", ko: "몸을 쭉 펴고 있어요", ja: "体を伸ばしています", ru: "Немного потягивается")
+        case .adjustCape: return t(zh: "整理叶片披风", en: "Adjusting its leafy cape", ko: "잎사귀 망토를 정리해요", ja: "葉っぱのケープを整えています", ru: "Поправляет листовой плащ")
+        case .acknowledgeTouch: return t(zh: "回应你的触碰", en: "Responding to your touch", ko: "터치에 반응하고 있어요", ja: "触れたことに応えています", ru: "Откликается на прикосновение")
+        case .supportivePresence: return t(zh: "陪你专注，不打扰", en: "Here while you focus", ko: "집중하는 동안 조용히 곁에 있어요", ja: "集中するあなたのそばで静かに", ru: "Рядом, пока вы сосредоточены")
+        case .rest: return t(zh: "休息一会儿", en: "Taking a quiet rest", ko: "잠시 쉬고 있어요", ja: "少し休んでいます", ru: "Немного отдыхает")
+        }
+    }
     func assistantTouchResponse(_ sequence: Int) -> String {
         switch (sequence - 1) % 3 {
         case 0:
@@ -2115,6 +2130,7 @@ struct ContentView: View {
     @Environment(\.colorScheme) private var systemColorScheme
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var accessibilityReduceMotion
 
     @AppStorage("zilvzhong.v7.glassAppearance") private var glassAppearanceRaw: String = GlassAppearance.osDefault.rawValue
     @AppStorage("zilvzhong.v7.language") private var languageRaw: String = AppLanguage.zhHans.rawValue
@@ -2132,6 +2148,7 @@ struct ContentView: View {
     @AppStorage("zilvzhong.v7.healthKitEnabled") private var healthKitEnabled: Bool = false
     @AppStorage("zilvzhong.v7.manualReadiness") private var manualReadinessRaw: String = ""
     @AppStorage("zilvzhong.v7.readinessSnapshotJSON") private var readinessSnapshotJSON: String = ""
+    @AppStorage("focusclock.mori.individualState.v1") private var moriIndividualStateJSON: String = ""
 
     @StateObject private var healthKit = HealthKitService()
 
@@ -2188,6 +2205,9 @@ struct ContentView: View {
     @State private var hapticWarningTrigger: Int = 0
     @State private var readinessSnapshot: ReadinessSnapshot? = nil
     @State private var buddyReactionIndex: Int = 0
+    @State private var moriIndividualState = MoriIndividualState()
+    @State private var moriTouchUntil: Date = .distantPast
+    @State private var showMoriSpace: Bool = false
     @State private var postSessionKind: PostSessionKind? = nil
 
 #if canImport(UIKit)
@@ -2390,6 +2410,67 @@ struct ContentView: View {
     private var currentLocale: Locale { Locale(identifier: appLanguage.localeIdentifier) }
     private var manualReadiness: ReadinessLevel? { ReadinessLevel(rawValue: manualReadinessRaw) }
 
+    private var moriUserSignals: MoriUserSignals {
+        let recent = records.filter { $0.completedAt >= Date().addingTimeInterval(-7 * 24 * 60 * 60) }
+        let recentTen = records.sorted { $0.completedAt > $1.completedAt }.prefix(10)
+        let interruptionRate = recentTen.isEmpty ? nil : Double(recentTen.filter { $0.wasInterrupted == true }.count) / Double(recentTen.count)
+        let focusPhase: MoriUserSignals.FocusPhase = isRunning ? .focusing : (isPaused ? .paused : .inactive)
+        let readiness: MoriUserSignals.MoriReadiness? = {
+            let level = manualReadiness ?? readinessSnapshot?.level
+            guard let level else { return nil }
+            let confidence = manualReadiness != nil ? 0.35 : 0.55
+            let mapped: MoriUserSignals.MoriReadiness.Level
+            switch level {
+            case .low: mapped = .low
+            case .moderate: mapped = .moderate
+            case .high: mapped = .high
+            }
+            return .init(level: mapped, confidence: confidence, source: manualReadiness != nil ? "manual" : "saved-readiness")
+        }()
+        return MoriUserSignals(
+            focusPhase: focusPhase,
+            recentFocusMinutes: recent.isEmpty ? nil : Double(recent.reduce(0) { $0 + $1.durationSeconds }) / 60.0,
+            recentInterruptionRate: interruptionRate,
+            readiness: readiness
+        )
+    }
+
+    private var moriBehaviorFrame: MoriBehaviorFrame {
+        MoriBehaviorEngine.makeFrame(
+            user: moriUserSignals,
+            individual: moriIndividualState,
+            context: MoriBehaviorContext(
+                isAppVisible: scenePhase == .active,
+                isFocusActive: isRunning && !isBreakMode,
+                reduceMotion: accessibilityReduceMotion,
+                userDidInteract: Date() < moriTouchUntil
+            )
+        )
+    }
+
+    private func applyMoriEvent(_ event: MoriBehaviorEvent) {
+        moriIndividualState = MoriBehaviorEngine.applying(event, to: moriIndividualState)
+        persistMoriState()
+    }
+
+    private func persistMoriState() {
+        guard let data = try? JSONEncoder().encode(moriIndividualState),
+              let json = String(data: data, encoding: .utf8) else { return }
+        moriIndividualStateJSON = json
+    }
+
+    private func recordMoriAction(_ action: MoriAction) {
+        guard action != .quietIdle, action != moriIndividualState.lastAction else { return }
+        moriIndividualState.lastAction = action
+        moriIndividualState.lastActionAt = Date()
+        persistMoriState()
+    }
+
+    private func interactWithMori() {
+        applyMoriEvent(.userInteraction)
+        moriTouchUntil = Date().addingTimeInterval(1.4)
+    }
+
     var body: some View {
         mainContent
             .preferredColorScheme(effectivePreferredColorScheme)
@@ -2430,7 +2511,18 @@ struct ContentView: View {
             .onDisappear { confirmEndTask?.cancel(); confirmDeleteBgTask?.cancel(); mottoResetTask?.cancel(); photoLoadTask?.cancel() }
             .onChange(of: selectedPhotoItem) { newItem in handlePhotoSelection(newItem) }
             .onChange(of: healthKit.snapshot) { snap in
-                if let snap = snap { readinessSnapshot = snap; persistReadinessSnapshot(snap) }
+                if let snap = snap {
+                    readinessSnapshot = snap
+                    persistReadinessSnapshot(snap)
+                    let level: MoriUserSignals.MoriReadiness.Level = snap.level == .low ? .low : (snap.level == .high ? .high : .moderate)
+                    applyMoriEvent(.readinessChanged(level))
+                }
+            }
+            .onChange(of: moriBehaviorFrame.action) { action in recordMoriAction(action) }
+            .onChange(of: manualReadinessRaw) { raw in
+                guard let level = ReadinessLevel(rawValue: raw) else { return }
+                let mapped: MoriUserSignals.MoriReadiness.Level = level == .low ? .low : (level == .high ? .high : .moderate)
+                applyMoriEvent(.readinessChanged(mapped))
             }
             .onAppear { loadDataIfNeeded() }
             .onReceive(ticker) { _ in handleTick() }
@@ -2458,6 +2550,19 @@ struct ContentView: View {
                     bottomDock(profile: profile).id(useLiquidGlass)
                 }
             }
+        }
+        .sheet(isPresented: $showMoriSpace) {
+            MoriDetailSpaceView(
+                action: moriBehaviorFrame.action,
+                level: manualReadiness ?? readinessSnapshot?.level ?? .moderate,
+                accentColor: accentColor,
+                l10n: l10n,
+                recentFocusMinutes: moriUserSignals.recentFocusMinutes ?? 0,
+                sessionCount: records.filter { $0.completedAt >= Date().addingTimeInterval(-7 * 24 * 60 * 60) }.count,
+                onInteract: { _ in interactWithMori() }
+            )
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
         }
     }
 
@@ -2632,12 +2737,35 @@ struct ContentView: View {
         .opacity((isRunning || isPaused) ? 0.78 : 1.0)
     }
 
+    private var moriHomePresence: some View {
+        VStack(spacing: 2) {
+            FocusBuddyView(
+                level: manualReadiness ?? readinessSnapshot?.level ?? .moderate,
+                accentColor: accentColor,
+                l10n: l10n,
+                action: moriBehaviorFrame.action,
+                onInteract: { _ in
+                    interactWithMori()
+                    showMoriSpace = true
+                }
+            )
+            .frame(width: 158, height: 138)
+            Text(l10n.moriActionDescription(moriBehaviorFrame.action))
+                .font(.caption.weight(.medium))
+                .foregroundStyle(.secondary)
+                .contentTransition(.opacity)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .contain)
+    }
+
     private func timerTabView(profile: DeviceLayoutProfile) -> some View {
         ScrollView(showsIndicators: false) {
             VStack(spacing: 18) {
                 HStack {
                     Spacer()
                 }
+                moriHomePresence
                 modeSwitcher.padding(.top, 6)
 
                 ringDialSection(profile: profile)
@@ -3898,6 +4026,10 @@ struct ContentView: View {
         if let data = recordsJSON.data(using: .utf8), let decoded = try? JSONDecoder().decode([SessionRecord].self, from: data) { records = decoded }
         if let data = tasksJSON.data(using: .utf8), let decoded = try? JSONDecoder().decode([FocusTask].self, from: data) { tasks = decoded }
         if let data = readinessSnapshotJSON.data(using: .utf8), let decoded = try? JSONDecoder().decode(ReadinessSnapshot.self, from: data) { readinessSnapshot = decoded }
+        if let data = moriIndividualStateJSON.data(using: .utf8),
+           let decoded = try? JSONDecoder().decode(MoriIndividualState.self, from: data) {
+            moriIndividualState = decoded
+        }
 #if canImport(UIKit)
         if let data = savedBgImagesJSON.data(using: .utf8), let decoded = try? JSONDecoder().decode([SavedBgImageItem].self, from: data), !decoded.isEmpty {
             let originalCount = decoded.count

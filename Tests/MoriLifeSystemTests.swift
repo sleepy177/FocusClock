@@ -126,6 +126,21 @@ final class MoriLifeSystemTests: XCTestCase {
         XCTAssertEqual(settled.curiosity, 0.625, accuracy: 0.0001)
     }
 
+    func testAutonomousActionTimestampDoesNotResetTendencyDecay() {
+        var individual = MoriIndividualState()
+        individual.activityTendency = 0.9
+        individual.lastStateChangeAt = now
+        individual.lastActionAt = now.addingTimeInterval(5 * 60 * 60)
+
+        let settled = MoriBehaviorEngine.decayed(individual, at: now.addingTimeInterval(6 * 60 * 60))
+        XCTAssertEqual(settled.activityTendency, 0.7, accuracy: 0.0001)
+    }
+
+    func testApplyingEventRecordsStateChangeTimestamp() {
+        let updated = MoriBehaviorEngine.applying(.focusPaused, to: MoriIndividualState(), at: now)
+        XCTAssertEqual(updated.lastStateChangeAt, now)
+    }
+
     func testFutureTimestampDoesNotAmplifyTendencies() {
         var individual = MoriIndividualState()
         individual.activityTendency = 0.9

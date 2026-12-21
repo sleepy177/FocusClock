@@ -79,10 +79,15 @@ final class FocusWidgetSnapshotTests: XCTestCase {
     }
 
     func testWidgetCommandIsConsumedExactlyOnce() {
-        FocusWidgetSharedStore.postCommand("start")
+        FocusWidgetSharedStore.postCommand("sync")
 
-        XCTAssertEqual(FocusWidgetSharedStore.consumeCommand(), "start")
+        XCTAssertEqual(FocusWidgetSharedStore.consumeCommand(), "sync")
         XCTAssertNil(FocusWidgetSharedStore.consumeCommand())
+    }
+
+    func testWidgetActionsDoNotOpenTheApp() {
+        XCTAssertFalse(StartFocusWidgetIntent.openAppWhenRun)
+        XCTAssertFalse(ToggleFocusWidgetIntent.openAppWhenRun)
     }
 
     func testPausedStopwatchSnapshotPreservesFrozenElapsedTime() throws {

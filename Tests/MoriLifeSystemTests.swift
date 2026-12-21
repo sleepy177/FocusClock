@@ -179,6 +179,20 @@ final class MoriLifeSystemTests: XCTestCase {
         XCTAssertEqual(frame.action, .stretch)
     }
 
+    func testFutureActionTimestampDoesNotSuppressIdleRhythmWithoutReadiness() {
+        var individual = MoriIndividualState()
+        individual.lastAction = .rest
+        individual.lastActionAt = now.addingTimeInterval(60 * 60)
+
+        let frame = MoriBehaviorEngine.makeFrame(
+            user: MoriUserSignals(),
+            individual: individual,
+            context: MoriBehaviorContext(isAppVisible: true, isFocusActive: false, now: now)
+        )
+
+        XCTAssertNotEqual(frame.action, .quietIdle)
+    }
+
     func testRepeatedReadinessSnapshotDoesNotAccumulateTheSameInfluence() {
         let first = MoriBehaviorEngine.applying(.readinessChanged(.low), to: MoriIndividualState(), at: now)
         let repeated = MoriBehaviorEngine.applying(.readinessChanged(.low), to: first, at: now.addingTimeInterval(60))

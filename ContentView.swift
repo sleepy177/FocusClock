@@ -1438,6 +1438,7 @@ enum ReadinessEngine {
 @MainActor
 final class HealthKitService: ObservableObject {
     @Published var snapshot: ReadinessSnapshot?
+    @Published var latestSignals: ReadinessSignals?
     @Published var isAuthorized: Bool = false
     @Published var isAvailable: Bool = false
     @Published var lastRefresh: Date?
@@ -1490,6 +1491,7 @@ final class HealthKitService: ObservableObject {
             hrvRatio: (hT != nil && hM != nil && hM! > 0) ? hT! / hM! : nil,
             yesterdayLoad: (aY != nil && aM != nil && aM! > 0) ? aY! / aM! : nil
         )
+        self.latestSignals = signals
         let snap = ReadinessEngine.evaluate(signals)
         self.snapshot = snap
         self.lastRefresh = Date()
@@ -1689,10 +1691,12 @@ private struct FocusBuddyView: View {
     let level: ReadinessLevel
     let accentColor: Color
     let l10n: L10n
+    var action: MoriAction? = nil
     let onInteract: (Int) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var interactionStartedAt: TimeInterval = -10_000
+    @State private var actionStartedAt: TimeInterval = Date().timeIntervalSinceReferenceDate
     @State private var interactionCount: Int = 0
 
     private let buddyWidth: CGFloat = 142
@@ -1702,7 +1706,9 @@ private struct FocusBuddyView: View {
         TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: false)) { timeline in
             let frame = animationFrame(
                 at: timeline.date.timeIntervalSinceReferenceDate,
-                interactionCount: interactionCount
+                interactionCount: interactionCount,
+                action: action,
+                actionAge: timeline.date.timeIntervalSinceReferenceDate - actionStartedAt
             )
 
             ZStack {
@@ -1727,10 +1733,12 @@ private struct FocusBuddyView: View {
             }
             .frame(width: buddyWidth, height: buddyHeight)
             .animation(.spring(response: 0.68, dampingFraction: 0.82), value: level)
+            .animation(.spring(response: 0.62, dampingFraction: 0.84), value: action)
         }
         .frame(width: buddyWidth, height: buddyHeight)
         .contentShape(Rectangle())
         .onTapGesture(perform: interact)
+        .onChange(of: action) { _ in actionStartedAt = Date().timeIntervalSinceReferenceDate }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(l10n.assistantLabel)
         .accessibilityHint(l10n.assistantTouchHint)
@@ -1738,7 +1746,7 @@ private struct FocusBuddyView: View {
         .accessibilityAction { interact() }
     }
 
-    private func animationFrame(at time: Double, interactionCount: Int) -> FocusBuddyAnimationFrame {
+    private func animationFrame(at time: Double, interactionCount: Int, action: MoriAction?, actionAge: Double) -> FocusBuddyAnimationFrame {
         let motionScale: CGFloat = reduceMotion ? 0 : 1
         let interactionAge = time - interactionStartedAt
 
@@ -1785,9 +1793,23 @@ private struct FocusBuddyView: View {
             highOpacity = 1
         }
 
+        if let action {
+            lowOpacity = 0
+            balancedOpacity = 0
+            highOpacity = 0
+            switch action {
+            case .rest:
+                lowOpacity = 1
+            case .stretch, .curiousLook, .adjustCape:
+                highOpacity = 1
+            case .quietIdle, .breathe, .blink, .observe, .acknowledgeTouch, .supportivePresence:
+                balancedOpacity = 1
+            }
+        }
+
         // The complete original illustration moves as one intact character.
         // No guessed crop, seam, or independently rotated piece is introduced.
-        let low = FocusBuddyPoseMotion(
+        var low = FocusBuddyPoseMotion(
             opacity: lowOpacity,
             scaleX: 1 - restSettle * 0.010,
             scaleY: 1 + breath * 0.009 - restSettle * 0.014 + restNuzzle * 0.006,
@@ -1797,7 +1819,7 @@ private struct FocusBuddyView: View {
             headMotion: nil
         )
 
-        let balanced = FocusBuddyPoseMotion(
+        var balanced = FocusBuddyPoseMotion(
             opacity: balancedOpacity,
             scaleX: 1 + breath * 0.0015,
             scaleY: 1 + breath * 0.003 - seatedPause * 0.006,
@@ -1807,7 +1829,7 @@ private struct FocusBuddyView: View {
             headMotion: nil
         )
 
-        let high = FocusBuddyPoseMotion(
+        var high = FocusBuddyPoseMotion(
             opacity: highOpacity,
             scaleX: 1 + standingStretch * 0.006 - touchStretch * 0.008 + touchLand * 0.004,
             scaleY: 1 + breath * 0.002 + standingStretch * 0.024 + touchStretch * 0.032 + touchHop * 0.018 - touchLand * 0.008,
@@ -1816,6 +1838,31 @@ private struct FocusBuddyView: View {
             offsetY: -standingStretch * 1.8 - standingStep * 0.45 - touchStretch * 2.6 - touchHop * 3.0 + touchLand * 0.6 - touchBow * 1.2,
             headMotion: nil
         )
+
+        let actionPulse = scaledPulse(actionAge, start: 0.02, peak: 0.48, end: 1.35, scale: motionScale)
+        switch action {
+        case .rest:
+            low.scaleY += actionPulse * 0.012
+            low.offsetY += actionPulse * 1.2
+        case .stretch:
+            high.scaleY += actionPulse * 0.045
+            high.offsetY -= actionPulse * 3.0
+            high.rotation -= Double(actionPulse * 1.2)
+        case .curiousLook:
+            high.offsetX += organicDirection(at: time, seed: 22.4) * actionPulse * 3.0
+            high.rotation += Double(actionPulse * 1.5)
+        case .adjustCape:
+            high.rotation -= Double(actionPulse * 1.0)
+            high.offsetY += actionPulse * 0.8
+        case .acknowledgeTouch:
+            balanced.scaleY += actionPulse * 0.018
+            balanced.offsetY -= actionPulse * 2.2
+        case .observe:
+            balanced.rotation += Double(actionPulse * 0.55)
+            balanced.offsetX += organicDirection(at: time, seed: 17.2) * actionPulse * 1.2
+        case .supportivePresence, .breathe, .blink, .quietIdle, .none:
+            break
+        }
 
         let sparkle = scaledPulse(interactionAge, start: 0.12, peak: 0.38, end: 1.05, scale: motionScale)
         return FocusBuddyAnimationFrame(
@@ -1857,6 +1904,7 @@ private struct FocusBuddyView: View {
     private func interact() {
         interactionCount = interactionCount % 3 + 1
         interactionStartedAt = Date().timeIntervalSinceReferenceDate
+        actionStartedAt = interactionStartedAt
         onInteract(interactionCount)
         HapticCompat.light()
     }
@@ -2418,7 +2466,13 @@ struct ContentView: View {
         let readiness: MoriUserSignals.MoriReadiness? = {
             let level = manualReadiness ?? readinessSnapshot?.level
             guard let level else { return nil }
-            let confidence = manualReadiness != nil ? 0.35 : 0.55
+            let healthCoverage = healthKit.latestSignals.map { signals in
+                (signals.sleepRatio == nil ? 0.0 : 0.45)
+                + (signals.rhrDelta == nil ? 0.0 : 0.25)
+                + (signals.hrvRatio == nil ? 0.0 : 0.15)
+                + (signals.yesterdayLoad == nil ? 0.0 : 0.15)
+            } ?? 0
+            let confidence = manualReadiness != nil ? 0.35 : (healthCoverage > 0 ? healthCoverage : 0.55)
             let mapped: MoriUserSignals.MoriReadiness.Level
             switch level {
             case .low: mapped = .low
@@ -3886,6 +3940,7 @@ struct ContentView: View {
         activeSessionTaskID = taskForSession?.id
         activeSessionTaskTitle = taskForSession?.title ?? (isBreakMode ? l10n.rest : l10n.focus)
         activeSessionColorHex = taskForSession?.colorHex ?? themeHex
+        if !isBreakMode { applyMoriEvent(.focusStarted) }
         if mode == .countdown {
             let mins = min(720, max(1, totalSessionSeconds >= 60 ? totalSessionSeconds / 60 : focusMinutes))
             totalSessionSeconds = mins * 60
@@ -3906,6 +3961,7 @@ struct ContentView: View {
         confirmEndInline = false; confirmEndTask?.cancel()
         hapticMediumTrigger += 1
         let now = Date()
+        applyMoriEvent(isPaused ? .focusResumed : .focusPaused)
         withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
             if isPaused {
                 if mode == .countdown { targetEndDate = now.addingTimeInterval(TimeInterval(max(0, remainingSeconds))) }
@@ -3930,6 +3986,10 @@ struct ContentView: View {
         let sessionMode = mode
         let sessionTotal = totalSessionSeconds
         let wasBreak = isBreakMode
+        if !wasBreak {
+            let minutes = Double(recordedSeconds) / 60.0
+            applyMoriEvent(completedNaturally ? .focusCompleted(minutes: minutes) : .focusInterrupted(minutes: minutes))
+        }
         let sessionTaskID = activeSessionTaskID
         let sessionTaskTitle = sessionTaskID == nil ? nil : activeSessionTaskTitle
         activeSessionTaskID = nil

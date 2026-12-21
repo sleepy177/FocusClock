@@ -71,7 +71,24 @@ private struct FocusHomeWidgetView: View {
             }
         }
         .padding()
-        .containerBackground(.ultraThinMaterial, for: .widget)
+        .containerBackground(for: .widget) {
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .fill(.ultraThinMaterial)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 24, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [tint.opacity(0.13), Color.clear, tint.opacity(0.035)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                }
+                .overlay {
+                    RoundedRectangle(cornerRadius: 24, style: .continuous)
+                        .strokeBorder(tint.opacity(0.16), lineWidth: 0.8)
+                }
+        }
     }
 
     private var smallLayout: some View {

@@ -2069,6 +2069,8 @@ private struct MoriDetailSpaceView: View {
     let isActive: Bool
     let sessionCount: Int
     let healthSignals: ReadinessSignals?
+    let healthAccessEnabled: Bool
+    let onRequestHealthAccess: () -> Void
     let heroNamespace: Namespace.ID
     let onInteract: (Int) -> Void
     let onSendMessage: (String) -> Void
@@ -2242,7 +2244,7 @@ private struct MoriDetailSpaceView: View {
                 .foregroundStyle(.secondary)
             }
 
-            if let signals = healthSignals,
+            if healthAccessEnabled, let signals = healthSignals,
                signals.sleepHours != nil ||
                signals.restingHeartRateBPM != nil ||
                signals.hrvMilliseconds != nil ||
@@ -2277,17 +2279,79 @@ private struct MoriDetailSpaceView: View {
                         } ?? localized(zh: "暂无对比数据", en: "No comparison yet", ko: "비교 데이터 없음", ja: "比較データなし", ru: "Нет данных для сравнения")
                     )
                 }
-            } else {
+            } else if healthAccessEnabled {
                 Text(localized(
-                    zh: "授权 Apple 健康并完成数据读取后，这里会显示睡眠、静息心率、HRV 和活动能量。",
-                    en: "Connect and authorize Apple Health to see sleep, resting heart rate, HRV and active energy here.",
-                    ko: "Apple 건강을 연결하고 권한을 허용하면 수면, 안정 시 심박수, HRV 및 활동 에너지가 표시됩니다.",
-                    ja: "Apple ヘルスを接続して許可すると、睡眠・安静時心拍数・HRV・アクティブエネルギーが表示されます。",
-                    ru: "Подключите Apple Здоровье и разрешите доступ, чтобы видеть сон, пульс в покое, HRV и активную энергию."
+                    zh: "暂时没有可显示的健康记录。完成 Apple 健康授权并产生相关记录后，数据会显示在这里。",
+                    en: "No health records are available yet. Metrics will appear when Apple Health has authorized data to read.",
+                    ko: "아직 표시할 건강 기록이 없습니다. Apple 건강 데이터에 접근할 수 있게 되면 여기에 표시됩니다.",
+                    ja: "表示できる健康記録がまだありません。Apple ヘルスのデータを読み取れるようになると、ここに表示されます。",
+                    ru: "Пока нет доступных записей. Показатели появятся, когда данные Apple Здоровье станут доступны."
                 ))
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+            } else {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                    healthMetricTile(title: localized(zh: "昨夜睡眠", en: "Sleep", ko: "수면", ja: "睡眠", ru: "Сон"), value: "—.— h", detail: "••••••••")
+                    healthMetricTile(title: localized(zh: "静息心率", en: "Resting heart rate", ko: "안정 시 심박수", ja: "安静時心拍数", ru: "Пульс в покое"), value: "— bpm", detail: "••••••••")
+                    healthMetricTile(title: "HRV", value: "— ms", detail: "••••••••")
+                    healthMetricTile(title: localized(zh: "昨日活动能量", en: "Active energy", ko: "활동 에너지", ja: "アクティブエネルギー", ru: "Активная энергия"), value: "— kcal", detail: "••••••••")
+                }
+                .blur(radius: 5)
+                .accessibilityHidden(true)
+                .overlay {
+                    VStack(spacing: 8) {
+                        Image(systemName: "lock.heart.fill")
+                            .font(.system(size: 22, weight: .semibold))
+                            .foregroundStyle(accentColor)
+                        Text(localized(
+                            zh: "需要授予 Apple 健康权限",
+                            en: "Apple Health permission required",
+                            ko: "Apple 건강 권한이 필요합니다",
+                            ja: "Apple ヘルスの許可が必要です",
+                            ru: "Требуется доступ к Apple Здоровью"
+                        ))
+                        .font(.subheadline.weight(.semibold))
+                        .multilineTextAlignment(.center)
+                        Text(localized(
+                            zh: "开启后，沐芽才能读取并展示你的健康数据。",
+                            en: "Allow access so Mori can read and show your health metrics.",
+                            ko: "권한을 허용하면 모리가 건강 데이터를 읽고 표시합니다.",
+                            ja: "許可すると、沐芽が健康データを読み取って表示します。",
+                            ru: "Разрешите доступ, чтобы Мори могла показывать показатели здоровья."
+                        ))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        Button(action: onRequestHealthAccess) {
+                            Text(localized(
+                                zh: "授予权限",
+                                en: "Grant access",
+                                ko: "권한 허용",
+                                ja: "アクセスを許可",
+                                ru: "Разрешить доступ"
+                            ))
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 9)
+                            .background(Capsule().fill(accentColor))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint(localized(
+                            zh: "请求读取 Apple 健康中的睡眠、心率、HRV 和活动能量数据",
+                            en: "Request access to sleep, heart rate, HRV and active energy in Apple Health",
+                            ko: "Apple 건강의 수면, 심박수, HRV 및 활동 에너지 접근 권한 요청",
+                            ja: "Apple ヘルスの睡眠、心拍数、HRV、アクティブエネルギーへのアクセスを要求",
+                            ru: "Запросить доступ к сну, пульсу, HRV и активной энергии в Apple Здоровье"
+                        ))
+                    }
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 12)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Color(uiColor: .systemBackground).opacity(0.68))
+                    .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                }
             }
         }
         .padding(14)
@@ -3055,6 +3119,17 @@ struct ContentView: View {
                             isActive: scenePhase == .active,
                             sessionCount: records.filter { $0.completedAt >= Date().addingTimeInterval(-7 * 24 * 60 * 60) }.count,
                             healthSignals: healthKitEnabled ? healthKit.latestSignals : nil,
+                            healthAccessEnabled: healthKitEnabled && healthKit.isAuthorized,
+                            onRequestHealthAccess: {
+                                if !healthKitEnabled {
+                                    healthKitEnabled = true
+                                } else {
+                                    Task {
+                                        _ = await healthKit.requestAuthorization()
+                                        if healthKit.isAuthorized { await healthKit.refresh() }
+                                    }
+                                }
+                            },
                             heroNamespace: moriHeroNamespace,
                             onInteract: { _ in interactWithMori() },
                             onSendMessage: { _ in

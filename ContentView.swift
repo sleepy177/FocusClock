@@ -1725,6 +1725,7 @@ private struct FocusBuddyView: View {
     var motionIntensity: Double = 0.3
     var isActive: Bool = true
     var isFocusActive: Bool = false
+    var prefersReducedCadence: Bool = false
     let onInteract: (Int) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -1736,7 +1737,7 @@ private struct FocusBuddyView: View {
     private let buddyHeight: CGFloat = 126
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: isFocusActive ? 1.0 / 30.0 : 1.0 / 60.0, paused: !isActive || reduceMotion)) { timeline in
+        TimelineView(.animation(minimumInterval: (isFocusActive || prefersReducedCadence) ? 1.0 / 30.0 : 1.0 / 60.0, paused: !isActive || reduceMotion)) { timeline in
             let frame = animationFrame(
                 at: timeline.date.timeIntervalSinceReferenceDate,
                 interactionCount: interactionCount,
@@ -2773,7 +2774,7 @@ struct ContentView: View {
         GeometryReader { outerGeo in
             let profile = DeviceLayoutProfile.resolve(width: outerGeo.size.width, height: outerGeo.size.height, hSize: horizontalSizeClass)
             ZStack(alignment: .bottom) {
-                backgroundLayer.ignoresSafeArea()
+                backgroundLayer.ignoresSafeArea().allowsHitTesting(false)
                 ZStack(alignment: .top) {
                     activeTabContent(profile: profile)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -3385,6 +3386,7 @@ struct ContentView: View {
                 action: moriBehaviorFrame.action,
                 motionIntensity: moriBehaviorFrame.motionIntensity,
                 isActive: scenePhase == .active && selectedTab == .timeline && !showMoriSpace,
+                prefersReducedCadence: true,
                 onInteract: { sequence in
                     buddyReactionIndex = sequence
                     interactWithMori()

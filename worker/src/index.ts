@@ -89,7 +89,8 @@ export default {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          model: "deepseek-chat",
+          model: "deepseek-flash",
+          thinking: { type: "disabled" },
           messages: [{ role: "system", content: SYSTEM_PROMPT }, ...messages],
           stream: false,
           temperature: 0.7,

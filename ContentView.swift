@@ -883,7 +883,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
     private let restOpenPull: CGFloat = 64
     private let confirmOpenPull: CGFloat = 64
     private var isOpen: Bool { activeSwipedKey == rowKey }
-    private var actionWidth: CGFloat { 48 }
+    private var actionWidth: CGFloat { 56 }
     private var actionShape: RoundedRectangle { RoundedRectangle(cornerRadius: 10, style: .continuous) }
     private var revealProgress: CGFloat { min(1, max(0, (pullAmount - 10) / 46)) }
     var body: some View {
@@ -891,12 +891,12 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
         ZStack(alignment: .trailing) {
             Button { handleActionTap() } label: {
                 HStack(spacing: 5) {
-                    Image(systemName: isConfirming ? "checkmark" : "trash").font(.system(size: 11, weight: .semibold))
+                    Image(systemName: isConfirming ? "checkmark" : "trash").font(.system(size: 12, weight: .semibold))
                     Text(isConfirming ? l10n.done : l10n.delete).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
                 }
                 .foregroundStyle(isConfirming ? Color.white : Color.red)
                 .opacity(Double(revealProgress))
-                .frame(width: actionWidth, height: 38)
+                .frame(width: actionWidth, height: 36)
                 .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, cornerRadius: 10, tint: isConfirming ? Color.red : nil, interactive: true)
                 .clipShape(actionShape)
                 .contentShape(actionShape)

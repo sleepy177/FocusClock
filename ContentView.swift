@@ -889,7 +889,8 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
     // Match the notification pattern: the complete row moves left and exposes
     // one clearly labelled destructive action on its trailing edge.
     private let actionWidth: CGFloat = 80
-    private let actionHeight: CGFloat = 52
+    @State private var measuredRowHeight: CGFloat = 64
+    private var actionHeight: CGFloat { max(64, measuredRowHeight) }
     private let actionGap: CGFloat = 8
     private var openPull: CGFloat { actionWidth + actionGap }
     private var isOpen: Bool { activeSwipedKey == rowKey }
@@ -913,7 +914,33 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                 }
                 .foregroundStyle(Color.white)
                 .frame(width: actionWidth, height: actionHeight)
-                .background(Color.red, in: actionShape)
+                .background {
+                    actionShape
+                        .fill(LinearGradient(
+                            colors: [
+                                Color(red: 0.88, green: 0.24, blue: 0.23),
+                                Color(red: 0.72, green: 0.12, blue: 0.14),
+                                Color(red: 0.91, green: 0.30, blue: 0.27)
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ))
+                        .overlay {
+                            Canvas { context, size in
+                                for y in stride(from: 1.0, through: size.height, by: 2.0) {
+                                    var line = Path()
+                                    line.move(to: CGPoint(x: 0, y: y))
+                                    line.addLine(to: CGPoint(x: size.width, y: y))
+                                    let opacity = y.truncatingRemainder(dividingBy: 4) < 2 ? 0.13 : 0.035
+                                    context.stroke(line, with: .color(.white.opacity(opacity)), lineWidth: 0.45)
+                                }
+                            }
+                            .clipShape(actionShape)
+                        }
+                        .overlay {
+                            actionShape.strokeBorder(Color.white.opacity(0.24), lineWidth: 0.8)
+                        }
+                }
                 .contentShape(actionShape)
             }
             .buttonStyle(SpringCapsuleStyle(shape: actionShape))
@@ -932,6 +959,11 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                     interactive: interactiveContent
                 )
                 .clipShape(shape)
+                .background(GeometryReader { proxy in
+                    Color.clear
+                        .onAppear { measuredRowHeight = proxy.size.height }
+                        .onChange(of: proxy.size.height) { measuredRowHeight = $0 }
+                })
                 .adaptiveGlassID("card_\(rowKey)", in: swipeMorphNS, useLiquidGlass: useLiquidGlass)
                 .contentShape(shape)
                 .offset(x: -pullAmount)
@@ -3120,6 +3152,9 @@ struct ContentView: View {
             }
             .onChange(of: moriBehaviorFrame.action) { action in recordMoriAction(action) }
             .onAppear {
+            if moriAIEndpoint.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                moriAIEndpoint = "https://zhixu-mori-ai.zhixu-mori.workers.dev"
+            }
             loadDataIfNeeded()
             handleWidgetCommand()
             syncHomeWidget()
@@ -3170,7 +3205,9 @@ struct ContentView: View {
                                     }
                                 }
                             },
-                            aiEndpoint: moriAIEndpoint,
+                            aiEndpoint: moriAIEndpoint.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                                ? "https://zhixu-mori-ai.zhixu-mori.workers.dev"
+                                : moriAIEndpoint,
                             heroNamespace: moriHeroNamespace,
                             onInteract: { _ in interactWithMori() },
                             onSendMessage: { _ in interactWithMori() },
@@ -3186,10 +3223,17 @@ struct ContentView: View {
             .simultaneousGesture(
                 DragGesture(minimumDistance: 26, coordinateSpace: .local)
                     .onEnded { value in
-                        guard !moriWaveIsActive, !isDraggingWheel, activeSwipedKey == nil,
-                              selectedTab != .readiness, timelinePath.isEmpty else { return }
                         let dx = value.translation.width
                         let dy = value.translation.height
+                        if showMoriSpace {
+                            let beganAtLeadingEdge = value.startLocation.x < 28
+                            let isBackSwipe = beganAtLeadingEdge && dx > 72 && dx > abs(dy) * 1.35
+                            let isDownSwipe = value.startLocation.y < 90 && dy > 96 && dy > abs(dx) * 1.2
+                            if isBackSwipe || isDownSwipe { closeMoriSpace() }
+                            return
+                        }
+                        guard !moriWaveIsActive, !isDraggingWheel, activeSwipedKey == nil,
+                              selectedTab != .readiness, timelinePath.isEmpty else { return }
                         let beganAtEdge = value.startLocation.x < 28 || value.startLocation.x > transitionGeometry.size.width - 28
                         guard beganAtEdge, abs(dx) > 72, abs(dx) > abs(dy) * 1.35 else { return }
                         let tabs = DockTab.primaryTabs

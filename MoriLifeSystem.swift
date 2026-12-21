@@ -236,7 +236,7 @@ enum MoriBehaviorEngine {
            interruptionRate >= 0.5,
            (user.recentFocusMinutes ?? 0) < 90,
            individual.restTendency >= 0.48 {
-            return frame(.settle, intensity: 0.22, cooldown: 24,
+            return frame(.adjustCape, intensity: 0.22, cooldown: 24,
                          proactive: false, influence: userInfluence,
                          explanation: "Recent interrupted sessions gently bias Mori toward a calmer settling action.")
         }

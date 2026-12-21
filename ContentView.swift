@@ -3613,10 +3613,10 @@ struct ContentView: View {
                             .minimumScaleFactor(0.7)
                             .frame(maxWidth: .infinity)
                         ZStack(alignment: .bottom) {
-                            Capsule()
-                                .fill(Color.primary.opacity(0.055))
-                                .frame(height: 88)
                             if total > 0 {
+                                Capsule()
+                                    .fill(Color.primary.opacity(0.055))
+                                    .frame(height: 88)
                                 Capsule()
                                     .fill(accentColor)
                                     .frame(height: barHeight)

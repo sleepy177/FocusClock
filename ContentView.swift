@@ -3112,7 +3112,10 @@ struct ContentView: View {
                     l10n: l10n,
                     moriAction: moriBehaviorFrame.action,
                     buddyReactionIndex: buddyReactionIndex,
-                    onBuddyInteract: { sequence in buddyReactionIndex = sequence },
+                    onBuddyInteract: { sequence in
+                        buddyReactionIndex = sequence
+                        interactWithMori()
+                    },
                     onApplySuggestion: { mins in
                         postSessionKind = nil
                         isBreakMode = false

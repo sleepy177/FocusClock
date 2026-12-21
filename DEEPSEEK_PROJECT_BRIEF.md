@@ -76,7 +76,7 @@ The user has personally reviewed and approved the replacement package: `mori_low
 
 Latest source/test commit: `6a39bc077b3ec99de8ee6e274735d2812138059b`.
 - Run #238 succeeded for an earlier source revision and produced `FocusClock-IPA`; it predates the approved PNG asset integration and interactive widget/UI repairs. Do not use it to validate those changes.
-- Run #256 (ID `50828108732`) is building commit `45182cd82e441082482099749602fdf3f9f639ba`. At last inspection, artwork extraction and XcodeGen passed; Release compilation was in progress. It does not include the final Insights scroll-cadence adjustment.
+- Run #256 (ID `50828108732`) successfully completed artwork extraction and XcodeGen, then was cancelled during Release compilation when the final Insights scroll-cadence commit arrived. It produced no build result or IPA.
 - Run #257 (ID `50828195508`) targets the latest source/test commit and is pending behind #256.
 - Earlier runs #242–#255 were superseded/cancelled by newer commits through the branch concurrency rule.
 - Documentation-only pushes are excluded from the build workflow. Do not claim build verification or provide a new test IPA until the latest run passes XcodeGen, Release build, unit tests, IPA packaging and artifact upload.

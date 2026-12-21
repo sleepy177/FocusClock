@@ -67,6 +67,7 @@ The runtime files `FocusBuddyLow.webp`, `FocusBuddyBalanced.webp`, and `FocusBud
 - Regression tests cover energy-band policy and action → timestamp writeback → cooldown.
 - WidgetKit extension and App Group snapshot synchronization have been added on the development branch.
 - `FocusWidgetSnapshotTests` now covers idle defaults, Codable round-trip of timer state, and paused-stopwatch frozen-time preservation.
+- The app now republishes the widget snapshot on initial appearance after stored state is loaded and again when returning to the active scene, after reconciling the timer clock. This addresses stale widget data after app relaunch/background restoration; real-device behavior still needs validation.
 - Main remains stable; do not merge development work without explicit release validation.
 
 ## CI — latest known state

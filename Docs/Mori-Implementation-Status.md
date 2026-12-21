@@ -62,5 +62,5 @@ The renderer still uses conservative full-character SwiftUI/programmatic motion 
 - Action timestamp writeback and cooldown enforcement have regression coverage.
 - First WidgetKit implementation and App Group snapshot synchronization are in the development branch.
 - The user-reported widget and UI regressions are being addressed on the development branch: interactive widget controls and shared command handling, horizontal seven-day theme-colored bar chart, smaller delete controls, explicit insights scroll viewport, immediate selected-swatch tint, and a persistent tint underlay for Liquid Glass controls. These changes are implemented in source but not yet CI-verified.
-- Latest source/test commit: `0b8083bd637c160cef8b8757a790cc6a27094ddf`. GitHub Actions run #254 (ID `50827836107`) is queued; no new IPA is available yet.
+- Latest source/test commit: `4fde79365b40287f95e8bd2158dc38faf10390eb`. GitHub Actions run #255 (ID `50827931041`) is the current verification run; no new IPA is available until it completes successfully.
 - Main remains unchanged; all work is isolated to `work/mori-life-system`.

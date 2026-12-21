@@ -1,0 +1,130 @@
+import XCTest
+@testable import FocusClock
+
+final class MoriLifeSystemTests: XCTestCase {
+    private let now = Date(timeIntervalSince1970: 1_800_000_000)
+
+    func testFocusStartUpdatesMorisIndependentState() {
+        let initial = MoriIndividualState()
+        let updated = MoriBehaviorEngine.applying(.focusStarted, to: initial, at: now)
+
+        XCTAssertEqual(updated.activity, .observing)
+        XCTAssertGreaterThan(updated.activityTendency, initial.activityTendency)
+    }
+
+    func testTouchIncreasesCuriosityAndInteractionCount() {
+        let initial = MoriIndividualState()
+        let updated = MoriBehaviorEngine.applying(.userInteraction, to: initial, at: now)
+
+        XCTAssertEqual(updated.interactionCount, 1)
+        XCTAssertEqual(updated.lastInteractionAt, now)
+        XCTAssertGreaterThan(updated.curiosity, initial.curiosity)
+        XCTAssertEqual(updated.activity, .curious)
+    }
+
+    func testInterruptedFocusMovesMoriTowardSettlingWithoutNegativeJudgment() {
+        let initial = MoriIndividualState()
+        let updated = MoriBehaviorEngine.applying(.focusInterrupted(minutes: 12), to: initial, at: now)
+
+        XCTAssertEqual(updated.activity, .settling)
+        XCTAssertGreaterThan(updated.restTendency, initial.restTendency)
+        XCTAssertLessThan(updated.activityTendency, initial.activityTendency)
+    }
+
+    func testCompletedFocusMovesMoriTowardRecovery() {
+        let initial = MoriIndividualState()
+        let updated = MoriBehaviorEngine.applying(.focusCompleted(minutes: 35), to: initial, at: now)
+
+        XCTAssertEqual(updated.activity, .stretching)
+        XCTAssertGreaterThan(updated.activityTendency, initial.activityTendency)
+        XCTAssertGreaterThan(updated.restTendency, initial.restTendency)
+    }
+
+    func testActiveBreakSelectsRest() {
+        let frame = MoriBehaviorEngine.makeFrame(
+            user: MoriUserSignals(),
+            individual: MoriIndividualState(),
+            context: MoriBehaviorContext(isAppVisible: true, isFocusActive: false, isBreakActive: true, now: now)
+        )
+
+        XCTAssertEqual(frame.action, .rest)
+    }
+
+    func testFocusSelectsSupportivePresenceEvenWhenAutonomyIsDisabled() {
+        let frame = MoriBehaviorEngine.makeFrame(
+            user: MoriUserSignals(focusPhase: .focusing),
+            individual: MoriIndividualState(),
+            context: MoriBehaviorContext(isAppVisible: true, isFocusActive: true, allowsProactiveBehavior: false, now: now)
+        )
+
+        XCTAssertEqual(frame.action, .supportivePresence)
+        XCTAssertLessThan(frame.motionIntensity, 0.2)
+        XCTAssertFalse(frame.mayInitiateInteraction)
+    }
+
+    func testQuietModeSuppressesAutonomousGestures() {
+        let frame = MoriBehaviorEngine.makeFrame(
+            user: MoriUserSignals(),
+            individual: MoriIndividualState(),
+            context: MoriBehaviorContext(isAppVisible: true, isFocusActive: false, isQuietModeEnabled: true, now: now)
+        )
+
+        XCTAssertEqual(frame.action, .quietIdle)
+        XCTAssertFalse(frame.mayInitiateInteraction)
+    }
+
+    func testAutonomySwitchSuppressesIndependentIdleActions() {
+        let frame = MoriBehaviorEngine.makeFrame(
+            user: MoriUserSignals(),
+            individual: MoriIndividualState(),
+            context: MoriBehaviorContext(isAppVisible: true, isFocusActive: false, allowsProactiveBehavior: false, now: now)
+        )
+
+        XCTAssertEqual(frame.action, .quietIdle)
+    }
+
+    func testLowConfidenceReadinessDoesNotForceRest() {
+        var signals = MoriUserSignals()
+        signals.readiness = .init(level: .low, confidence: 0.2, source: "incomplete")
+
+        let frame = MoriBehaviorEngine.makeFrame(
+            user: signals,
+            individual: MoriIndividualState(),
+            context: MoriBehaviorContext(isAppVisible: true, isFocusActive: false, now: now)
+        )
+
+        XCTAssertNotEqual(frame.action, .rest)
+    }
+
+    func testHighConfidenceLowReadinessGentlyBiasesRest() {
+        var signals = MoriUserSignals()
+        signals.readiness = .init(level: .low, confidence: 0.9, source: "healthkit")
+        var individual = MoriIndividualState()
+        individual.restTendency = 0.55
+
+        let frame = MoriBehaviorEngine.makeFrame(
+            user: signals,
+            individual: individual,
+            context: MoriBehaviorContext(isAppVisible: true, isFocusActive: false, now: now)
+        )
+
+        XCTAssertEqual(frame.action, .rest)
+    }
+
+    func testReduceMotionAndAppVisibilitySuppressAnimationIntensity() {
+        let hidden = MoriBehaviorEngine.makeFrame(
+            user: MoriUserSignals(),
+            individual: MoriIndividualState(),
+            context: MoriBehaviorContext(isAppVisible: false, isFocusActive: false, now: now)
+        )
+        let reduced = MoriBehaviorEngine.makeFrame(
+            user: MoriUserSignals(),
+            individual: MoriIndividualState(),
+            context: MoriBehaviorContext(isAppVisible: true, isFocusActive: false, reduceMotion: true, now: now)
+        )
+
+        XCTAssertEqual(hidden.motionIntensity, 0)
+        XCTAssertEqual(reduced.action, .quietIdle)
+        XCTAssertLessThanOrEqual(reduced.motionIntensity, 0.12)
+    }
+}

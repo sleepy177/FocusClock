@@ -24,3 +24,8 @@ iOS 客户端不保存 DeepSeek API Key。请求通过 Cloudflare Worker 转发�
 ## 轮换密钥
 
 如果曾经把旧 API Key 发到聊天或提交到仓库，应先在 DeepSeek 控制台撤销旧 Key，再生成新 Key，并重新运行 `wrangler secret put DEEPSEEK_API_KEY`。
+
+
+## 模型版本
+
+Worker 使用 `deepseek-flash`，并显式关闭思考模式以降低普通陪伴对话的延迟与 token 消耗。模型名称和调用格式按 DeepSeek 当前官方 API 文档设置。

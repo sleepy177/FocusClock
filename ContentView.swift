@@ -873,54 +873,73 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
 
     @State private var pullAmount: CGFloat = 0
     @State private var basePull: CGFloat = 0
-    @State private var isConfirming: Bool = false
     @State private var lightTrigger: Int = 0
     @State private var mediumTrigger: Int = 0
-    @State private var warnTrigger: Int = 0
-    @State private var revertTask: Task<Void, Never>?
     @GestureState private var isDragging: Bool = false
     @Namespace private var swipeMorphNS
-    private let restOpenPull: CGFloat = 48
-    private let confirmOpenPull: CGFloat = 48
+
+    // Match the notification pattern: the complete row moves left and exposes
+    // one clearly labelled destructive action on its trailing edge.
+    private let actionWidth: CGFloat = 80
+    private let actionHeight: CGFloat = 52
+    private let actionGap: CGFloat = 8
+    private var openPull: CGFloat { actionWidth + actionGap }
     private var isOpen: Bool { activeSwipedKey == rowKey }
-    private var actionWidth: CGFloat { 40 }
-    private var actionShape: RoundedRectangle { RoundedRectangle(cornerRadius: 10, style: .continuous) }
-    private var revealProgress: CGFloat { min(1, max(0, (pullAmount - 8) / 40)) }
+    private var actionShape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: 14, style: .continuous)
+    }
+    private var revealProgress: CGFloat {
+        min(1, max(0, (pullAmount - actionGap) / actionWidth))
+    }
+
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: AppRadius.listRow, style: .continuous)
         ZStack(alignment: .trailing) {
-            Button { handleActionTap() } label: {
-                Image(systemName: isConfirming ? "checkmark" : "trash")
-                    .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(isConfirming ? Color.white : Color.red)
-                .opacity(Double(revealProgress))
-                .frame(width: actionWidth, height: 36)
-                .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, cornerRadius: 10, tint: isConfirming ? Color.red : nil, interactive: true)
-                .clipShape(actionShape)
+            Button(action: deleteRow) {
+                HStack(spacing: 7) {
+                    Image(systemName: "trash")
+                        .font(.system(size: 14, weight: .semibold))
+                    Text(l10n.delete)
+                        .font(.system(size: 14, weight: .semibold))
+                        .lineLimit(1)
+                }
+                .foregroundStyle(Color.white)
+                .frame(width: actionWidth, height: actionHeight)
+                .background(Color.red, in: actionShape)
                 .contentShape(actionShape)
             }
             .buttonStyle(SpringCapsuleStyle(shape: actionShape))
-            .accessibilityLabel(isConfirming ? l10n.done : l10n.delete)
-            .adaptiveGlassID("action_\(rowKey)", in: swipeMorphNS, useLiquidGlass: useLiquidGlass)
+            .accessibilityLabel(l10n.delete)
             .opacity(Double(revealProgress))
-            .allowsHitTesting(pullAmount > 28 || isOpen)
+            .allowsHitTesting(pullAmount > actionGap + 12 || isOpen)
             .accessibilityHidden(revealProgress == 0 && !isOpen)
             .zIndex(0)
+
             content()
                 .frame(maxWidth: .infinity)
-                .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, cornerRadius: AppRadius.listRow, interactive: interactiveContent)
+                .adaptiveRoundedSurface(
+                    useLiquidGlass: useLiquidGlass,
+                    colorScheme: colorScheme,
+                    cornerRadius: AppRadius.listRow,
+                    interactive: interactiveContent
+                )
                 .clipShape(shape)
-                .adaptiveGlassID("card_\(rowKey)", in: swipeMorphNS, useLiquidGlass: useLiquidGlass)
+                .adaptiveGlassID("card_\\(rowKey)", in: swipeMorphNS, useLiquidGlass: useLiquidGlass)
                 .contentShape(shape)
                 .offset(x: -pullAmount)
-                .onTapGesture { if isOpen || pullAmount > 4 { closeRow() } else { onTapCard?() } }
+                .onTapGesture {
+                    if isOpen || pullAmount > 4 {
+                        closeRow()
+                    } else {
+                        onTapCard?()
+                    }
+                }
                 .zIndex(1)
         }
         .adaptiveGlassContainer(useLiquidGlass: useLiquidGlass && wrapsGlassContainer, spacing: 14)
         .frame(minHeight: 64)
         .compatHapticLight(lightTrigger)
         .compatHapticMedium(mediumTrigger)
-        .compatHapticWarning(warnTrigger)
         .simultaneousGesture(
             DragGesture(minimumDistance: swipeMinimumDistance, coordinateSpace: .local)
                 .updating($isDragging) { value, state, _ in
@@ -929,69 +948,80 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                     state = abs(dx) > abs(dy) * horizontalIntentRatio && abs(dx) > 8
                 }
                 .onChanged { value in
-                    let dx = value.translation.width, dy = value.translation.height
-                    guard abs(dx) > abs(dy) * horizontalIntentRatio && (abs(dx) > 8 || basePull > 0) else { return }
+                    let dx = value.translation.width
+                    let dy = value.translation.height
+                    guard abs(dx) > abs(dy) * horizontalIntentRatio,
+                          abs(dx) > 8 || basePull > 0 else { return }
+
                     let target = basePull - dx
-                    let maxPull = isConfirming ? confirmOpenPull : restOpenPull
-                    if target < 0 { pullAmount = 0 }
-                    else if target <= maxPull { pullAmount = target }
-                    else { pullAmount = maxPull + (target - maxPull) * 0.28 }
+                    if target < 0 {
+                        pullAmount = 0
+                    } else if target <= openPull {
+                        pullAmount = target
+                    } else {
+                        pullAmount = openPull + (target - openPull) * 0.28
+                    }
                 }
                 .onEnded { value in
                     let dx = value.translation.width
                     let dy = value.translation.height
-                    guard abs(dx) > abs(dy) * horizontalIntentRatio && abs(dx) > 12 else { return }
+                    guard abs(dx) > abs(dy) * horizontalIntentRatio,
+                          abs(dx) > 12 else { return }
+
                     let projected = basePull - value.predictedEndTranslation.width
-                    let shouldOpen = projected > 44 || (basePull > 0 && dx < 28)
+                    let shouldOpen = projected > openPull * 0.82 || (basePull > 0 && dx < 28)
                     if shouldOpen {
-                        if !isOpen { lightTrigger += 1; activeSwipedKey = rowKey }
-                        let snapTarget = isConfirming ? confirmOpenPull : restOpenPull
-                        withAnimation(.spring(response: 0.42, dampingFraction: 0.68)) { pullAmount = snapTarget; basePull = snapTarget }
-                    } else { closeRow() }
+                        if !isOpen {
+                            lightTrigger += 1
+                            activeSwipedKey = rowKey
+                        }
+                        withAnimation(.spring(response: 0.38, dampingFraction: 0.78)) {
+                            pullAmount = openPull
+                            basePull = openPull
+                        }
+                    } else {
+                        closeRow()
+                    }
                 }
         )
         .onChange(of: isDragging) { dragging in
             if !dragging {
-                let target = isOpen ? (isConfirming ? confirmOpenPull : restOpenPull) : 0
+                let target = isOpen ? openPull : 0
                 if abs(pullAmount - target) > 0.5 || abs(basePull - target) > 0.5 {
-                    withAnimation(.spring(response: 0.36, dampingFraction: 0.78)) { pullAmount = target; basePull = target }
-                }
-            }
-        }
-        .onChange(of: activeSwipedKey) { newValue in
-            if newValue != rowKey && (pullAmount > 0 || isConfirming) {
-                revertTask?.cancel()
-                withAnimation(.spring(response: 0.36, dampingFraction: 0.78)) { isConfirming = false; pullAmount = 0; basePull = 0 }
-            }
-        }
-        .onDisappear { revertTask?.cancel() }
-    }
-    private func handleActionTap() {
-        if isConfirming {
-            revertTask?.cancel(); mediumTrigger += 1
-            activeSwipedKey = nil; pullAmount = 0; basePull = 0; isConfirming = false
-            withAnimation(.spring(response: 0.32, dampingFraction: 0.80)) { onConfirmDelete() }
-        } else {
-            warnTrigger += 1
-            withAnimation(.spring(response: 0.38, dampingFraction: 0.68)) { isConfirming = true; pullAmount = confirmOpenPull; basePull = confirmOpenPull }
-            revertTask?.cancel()
-            revertTask = Task {
-                try? await Task.sleep(nanoseconds: 3_000_000_000)
-                guard !Task.isCancelled else { return }
-                await MainActor.run {
-                    withAnimation(.spring(response: 0.36, dampingFraction: 0.74)) {
-                        isConfirming = false
-                        if isOpen { pullAmount = restOpenPull; basePull = restOpenPull }
+                    withAnimation(.spring(response: 0.36, dampingFraction: 0.78)) {
+                        pullAmount = target
+                        basePull = target
                     }
                 }
             }
         }
+        .onChange(of: activeSwipedKey) { newValue in
+            if newValue != rowKey && pullAmount > 0 {
+                withAnimation(.spring(response: 0.36, dampingFraction: 0.78)) {
+                    pullAmount = 0
+                    basePull = 0
+                }
+            }
+        }
     }
+
+    private func deleteRow() {
+        mediumTrigger += 1
+        activeSwipedKey = nil
+        withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) {
+            pullAmount = 0
+            basePull = 0
+            onConfirmDelete()
+        }
+    }
+
     private func closeRow() {
-        revertTask?.cancel()
         withAnimation(.spring(response: 0.38, dampingFraction: 0.74)) {
-            if activeSwipedKey == rowKey { activeSwipedKey = nil }
-            isConfirming = false; pullAmount = 0; basePull = 0
+            if activeSwipedKey == rowKey {
+                activeSwipedKey = nil
+            }
+            pullAmount = 0
+            basePull = 0
         }
     }
 }

@@ -339,7 +339,10 @@ struct L10n {
     var moriSpaceIntro: String { t(zh: "Mori 会结合你的专注记录、精力与状态变化，逐步理解你的个人节奏。它不会催促或评判你：专注时安静陪伴，你需要时可以向它表达或提问。", en: "Mori uses your focus history and the changes in your energy and readiness to understand your personal rhythm over time. It does not rush or judge you: it stays quiet while you focus and is here when you want to reflect or ask a question.", ko: "Mori는 집중 기록과 에너지 및 컨디션의 변화를 바탕으로 당신만의 리듬을 조금씩 이해합니다. 재촉하거나 평가하지 않으며, 집중할 때는 조용히 곁에 있고 필요할 때 이야기를 나눌 수 있습니다.", ja: "Moriは集中記録やエネルギー、コンディションの変化から、あなた自身のリズムを少しずつ理解します。急かしたり評価したりせず、集中中は静かに寄り添い、必要なときに気持ちや質問を伝えられます。", ru: "Mori постепенно изучает ваш ритм по истории фокус-сессий, уровню энергии и изменениям самочувствия. Он не торопит и не оценивает: спокойно рядом во время фокуса и готов выслушать, когда это нужно.") }
     var moriChatTitle: String { t(zh: "和 Mori 聊聊", en: "Talk with Mori", ko: "Mori와 대화하기", ja: "Moriと話す", ru: "Поговорить с Mori") }
     var moriChatPlaceholder: String { t(zh: "输入你想问 Mori 的内容…", en: "Ask Mori something…", ko: "Mori에게 물어보세요…", ja: "Moriへの質問を入力…", ru: "Задайте вопрос Mori…") }
-    var moriChatPreparing: String { t(zh: "对话入口已准备；AI 回复能力尚未接入。", en: "The chat entry is ready; AI responses are not connected yet.", ko: "대화 입력창이 준비되었습니다. AI 응답 기능은 아직 연결되지 않았습니다.", ja: "入力欄を用意しました。AIによる返信機能はまだ接続されていません。", ru: "Поле для сообщений готово; ответы ИИ пока не подключены.") }
+    var moriChatPreparing: String { t(zh: "由 DeepSeek 提供回复；消息会发送至配置的 AI 服务处理。", en: "Replies are powered by DeepSeek. Messages are sent to your configured AI service.", ko: "DeepSeek가 답변을 생성합니다. 메시지는 설정된 AI 서비스로 전송됩니다.", ja: "DeepSeekが返信を生成します。メッセージは設定済みのAIサービスに送信されます。", ru: "Ответы создаёт DeepSeek. Сообщения отправляются в настроенный AI-сервис.") }
+    var moriAIEndpointTitle: String { t(zh: "沐芽 AI 服务地址", en: "Mori AI service URL", ko: "Mori AI 서비스 주소", ja: "Mori AI サービス URL", ru: "Адрес сервиса Mori AI") }
+    var moriAIEndpointPlaceholder: String { t(zh: "https://你的 Worker 地址", en: "https://your-worker-url", ko: "https://worker-주소", ja: "https://workerのURL", ru: "https://адрес-worker") }
+    var moriAIEndpointHint: String { t(zh: "填写已部署的安全代理地址，不要填写 API Key。", en: "Enter your deployed secure proxy URL. Never enter an API key here.", ko: "배포한 보안 프록시 URL을 입력하세요. API Key는 입력하지 마세요.", ja: "デプロイ済みの安全なプロキシURLを入力してください。API Keyは入力しないでください。", ru: "Укажите URL защищённого прокси. Не вводите сюда API-ключ.") }
     var moriCloseLabel: String { t(zh: "关闭 Mori 对话", en: "Close Mori", ko: "Mori 닫기", ja: "Moriを閉じる", ru: "Закрыть Mori") }
     var moriSendLabel: String { t(zh: "发送消息", en: "Send message", ko: "메시지 보내기", ja: "メッセージを送信", ru: "Отправить сообщение") }
     var moriSettingsTitle: String { t(zh: "Mori 行为", en: "Mori Behavior", ko: "Mori 행동", ja: "Mori の行動", ru: "Поведение Mori") }
@@ -2071,6 +2074,7 @@ private struct MoriDetailSpaceView: View {
     let healthSignals: ReadinessSignals?
     let healthAccessEnabled: Bool
     let onRequestHealthAccess: () -> Void
+    let aiEndpoint: String
     let heroNamespace: Namespace.ID
     let onInteract: (Int) -> Void
     let onSendMessage: (String) -> Void
@@ -2078,7 +2082,9 @@ private struct MoriDetailSpaceView: View {
 
     @State private var reactionIndex: Int = 0
     @State private var draftMessage: String = ""
-    @State private var submittedMessages: [String] = []
+    @State private var conversation: [MoriChatMessage] = []
+    @State private var isSendingMessage: Bool = false
+    @State private var chatError: String? = nil
 
     var body: some View {
         VStack(spacing: 0) {
@@ -2154,21 +2160,41 @@ private struct MoriDetailSpaceView: View {
                     .padding(.vertical, 10)
                     .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(accentColor.opacity(0.07)))
 
-                    if !submittedMessages.isEmpty {
-                        VStack(alignment: .trailing, spacing: 8) {
-                            ForEach(Array(submittedMessages.enumerated()), id: \.offset) { _, message in
-                                HStack {
-                                    Spacer(minLength: 36)
-                                    Text(message)
+                    if !conversation.isEmpty {
+                        VStack(spacing: 9) {
+                            ForEach(conversation) { message in
+                                HStack(alignment: .bottom) {
+                                    if message.role == "user" { Spacer(minLength: 36) }
+                                    Text(message.content)
                                         .font(.subheadline)
                                         .foregroundStyle(.primary)
+                                        .textSelection(.enabled)
                                         .padding(.horizontal, 13)
-                                        .padding(.vertical, 9)
-                                        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(accentColor.opacity(0.12)))
+                                        .padding(.vertical, 10)
+                                        .background(
+                                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                                .fill(message.role == "user" ? accentColor.opacity(0.13) : Color.primary.opacity(0.065))
+                                        )
+                                    if message.role == "assistant" { Spacer(minLength: 36) }
                                 }
                             }
                         }
                         .frame(maxWidth: .infinity)
+                    }
+                    if isSendingMessage {
+                        HStack(spacing: 8) {
+                            ProgressView().controlSize(.small)
+                            Text(localized(zh: "沐芽正在思考…", en: "Mori is thinking…", ko: "모리가 생각하고 있어요…", ja: "沐芽が考えています…", ru: "Мори думает…"))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                        }
+                    }
+                    if let chatError {
+                        Text(chatError)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
                 .padding(.horizontal, 22)
@@ -2199,8 +2225,8 @@ private struct MoriDetailSpaceView: View {
                             .background(Circle().fill(accentColor))
                     }
                     .buttonStyle(.plain)
-                    .disabled(draftMessage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .opacity(draftMessage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.45 : 1)
+                    .disabled(isSendingMessage || draftMessage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .opacity(isSendingMessage || draftMessage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.45 : 1)
                     .accessibilityLabel(l10n.moriSendLabel)
                 }
                 .padding(.horizontal, 13)
@@ -2394,9 +2420,22 @@ private struct MoriDetailSpaceView: View {
     private func sendMessage() {
         let message = draftMessage.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !message.isEmpty else { return }
-        submittedMessages.append(message)
+        guard !isSendingMessage else { return }
+        conversation.append(MoriChatMessage(role: "user", content: message))
         draftMessage = ""
+        chatError = nil
         onSendMessage(message)
+        let requestMessages = conversation
+        isSendingMessage = true
+        Task { @MainActor in
+            do {
+                let response = try await MoriAIService.reply(endpoint: aiEndpoint, messages: requestMessages)
+                conversation.append(MoriChatMessage(role: "assistant", content: response))
+            } catch {
+                chatError = error.localizedDescription
+            }
+            isSendingMessage = false
+        }
     }
 }
 
@@ -2623,6 +2662,7 @@ struct ContentView: View {
     @AppStorage("zilvzhong.v7.recordsJSON") private var recordsJSON: String = "[]"
     @AppStorage("focusclock.tasks.v1") private var tasksJSON: String = "[]"
     @AppStorage("zilvzhong.v7.healthKitEnabled") private var healthKitEnabled: Bool = false
+    @AppStorage("focusclock.mori.aiEndpoint.v1") private var moriAIEndpoint: String = ""
     @AppStorage("zilvzhong.v7.manualReadiness") private var manualReadinessRaw: String = ""
     @AppStorage("zilvzhong.v7.readinessSnapshotJSON") private var readinessSnapshotJSON: String = ""
     @AppStorage("focusclock.mori.individualState.v1") private var moriIndividualStateJSON: String = ""
@@ -3120,6 +3160,7 @@ struct ContentView: View {
                             sessionCount: records.filter { $0.completedAt >= Date().addingTimeInterval(-7 * 24 * 60 * 60) }.count,
                             healthSignals: healthKitEnabled ? healthKit.latestSignals : nil,
                             healthAccessEnabled: healthKitEnabled && healthKit.isAuthorized,
+                            aiEndpoint: moriAIEndpoint,
                             onRequestHealthAccess: {
                                 if !healthKitEnabled {
                                     healthKitEnabled = true
@@ -3132,10 +3173,7 @@ struct ContentView: View {
                             },
                             heroNamespace: moriHeroNamespace,
                             onInteract: { _ in interactWithMori() },
-                            onSendMessage: { _ in
-                                // AI conversation adapter: connect the message pipeline here.
-                                interactWithMori()
-                            },
+                            onSendMessage: { _ in interactWithMori() },
                             onClose: { closeMoriSpace() }
                         )
                         .background(Color(uiColor: .systemBackground).ignoresSafeArea())
@@ -3603,6 +3641,21 @@ struct ContentView: View {
                 )
 
                 taskInsightsCard(records: records)
+
+                VStack(alignment: .leading, spacing: 9) {
+                    Text(l10n.moriAIEndpointTitle).font(.subheadline.weight(.semibold))
+                    TextField(l10n.moriAIEndpointPlaceholder, text: $moriAIEndpoint)
+                        .font(.subheadline)
+                        .keyboardType(.URL)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .textFieldStyle(.roundedBorder)
+                    Text(l10n.moriAIEndpointHint)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(16)
+                .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
 
                 VStack(alignment: .leading, spacing: 10) {
                     Text(l10n.healthKitSection).font(.subheadline.weight(.semibold))

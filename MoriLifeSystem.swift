@@ -14,6 +14,9 @@ struct MoriUserSignals: Codable, Equatable {
     var focusPhase: FocusPhase = .inactive
     var recentFocusMinutes: Double?
     var recentInterruptionRate: Double?
+    var currentTaskCategory: String?
+    var currentTaskLoad: String?
+    var plannedFocusMinutes: Double?
     var readiness: MoriReadiness?
     var observedAt: Date = Date()
 
@@ -78,6 +81,7 @@ struct MoriIndividualState: Codable, Equatable {
 struct MoriBehaviorContext: Equatable {
     var isAppVisible: Bool
     var isFocusActive: Bool
+    var isBreakActive: Bool
     var isQuietModeEnabled: Bool
     var allowsProactiveBehavior: Bool
     var reduceMotion: Bool
@@ -87,6 +91,7 @@ struct MoriBehaviorContext: Equatable {
     init(
         isAppVisible: Bool,
         isFocusActive: Bool,
+        isBreakActive: Bool = false,
         isQuietModeEnabled: Bool = false,
         allowsProactiveBehavior: Bool = true,
         reduceMotion: Bool = false,
@@ -95,6 +100,7 @@ struct MoriBehaviorContext: Equatable {
     ) {
         self.isAppVisible = isAppVisible
         self.isFocusActive = isFocusActive
+        self.isBreakActive = isBreakActive
         self.isQuietModeEnabled = isQuietModeEnabled
         self.allowsProactiveBehavior = allowsProactiveBehavior
         self.reduceMotion = reduceMotion
@@ -203,7 +209,9 @@ enum MoriBehaviorEngine {
         let focusInfluence = user.focusPhase == .focusing ? 0.45 : 0.15
         let interruptionInfluence = min(0.12, max(0, user.recentInterruptionRate ?? 0) * 0.12)
         let historyInfluence = min(0.10, max(0, user.recentFocusMinutes ?? 0) / 300.0 * 0.10)
-        let userInfluence = min(0.85, focusInfluence + readinessInfluence + interruptionInfluence + historyInfluence)
+        let taskInfluence = user.currentTaskLoad == "high" ? 0.08 : (user.currentTaskLoad == "recovery" ? 0.02 : 0.04)
+        let planInfluence = min(0.05, max(0, user.plannedFocusMinutes ?? 0) / 120.0 * 0.05)
+        let userInfluence = min(0.90, focusInfluence + readinessInfluence + interruptionInfluence + historyInfluence + taskInfluence + planInfluence)
 
         guard context.isAppVisible else {
             return frame(.quietIdle, intensity: 0, cooldown: 60,
@@ -223,8 +231,15 @@ enum MoriBehaviorEngine {
                          explanation: "Respond to direct user interaction.")
         }
 
+        if context.isBreakActive {
+            return frame(.rest, intensity: 0.20, cooldown: 26,
+                         proactive: false, influence: userInfluence,
+                         explanation: "Mori settles into a quiet rest while the user is on a break.")
+        }
+
         if context.isFocusActive || user.focusPhase == .focusing {
-            return frame(.supportivePresence, intensity: 0.16, cooldown: 18,
+            let intensity = user.currentTaskLoad == "high" ? 0.12 : 0.16
+            return frame(.supportivePresence, intensity: intensity, cooldown: 18,
                          proactive: false, influence: userInfluence,
                          explanation: "Stay visibly present while keeping focus interruptions low.")
         }

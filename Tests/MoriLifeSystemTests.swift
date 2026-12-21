@@ -294,4 +294,21 @@ final class MoriLifeSystemTests: XCTestCase {
         let recorded = MoriBehaviorEngine.recording(.observe, in: state, at: now.addingTimeInterval(10))
         XCTAssertEqual(recorded.lastActionAt, now)
     }
+
+    func testRecordedActionTimestampFeedsBackIntoCooldownDecision() {
+        var initial = MoriIndividualState(activityTendency: 0.72, restTendency: 0.5)
+        let emittedAt = now
+        initial = MoriBehaviorEngine.recording(.rest, in: initial, at: emittedAt)
+
+        let frame = MoriBehaviorEngine.makeFrame(
+            user: MoriUserSignals(readiness: .init(level: .high, confidence: 1, source: "test")),
+            individual: initial,
+            context: MoriBehaviorContext(isAppVisible: true, isFocusActive: false, now: emittedAt.addingTimeInterval(5))
+        )
+
+        XCTAssertEqual(initial.lastAction, .rest)
+        XCTAssertEqual(initial.lastActionAt, emittedAt)
+        XCTAssertEqual(frame.action, .quietIdle)
+        XCTAssertEqual(frame.actionCooldown, 21, accuracy: 0.0001)
+    }
 }

@@ -1,12 +1,11 @@
 import Foundation
 
 struct MoriChatMessage: Codable, Identifiable, Equatable {
-    let id: UUID
+    let id: UUID = UUID()
     let role: String
     let content: String
 
     init(role: String, content: String) {
-        self.id = UUID()
         self.role = role
         self.content = content
     }

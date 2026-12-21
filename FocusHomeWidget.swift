@@ -123,8 +123,12 @@ private struct FocusStartWidgetView: View {
 
     @ViewBuilder
     private var timer: some View {
-        if snapshot.isRunning, snapshot.modeRaw == "countdown", let end = snapshot.endDate, end > Date() {
-            Text(timerInterval: Date()...end, countsDown: true).monospacedDigit()
+        if snapshot.isRunning, snapshot.modeRaw == "countdown" {
+            if let end = snapshot.endDate, end > Date() {
+                Text(timerInterval: Date()...end, countsDown: true).monospacedDigit()
+            } else {
+                Text("00:00").monospacedDigit()
+            }
         } else if snapshot.isRunning, snapshot.modeRaw == "stopwatch", let start = snapshot.startDate {
             Text(start, style: .timer).monospacedDigit()
         } else {

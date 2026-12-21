@@ -1,7 +1,7 @@
 import Foundation
 
-/// Read-only state shared by the app and the Home Screen widget.
-/// The app remains the single source of truth for all timer calculations.
+/// Shared timer snapshot. The app and both Home Screen widgets read and write
+/// the same App Group state; ActivityKit is started directly by the widget intent.
 struct FocusWidgetSnapshot: Codable {
     var modeRaw: String
     var title: String
@@ -13,6 +13,8 @@ struct FocusWidgetSnapshot: Codable {
     var startDate: Date?
     var frozenSeconds: Int
     var updatedAt: Date
+    var todayFocusSeconds: Int? = 0
+    var isFocusSession: Bool = true
 
     static let idle = FocusWidgetSnapshot(
         modeRaw: "countdown",
@@ -24,7 +26,9 @@ struct FocusWidgetSnapshot: Codable {
         endDate: nil,
         startDate: nil,
         frozenSeconds: 25 * 60,
-        updatedAt: Date()
+        updatedAt: Date(),
+        todayFocusSeconds: 0,
+        isFocusSession: true
     )
 }
 

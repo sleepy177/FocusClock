@@ -3155,6 +3155,7 @@ struct ContentView: View {
                     onBuddyInteract: { sequence in
                         buddyReactionIndex = sequence
                         interactWithMori()
+                        showMoriSpace = true
                     },
                     onApplySuggestion: { mins in
                         postSessionKind = nil
@@ -3320,6 +3321,7 @@ struct ContentView: View {
                 onInteract: { sequence in
                     buddyReactionIndex = sequence
                     interactWithMori()
+                    showMoriSpace = true
                 }
             )
             .frame(width: 130, height: 118)

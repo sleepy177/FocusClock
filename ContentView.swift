@@ -1710,6 +1710,7 @@ private struct FocusBuddyView: View {
     var action: MoriAction? = nil
     var motionIntensity: Double = 0.3
     var isActive: Bool = true
+    var isFocusActive: Bool = false
     let onInteract: (Int) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -1721,7 +1722,7 @@ private struct FocusBuddyView: View {
     private let buddyHeight: CGFloat = 126
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: !isActive || reduceMotion)) { timeline in
+        TimelineView(.animation(minimumInterval: isFocusActive ? 1.0 / 30.0 : 1.0 / 60.0, paused: !isActive || reduceMotion)) { timeline in
             let frame = animationFrame(
                 at: timeline.date.timeIntervalSinceReferenceDate,
                 interactionCount: interactionCount,
@@ -2951,6 +2952,7 @@ struct ContentView: View {
                 action: moriBehaviorFrame.action,
                 motionIntensity: moriBehaviorFrame.motionIntensity,
                 isActive: scenePhase == .active && selectedTab == .timer && !showMoriSpace,
+                isFocusActive: isRunning && !isBreakMode,
                 onInteract: { _ in
                     interactWithMori()
                     showMoriSpace = true

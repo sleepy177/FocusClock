@@ -2818,6 +2818,7 @@ struct ContentView: View {
             self.selectedTaskID = nil
             }
             }
+            syncHomeWidget()
             saveTasks()
             }
             .onChange(of: selectedTab) { _ in
@@ -2972,6 +2973,7 @@ struct ContentView: View {
                         totalSessionSeconds = task.estimatedMinutes * 60
                         remainingSeconds = totalSessionSeconds
                         elapsedSeconds = 0
+                        syncHomeWidget()
                         postSessionKind = nil
                         withAnimation(.spring(response: 0.34, dampingFraction: 0.80)) {
                             selectedTab = .timer
@@ -3138,6 +3140,7 @@ struct ContentView: View {
                             if newTotalMins > 720 { wheelHours = 12; wheelMinutes = 0 }
                             else if newTotalMins < 1 { wheelHours = 0; wheelMinutes = 1 }
                             totalSessionSeconds = clamped * 60; remainingSeconds = clamped * 60; focusMinutes = clamped
+                            syncHomeWidget()
                         },
                         onDone: { isDraggingWheel = false; withAnimation(.spring(response: 0.42, dampingFraction: 0.82)) { showDurationWheel = false } }
                     )

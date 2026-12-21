@@ -865,15 +865,15 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
     private let restOpenPull: CGFloat = 88
     private let confirmOpenPull: CGFloat = 114
     private var isOpen: Bool { activeSwipedKey == rowKey }
-    private var actionWidth: CGFloat { isConfirming ? 104 : 78 }
+    private var actionWidth: CGFloat { isConfirming ? 82 : 62 }
     private var revealProgress: CGFloat { min(1, max(0, (pullAmount - 10) / 46)) }
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: AppRadius.listRow, style: .continuous)
         ZStack(alignment: .trailing) {
             Button { handleActionTap() } label: {
                 HStack(spacing: 5) {
-                    Image(systemName: isConfirming ? "checkmark" : "trash").font(.system(size: 13, weight: .semibold))
-                    Text(isConfirming ? l10n.confirmDelete : l10n.delete).font(.subheadline.weight(.semibold)).fixedSize()
+                    Image(systemName: isConfirming ? "checkmark" : "trash").font(.system(size: 11, weight: .semibold))
+                    Text(isConfirming ? l10n.confirmDelete : l10n.delete).font(.caption.weight(.semibold)).fixedSize()
                 }
                 .foregroundStyle(isConfirming ? Color.white : Color.red)
                 .opacity(Double(revealProgress))
@@ -3557,7 +3557,8 @@ struct ContentView: View {
             .padding(.bottom, useLiquidGlass ? 110 : 86)
             .frame(maxWidth: profile.contentMaxWidth).frame(maxWidth: .infinity)
         }
-        .scrollBounceBehavior(.basedOnSize)
+        .scrollBounceBehavior(.always)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var statsEmptyState: some View {
@@ -3575,54 +3576,65 @@ struct ContentView: View {
     }
 
     private var statsWeekList: some View {
-        VStack(spacing: 9) {
-            ForEach(statsWeekDates, id: \.self) { date in
+        let dates = statsWeekDates
+        let maxTotal = max(1, dates.map { date in
+            records(on: date).reduce(0) { $0 + $1.durationSeconds }
+        }.max() ?? 1)
+        return HStack(alignment: .bottom, spacing: 6) {
+            ForEach(dates, id: \.self) { date in
                 let dayRecords = records(on: date)
                 let total = dayRecords.reduce(0) { $0 + $1.durationSeconds }
                 let selected = selectedStatsDetailDate.map { Calendar.current.isDate($0, inSameDayAs: date) } ?? false
+                let barHeight = total > 0 ? max(8, 88 * CGFloat(total) / CGFloat(maxTotal)) : 0
                 Button {
                     openStatsDayDetail(date)
                 } label: {
-                    HStack(spacing: 12) {
-                        RoundedRectangle(cornerRadius: 2, style: .continuous)
-                            .fill(selected ? accentColor : (total > 0 ? accentColor.opacity(0.75) : Color.primary.opacity(0.12)))
-                            .frame(width: 4, height: 34)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(date.formatted(.dateTime.weekday(.wide).locale(currentLocale)))
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.primary)
-                            Text(date.formatted(.dateTime.month(.abbreviated).day().locale(currentLocale)))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                    VStack(spacing: 7) {
+                        Text(total > 0 ? l10n.formatShortDuration(total) : "—")
+                            .font(.system(size: 9, weight: .semibold, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(total > 0 ? accentColor : .tertiary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                            .frame(maxWidth: .infinity)
+                        ZStack(alignment: .bottom) {
+                            Capsule()
+                                .fill(Color.primary.opacity(0.055))
+                                .frame(height: 88)
+                            if total > 0 {
+                                Capsule()
+                                    .fill(accentColor)
+                                    .frame(height: barHeight)
+                                    .animation(.spring(response: 0.34, dampingFraction: 0.82), value: total)
+                            }
                         }
-                        Spacer()
-                        VStack(alignment: .trailing, spacing: 3) {
-                            Text(l10n.formatShortDuration(total))
-                                .font(.subheadline.weight(.semibold).monospacedDigit())
-                                .foregroundStyle(total > 0 ? accentColor : .secondary)
-                            Text(l10n.taskSessionCount(dayRecords.count))
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                        }
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(.tertiary)
+                        .frame(height: 88)
+                        Text(date.formatted(.dateTime.weekday(.abbreviated).locale(currentLocale)))
+                            .font(.system(size: 10, weight: selected ? .bold : .medium))
+                            .foregroundStyle(selected ? accentColor : .secondary)
+                            .lineLimit(1)
+                        Text(date.formatted(.dateTime.day().locale(currentLocale)))
+                            .font(.system(size: 10, weight: .medium, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(selected ? accentColor : .secondary)
                     }
-                    .padding(.horizontal, 13)
-                    .padding(.vertical, 10)
-                    .contentShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
-                    .adaptiveRoundedSurface(
-                        useLiquidGlass: useLiquidGlass,
-                        colorScheme: effectiveColorScheme,
-                        cornerRadius: 17,
-                        tint: selected ? accentColor.opacity(0.13) : nil,
-                        interactive: true
-                    )
+                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, 2)
+                    .padding(.vertical, 8)
+                    .background {
+                        if selected {
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .fill(accentColor.opacity(0.10))
+                        }
+                    }
+                    .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("\(date.formatted(.dateTime.weekday(.wide).month().day().locale(currentLocale))) · \(l10n.formatShortDuration(total)) · \(l10n.taskSessionCount(dayRecords.count))")
             }
         }
-        .adaptiveGlassContainer(useLiquidGlass: useLiquidGlass, spacing: 8)
+        .frame(maxWidth: .infinity)
+        .adaptiveGlassContainer(useLiquidGlass: useLiquidGlass, spacing: 6)
     }
 
     private var statsMonthCalendar: some View {
@@ -3999,9 +4011,9 @@ struct ContentView: View {
                                     .contentShape(RoundedRectangle(cornerRadius: AppRadius.inner, style: .continuous))
                                 }.buttonStyle(SpringCapsuleStyle(shape: RoundedRectangle(cornerRadius: AppRadius.inner, style: .continuous)))
                                 Button { handleBgDeleteTap(item) } label: {
-                                    Image(systemName: isConfirmDelete ? "trash.circle.fill" : "xmark.circle.fill").font(.system(size: isConfirmDelete ? 20 : 17))
+                                    Image(systemName: isConfirmDelete ? "trash.circle.fill" : "xmark.circle.fill").font(.system(size: isConfirmDelete ? 16 : 14))
                                         .symbolRenderingMode(.palette).foregroundStyle(.white, isConfirmDelete ? Color.red : Color.black.opacity(0.55))
-                                        .frame(width: 26, height: 26).contentShape(Circle())
+                                        .frame(width: 22, height: 22).contentShape(Circle())
                                 }.offset(x: 6, y: -6)
                             }
                         }

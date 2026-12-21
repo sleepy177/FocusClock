@@ -45,6 +45,39 @@ final class FocusWidgetSnapshotTests: XCTestCase {
         XCTAssertEqual(decoded.updatedAt, snapshot.updatedAt)
     }
 
+
+    func testTodayFocusDurationSurvivesSnapshotEncoding() throws {
+        var snapshot = FocusWidgetSnapshot.idle
+        snapshot.todayFocusSeconds = 5_400
+        snapshot.isFocusSession = true
+
+        let data = try JSONEncoder().encode(snapshot)
+        let decoded = try JSONDecoder().decode(FocusWidgetSnapshot.self, from: data)
+
+        XCTAssertEqual(decoded.todayFocusSeconds, 5_400)
+        XCTAssertEqual(decoded.isFocusSession, true)
+    }
+
+    func testLegacySnapshotWithoutNewWidgetFieldsStillDecodes() throws {
+        let legacy: [String: Any] = [
+            "modeRaw": "countdown",
+            "title": "Focus",
+            "colorHex": "7C9BCE",
+            "isRunning": true,
+            "isPaused": false,
+            "totalSeconds": 1500,
+            "endDate": Date().addingTimeInterval(1500).timeIntervalSinceReferenceDate,
+            "frozenSeconds": 1500,
+            "updatedAt": Date().timeIntervalSinceReferenceDate
+        ]
+        let data = try JSONSerialization.data(withJSONObject: legacy)
+        let decoded = try JSONDecoder().decode(FocusWidgetSnapshot.self, from: data)
+
+        XCTAssertTrue(decoded.isRunning)
+        XCTAssertNil(decoded.todayFocusSeconds)
+        XCTAssertNil(decoded.isFocusSession)
+    }
+
     func testWidgetCommandIsConsumedExactlyOnce() {
         FocusWidgetSharedStore.postCommand("start")
 

@@ -71,11 +71,12 @@ The runtime files `FocusBuddyLow.webp`, `FocusBuddyBalanced.webp`, and `FocusBud
 
 ## CI — latest known state
 
-Latest development commit at the time of this update: `03d4f8ec3f20d6f781863e113540119217090cf4`.
-- Actions run #232 for that commit is queued.
-- Runs #231 and #230 are also queued.
-- Run #229 has passed XcodeGen and unsigned Release app build; Mori behavior tests are still running, while IPA packaging and upload are pending.
-- Therefore, do not claim the latest branch has a completed green CI or a verified IPA.
+Latest development commit with source/test changes: `6a3446dfb6566747b9ebdb6d5d7ca7d47bffa598`.
+- Run #229 (`be38da46`) completed successfully: XcodeGen, Release App build, Mori behavior unit tests, IPA packaging and artifact upload all passed. A `FocusClock-IPA` artifact exists for that run. This validates that earlier WidgetKit target configuration built and packaged; it does not validate the later widget registration/timer-sync/test additions.
+- Run #231 (`b9599d23`) has passed XcodeGen and Release App build; Mori behavior tests were still running at last inspection, with IPA packaging pending.
+- Run #237 (`6a3446df`) is queued and includes the new widget snapshot regression tests. Its outcome is not yet known.
+- Documentation-only pushes are now excluded from the build workflow, and CI concurrency is configured to keep only the newest source revision per branch.
+- Do not claim the latest branch has a completed green CI or a verified latest IPA until run #237 succeeds.
 
 ## Review checklist for DeepSeek
 

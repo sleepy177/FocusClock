@@ -208,7 +208,7 @@ enum MoriBehaviorEngine {
     /// This is a presentation-time decay only; it never changes or uploads user data.
     static func decayed(_ state: MoriIndividualState, at now: Date) -> MoriIndividualState {
         var next = state
-        let referenceDate = state.lastStateChangeAt ?? state.lastInteractionAt ?? .distantPast
+        let referenceDate = state.lastStateChangeAt ?? state.lastInteractionAt ?? now
         let elapsed = max(0, now.timeIntervalSince(referenceDate))
         let tendencyRetention = pow(0.5, elapsed / (6 * 60 * 60))
         let curiosityRetention = pow(0.5, elapsed / (3 * 60 * 60))

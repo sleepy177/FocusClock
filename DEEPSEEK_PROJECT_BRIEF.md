@@ -1,0 +1,133 @@
+# FocusClock / Mori — Project Brief for External Review
+
+Last verified: 2026-12-21 (UTC)
+Repository: https://github.com/sleepy177/FocusClock
+Active development branch: `work/mori-life-system`
+Stable branch: `main` (do not treat the development branch as released)
+
+## How to review this project
+
+Please inspect the actual source on `work/mori-life-system`, not only this summary. Separate:
+1. Verified facts from source code, commits, tests, and CI.
+2. Inferences, each with a confidence estimate and evidence.
+3. Recommendations, clearly marked as proposals.
+
+Do not describe roadmap items as existing capabilities. Do not assume a successful simulator build proves real-device behavior, App Store readiness, signing, or user validation.
+
+Useful links:
+- Repository: https://github.com/sleepy177/FocusClock
+- Active branch source: https://github.com/sleepy177/FocusClock/tree/work/mori-life-system
+- Latest commit: https://github.com/sleepy177/FocusClock/commit/f03421cc4f7712106544ace29bbb8ad66918f744
+- Latest CI run: https://github.com/sleepy177/FocusClock/actions/runs/50799118165
+- Previous verified CI run for commit 15a8618: https://github.com/sleepy177/FocusClock/actions/runs/50796966672
+
+## Product intent
+
+FocusClock is intended to become a personal focus system, not merely a Pomodoro timer with a virtual pet. The long-term value hypothesis is that it can learn an individual's focus/interruption patterns and offer small, testable, optional adjustments before the next session (duration, segments, and break placement).
+
+Mori is the product's embodied companion and interaction layer. The relationship should feel warm and trustworthy, but not like a supervisor, a noisy chatbot, or a reward-driven pet. Mori should be context-aware, consistent over time, interruptible, and restrained when the user is focusing.
+
+Core product principle: the companion is the interaction carrier; measurable improvement in the user's own focus rhythm is the durable value hypothesis.
+
+## Implementation status — verified vs incomplete vs roadmap
+
+### Present in the development source (not necessarily release-ready)
+
+- Focus session timing, task records/history, and day/week/month statistics are present in the app.
+- Mori has three energy pose assets/states (low/resting, balanced, high/standing) and a behavior model with actions such as rest, breathe, observe, curiousLook, stretch, adjustCape, acknowledgeTouch, and supportivePresence.
+- Mori behavior inputs include focus context, interruption rate, task category/load, planned duration, readiness/confidence, and individual tendencies.
+- Individual behavior state is persisted locally through app storage.
+- The behavior engine has priority paths for app visibility/reduced motion, direct touch, active break, active focus, Quiet Mode, and autonomous behavior settings.
+- A cooldown mechanism and influence values exist in the behavior-frame logic.
+- A Live Activity / ActivityAttributes implementation exists in the repository.
+- GitHub Actions generates the Xcode project, builds an unsigned app/IPA, and runs Mori behavior tests on a simulator.
+
+### Implemented in code but not yet a complete, validated product loop
+
+- HealthKit signals are read and fed into a basic readiness estimate. Current code includes sleep, resting heart rate, HRV SDNN, and activity-related inputs. This is not a clinically meaningful readiness measure.
+- Some seven-day median aggregation exists, but HRV is not yet reliably restricted to a clean sleep-only window.
+- Mori individual tendencies and action timestamps persist, but long-term continuity and all edge cases still need testing.
+- Behavior unit tests are being expanded. The latest changes have not yet completed CI.
+- Three energy poses exist, but a fully natural, continuous pose-to-pose transition has not been verified.
+- Current character motion is primarily SwiftUI/programmatic motion over pose images; it is not a completed skeletal rig.
+
+### Roadmap only — do not claim as implemented
+
+- High-resolution, production-ready 2.5D / 3D-to-2D asset pipeline.
+- Full 2D skeletal animation, facial rig/expressions, independent cape rig, and cape physics.
+- A robust local personal baseline model using rolling 14/30/90-day windows.
+- Confidence-gated personalized pre-session recommendations.
+- User-feedback calibration of HealthKit signals.
+- On-demand cloud AI explanations of personal trends.
+- Long-term adaptive Mori personality/behavior beyond the current local state model.
+
+## Latest development progress (2026-12-21)
+
+Active branch HEAD: `f03421cc4f7712106544ace29bbb8ad66918f744`.
+
+Recent changes on the active branch:
+- `15a8618`: corrected the influence value passed through the autonomous cooldown fallback. Its CI run #208 completed successfully, including build, Mori behavior tests, and unsigned IPA packaging/upload.
+- `f1136569`: separated the energy pose layer from contextual actions so actions such as rest/focus/curiosity do not force a different energy pose.
+- `13618db0`: handled missing/future action timestamps in the idle scheduler so an invalid future timestamp does not suppress autonomous behavior.
+- `33a5e035`: added a regression test for idle rhythm when the previous action timestamp is in the future and readiness is absent.
+- `f03421cc`: simplified pose-independent rest motion across the three poses.
+
+Latest CI run #211 for HEAD `f03421c`:
+- XcodeGen project generation: passed.
+- Unsigned app build: passed.
+- Mori behavior unit tests: running at last check.
+- IPA packaging/upload: pending at last check.
+Therefore this HEAD is **not yet fully CI-verified**. Recheck the linked Actions run for the final conclusion before relying on it.
+
+The stable `main` branch has not been modified by this development work. Do not merge automatically.
+
+## Current technical design principles
+
+1. Separate three layers:
+   - Energy state: slow-moving, ideally stable across days.
+   - Focus context: focus / break / idle / just-finished.
+   - Instant behavior: blink, breathing, observe, touch response, stretch, cape adjustment.
+2. Instant actions must be interruptible. Touch and explicit user actions should not wait for ordinary cooldown.
+3. Cooldown is part of behavior semantics, not merely random-animation throttling.
+4. Prefer contextual triggers over a timer that randomly plays actions every N seconds.
+5. During focus, Mori should usually become quieter / reduce autonomous motion rather than visibly switch energy state for every short-term signal.
+6. Use local deterministic statistics first. Do not make everyday Mori behavior depend on cloud inference.
+7. Treat HealthKit as noisy contextual evidence, not diagnosis. Prefer resting heart rate as a background signal, down-weight HRV, use robust aggregation and personal baselines, and let explicit user feedback correct the model.
+8. Live Activity should be a low-frequency state snapshot. A timer should progress on-device rather than requiring continuous app-side updates.
+9. Suspend or reduce animation when backgrounded, under Reduce Motion, or under constrained power conditions.
+10. Preserve existing Liquid Glass styling, Dock interactions, navigation transitions, and current app features.
+
+## Recommended priorities
+
+### P0 — validate the core loop
+- Stabilize Mori's slow energy state and preserve it independently from instantaneous actions.
+- Verify pose transitions and state continuity across app sessions.
+- Finish cooldown/influence edge-case tests.
+- Add a calm, non-judgmental post-session reflection.
+- Ensure Live Activity uses low-frequency state updates and a self-updating timer.
+- Build a minimal local personal baseline only after enough data exists; avoid strong recommendations before confidence is adequate.
+
+### P1 — after the core loop is stable
+- Optional pre-session structure suggestion (duration / segments / breaks), with accept/edit/ignore.
+- Better HealthKit signal windows and user-feedback calibration.
+- A lightweight 2D rig for body/head/cape motion, foreground only.
+
+### P2 — only with evidence of user value
+- Cape spring physics.
+- On-demand cloud trend explanations.
+- Cross-device expansion and richer personalization.
+
+Defer full conversational AI, social leaderboards, complex task-management expansion, and elaborate facial animation unless user evidence demonstrates they are necessary.
+
+## Questions for the reviewer
+
+Please critique the actual repository and this staged roadmap. In particular:
+1. Does the current code architecture genuinely separate energy pose, focus context, and interruptible instant actions? Identify concrete coupling and propose minimal refactors.
+2. Are cooldown and timestamp semantics deterministic and testable? Identify missing edge-case tests.
+3. What is the smallest credible personal-baseline model, and what minimum sample/confidence gates should prevent misleading recommendations?
+4. How should HealthKit sleep, resting heart rate, and HRV SDNN be filtered and weighted without overclaiming physiological meaning?
+5. What is the lowest-cost animation pipeline that can deliver believable transitions while preserving the supplied Mori design and battery life?
+6. Which P0 items are necessary to test the product's durable value hypothesis, and which are distractions?
+7. Identify regressions or risks to existing navigation, Liquid Glass, Dock, accessibility, app lifecycle, and Live Activity behavior.
+
+For every claim about the current implementation, cite the exact file/path and relevant code symbol or commit. Label any unverified assumption.

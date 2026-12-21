@@ -14,7 +14,7 @@ Branch: `work/mori-life-system`
 - Energy pose is separated from instantaneous behavior: low/balanced/high derives from slowly decaying Mori tendencies.
 - Touch feedback no longer crossfades between energy poses.
 - Action recording is deterministic; quiet-idle and repeated actions do not reset cooldown timestamps.
-- The app has a WidgetKit home-screen extension with small/medium/large families and a shared App Group snapshot. It is a first display-oriented implementation, not yet device-validated.
+- The app has a WidgetKit home-screen extension with small/medium/large families, matching App Group entitlements, shared timer snapshots, interactive Start / Pause / Resume AppIntent controls, command consumption and timer restoration on cold launch. CI and physical-device validation are pending.
 
 ## Canonical visual reference and asset status
 
@@ -49,11 +49,11 @@ The renderer still uses conservative full-character SwiftUI/programmatic motion 
 
 ## Not yet complete
 
-- Three high-resolution, alpha-clean, identity-faithful production poses.
+
 - Face-safe eyelid/gaze animation and proper head/leaf/cape/limb rig.
 - Authored multi-phase wake, stretch, turn, cape adjustment, playful movement and settle sequences.
 - Full lifecycle/UI integration tests and physical-device visual/performance QA.
-- Widget full CI/IPA verification and physical-device QA.
+- Widget command delivery, timer synchronization, widget visual quality and physical-device QA remain to be validated.
 
 ## Latest update — 2026-12-21
 
@@ -61,5 +61,6 @@ The renderer still uses conservative full-character SwiftUI/programmatic motion 
 - Touch no longer switches energy pose.
 - Action timestamp writeback and cooldown enforcement have regression coverage.
 - First WidgetKit implementation and App Group snapshot synchronization are in the development branch.
-- Current Mori PNG integration commit is `704b28d3ca953e3114536f93072dca4dbee85e63`. GitHub Actions run #242 (ID `50824531142`) was queued after the integration push; update this status after checking the run result.
+- The user-reported widget and UI regressions are being addressed on the development branch: interactive widget controls and shared command handling, horizontal seven-day theme-colored bar chart, smaller delete controls, explicit insights scroll viewport, and immediate selected-swatch tint. These changes are implemented in source but not yet CI-verified.
+- Latest source/test commit: `7d0dd105628d75e4d1ec34f6e436b95f4b7de19c`. GitHub Actions run #252 (ID `50827438869`) is queued; no new IPA is available yet.
 - Main remains unchanged; all work is isolated to `work/mori-life-system`.

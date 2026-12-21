@@ -2673,6 +2673,7 @@ struct ContentView: View {
 
     private var moriWaveStyle: DistortionWaveStyle {
         var style = DistortionWaveStyle.center
+        style.cornerRadius = 0
         style.palette = .ocean
         style.anticipation = 0.18
         style.travel = 1.8

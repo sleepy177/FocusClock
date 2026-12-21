@@ -31,6 +31,34 @@ Mori is the product's embodied companion and interaction layer. The relationship
 
 Core product principle: the companion is the interaction carrier; measurable improvement in the user's own focus rhythm is the durable value hypothesis.
 
+## Canonical Mori visual reference — mandatory
+
+The user's latest uploaded design sheet (2026-12-21, 1444×1536; six action poses plus the three energy-state examples) is the **single canonical visual source of truth** for Mori. All previous or alternate character references are superseded. Do not mix designs or invent a redesigned Mori.
+
+Visual identity to preserve exactly:
+- Cream-white, soft rounded body and large gentle head.
+- Dark, soft oval eyes; small leaf sprout on top of the head.
+- Leaf-like side head covering with muted blue-gray to teal-green gradients.
+- Teal/blue-green leaf cape around the neck and shoulders.
+- Small warm-gold glowing star on the chest.
+- Soft, low-saturation 2.5D / 3D-to-2D illustrative finish, gentle shadows, rounded proportions.
+
+The sheet establishes both action variation and three energy poses:
+- Low Energy / Rest & Recharge: curled or lying down, eyes closed, visibly resting.
+- Balanced / Focus On: calm seated posture, attentive but quiet.
+- High Energy / Keep Going: upright standing posture, open and lively.
+Other poses in the sheet (small greeting/raised arm, seated eyes-closed, playful rolling, lying stretch, prone rest, seated observation) are action variations of this same character, not alternate character designs.
+
+Asset and implementation rules:
+1. Every existing and future Mori asset, pose, animation keyframe, transition, touch response, and illustration must derive from this exact reference sheet.
+2. Preserve identity, face, proportions, leaf silhouette, cape, palette, chest star, material and shading. Only pose/action may vary.
+3. Do not use image generation or ad hoc redraws to create a different interpretation of Mori.
+4. When extracting individual poses, preserve the original silhouette and clean edges; do not crop away leaf tips, cape, feet, tail, or shadows unintentionally. The uploaded sheet is a reference atlas, not a production transparent sprite by itself.
+5. If existing bundled assets differ from the canonical sheet, mark them as legacy and replace them incrementally from the canonical source. Do not claim the assets have been replaced until the repository actually contains and builds with the corrected assets.
+6. Reviewers and contributors must check every proposed Mori visual against the canonical sheet before accepting it.
+
+This is a hard product constraint, not an optional art direction suggestion. Avoid visual drift and rework.
+
 ## Implementation status — verified vs incomplete vs roadmap
 
 ### Present in the development source (not necessarily release-ready)

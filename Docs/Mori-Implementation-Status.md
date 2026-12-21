@@ -22,7 +22,7 @@ The only approved visual reference is the user's `IMG_7836.jpeg` (1444×1536). T
 
 Use it as a visual specification only. Reconstruct three separate transparent production poses while preserving exact character identity, proportions, top sprout, side leaf silhouette, layered cape, face, palette and shading. Do not add features or redesign the character. Validate each pose against the reference before integrating.
 
-The repository's `FocusBuddyLow.webp`, `FocusBuddyBalanced.webp` and `FocusBuddyHigh.webp` remain legacy 216×194 assets. They have not been replaced. The old root `FocusBuddyReference.png` is obsolete. No AI-generated approximation has been approved or integrated.
+The repository's `FocusBuddyLow.webp`, `FocusBuddyBalanced.webp` and `FocusBuddyHigh.webp` remain legacy 216×194 runtime assets. The user has personally inspected and approved the three supplied 2048×2048 RGBA transparent PNGs (`mori_low_energy_2048.png`, `mori_balanced_2048.png`, `mori_high_energy_2048.png`); visual identity acceptance is complete. The approved PNG binaries are available in the working session but are not yet committed to the repository or wired into the app. Do not describe them as integrated until binary asset commit, resource-loader update and a fresh successful CI build are complete. The old root `FocusBuddyReference.png` is obsolete.
 
 ## Animation status
 

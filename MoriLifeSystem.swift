@@ -315,11 +315,12 @@ enum MoriBehaviorEngine {
             intensity: Double,
             cooldown: TimeInterval,
             proactive: Bool,
+            influence: Double,
             explanation: String
         ) -> MoriBehaviorFrame {
             if action == currentIndividual.lastAction {
                 return frame(action, intensity: intensity, cooldown: cooldown,
-                             proactive: proactive, influence: userInfluence,
+                             proactive: proactive, influence: influence,
                              explanation: explanation)
             }
 

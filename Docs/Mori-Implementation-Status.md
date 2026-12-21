@@ -45,5 +45,5 @@ Branch: `work/mori-life-system`
 - Proper head/eye/leaf/cape/limb rig with validated occlusion and attachment geometry.
 - True eyelid and gaze animation.
 - Authored multi-phase keyframe sequences for wake, stretch, turn, cape adjustment, playful movement, and settle.
-- Automated unit tests for behavior policy and lifecycle transitions.
+- Automated unit tests cover core behavior policy, readiness confidence, motion suppression, and tendency decay. Full lifecycle/UI integration still requires device QA.
 - Physical-device performance and visual QA.

@@ -350,7 +350,7 @@ enum MoriBehaviorEngine {
             if elapsedSincePreviousAction < previousCooldown {
                 return frame(.quietIdle, intensity: 0.12,
                              cooldown: previousCooldown - elapsedSincePreviousAction,
-                             proactive: false, influence: userInfluence,
+                             proactive: false, influence: influence,
                              explanation: "Mori is allowing the previous gesture to settle before changing action.")
             }
 

@@ -76,6 +76,7 @@ targets:
       - FocusActivityAttributes.swift
       - FocusWidgetSnapshot.swift
       - FocusHomeWidget.swift
+      - FocusWidgetIntents.swift
     info:
       path: FocusWidget-Info.plist
       properties:

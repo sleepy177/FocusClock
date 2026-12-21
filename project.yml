@@ -83,6 +83,7 @@ targets:
       - FocusActivityAttributes.swift
       - FocusWidgetSnapshot.swift
       - FocusHomeWidget.swift
+      - FocusTodayWidget.swift
       - FocusWidgetIntents.swift
     info:
       path: FocusWidget-Info.plist

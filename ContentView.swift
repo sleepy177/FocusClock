@@ -340,6 +340,8 @@ struct L10n {
     var moriChatTitle: String { t(zh: "和 Mori 聊聊", en: "Talk with Mori", ko: "Mori와 대화하기", ja: "Moriと話す", ru: "Поговорить с Mori") }
     var moriChatPlaceholder: String { t(zh: "输入你想问 Mori 的内容…", en: "Ask Mori something…", ko: "Mori에게 물어보세요…", ja: "Moriへの質問を入力…", ru: "Задайте вопрос Mori…") }
     var moriChatPreparing: String { t(zh: "对话入口已准备；AI 回复能力尚未接入。", en: "The chat entry is ready; AI responses are not connected yet.", ko: "대화 입력창이 준비되었습니다. AI 응답 기능은 아직 연결되지 않았습니다.", ja: "入力欄を用意しました。AIによる返信機能はまだ接続されていません。", ru: "Поле для сообщений готово; ответы ИИ пока не подключены.") }
+    var moriCloseLabel: String { t(zh: "关闭 Mori 对话", en: "Close Mori", ko: "Mori 닫기", ja: "Moriを閉じる", ru: "Закрыть Mori") }
+    var moriSendLabel: String { t(zh: "发送消息", en: "Send message", ko: "메시지 보내기", ja: "メッセージを送信", ru: "Отправить сообщение") }
     var moriSettingsTitle: String { t(zh: "Mori 行为", en: "Mori Behavior", ko: "Mori 행동", ja: "Mori の行動", ru: "Поведение Mori") }
     var moriQuietModeTitle: String { t(zh: "安静模式", en: "Quiet Mode", ko: "조용한 모드", ja: "静音モード", ru: "Тихий режим") }
     var moriQuietModeHint: String { t(zh: "减少自主动作，只保留安静陪伴；专注时始终不会主动打扰。", en: "Reduce autonomous gestures and keep Mori quietly present. Mori never interrupts an active focus session.", ko: "자율 동작을 줄이고 조용히 곁에 머뭅니다. 집중 중에는 방해하지 않습니다.", ja: "自発的な動きを減らし、静かに寄り添います。集中中に邪魔することはありません。", ru: "Меньше самостоятельных движений, больше спокойного присутствия. Во время фокуса Mori не отвлекает.") }
@@ -2053,7 +2055,7 @@ private struct MoriDetailSpaceView: View {
                                 .contentShape(Circle())
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel(l10n.close)
+                        .accessibilityLabel(l10n.moriCloseLabel)
                     }
                     .padding(.top, 8)
 
@@ -2155,7 +2157,7 @@ private struct MoriDetailSpaceView: View {
                     .buttonStyle(.plain)
                     .disabled(draftMessage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .opacity(draftMessage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.45 : 1)
-                    .accessibilityLabel(l10n.send)
+                    .accessibilityLabel(l10n.moriSendLabel)
                 }
                 .padding(.horizontal, 13)
                 .padding(.vertical, 8)

@@ -2692,16 +2692,13 @@ struct ContentView: View {
                 if let snap = snap {
                     readinessSnapshot = snap
                     persistReadinessSnapshot(snap)
-                    let level: MoriUserSignals.MoriReadiness.Level = snap.level == .low ? .low : (snap.level == .high ? .high : .moderate)
-                    applyMoriEvent(.readinessChanged(level))
+                    if let readiness = moriUserSignals.readiness,
+                       readiness.normalizedConfidence >= 0.65 {
+                        applyMoriEvent(.readinessChanged(readiness.level))
+                    }
                 }
             }
             .onChange(of: moriBehaviorFrame.action) { action in recordMoriAction(action) }
-            .onChange(of: manualReadinessRaw) { raw in
-                guard let level = ReadinessLevel(rawValue: raw) else { return }
-                let mapped: MoriUserSignals.MoriReadiness.Level = level == .low ? .low : (level == .high ? .high : .moderate)
-                applyMoriEvent(.readinessChanged(mapped))
-            }
             .onAppear { loadDataIfNeeded() }
             .onReceive(ticker) { _ in
                 if scenePhase == .active && (selectedTab == .timer || selectedTab == .readiness || selectedTab == .timeline) {

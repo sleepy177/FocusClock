@@ -2610,7 +2610,7 @@ struct ContentView: View {
 
     private var moriBehaviorFrame: MoriBehaviorFrame {
         _ = moriClockTick
-        MoriBehaviorEngine.makeFrame(
+        return MoriBehaviorEngine.makeFrame(
             user: moriUserSignals,
             individual: moriIndividualState,
             context: MoriBehaviorContext(

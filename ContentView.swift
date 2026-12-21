@@ -1803,22 +1803,10 @@ private struct FocusBuddyView: View {
             highOpacity = 1
         }
 
-        if let action, action != .quietIdle {
-            lowOpacity = 0
-            balancedOpacity = 0
-            highOpacity = 0
-            switch action {
-            case .rest:
-                lowOpacity = 1
-            case .stretch, .adjustCape:
-                highOpacity = 1
-            case .curiousLook:
-                balancedOpacity = 1
-            case .quietIdle, .breathe, .blink, .observe, .acknowledgeTouch, .supportivePresence:
-                balancedOpacity = 1
-            }
-        }
-
+        // Energy pose is a slow, independent layer. Contextual actions must
+        // never replace a low/balanced/high pose with a different energy pose.
+        // Touch may briefly wake a sleeping pose through the short transition above,
+        // but focus, rest, curiosity and idle actions only add motion.
         // The complete original illustration moves as one intact character.
         // No guessed crop, seam, or independently rotated piece is introduced.
         var low = FocusBuddyPoseMotion(
@@ -1856,31 +1844,62 @@ private struct FocusBuddyView: View {
         var shadowOpacity: CGFloat = 0.10
         switch action {
         case .rest:
-            low.scaleY += actionPulse * 0.012
-            low.offsetY += actionPulse * 1.2
-            shadowScale += actionPulse * 0.08
-            shadowOpacity -= actionPulse * 0.015
+            // Rest is a contextual behavior, not a command to change energy pose.
+            for pose in [low, balanced, high].indices {
+                switch pose {
+                case 0:
+                    low.scaleY += actionPulse * 0.008
+                    low.offsetY += actionPulse * 0.7
+                case 1:
+                    balanced.scaleY += actionPulse * 0.008
+                    balanced.offsetY += actionPulse * 0.7
+                default:
+                    high.scaleY += actionPulse * 0.008
+                    high.offsetY += actionPulse * 0.7
+                }
+            }
+            shadowScale += actionPulse * 0.06
+            shadowOpacity -= actionPulse * 0.012
         case .stretch:
-            high.scaleY += actionPulse * 0.045
-            high.offsetY -= actionPulse * 3.0
-            high.rotation -= Double(actionPulse * 1.2)
-            shadowScale -= actionPulse * 0.12
-            shadowOpacity -= actionPulse * 0.035
-        case .curiousLook:
-            balanced.offsetX += organicDirection(at: time, seed: 22.4) * actionPulse * 2.6
-            balanced.rotation += Double(actionPulse * 1.5)
-            shadowScale -= actionPulse * 0.035
-        case .adjustCape:
-            high.rotation -= Double(actionPulse * 1.0)
-            high.offsetY += actionPulse * 0.8
-        case .acknowledgeTouch:
+            low.scaleY += actionPulse * 0.018
+            low.offsetY -= actionPulse * 1.2
             balanced.scaleY += actionPulse * 0.018
+            balanced.offsetY -= actionPulse * 1.2
+            high.scaleY += actionPulse * 0.018
+            high.offsetY -= actionPulse * 1.2
+            shadowScale -= actionPulse * 0.08
+            shadowOpacity -= actionPulse * 0.025
+        case .curiousLook:
+            let direction = organicDirection(at: time, seed: 22.4)
+            low.offsetX += direction * actionPulse * 1.6
+            balanced.offsetX += direction * actionPulse * 1.6
+            high.offsetX += direction * actionPulse * 1.6
+            low.rotation += Double(actionPulse * 0.8)
+            balanced.rotation += Double(actionPulse * 0.8)
+            high.rotation += Double(actionPulse * 0.8)
+            shadowScale -= actionPulse * 0.025
+        case .adjustCape:
+            // Until a validated cape rig exists, keep this a restrained whole-body cue.
+            low.rotation -= Double(actionPulse * 0.45)
+            balanced.rotation -= Double(actionPulse * 0.45)
+            high.rotation -= Double(actionPulse * 0.45)
+        case .acknowledgeTouch:
+            low.scaleY += actionPulse * 0.018
+            balanced.scaleY += actionPulse * 0.018
+            high.scaleY += actionPulse * 0.018
+            low.offsetY -= actionPulse * 2.2
             balanced.offsetY -= actionPulse * 2.2
+            high.offsetY -= actionPulse * 2.2
             shadowScale -= actionPulse * 0.08
             shadowOpacity -= actionPulse * 0.025
         case .observe:
-            balanced.rotation += Double(actionPulse * 0.55)
-            balanced.offsetX += organicDirection(at: time, seed: 17.2) * actionPulse * 1.2
+            let direction = organicDirection(at: time, seed: 17.2)
+            low.rotation += Double(actionPulse * 0.35)
+            balanced.rotation += Double(actionPulse * 0.35)
+            high.rotation += Double(actionPulse * 0.35)
+            low.offsetX += direction * actionPulse * 0.8
+            balanced.offsetX += direction * actionPulse * 0.8
+            high.offsetX += direction * actionPulse * 0.8
         case .supportivePresence, .breathe, .blink, .quietIdle, .none:
             break
         }

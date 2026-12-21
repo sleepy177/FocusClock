@@ -66,6 +66,7 @@ The runtime files `FocusBuddyLow.webp`, `FocusBuddyBalanced.webp`, and `FocusBud
 - `MoriBehaviorEngine.recording(...)` writes meaningful action timestamps deterministically; quiet-idle and repeated actions do not reset cooldown.
 - Regression tests cover energy-band policy and action → timestamp writeback → cooldown.
 - WidgetKit extension and App Group snapshot synchronization have been added on the development branch.
+- `FocusWidgetSnapshotTests` now covers idle defaults, Codable round-trip of timer state, and paused-stopwatch frozen-time preservation.
 - Main remains stable; do not merge development work without explicit release validation.
 
 ## CI — latest known state

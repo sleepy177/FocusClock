@@ -334,6 +334,7 @@ struct L10n {
     // MARK: Readiness strings
     var readinessCardTitle: String { t(zh: "今天状态", en: "Today's Readiness", ko: "오늘 상태", ja: "今日の状態", ru: "Состояние") }
     var assistantLabel: String { t(zh: "Mori · 专注伙伴", en: "Mori · Focus buddy", ko: "Mori · 집중 파트너", ja: "Mori · 集中パートナー", ru: "Mori · помощник фокуса") }
+    var moriSpaceIntro: String { t(zh: "Mori 有自己的节奏。你的状态会影响它，但不会决定它的一切；专注时，它会安静陪伴。", en: "Mori has its own rhythm. Your state influences it, but never defines everything it does. During focus, it stays quietly nearby.", ko: "Mori는 자신만의 리듬이 있습니다. 당신의 상태가 영향을 주지만 모든 행동을 결정하지는 않으며, 집중할 때는 조용히 곁에 있습니다.", ja: "Moriには自分のリズムがあります。あなたの状態は影響しますが、すべてを決めるわけではありません。集中中は静かにそばにいます。", ru: "У Mori есть собственный ритм. Ваше состояние влияет на него, но не определяет всё. Во время фокуса он тихо рядом.") }
     var assistantTouchHint: String { t(zh: "轻点 Mori，让它回应你", en: "Tap Mori to interact", ko: "Mori를 탭해 상호작용하세요", ja: "Moriをタップしてふれあいましょう", ru: "Коснитесь Mori, чтобы взаимодействовать") }
     var moriSpaceIntro: String { t(zh: "Mori 会记住自己的节奏，也会在你专注时安静陪伴。你的状态会影响它，但不会决定它的一切。", en: "Mori keeps its own rhythm. Your patterns influence it, but never define everything it does.", ko: "Mori는 자신만의 리듬을 유지합니다. 당신의 상태가 영향을 주지만 모든 행동을 결정하지는 않습니다.", ja: "Moriには自分のリズムがあります。あなたの状態は影響しますが、すべてを決めるわけではありません。", ru: "У Mori есть собственный ритм. Ваше состояние влияет на него, но не определяет каждое действие.") }
     func moriActionDescription(_ action: MoriAction) -> String {
@@ -1948,6 +1949,87 @@ private struct FocusBuddyView: View {
     }
 }
 
+private struct MoriDetailSpaceView: View {
+    let action: MoriAction
+    let level: ReadinessLevel
+    let accentColor: Color
+    let l10n: L10n
+    let recentFocusMinutes: Double
+    let sessionCount: Int
+    let onInteract: (Int) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var reactionIndex: Int = 0
+
+    var body: some View {
+        VStack(spacing: 14) {
+            HStack {
+                Text(l10n.assistantLabel)
+                    .font(.headline.weight(.semibold))
+                Spacer()
+                Button { dismiss() } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 32, height: 32)
+                        .background(Circle().fill(Color.primary.opacity(0.07)))
+                }
+                .buttonStyle(.plain)
+            }
+
+            FocusBuddyView(
+                level: level,
+                accentColor: accentColor,
+                l10n: l10n,
+                action: action,
+                onInteract: { sequence in
+                    reactionIndex = sequence
+                    onInteract(sequence)
+                }
+            )
+            .frame(width: 190, height: 158)
+
+            Text(reactionIndex == 0 ? l10n.moriActionDescription(action) : l10n.assistantTouchResponse(reactionIndex))
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.primary)
+                .contentTransition(.opacity)
+
+            Text(l10n.moriSpaceIntro)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+
+            HStack(spacing: 12) {
+                VStack(spacing: 4) {
+                    Text(l10n.statDurationLabel)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                    Text(l10n.formatShortDuration(Int(recentFocusMinutes * 60)))
+                        .font(.subheadline.weight(.semibold).monospacedDigit())
+                }
+                .frame(maxWidth: .infinity)
+                Divider().frame(height: 32)
+                VStack(spacing: 4) {
+                    Text(l10n.statCountLabel)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                    Text(l10n.taskSessionCount(sessionCount))
+                        .font(.subheadline.weight(.semibold))
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(accentColor.opacity(0.07)))
+        }
+        .padding(.horizontal, 22)
+        .padding(.top, 18)
+        .padding(.bottom, 24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
 private struct ReadinessCard: View {
     let snapshot: ReadinessSnapshot?
     let manualLevel: ReadinessLevel?
@@ -1955,6 +2037,7 @@ private struct ReadinessCard: View {
     let colorScheme: ColorScheme
     let accentColor: Color
     let l10n: L10n
+    let moriAction: MoriAction?
     let buddyReactionIndex: Int
     let onBuddyInteract: (Int) -> Void
     let onApplySuggestion: (Int) -> Void
@@ -1980,6 +2063,7 @@ private struct ReadinessCard: View {
                     level: effectiveLevel ?? .moderate,
                     accentColor: accentColor,
                     l10n: l10n,
+                    action: moriAction,
                     onInteract: onBuddyInteract
                 )
                 VStack(alignment: .leading, spacing: 5) {
@@ -3027,6 +3111,7 @@ struct ContentView: View {
                     colorScheme: effectiveColorScheme,
                     accentColor: accentColor,
                     l10n: l10n,
+                    moriAction: moriBehaviorFrame.action,
                     buddyReactionIndex: buddyReactionIndex,
                     onBuddyInteract: { sequence in buddyReactionIndex = sequence },
                     onApplySuggestion: { mins in
@@ -3189,7 +3274,11 @@ struct ContentView: View {
                 level: level,
                 accentColor: accentColor,
                 l10n: l10n,
-                onInteract: { sequence in buddyReactionIndex = sequence }
+                action: moriBehaviorFrame.action,
+                onInteract: { sequence in
+                    buddyReactionIndex = sequence
+                    interactWithMori()
+                }
             )
             .frame(width: 130, height: 118)
 

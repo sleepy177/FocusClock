@@ -924,7 +924,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                     interactive: interactiveContent
                 )
                 .clipShape(shape)
-                .adaptiveGlassID("card_\\(rowKey)", in: swipeMorphNS, useLiquidGlass: useLiquidGlass)
+                .adaptiveGlassID("card_\(rowKey)", in: swipeMorphNS, useLiquidGlass: useLiquidGlass)
                 .contentShape(shape)
                 .offset(x: -pullAmount)
                 .onTapGesture {

@@ -1762,7 +1762,8 @@ private struct FocusBuddyView: View {
         // Each idle gesture is scheduled from a deterministic pseudo-random
         // interval. Mori therefore has a quiet, varied rhythm instead of a
         // visible 17/20/22-second animation loop.
-        let breath = breathingValue(at: time) * motionScale
+        let breathingMultiplier: CGFloat = action == .breathe ? 1.55 : (action == .rest ? 0.62 : (action == .supportivePresence ? 0.78 : 1.0))
+        let breath = breathingValue(at: time) * motionScale * breathingMultiplier
         let restSettle = organicPulse(at: time, seed: 2.1, interval: 23.0) * motionScale
         let restNuzzle = organicPulse(at: time, seed: 8.4, interval: 31.0) * motionScale
 
@@ -1802,7 +1803,7 @@ private struct FocusBuddyView: View {
             highOpacity = 1
         }
 
-        if let action {
+        if let action, action != .quietIdle {
             lowOpacity = 0
             balancedOpacity = 0
             highOpacity = 0

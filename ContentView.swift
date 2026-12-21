@@ -1692,6 +1692,7 @@ private struct FocusBuddyView: View {
     let accentColor: Color
     let l10n: L10n
     var action: MoriAction? = nil
+    var motionIntensity: Double = 0.3
     let onInteract: (Int) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -1703,7 +1704,7 @@ private struct FocusBuddyView: View {
     private let buddyHeight: CGFloat = 126
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: false)) { timeline in
+        TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: false)) { timeline in
             let frame = animationFrame(
                 at: timeline.date.timeIntervalSinceReferenceDate,
                 interactionCount: interactionCount,
@@ -1747,7 +1748,7 @@ private struct FocusBuddyView: View {
     }
 
     private func animationFrame(at time: Double, interactionCount: Int, action: MoriAction?, actionAge: Double) -> FocusBuddyAnimationFrame {
-        let motionScale: CGFloat = reduceMotion ? 0 : 1
+        let motionScale: CGFloat = reduceMotion ? 0 : CGFloat(max(0.15, min(1, motionIntensity)))
         let interactionAge = time - interactionStartedAt
 
         // Each idle gesture is scheduled from a deterministic pseudo-random
@@ -1800,8 +1801,10 @@ private struct FocusBuddyView: View {
             switch action {
             case .rest:
                 lowOpacity = 1
-            case .stretch, .curiousLook, .adjustCape:
+            case .stretch, .adjustCape:
                 highOpacity = 1
+            case .curiousLook:
+                balancedOpacity = 1
             case .quietIdle, .breathe, .blink, .observe, .acknowledgeTouch, .supportivePresence:
                 balancedOpacity = 1
             }
@@ -1849,8 +1852,8 @@ private struct FocusBuddyView: View {
             high.offsetY -= actionPulse * 3.0
             high.rotation -= Double(actionPulse * 1.2)
         case .curiousLook:
-            high.offsetX += organicDirection(at: time, seed: 22.4) * actionPulse * 3.0
-            high.rotation += Double(actionPulse * 1.5)
+            balanced.offsetX += organicDirection(at: time, seed: 22.4) * actionPulse * 2.6
+            balanced.rotation += Double(actionPulse * 1.5)
         case .adjustCape:
             high.rotation -= Double(actionPulse * 1.0)
             high.offsetY += actionPulse * 0.8
@@ -1954,6 +1957,7 @@ private struct MoriDetailSpaceView: View {
     let accentColor: Color
     let l10n: L10n
     let recentFocusMinutes: Double
+    let motionIntensity: Double
     let sessionCount: Int
     let onInteract: (Int) -> Void
 
@@ -1981,6 +1985,7 @@ private struct MoriDetailSpaceView: View {
                 accentColor: accentColor,
                 l10n: l10n,
                 action: action,
+                motionIntensity: motionIntensity,
                 onInteract: { sequence in
                     reactionIndex = sequence
                     onInteract(sequence)
@@ -2695,6 +2700,7 @@ struct ContentView: View {
                 accentColor: accentColor,
                 l10n: l10n,
                 recentFocusMinutes: moriUserSignals.recentFocusMinutes ?? 0,
+                motionIntensity: moriBehaviorFrame.motionIntensity,
                 sessionCount: records.filter { $0.completedAt >= Date().addingTimeInterval(-7 * 24 * 60 * 60) }.count,
                 onInteract: { _ in interactWithMori() }
             )
@@ -2881,6 +2887,7 @@ struct ContentView: View {
                 accentColor: accentColor,
                 l10n: l10n,
                 action: moriBehaviorFrame.action,
+                motionIntensity: moriBehaviorFrame.motionIntensity,
                 onInteract: { _ in
                     interactWithMori()
                     showMoriSpace = true

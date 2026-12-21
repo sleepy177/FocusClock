@@ -9,7 +9,7 @@ Branch: `work/mori-life-system`
 - User signals are assembled locally from the last seven days of focus records, recent interruption rate, current task category/load, planned focus duration, and optional HealthKit-derived readiness.
 - HealthKit influence is confidence-aware. Manual readiness is deliberately assigned lower confidence than a sufficiently covered HealthKit snapshot. Raw HealthKit samples are not sent to a server.
 - During focus, Mori selects a low-intensity supportive-presence action. During a break, it chooses a resting action. Quiet Mode suppresses autonomous behavior. The autonomy preference controls independent idle gestures.
-- The idle scheduler includes small breathing, blinking, and observing beats plus state-driven curiosity, stretching, resting, and cape-adjustment actions.
+- The idle scheduler includes breathing and observing beats plus state-driven curiosity, stretching, resting, and cape-adjustment actions. The `blink` behavior exists in the model, but is not scheduled until a face-safe eyelid layer is available.
 - Mori appears on the focus screen, responds to touch, and opens a dedicated Mori interaction sheet. Its action state is also shared with the readiness and insights surfaces.
 - The animation timeline targets 60 FPS while visible and pauses for Reduce Motion or when the focus-home Mori is covered by its detail sheet.
 - Action intensity and grounding shadow response are driven by the behavior frame.

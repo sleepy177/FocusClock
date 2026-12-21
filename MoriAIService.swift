@@ -1,0 +1,92 @@
+import Foundation
+
+struct MoriChatMessage: Codable, Identifiable, Equatable {
+    let id: UUID
+    let role: String
+    let content: String
+
+    init(role: String, content: String) {
+        self.id = UUID()
+        self.role = role
+        self.content = content
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case role, content
+    }
+}
+
+enum MoriAIServiceError: LocalizedError {
+    case invalidEndpoint
+    case invalidResponse
+    case server(String)
+    case emptyReply
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidEndpoint:
+            return "Mori AI 服务地址无效。请在设置中填写 HTTPS Worker 地址。"
+        case .invalidResponse:
+            return "Mori AI 服务暂时无法处理请求，请稍后重试。"
+        case .server(let message):
+            return message
+        case .emptyReply:
+            return "沐芽暂时没有生成回复，请再试一次。"
+        }
+    }
+}
+
+enum MoriAIService {
+    private struct RequestBody: Encodable {
+        let messages: [MoriChatMessage]
+    }
+
+    private struct ResponseBody: Decodable {
+        let reply: String
+        let error: String?
+    }
+
+    static func reply(endpoint: String, messages: [MoriChatMessage]) async throws -> String {
+        let trimmed = endpoint.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard var components = URLComponents(string: trimmed),
+              components.scheme?.lowercased() == "https",
+              components.host != nil else {
+            throw MoriAIServiceError.invalidEndpoint
+        }
+
+        components.path = components.path.hasSuffix("/")
+            ? String(components.path.dropLast()) + "/chat"
+            : components.path + "/chat"
+        components.query = nil
+        components.fragment = nil
+        guard let url = components.url else { throw MoriAIServiceError.invalidEndpoint }
+
+        let recentMessages = Array(messages.suffix(20))
+        guard !recentMessages.isEmpty,
+              recentMessages.allSatisfy({ ["user", "assistant"].contains($0.role) && !$0.content.isEmpty && $0.content.count <= 2_000 }) else {
+            throw MoriAIServiceError.invalidResponse
+        }
+
+        var request = URLRequest(url: url, timeoutInterval: 55)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.httpBody = try JSONEncoder().encode(RequestBody(messages: recentMessages))
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse else {
+            throw MoriAIServiceError.invalidResponse
+        }
+
+        let decoded = try? JSONDecoder().decode(ResponseBody.self, from: data)
+        guard (200..<300).contains(http.statusCode) else {
+            throw MoriAIServiceError.server(decoded?.error ?? "Mori AI 服务请求失败（HTTP \(http.statusCode)）。")
+        }
+        guard let text = decoded?.reply.trimmingCharacters(in: .whitespacesAndNewlines),
+              !text.isEmpty else {
+            throw MoriAIServiceError.emptyReply
+        }
+        return text
+    }
+}

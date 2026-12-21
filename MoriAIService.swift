@@ -42,7 +42,7 @@ enum MoriAIService {
     }
 
     private struct ResponseBody: Decodable {
-        let reply: String
+        let reply: String?
         let error: String?
     }
 
@@ -83,7 +83,7 @@ enum MoriAIService {
         guard (200..<300).contains(http.statusCode) else {
             throw MoriAIServiceError.server(decoded?.error ?? "Mori AI 服务请求失败（HTTP \(http.statusCode)）。")
         }
-        guard let text = decoded?.reply.trimmingCharacters(in: .whitespacesAndNewlines),
+        guard let text = decoded?.reply?.trimmingCharacters(in: .whitespacesAndNewlines),
               !text.isEmpty else {
             throw MoriAIServiceError.emptyReply
         }

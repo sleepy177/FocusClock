@@ -57,7 +57,7 @@ The image is a composite visual reference, not a production sprite atlas guarant
 
 ## Asset audit
 
-The runtime files `FocusBuddyLow.webp`, `FocusBuddyBalanced.webp`, and `FocusBuddyHigh.webp` are legacy 216×194 assets and remain in the app. They have not been replaced. The old root `FocusBuddyReference.png` is obsolete. The latest `IMG_7836.jpeg` is not yet committed to the repository and is not a clean transparent source. No generated image has been approved for integration.
+The runtime files `FocusBuddyLow.webp`, `FocusBuddyBalanced.webp`, and `FocusBuddyHigh.webp` remain legacy 216×194 assets in the app. The user has personally reviewed and approved the supplied replacement package: `mori_low_energy_2048.png`, `mori_balanced_2048.png`, and `mori_high_energy_2048.png`, each 2048×2048 RGBA with transparency. Visual identity acceptance is complete. The approved PNG binaries are present in the working session but are not yet committed to the repository or referenced by the app. Do not call this runtime integration complete until the binaries are committed, the loader/project resources are updated, and a new CI run passes. The old root `FocusBuddyReference.png` is obsolete; `IMG_7836.jpeg` remains the canonical visual reference.
 
 ## Recent code work
 

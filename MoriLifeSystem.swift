@@ -198,11 +198,26 @@ enum MoriBehaviorEngine {
         return next
     }
 
+    /// Lets Mori's internal tendencies settle naturally when there are no new events.
+    /// This is a presentation-time decay only; it never changes or uploads user data.
+    static func decayed(_ state: MoriIndividualState, at now: Date) -> MoriIndividualState {
+        var next = state
+        let referenceDate = [state.lastInteractionAt, state.lastActionAt].compactMap { $0 }.max() ?? now
+        let elapsed = max(0, now.timeIntervalSince(referenceDate))
+        let tendencyRetention = pow(0.5, elapsed / (6 * 60 * 60))
+        let curiosityRetention = pow(0.5, elapsed / (3 * 60 * 60))
+        next.activityTendency = 0.5 + (state.activityTendency - 0.5) * tendencyRetention
+        next.restTendency = 0.5 + (state.restTendency - 0.5) * tendencyRetention
+        next.curiosity = 0.5 + (state.curiosity - 0.5) * curiosityRetention
+        return next
+    }
+
     static func makeFrame(
         user: MoriUserSignals,
-        individual: MoriIndividualState,
+        individual currentIndividual: MoriIndividualState,
         context: MoriBehaviorContext
     ) -> MoriBehaviorFrame {
+        let individual = decayed(currentIndividual, at: context.now);
         let readinessInfluence = user.readiness.map {
             $0.normalizedConfidence * 0.35
         } ?? 0
@@ -310,7 +325,8 @@ enum MoriBehaviorEngine {
 
         // A slow, deterministic idle rhythm gives Mori small independent
         // gestures between larger state-driven actions.
-        let rhythmSlot = Int(context.now.timeIntervalSince1970 / 38) % 5
+        let phaseOffset = (individual.interactionCount * 7) % 38
+        let rhythmSlot = Int((context.now.timeIntervalSince1970 + Double(phaseOffset)) / 38) % 5
         if individual.activity != .resting {
             switch rhythmSlot {
             case 0, 1:

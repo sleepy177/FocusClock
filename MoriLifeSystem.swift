@@ -232,7 +232,13 @@ enum MoriBehaviorEngine {
         if context.isQuietModeEnabled {
             return frame(.quietIdle, intensity: 0.12, cooldown: 24,
                          proactive: false, influence: userInfluence,
-                         explanation: "Quiet mode suppresses proactive behavior.")
+                         explanation: "Quiet mode suppresses autonomous behavior.")
+        }
+
+        if !context.allowsProactiveBehavior {
+            return frame(.quietIdle, intensity: 0.10, cooldown: 30,
+                         proactive: false, influence: userInfluence,
+                         explanation: "Autonomous gestures are disabled by the user.")
         }
 
         if let interruptionRate = user.recentInterruptionRate,

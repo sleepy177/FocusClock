@@ -177,8 +177,12 @@ private struct FocusIslandTimerText: View {
                 Text(formatClock(state.totalSeconds))
             } else if state.isPaused {
                 Text(formatClock(state.frozenSeconds))
-            } else if state.modeRaw == "countdown", let end = state.endDate, end > Date() {
-                Text(timerInterval: Date()...end, countsDown: true)
+            } else if state.modeRaw == "countdown", let end = state.endDate {
+                if end > Date() {
+                    Text(timerInterval: Date()...end, countsDown: true)
+                } else {
+                    Text("00:00")
+                }
             } else if state.modeRaw == "stopwatch", let start = state.startDate {
                 Text(start, style: .timer)
             } else {
@@ -207,10 +211,14 @@ private struct FocusIslandProgressBar: View {
     var body: some View {
         if state.isCompleted {
             ProgressView(value: 1.0).tint(tint)
-        } else if !state.isPaused, let end = state.endDate, end > Date() {
-            let start = end.addingTimeInterval(-TimeInterval(max(1, state.totalSeconds)))
-            ProgressView(timerInterval: start...end, countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }
-                .tint(tint)
+        } else if !state.isPaused, let end = state.endDate {
+            if end > Date() {
+                let start = end.addingTimeInterval(-TimeInterval(max(1, state.totalSeconds)))
+                ProgressView(timerInterval: start...end, countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }
+                    .tint(tint)
+            } else {
+                ProgressView(value: 1.0).tint(tint)
+            }
         } else {
             let elapsed = max(0, state.totalSeconds - state.frozenSeconds)
             let ratio = state.totalSeconds > 0 ? min(1, Double(elapsed) / Double(state.totalSeconds)) : 0

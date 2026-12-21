@@ -1804,19 +1804,15 @@ private struct FocusBuddyView: View {
         var highOpacity: CGFloat = 0
         switch level {
         case .low:
-            lowOpacity = 1 - wakeUp
-            balancedOpacity = wakeUp
+            lowOpacity = 1
         case .moderate:
-            balancedOpacity = 1 - seatedGreeting
-            highOpacity = seatedGreeting
+            balancedOpacity = 1
         case .high:
             highOpacity = 1
         }
 
-        // Energy pose is a slow, independent layer. Contextual actions must
-        // never replace a low/balanced/high pose with a different energy pose.
-        // Touch may briefly wake a sleeping pose through the short transition above,
-        // but focus, rest, curiosity and idle actions only add motion.
+        // Energy pose is a slow, independent layer. Contextual actions and touch
+        // responses may add small motion, but never crossfade into another energy pose.
         // The complete original illustration moves as one intact character.
         // No guessed crop, seam, or independently rotated piece is introduced.
         var low = FocusBuddyPoseMotion(

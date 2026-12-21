@@ -50,11 +50,11 @@ Branch: `work/mori-life-system`
 
 ## Latest update — 2026-12-21
 
-- Energy-pose selection is now derived from Mori's own slowly decaying activity/rest tendencies via `MoriBehaviorEngine.energyBand(for:at:)`.
-- Instantaneous activities (curious, resting, stretching, settling) no longer directly choose the low/balanced/high visual pose.
-- The home presence, Mori detail sheet, and insights companion consume the derived energy pose.
-- Four regression tests cover instant-activity independence, low/high thresholds, and decay back to balanced.
-- The canonical 1444×1536 `IMG_7836.jpeg` remains in the user's Library and has not yet been added to the repository. The existing `FocusBuddyReference.png` is an older 1774×887 atlas and is not authoritative.
-- The three bundled WebP poses remain legacy low-resolution runtime assets. They are not marked as replaced. High-resolution, transparent assets must be extracted from the exact canonical sheet before replacing them.
-- Latest code commit: `69ee3cceae0aebd2369541e307335bc59b4222cc`. CI run #218 is still in progress; no device-test-ready claim is made.
+- Three energy poses are now derived from decayed Mori tendencies; instant activities and manual/HealthKit readiness no longer directly choose the pose.
+- Touch reactions no longer crossfade between energy poses.
+- Action recording is now a deterministic engine operation. Quiet-idle and repeated identical actions do not reset cooldown timestamps.
+- A closed-loop test covers emitted action → timestamp writeback → cooldown enforcement. The suite now contains 30 Mori behavior tests in source.
+- The latest 1444×1536 `IMG_7836.jpeg` remains in the user's Library and is not yet in the repository. The existing root reference sheet is 1774×887 and is obsolete.
+- Runtime WebP pose files are still 216×194 legacy assets. High-resolution replacement remains blocked on exact alpha-clean extraction from the canonical sheet; no AI approximation is accepted.
+- Latest code commit: `6f0908c8144612f53e8b0490c1c9cf25fb5d035b`. CI run #222 was queued at the latest check; previous code builds passed but the latest 30-test run is not yet verified.
 

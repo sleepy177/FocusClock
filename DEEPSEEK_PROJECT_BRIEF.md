@@ -93,31 +93,32 @@ This is a hard product constraint, not an optional art direction suggestion. Avo
 
 ## Latest development progress (2026-12-21)
 
-Active branch HEAD: `69ee3cceae0aebd2369541e307335bc59b4222cc`.
+Latest code commit: `6f0908c8144612f53e8b0490c1c9cf25fb5d035b`. Latest branch documentation sync is the commit that updates this brief.
 
-Recent verified source changes:
+Recent changes:
 - `15a8618`: corrected influence handling through the autonomous cooldown fallback. CI run #208 completed successfully.
-- `f1136569` and `13618db0`: separated pose selection from contextual activity and hardened idle scheduling against missing/future timestamps.
-- `33a5e035`: added a regression test for idle rhythm when a prior action timestamp is in the future.
+- `f1136569` / `13618db0`: separated pose selection from contextual activity and hardened idle scheduling against missing/future timestamps.
+- `33a5e035`: added a regression test for idle rhythm with a future action timestamp.
 - `f03421cc`: simplified pose-independent rest motion across all three poses.
-- `61582cdf`: added a UIKit image-decoding fallback for bundled WebP resources. This is only a compatibility fallback, not a resolution upgrade.
-- `0ce4265e`: introduced a 30 FPS cadence during active focus; its Actions run #215 ended with the build job cancelled and must not be treated as a successful verification.
-- `dc1d0a38`: documented the canonical Mori design rules. The latest uploaded reference sheet is 1444×1536 and is currently in the user's ChatGPT Library; it has **not yet been committed as a binary asset in this repository**.
-- `69ee3cce`: added `MoriEnergyBand` and derived the three visual poses from Mori's decayed `activityTendency` / `restTendency`, rather than the user's manual/HealthKit readiness label or instantaneous activity. The home presence, detail sheet, and insights companion now use this derived pose level. Four tests cover activity/energy separation, low/high thresholds, and decay back toward balanced.
+- `61582cdf`: added a UIKit image-decoding fallback for bundled WebP resources. This is a compatibility fallback, not a resolution upgrade.
+- `0ce4265e`: added 30 FPS cadence during active focus. Its Actions run #215 ended with a cancelled build job; do not treat it as a pass.
+- `dc1d0a38`: documented the canonical visual rules. The latest uploaded reference sheet is 1444×1536 and remains in the user's ChatGPT Library; it has not yet been committed as a binary asset in this repository.
+- `69ee3cce`: added `MoriEnergyBand`; low/balanced/high poses now derive from Mori's slowly decaying activity/rest tendencies rather than manual/HealthKit readiness or instantaneous activity. Home, detail sheet, and insights consume the derived pose level. Four regression tests cover the energy-band rules.
+- `10fd34c3`: removed touch-triggered crossfades between energy poses. Touch feedback now remains within the selected pose.
+- `365cca6c`: extracted action writeback into deterministic `MoriBehaviorEngine.recording(...)`; added tests that quiet-idle and repeated actions do not reset cooldown timestamps.
+- `6f0908c8`: added an end-to-end policy test for action selection → action timestamp writeback → cooldown enforcement.
 
 Visual asset audit:
-- The repository's `FocusBuddyReference.png` is an older 1774×887 atlas, not the latest canonical 1444×1536 user sheet.
-- `FocusBuddyLow.webp`, `FocusBuddyBalanced.webp`, and `FocusBuddyHigh.webp` are still the legacy runtime assets (approximately 5–7 KB each). They have **not** been replaced because a verified, identity-faithful extraction pipeline has not yet been completed. Do not treat the old atlas or a generated approximation as the new source.
-- The latest canonical sheet must be preserved unchanged. Only high-resolution, alpha-clean pose assets extracted from that exact source may replace the legacy WebP files.
+- The current runtime files `FocusBuddyLow.webp`, `FocusBuddyBalanced.webp`, and `FocusBuddyHigh.webp` are each only 216×194. They remain legacy assets and have not been replaced.
+- The root `FocusBuddyReference.png` is an older 1774×887 sheet, not the latest canonical 1444×1536 user sheet.
+- Do not use the old atlas as the runtime sprite, and do not create an AI approximation. Replace the legacy WebP files only after high-resolution, alpha-clean poses are extracted from the exact latest canonical sheet and checked against it.
 
-CI status at the latest check:
-- Run #218 for current HEAD `69ee3cce` is in progress. XcodeGen project generation passed; the unsigned app build was still running. Unit tests and IPA packaging had not yet completed.
-- Run #217 for `dc1d0a38` is also still in progress; its app build passed and Mori behavior tests were running.
-- Run #216 for `b15a6392` completed successfully.
-- Run #214 for `61582cdf` completed successfully.
-- Run #215 for `0ce4265e` did not complete successfully (job cancelled); do not cite it as a pass.
+CI status:
+- Run #217 for `dc1d0a38` completed successfully: app build, 22 Mori behavior tests, IPA packaging, and artifact upload all passed. This run predates the latest energy-pose and cooldown-writeback changes.
+- Run #218 for `69ee3cce`, #220 for `10fd34c3`, and #221 for `365cca6c` have passed project generation and unsigned Release app build; Mori unit tests were still running at the latest check.
+- Run #222 for current code `6f0908c8` was queued at the latest check. The latest code has not yet received a completed CI result.
 
-The stable `main` branch remains at `41c4adc73f7888e806444b3792d71ef84c9ee17b` and has not been modified or merged. The current development work remains isolated on `work/mori-life-system`.
+Stable `main` remains at `41c4adc73f7888e806444b3792d71ef84c9ee17b`. Development remains isolated on `work/mori-life-system`; no merge has been made.
 
 ## Current technical design principles
 

@@ -45,6 +45,13 @@ final class FocusWidgetSnapshotTests: XCTestCase {
         XCTAssertEqual(decoded.updatedAt, snapshot.updatedAt)
     }
 
+    func testWidgetCommandIsConsumedExactlyOnce() {
+        FocusWidgetSharedStore.postCommand("start")
+
+        XCTAssertEqual(FocusWidgetSharedStore.consumeCommand(), "start")
+        XCTAssertNil(FocusWidgetSharedStore.consumeCommand())
+    }
+
     func testPausedStopwatchSnapshotPreservesFrozenElapsedTime() throws {
         let start = Date(timeIntervalSince1970: 1_800_000_000)
         let snapshot = FocusWidgetSnapshot(

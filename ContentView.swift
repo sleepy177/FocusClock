@@ -1,6 +1,7 @@
 import SwiftUI
 import Combine
 import PhotosUI
+import WidgetKit
 
 #if canImport(UIKit)
 import UIKit
@@ -4105,6 +4106,23 @@ struct ContentView: View {
         if let data = try? JSONEncoder().encode(savedBgImages), let json = String(data: data, encoding: .utf8) { savedBgImagesJSON = json }
     }
 
+    private func syncHomeWidget() {
+        let snapshot = FocusWidgetSnapshot(
+            modeRaw: mode.rawValue,
+            title: currentSessionTitle,
+            colorHex: activeColorHexString,
+            isRunning: isRunning,
+            isPaused: isPaused,
+            totalSeconds: max(1, totalSessionSeconds),
+            endDate: targetEndDate,
+            startDate: sessionStartDate,
+            frozenSeconds: mode == .countdown ? remainingSeconds : elapsedSeconds,
+            updatedAt: Date()
+        )
+        FocusWidgetSharedStore.save(snapshot)
+        WidgetCenter.shared.reloadTimelines(ofKind: "FocusClockHomeWidget")
+    }
+
     private func switchMode(to newMode: ClockMode) {
         guard !isRunning && !isPaused && newMode != mode else { return }
         withAnimation(.compatSnappy(duration: 0.28)) {
@@ -4117,6 +4135,7 @@ struct ContentView: View {
                 remainingSeconds = safeMins * 60; totalSessionSeconds = safeMins * 60
             } else { elapsedSeconds = 0 }
         }
+        syncHomeWidget()
     }
 
     private func resetToFocusMinutes() {
@@ -4149,6 +4168,7 @@ struct ContentView: View {
         hapticMediumTrigger += 1
         withAnimation(.spring(response: 0.44, dampingFraction: 0.76)) { isRunning = true; isPaused = false }
         FocusLiveActivityManager.start(mode: mode, title: currentSessionTitle, colorHex: activeColorHexString, totalSeconds: totalSessionSeconds, endDate: targetEndDate, startDate: sessionStartDate, langRaw: appLanguage.rawValue)
+        syncHomeWidget()
     }
 
     private func togglePauseResume() {
@@ -4168,6 +4188,7 @@ struct ContentView: View {
             }
         }
         FocusLiveActivityManager.update(mode: mode, title: currentSessionTitle, colorHex: activeColorHexString, totalSeconds: totalSessionSeconds, isPaused: isPaused, endDate: targetEndDate, startDate: sessionStartDate, frozenSeconds: mode == .countdown ? remainingSeconds : elapsedSeconds, langRaw: appLanguage.rawValue)
+        syncHomeWidget()
     }
 
     private func finishSession(completedNaturally: Bool) {
@@ -4220,6 +4241,7 @@ struct ContentView: View {
                 targetEndDate = nil; sessionStartDate = nil; accumulatedElapsedSeconds = 0
                 resetToFocusMinutes()
             }
+            syncHomeWidget()
             return
         }
 
@@ -4240,6 +4262,7 @@ struct ContentView: View {
                 remainingSeconds = mins * 60; totalSessionSeconds = mins * 60
             } else { elapsedSeconds = 0 }
         }
+        syncHomeWidget()
     }
 
     private func syncTimerWithClock() {

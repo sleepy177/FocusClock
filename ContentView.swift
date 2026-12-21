@@ -2473,6 +2473,7 @@ struct ContentView: View {
     @State private var showMoriSpace: Bool = false
     @State private var moriSourceFrame: CGRect = .zero
     @State private var moriWaveIsActive: Bool = false
+    @State private var moriTransitionTask: Task<Void, Never>?
     @State private var postSessionKind: PostSessionKind? = nil
 
 #if canImport(UIKit)
@@ -2792,6 +2793,35 @@ struct ContentView: View {
         moriTouchUntil = Date().addingTimeInterval(1.4)
     }
 
+    private func openMoriSpace() {
+        moriTransitionTask?.cancel()
+        showMoriSpace = false
+        moriWaveIsActive = true
+        // Mount the wave while collapsed first; then reveal it in a separate
+        // transaction so the opening distortion has a real initial state.
+        moriTransitionTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 60_000_000)
+            guard !Task.isCancelled else { return }
+            withAnimation(.spring(response: 0.82, dampingFraction: 0.84)) {
+                showMoriSpace = true
+            }
+        }
+    }
+
+    private func closeMoriSpace() {
+        moriTransitionTask?.cancel()
+        withAnimation(.spring(response: 0.82, dampingFraction: 0.84)) {
+            showMoriSpace = false
+        }
+        // Keep the wave mounted for its reverse animation. This fallback also
+        // releases the overlay if the package completion callback is missed.
+        moriTransitionTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 1_200_000_000)
+            guard !Task.isCancelled, !showMoriSpace else { return }
+            moriWaveIsActive = false
+        }
+    }
+
     var body: some View {
         GeometryReader { transitionGeometry in
             ZStack {
@@ -2839,7 +2869,7 @@ struct ContentView: View {
             syncHomeWidget()
             }
             }
-            .onDisappear { confirmEndTask?.cancel(); confirmDeleteBgTask?.cancel(); mottoResetTask?.cancel(); photoLoadTask?.cancel() }
+            .onDisappear { confirmEndTask?.cancel(); confirmDeleteBgTask?.cancel(); mottoResetTask?.cancel(); photoLoadTask?.cancel(); moriTransitionTask?.cancel() }
             .onChange(of: selectedPhotoItem) { newItem in handlePhotoSelection(newItem) }
             .onChange(of: healthKit.snapshot) { snap in
             if let snap = snap {
@@ -2897,7 +2927,7 @@ struct ContentView: View {
                                 // AI conversation adapter: connect the message pipeline here.
                                 interactWithMori()
                             },
-                            onClose: { showMoriSpace = false }
+                            onClose: { closeMoriSpace() }
                         )
                         .background(Color(uiColor: .systemBackground).ignoresSafeArea())
                     }
@@ -3498,10 +3528,7 @@ struct ContentView: View {
             prefersReducedCadence: true,
             onInteract: { _ in
                 interactWithMori()
-                withAnimation(.spring(response: 0.82, dampingFraction: 0.84)) {
-                    moriWaveIsActive = true
-                    showMoriSpace = true
-                }
+                openMoriSpace()
             }
         )
         .frame(width: 150, height: 134)

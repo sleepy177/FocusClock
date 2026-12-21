@@ -1,6 +1,6 @@
 # FocusClock / Mori — Project Brief for External Review
 
-Last verified: 2026-12-21 12:45 UTC
+Last verified: 2026-12-21 13:55 UTC
 Repository: https://github.com/sleepy177/FocusClock
 Active development branch: `work/mori-life-system`
 Stable branch: `main` (do not treat the development branch as released)
@@ -170,3 +170,26 @@ Please critique the actual repository and this staged roadmap. In particular:
 7. Identify regressions or risks to existing navigation, Liquid Glass, Dock, accessibility, app lifecycle, and Live Activity behavior.
 
 For every claim about the current implementation, cite the exact file/path and relevant code symbol or commit. Label any unverified assumption.
+
+
+## Home Screen widget — implementation in progress (2026-12-21)
+
+A native WidgetKit Home Screen widget has been added on `work/mori-life-system`; it is separate from the existing Live Activity / Dynamic Island implementation.
+
+- New `FocusHomeWidget.swift`: static WidgetKit configuration supporting systemSmall, systemMedium, and systemLarge.
+- New `FocusWidgetSnapshot.swift`: Codable snapshot shared between the app and extension through App Group `group.com.focusclock.user.app`.
+- New `FocusClock.entitlements` and `FocusWidget.entitlements`: matching App Group entitlement declarations.
+- `FocusWidgetBundle.swift` now registers both the Home Screen widget and the existing Live Activity widget.
+- `project.yml` includes the new sources and entitlement paths for both targets.
+- `ContentView.swift` writes snapshots at session start, pause/resume, mode change, and session completion. The existing app timer remains the single source of truth; countdown and stopwatch labels use system timer text for on-device progression.
+- The first iteration is display-only. Tapping the widget opens the app; it does not independently start or pause sessions. Do not add a second timer engine in the extension.
+- Widget timeline refresh is explicitly requested on state transitions; WidgetKit still controls actual refresh scheduling.
+- CI run for the widget changes is queued/in progress at the time of this update. Do not call the feature build-verified until the latest branch-head run completes. Simulator CI does not replace real-device validation.
+- The widget currently uses a simple system-material presentation and text/iconography; it does not yet use Mori artwork. Do not substitute legacy low-resolution Mori assets or unapproved generated artwork.
+
+Review points:
+1. Verify both app and extension receive the same App Group entitlement and that XcodeGen embeds the extension correctly.
+2. Verify small/medium/large layouts at actual iPhone widget sizes and both light/dark appearances.
+3. Verify countdown, stopwatch, pause/resume, session completion, break sessions, and app relaunch synchronization.
+4. Confirm that no Live Activity / Dynamic Island behavior or existing navigation, Liquid Glass, Dock, or timer logic regresses.
+5. Keep interactive controls out of the widget until they can safely invoke the app's single source of truth via App Intents.

@@ -313,11 +313,7 @@ enum MoriBehaviorEngine {
         let rhythmSlot = Int(context.now.timeIntervalSince1970 / 38) % 5
         if individual.activity != .resting {
             switch rhythmSlot {
-            case 0:
-                return frame(.blink, intensity: 0.18, cooldown: 12,
-                             proactive: false, influence: userInfluence,
-                             explanation: "A brief natural blink in Mori's idle rhythm.")
-            case 1:
+            case 0, 1:
                 return frame(.breathe, intensity: 0.22, cooldown: 14,
                              proactive: false, influence: userInfluence,
                              explanation: "Mori settles into a slow breathing rhythm.")

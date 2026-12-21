@@ -2388,6 +2388,7 @@ struct ContentView: View {
     @State private var moriClockTick: Int = 0
     @State private var showMoriSpace: Bool = false
     @State private var moriSourceFrame: CGRect = .zero
+    @State private var moriWaveIsActive: Bool = false
     @State private var postSessionKind: PostSessionKind? = nil
 
 #if canImport(UIKit)
@@ -2707,102 +2708,109 @@ struct ContentView: View {
 
     var body: some View {
         GeometryReader { transitionGeometry in
-            DistortionWave(
-                isRevealed: showMoriSpace,
-                source: moriSourceFrame,
-                style: moriWaveStyle,
-                appearance: .automatic
-            ) {
-                        mainContent
-                            .preferredColorScheme(effectivePreferredColorScheme)
-                            .environment(\.locale, currentLocale)
-                            .compatHapticSelection(selectedTab)
-                            .compatHapticSelection(mode)
-                            .compatHapticSelection(languageRaw)
-                            .compatHapticSelection(glassAppearanceRaw)
-                            .modifier(ActionHapticsModifier(mediumTrigger: hapticMediumTrigger, successTrigger: hapticSuccessTrigger, warningTrigger: hapticWarningTrigger))
-                            .onChange(of: tasks) { _ in
-                                if let selectedTaskID {
-                                    if let updatedTask = tasks.first(where: { $0.id == selectedTaskID && !$0.isCompleted }) {
-                                        if !isRunning && !isPaused {
-                                            mode = updatedTask.mode
-                                            focusMinutes = updatedTask.estimatedMinutes
-                                            wheelHours = updatedTask.estimatedMinutes / 60
-                                            wheelMinutes = updatedTask.estimatedMinutes % 60
-                                            totalSessionSeconds = updatedTask.estimatedMinutes * 60
-                                            remainingSeconds = totalSessionSeconds
-                                            elapsedSeconds = 0
-                                        }
-                                    } else {
-                                        self.selectedTaskID = nil
-                                    }
-                                }
-                                saveTasks()
-                            }
-                            .onChange(of: selectedTab) { _ in
-                                activeSwipedKey = nil; confirmDeleteBgID = nil; confirmDeleteBgTask?.cancel()
-                                showDurationWheel = false; isDraggingWheel = false
-                                timelinePath.removeAll()
-                            }
-                            .onChange(of: statsRange) { _ in
-                                selectedStatsDetailDate = nil
-                                timelinePath.removeAll()
-                            }
-                            .onChange(of: scenePhase) { newPhase in
-                                if newPhase == .active {
-                                    loadDataIfNeeded()
-                                    handleWidgetCommand()
-                                    syncTimerWithClock()
-                                    syncHomeWidget()
-                                }
-                            }
-                            .onDisappear { confirmEndTask?.cancel(); confirmDeleteBgTask?.cancel(); mottoResetTask?.cancel(); photoLoadTask?.cancel() }
-                            .onChange(of: selectedPhotoItem) { newItem in handlePhotoSelection(newItem) }
-                            .onChange(of: healthKit.snapshot) { snap in
-                                if let snap = snap {
-                                    readinessSnapshot = snap
-                                    persistReadinessSnapshot(snap)
-                                    if let readiness = moriUserSignals.readiness,
-                                       readiness.normalizedConfidence >= 0.65 {
-                                        applyMoriEvent(.readinessChanged(readiness.level))
-                                    }
-                                }
-                            }
-                            .onChange(of: moriBehaviorFrame.action) { action in recordMoriAction(action) }
-                            .onAppear {
-                                loadDataIfNeeded()
-                                handleWidgetCommand()
-                                syncHomeWidget()
-                            }
-                            .onReceive(ticker) { _ in
-                                handleWidgetCommand()
-                                if scenePhase == .active && (selectedTab == .timer || selectedTab == .readiness || selectedTab == .timeline) {
-                                    moriClockTick = (moriClockTick + 1) % 10_000
-                                }
-                                handleTick()
-                            }
-                            .task {
-                                if healthKitEnabled && healthKit.isAvailable {
-                                    if !healthKit.isAuthorized { _ = await healthKit.requestAuthorization() }
-                                    if healthKit.isAuthorized { await healthKit.refresh() }
-                                }
-                            }
-            } revealed: {
-                MoriDetailSpaceView(
-                    action: moriBehaviorFrame.action,
-                    level: moriEnergyPoseLevel,
-                    accentColor: accentColor,
-                    l10n: l10n,
-                    recentFocusMinutes: moriUserSignals.recentFocusMinutes ?? 0,
-                    motionIntensity: moriBehaviorFrame.motionIntensity,
-                    isActive: scenePhase == .active,
-                    sessionCount: records.filter { $0.completedAt >= Date().addingTimeInterval(-7 * 24 * 60 * 60) }.count,
-                    onInteract: { _ in interactWithMori() },
-                    onClose: { showMoriSpace = false }
-                )
-                .background(Color(uiColor: .systemBackground).ignoresSafeArea())
+            ZStack {
+            mainContent
+            .preferredColorScheme(effectivePreferredColorScheme)
+            .environment(\.locale, currentLocale)
+            .compatHapticSelection(selectedTab)
+            .compatHapticSelection(mode)
+            .compatHapticSelection(languageRaw)
+            .compatHapticSelection(glassAppearanceRaw)
+            .modifier(ActionHapticsModifier(mediumTrigger: hapticMediumTrigger, successTrigger: hapticSuccessTrigger, warningTrigger: hapticWarningTrigger))
+            .onChange(of: tasks) { _ in
+            if let selectedTaskID {
+            if let updatedTask = tasks.first(where: { $0.id == selectedTaskID && !$0.isCompleted }) {
+            if !isRunning && !isPaused {
+            mode = updatedTask.mode
+            focusMinutes = updatedTask.estimatedMinutes
+            wheelHours = updatedTask.estimatedMinutes / 60
+            wheelMinutes = updatedTask.estimatedMinutes % 60
+            totalSessionSeconds = updatedTask.estimatedMinutes * 60
+            remainingSeconds = totalSessionSeconds
+            elapsedSeconds = 0
             }
-            .frame(width: transitionGeometry.size.width, height: transitionGeometry.size.height)
+            } else {
+            self.selectedTaskID = nil
+            }
+            }
+            saveTasks()
+            }
+            .onChange(of: selectedTab) { _ in
+            activeSwipedKey = nil; confirmDeleteBgID = nil; confirmDeleteBgTask?.cancel()
+            showDurationWheel = false; isDraggingWheel = false
+            timelinePath.removeAll()
+            }
+            .onChange(of: statsRange) { _ in
+            selectedStatsDetailDate = nil
+            timelinePath.removeAll()
+            }
+            .onChange(of: scenePhase) { newPhase in
+            if newPhase == .active {
+            loadDataIfNeeded()
+            handleWidgetCommand()
+            syncTimerWithClock()
+            syncHomeWidget()
+            }
+            }
+            .onDisappear { confirmEndTask?.cancel(); confirmDeleteBgTask?.cancel(); mottoResetTask?.cancel(); photoLoadTask?.cancel() }
+            .onChange(of: selectedPhotoItem) { newItem in handlePhotoSelection(newItem) }
+            .onChange(of: healthKit.snapshot) { snap in
+            if let snap = snap {
+            readinessSnapshot = snap
+            persistReadinessSnapshot(snap)
+            if let readiness = moriUserSignals.readiness,
+            readiness.normalizedConfidence >= 0.65 {
+            applyMoriEvent(.readinessChanged(readiness.level))
+            }
+            }
+            }
+            .onChange(of: moriBehaviorFrame.action) { action in recordMoriAction(action) }
+            .onAppear {
+            loadDataIfNeeded()
+            handleWidgetCommand()
+            syncHomeWidget()
+            }
+            .onReceive(ticker) { _ in
+            handleWidgetCommand()
+            if scenePhase == .active && (selectedTab == .timer || selectedTab == .readiness || selectedTab == .timeline) {
+            moriClockTick = (moriClockTick + 1) % 10_000
+            }
+            handleTick()
+            }
+            .task {
+            if healthKitEnabled && healthKit.isAvailable {
+            if !healthKit.isAuthorized { _ = await healthKit.requestAuthorization() }
+            if healthKit.isAuthorized { await healthKit.refresh() }
+            }
+            }
+                DistortionWave(
+                    isRevealed: showMoriSpace,
+                    source: moriSourceFrame,
+                    style: moriWaveStyle,
+                    appearance: .automatic,
+                    onFinish: {
+                        if !showMoriSpace { moriWaveIsActive = false }
+                    }
+                ) {
+                    Color.clear
+                } revealed: {
+                    MoriDetailSpaceView(
+                        action: moriBehaviorFrame.action,
+                        level: moriEnergyPoseLevel,
+                        accentColor: accentColor,
+                        l10n: l10n,
+                        recentFocusMinutes: moriUserSignals.recentFocusMinutes ?? 0,
+                        motionIntensity: moriBehaviorFrame.motionIntensity,
+                        isActive: scenePhase == .active,
+                        sessionCount: records.filter { $0.completedAt >= Date().addingTimeInterval(-7 * 24 * 60 * 60) }.count,
+                        onInteract: { _ in interactWithMori() },
+                        onClose: { showMoriSpace = false }
+                    )
+                    .background(Color(uiColor: .systemBackground).ignoresSafeArea())
+                }
+                .frame(width: transitionGeometry.size.width, height: transitionGeometry.size.height)
+                .allowsHitTesting(moriWaveIsActive)
+            }
         }
         .coordinateSpace(name: "focusclock-mori-wave")
         .onPreferenceChange(MoriSourceFramePreferenceKey.self) { frame in
@@ -3375,6 +3383,7 @@ struct ContentView: View {
             prefersReducedCadence: true,
             onInteract: { _ in
                 interactWithMori()
+                moriWaveIsActive = true
                 showMoriSpace = true
             }
         )

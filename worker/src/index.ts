@@ -51,19 +51,56 @@ export default {
       return json({ error: "请求过于频繁，请稍后再试。" }, 429);
     }
 
-    const declaredLength = Number(request.headers.get("Content-Length") || "0");
-    if (declaredLength > 20_000) {
-      return json({ error: "请求内容过长。" }, 413);
+    const contentLengthHeader = request.headers.get("Content-Length");
+    if (contentLengthHeader !== null) {
+      const declaredLength = Number(contentLengthHeader);
+      if (!Number.isFinite(declaredLength) || declaredLength < 0) {
+        return json({ error: "Invalid Content-Length." }, 400);
+      }
+      if (declaredLength > 20_000) {
+        return json({ error: "请求内容过长。" }, 413);
+      }
     }
 
-    let body: { messages?: ChatMessage[] };
+    // Enforce the byte limit while reading; Content-Length may be absent or invalid.
+    let rawBody: string;
     try {
-      body = await request.json() as { messages?: ChatMessage[] };
+      if (!request.body) return json({ error: "Request body is required." }, 400);
+      const reader = request.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let byteLength = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        byteLength += value.byteLength;
+        if (byteLength > 20_000) {
+          await reader.cancel();
+          return json({ error: "请求内容过长。" }, 413);
+        }
+        chunks.push(value);
+      }
+      const bytes = new Uint8Array(byteLength);
+      let offset = 0;
+      for (const chunk of chunks) {
+        bytes.set(chunk, offset);
+        offset += chunk.byteLength;
+      }
+      rawBody = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    } catch {
+      return json({ error: "Invalid request body." }, 400);
+    }
+
+    let body: unknown;
+    try {
+      body = JSON.parse(rawBody);
     } catch {
       return json({ error: "Invalid JSON body." }, 400);
     }
+    if (body === null || typeof body !== "object" || Array.isArray(body)) {
+      return json({ error: "JSON body must be an object." }, 400);
+    }
 
-    const messages = body.messages;
+    const messages = (body as { messages?: ChatMessage[] }).messages;
     if (!Array.isArray(messages) || messages.length < 1 || messages.length > 20) {
       return json({ error: "消息数量无效。" }, 400);
     }

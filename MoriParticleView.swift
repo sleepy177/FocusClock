@@ -226,6 +226,8 @@ struct MoriParticleView: UIViewRepresentable {
                 }
             }
 
+            // Back-to-front painter ordering preserves soft volumetric depth while depth writes stay disabled.
+            values.sort { $0.position.z < $1.position.z }
             particleCount = values.count
             particles = device.makeBuffer(bytes: values, length: MemoryLayout<Particle>.stride * values.count, options: .storageModeShared)
         }

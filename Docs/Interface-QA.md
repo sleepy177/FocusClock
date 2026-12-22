@@ -6,7 +6,7 @@ Branch: `work/mori-life-system`
 ## Current source audit
 
 - The task board no longer exposes long-press editing or a task context menu. Existing tasks are selected for focus or deleted; task creation is handled by a creation-only sheet.
-- Task and history rows share the same custom notification-style swipe-delete component, 24 pt minimum horizontal movement and 1.75 horizontal-intent ratio. The row follows the finger, reveals one compact delete action, supports confirmation, spring return and animated removal.
+- Task and history rows share the same custom notification-style swipe-delete component, 24 pt minimum horizontal movement and 1.75 horizontal-intent ratio. The row follows the finger, reveals one compact delete action, supports confirmation, spring return and animated removal. The delete key uses the measured row-pill height for both width and height.
 - The custom swipe implementation is intentional: the user requires the iOS 26 Notification Center interaction rather than the standard `.swipeActions` presentation.
 - The Insights readiness subpage no longer contains a second HealthKit permission toggle; HealthKit access is managed in Mori's explained health section only.
 - Mori's close control stays pinned above the scroll area. Conversation updates, thinking state and keyboard focus scroll the conversation viewport to its bottom.
@@ -22,15 +22,15 @@ Branch: `work/mori-life-system`
 
 ## Requirements intentionally preserved
 
-- Only the three approved Mori energy poses are used. Thinking uses subtle continuous motion on the active approved pose; no fourth unapproved artwork or independent pseudo-random idle-action scheduler remains.
-- Original Mori artwork and existing whole-character animation / wave transition are retained.
+- The three approved 2048px Mori energy-pose images remain archival/reference assets only; runtime Mori is a native Metal particle organism. Its body, two eyes, top sprout, side leaves, neck cape and chest star are all particle-built. No independent pseudo-random idle-action scheduler is used.
+- The old illustration renderer and previous whole-character wave are not used at runtime. The current full-screen interaction uses an anchored particle expansion and reverse-collapse, with the particle eyes moving with the body toward the responsive hero position.
 - The dedicated Mori detail page, close button, left-edge return gesture, HealthKit permission disclosure, chat cancellation and retry behavior remain.
 - Task model fields, historical records, custom duration, timer modes, widget synchronization and Live Activity code are not removed.
 - Main remains unchanged; all changes are restricted to the development branch.
 
 ## Required runtime QA before release
 
-1. Verify Mori expansion and reverse-wave exit, including close button, left-edge return, interruption and reopening.
+1. Verify Mori particle expansion and reverse-collapse, including continuous eye tracking, close button, left-edge return, interruption and reopening.
 2. Verify the floating composer is visibly detached from the scroll content, respects the Home Indicator, moves above the keyboard, and remains usable with long messages.
 3. Verify HealthKit states: not requested, request in progress, requested with no readable data, one available metric, two metrics, three metrics and all four metrics. Confirm only available metric cards appear.
 4. Verify small iPhone, large iPhone and iPad widths; light/dark mode; Liquid Glass and frosted fallback; large Dynamic Type; Reduce Motion.

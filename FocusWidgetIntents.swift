@@ -28,9 +28,13 @@ struct ToggleFocusWidgetIntent: AppIntent {
 private enum FocusWidgetIntentController {
     static func start() async {
         var snapshot = FocusWidgetSharedStore.load()
-        guard !snapshot.isRunning && !snapshot.isPaused else { return }
-
         let now = Date()
+        let expiredCountdown = snapshot.isRunning &&
+            snapshot.modeRaw == "countdown" &&
+            (snapshot.endDate.map { $0 <= now } ?? false)
+        guard (!snapshot.isRunning && !snapshot.isPaused) || expiredCountdown else { return }
+
+
         let duration = max(60, snapshot.totalSeconds)
         let isCountdown = snapshot.modeRaw != "stopwatch"
         snapshot.modeRaw = isCountdown ? "countdown" : "stopwatch"

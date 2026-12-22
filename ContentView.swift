@@ -2007,7 +2007,6 @@ private struct MoriDetailSpaceView: View {
     let aiEndpoint: String
     let useLiquidGlass: Bool
     let colorScheme: ColorScheme
-    let heroNamespace: Namespace.ID
     @Binding var conversation: [MoriChatMessage]
     let chatPhase: MoriChatPhase
     let energyBand: MoriEnergyBand
@@ -2066,7 +2065,6 @@ private struct MoriDetailSpaceView: View {
                             onInteract: onInteract
                         )
                         .frame(width: 218, height: 190)
-                        .matchedGeometryEffect(id: "mori-hero", in: heroNamespace, isSource: false)
                         .contentShape(Rectangle())
 
                         Text(l10n.moriSpaceIntro)
@@ -2857,7 +2855,6 @@ struct ContentView: View {
 
     @Namespace private var modePillNamespace
     @Namespace private var actionMorphNamespace
-    @Namespace private var moriHeroNamespace
     private let ticker = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
     private let headerContentClearance: CGFloat = 68
 
@@ -3220,7 +3217,6 @@ struct ContentView: View {
             aiEndpoint: resolvedMoriAIEndpoint,
             useLiquidGlass: useLiquidGlass,
             colorScheme: effectiveColorScheme,
-            heroNamespace: moriHeroNamespace,
             conversation: $moriConversation,
             chatPhase: moriChatPhase,
             energyBand: MoriBehaviorEngine.energyBand(for: moriIndividualState),
@@ -3271,7 +3267,9 @@ struct ContentView: View {
             }
             try? await Task.sleep(nanoseconds: 880_000_000)
             guard !Task.isCancelled, showMoriSpace else { return }
-            moriSpaceContentVisible = true
+            withAnimation(.easeOut(duration: 0.28)) {
+                moriSpaceContentVisible = true
+            }
             moriWaveIsActive = false
             moriParticleExpansion = 0
         }
@@ -3279,7 +3277,9 @@ struct ContentView: View {
 
     private func closeMoriSpace() {
         moriTransitionTask?.cancel()
-        moriSpaceContentVisible = false
+        withAnimation(.easeIn(duration: 0.18)) {
+            moriSpaceContentVisible = false
+        }
         if accessibilityReduceMotion {
             moriWaveIsActive = false
             moriParticleExpansion = 0
@@ -3472,6 +3472,7 @@ struct ContentView: View {
                 }
                 if showMoriSpace && moriSpaceContentVisible {
                     moriDetailSpaceView
+                        .transition(.opacity)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                         .padding(.top, transitionGeometry.safeAreaInsets.top)
                         .background(Color(uiColor: .systemBackground).ignoresSafeArea())
@@ -4069,7 +4070,8 @@ struct ContentView: View {
             }
         )
         .frame(width: 150, height: 134)
-        .matchedGeometryEffect(id: "mori-hero", in: moriHeroNamespace, isSource: true)
+        .opacity(showMoriSpace ? 0 : 1)
+        .animation(.easeOut(duration: 0.2), value: showMoriSpace)
         .background(GeometryReader { proxy in
             Color.clear.preference(
                 key: MoriSourceFramePreferenceKey.self,

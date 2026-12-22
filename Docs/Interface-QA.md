@@ -8,6 +8,9 @@ Branch: `work/mori-life-system`
 - The task board no longer exposes long-press editing or a task context menu. Existing tasks are selected for focus or deleted; task creation is handled by a creation-only sheet.
 - Task and history rows share the same custom notification-style swipe-delete component, 24 pt minimum horizontal movement and 1.75 horizontal-intent ratio. The row follows the finger, reveals one compact delete action, supports confirmation, spring return and animated removal.
 - The custom swipe implementation is intentional: the user requires the iOS 26 Notification Center interaction rather than the standard `.swipeActions` presentation.
+- The Insights readiness subpage no longer contains a second HealthKit permission toggle; HealthKit access is managed in Mori's explained health section only.
+- Mori's close control stays pinned above the scroll area. Conversation updates, thinking state and keyboard focus scroll the conversation viewport to its bottom.
+- On iOS 26 and later, the Lock Screen Live Activity uses the native SwiftUI Liquid Glass effect; earlier supported systems retain the translucent-material fallback.
 - Mori's detail view uses a dedicated safe-area bottom inset for a floating Liquid Glass composer. The composer remains separate from the scroll content and should move above the keyboard.
 - Health metric cards are derived from non-nil HealthKit samples. Only metrics with readable values are rendered; the grid adapts its column count to available width. Unavailable metrics are not represented by placeholder dashes once access has been requested.
 - When HealthKit has not been requested, the health area remains visible with blurred example cards and a permission explanation. After authorization has been requested but no sample is readable, the view explains that HealthKit does not disclose read-permission status and shows no fabricated measurements.

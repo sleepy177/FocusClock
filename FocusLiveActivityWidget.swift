@@ -9,7 +9,7 @@ struct FocusLiveActivityWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: FocusActivityAttributes.self) { context in
             FocusLockScreenView(state: context.state)
-                .activityBackgroundTint(accentColor(for: context.state).opacity(0.18))
+                .activityBackgroundTint(accentColor(for: context.state).opacity(0.10))
                 .activitySystemActionForegroundColor(accentColor(for: context.state))
         } dynamicIsland: { context in
             let state = context.state
@@ -186,11 +186,20 @@ private struct FocusLockScreenView: View {
         .padding(.vertical, 17)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(.ultraThinMaterial)
-                .overlay {
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .fill(LinearGradient(
+            let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+            if #available(iOS 26.0, *) {
+                shape.fill(Color.clear)
+                    .glassEffect(.regular.tint(tint.opacity(0.12)), in: shape)
+                    .overlay {
+                        shape.strokeBorder(
+                            Color.white.opacity(colorScheme == .dark ? 0.20 : 0.44),
+                            lineWidth: 0.7
+                        )
+                    }
+            } else {
+                shape.fill(.ultraThinMaterial)
+                    .overlay {
+                        shape.fill(LinearGradient(
                             colors: [
                                 Color.white.opacity(colorScheme == .dark ? 0.16 : 0.42),
                                 Color.white.opacity(0.025),
@@ -199,11 +208,14 @@ private struct FocusLockScreenView: View {
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
                         ))
-                }
-                .overlay {
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.20 : 0.48), lineWidth: 0.8)
-                }
+                    }
+                    .overlay {
+                        shape.strokeBorder(
+                            Color.white.opacity(colorScheme == .dark ? 0.20 : 0.48),
+                            lineWidth: 0.8
+                        )
+                    }
+            }
         }
     }
 }

@@ -11,7 +11,9 @@ Branch: `work/mori-life-system`
 - During focus, Mori selects low-intensity supportive presence; during breaks it selects rest-oriented behavior. Quiet Mode suppresses autonomous behavior.
 - Idle behavior includes breathing/observing beats and state-driven actions. The blink model exists, but true eyelid animation is not implemented.
 - Mori appears only in Insights, as most recently specified. The character animation conveys its own action; redundant action-description copy is not rendered.
-- The full-screen Mori detail view now uses a safe-area-aware floating Liquid Glass chat composer. Health metric cards are built only from available HealthKit samples and adapt their grid to the number of readable metrics.
+- The full-screen Mori detail view now uses a safe-area-aware floating Liquid Glass chat composer, a pinned close header and automatic conversation scrolling. Health metric cards are built only from available HealthKit samples and adapt their grid to the number of readable metrics.
+- HealthKit permission controls are centralized in Mori's health section; the duplicate toggle was removed from the nested readiness page.
+- Lock Screen Live Activity uses native `.glassEffect` on iOS 26+ and a translucent material fallback on iOS 17–25.
 - Mori AI chat now requires explicit first-use permission per configured endpoint; the disclosure states that chat text and recent conversation context are sent to the configured service/DeepSeek and excludes HealthKit, focus and device data. Permission can be revoked in Settings.
 - Energy pose is separated from instantaneous behavior: low/balanced/high derives from slowly decaying Mori tendencies.
 - Touch feedback no longer crossfades between energy poses.
@@ -69,6 +71,7 @@ The renderer still uses conservative full-character SwiftUI/programmatic motion 
 - Worker request parsing now enforces a streamed 20 KB byte cap and validates the JSON root object.
 - Both widgets support all three system sizes and interactive Start / Pause / Resume; snapshots preserve task ID and app language.
 - Task and history rows now use the same 24 pt / 1.75 horizontal-intent swipe recognition settings. Primary-tab content top and bottom clearances are aligned.
+- CI concurrency now preserves a running compiler job (`cancel-in-progress: false`) while allowing newer pending branch builds to replace stale queued runs.
 - Added `PrivacyInfo.xcprivacy` for UserDefaults required-reason APIs and the AI chat user-content category.
 - Latest source commit at the time of this document update is `4af6c30ba74fceee0bc6c3a1d72f7b250201b6a0`. Actions run #366 (ID `51093585910`) is pending for this revision. No new IPA is available until the run completes successfully.
 - Main remains unchanged; all work is isolated to `work/mori-life-system`.

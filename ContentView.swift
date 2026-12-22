@@ -1999,51 +1999,15 @@ private struct FocusBuddyView: View {
     private let buddyHeight: CGFloat = 126
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: (isFocusActive || prefersReducedCadence) ? 1.0 / 30.0 : 1.0 / 60.0, paused: !isActive || reduceMotion)) { timeline in
-            let currentTime = timeline.date.timeIntervalSinceReferenceDate
-            let frame = animationFrame(
-                at: currentTime,
-                interactionCount: interactionCount,
-                action: action,
-                actionAge: currentTime - actionStartedAt
-            )
-            let thinkingProfile = MoriThinkingMotionProfile.forBand(energyBand)
-            let reducedMotionScale = reduceMotion ? 0.0 : 1.0
-            let thinkingBreath = CGFloat(
-                sin(currentTime * thinkingProfile.breathingFrequency)
-                    * thinkingProfile.breathingAmplitude * reducedMotionScale
-            )
-            let thinkingTilt = sin(currentTime * thinkingProfile.tiltFrequency)
-                * thinkingProfile.tiltAmplitudeDegrees * reducedMotionScale
-            let thinkingFloat = CGFloat(
-                sin(currentTime * thinkingProfile.breathingFrequency * 0.5)
-                    * 1.1 * reducedMotionScale
-            )
-
-            ZStack {
-                Ellipse()
-                    .fill(accentColor.opacity(Double(frame.shadowOpacity)))
-                    .frame(width: 96 * frame.shadowScale, height: 11 * frame.shadowScale)
-                    .blur(radius: 7 + (1 - frame.shadowOpacity) * 5)
-                    .offset(y: 57)
-
-                pose(image: FocusBuddyArtwork.low, motion: frame.low, thinkingBreath: thinkingBreath, thinkingTilt: thinkingTilt, thinkingFloat: thinkingFloat)
-                pose(image: FocusBuddyArtwork.balanced, motion: frame.balanced, thinkingBreath: thinkingBreath, thinkingTilt: thinkingTilt, thinkingFloat: thinkingFloat)
-                pose(image: FocusBuddyArtwork.high, motion: frame.high, thinkingBreath: thinkingBreath, thinkingTilt: thinkingTilt, thinkingFloat: thinkingFloat)
-
-                if frame.sparkleOpacity > 0 {
-                    Image(systemName: "sparkle")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(accentColor.opacity(0.82))
-                        .scaleEffect(frame.sparkleScale)
-                        .opacity(Double(frame.sparkleOpacity))
-                        .offset(x: 53, y: -45)
-                }
-            }
-            .frame(width: buddyWidth, height: buddyHeight)
-            .animation(.spring(response: 0.68, dampingFraction: 0.82), value: level)
-            .animation(.spring(response: 0.62, dampingFraction: 0.84), value: action)
-        }
+        MoriParticleView(
+            action: action,
+            chatPhase: chatPhase,
+            energyBand: energyBand,
+            motionIntensity: motionIntensity,
+            isActive: isActive,
+            isFocusActive: isFocusActive,
+            prefersReducedCadence: prefersReducedCadence
+        )
         .frame(width: buddyWidth, height: buddyHeight)
         .contentShape(Rectangle())
         .onTapGesture(perform: interact)

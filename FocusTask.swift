@@ -3,7 +3,6 @@ import SwiftUI
 
 private extension L10n {
     var taskCreateTitle: String { taskText("新建任务", "New Task", "새 작업", "新しいタスク", "Новая задача") }
-    var taskEditTitle: String { taskText("编辑任务", "Edit Task", "작업 편집", "タスクを編集", "Изменить задачу") }
     var taskBoardSubtitle: String { taskText("设置专注模式、时长和任务属性", "Set focus mode, duration, and task details", "집중 모드, 시간 및 작업 속성 설정", "集中モード、時間、タスク属性を設定", "Настройте режим, длительность и параметры задачи") }
     var taskEmptyTitle: String { taskText("还没有进行中的任务", "No active tasks", "진행 중인 작업이 없습니다", "進行中のタスクはありません", "Нет активных задач") }
     var taskEmptyHint: String { taskText("创建任务后，点击任务即可将它带入专注计时。", "Create a task, then tap it to use it in the focus timer.", "작업을 만든 뒤 탭하면 집중 타이머에 연결됩니다.", "タスクを作成してタップすると集中タイマーに設定できます。", "Создайте задачу и нажмите на неё, чтобы связать с таймером.") }
@@ -25,9 +24,6 @@ private extension L10n {
     var taskChooseColor: String { taskText("选择任务颜色", "Choose task color", "작업 색상 선택", "タスクの色を選択", "Выбрать цвет задачи") }
     var taskSetDueDate: String { taskText("设置截止日期", "Set Due Date", "마감일 설정", "期限を設定", "Установить срок") }
     var taskDueDate: String { taskText("截止日期", "Due Date", "마감일", "期限", "Срок") }
-    var taskReopen: String { taskText("重新打开任务", "Reopen Task", "작업 다시 열기", "タスクを再開", "Открыть задачу снова") }
-    var taskMarkComplete: String { taskText("标记完成", "Mark Complete", "완료로 표시", "完了にする", "Отметить выполненной") }
-    var taskEdit: String { taskText("编辑任务", "Edit Task", "작업 편집", "タスクを編集", "Изменить задачу") }
     var taskDelete: String { taskText("删除任务", "Delete Task", "작업 삭제", "タスクを削除", "Удалить задачу") }
     func taskDurationStepper(_ minutes: Int) -> String { taskText("时长：\(minutes) 分钟", "Duration: \(minutes) min", "시간: \(minutes)분", "時間：\(minutes)分", "Длительность: \(minutes) мин") }
     func taskPriorityDescription(_ priority: FocusTaskPriority) -> String {
@@ -130,7 +126,6 @@ struct FocusTask: Identifiable, Codable, Equatable {
 
 private struct TaskEditorRoute: Identifiable {
     let id = UUID()
-    let task: FocusTask?
 }
 
 struct TaskFocusSummary: Identifiable {
@@ -157,7 +152,7 @@ struct TaskBoardView: View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 14) {
                 Button {
-                    editorRoute = TaskEditorRoute(task: nil)
+                    editorRoute = TaskEditorRoute()
                 } label: {
                     HStack(spacing: 12) {
                         Image(systemName: "plus")
@@ -222,20 +217,14 @@ struct TaskBoardView: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .adaptiveGlassContainer(useLiquidGlass: useLiquidGlass, spacing: 14)
-        .sheet(item: $editorRoute) { route in
+        .sheet(item: $editorRoute) { _ in
             TaskEditorSheet(
-                task: route.task,
                 l10n: l10n,
                 accentColor: accentColor,
                 useLiquidGlass: useLiquidGlass,
                 colorScheme: colorScheme
             ) { saved in
-                if let index = tasks.firstIndex(where: { $0.id == saved.id }) {
-                    tasks[index] = saved
-                } else {
-                    tasks.insert(saved, at: 0)
-                }
+                tasks.insert(saved, at: 0)
             }
         }
     }
@@ -263,7 +252,6 @@ struct TaskBoardView: View {
             useLiquidGlass: useLiquidGlass,
             colorScheme: colorScheme,
             interactiveContent: !task.isCompleted,
-            wrapsGlassContainer: false,
             swipeMinimumDistance: 24,
             horizontalIntentRatio: 1.75,
             l10n: l10n,
@@ -326,13 +314,6 @@ struct TaskBoardView: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 14)
             .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .contextMenu {
-                Button(task.isCompleted ? l10n.taskReopen : l10n.taskMarkComplete, systemImage: task.isCompleted ? "arrow.uturn.backward" : "checkmark") {
-                    if let index = tasks.firstIndex(where: { $0.id == task.id }) {
-                        tasks[index].isCompleted.toggle()
-                    }
-                }
-            }
         }
 
     }
@@ -342,7 +323,6 @@ private struct TaskEditorSheet: View {
     @Environment(\.dismiss) private var dismiss
     @FocusState private var titleFocused: Bool
 
-    let task: FocusTask?
     let l10n: L10n
     let accentColor: Color
     let useLiquidGlass: Bool
@@ -366,31 +346,29 @@ private struct TaskEditorSheet: View {
     private var selectedColor: Color { Color(hex: selectedHex) ?? accentColor }
 
     init(
-        task: FocusTask?,
         l10n: L10n,
         accentColor: Color,
         useLiquidGlass: Bool,
         colorScheme: ColorScheme,
         onSave: @escaping (FocusTask) -> Void
     ) {
-        self.task = task
         self.l10n = l10n
         self.accentColor = accentColor
         self.useLiquidGlass = useLiquidGlass
         self.colorScheme = colorScheme
         self.onSave = onSave
 
-        let minutes = min(720, max(1, task?.estimatedMinutes ?? 25))
-        _title = State(initialValue: task?.title ?? "")
-        _category = State(initialValue: task?.category ?? "")
-        _priority = State(initialValue: task?.priority ?? .normal)
-        _mode = State(initialValue: task?.mode ?? .countdown)
+        let minutes = 25
+        _title = State(initialValue: "")
+        _category = State(initialValue: "")
+        _priority = State(initialValue: .normal)
+        _mode = State(initialValue: .countdown)
         _wheelHours = State(initialValue: minutes / 60)
         _wheelMinutes = State(initialValue: minutes % 60)
-        _cognitiveLoad = State(initialValue: task?.cognitiveLoad ?? .medium)
-        _selectedHex = State(initialValue: task?.colorHex ?? "#0A84FF")
-        _hasDueDate = State(initialValue: task?.dueDate != nil)
-        _dueDate = State(initialValue: task?.dueDate ?? Date())
+        _cognitiveLoad = State(initialValue: .medium)
+        _selectedHex = State(initialValue: "#0A84FF")
+        _hasDueDate = State(initialValue: false)
+        _dueDate = State(initialValue: Date())
     }
 
     var body: some View {
@@ -587,7 +565,7 @@ private struct TaskEditorSheet: View {
             .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .navigationTitle(task == nil ? l10n.taskCreateTitle : l10n.taskEditTitle)
+            .navigationTitle(l10n.taskCreateTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -600,10 +578,8 @@ private struct TaskEditorSheet: View {
                 }
             }
             .onAppear {
-                if task == nil {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-                        titleFocused = true
-                    }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                    titleFocused = true
                 }
             }
             .compatHapticSelection(mode)
@@ -620,14 +596,11 @@ private struct TaskEditorSheet: View {
         guard !cleanedTitle.isEmpty else { return }
         let cleanedCategory = category.trimmingCharacters(in: .whitespacesAndNewlines)
         let saved = FocusTask(
-            id: task?.id ?? UUID(),
             title: cleanedTitle,
             category: cleanedCategory,
             priority: priority,
             estimatedMinutes: durationMinutes,
             dueDate: hasDueDate ? dueDate : nil,
-            isCompleted: task?.isCompleted ?? false,
-            createdAt: task?.createdAt ?? Date(),
             mode: mode,
             cognitiveLoad: cognitiveLoad,
             colorHex: selectedHex

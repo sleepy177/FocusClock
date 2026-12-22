@@ -15,10 +15,6 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.9"
-packages:
-  Libraries.dev:
-    url: https://github.com/Jakubantalik/Libraries.dev
-    revision: d25a1ec56affa146096b509626b2eb87ce8d1587
 targets:
   FocusClock:
     type: application
@@ -60,8 +56,6 @@ targets:
     dependencies:
       - target: FocusWidget
         embed: true
-      - package: Libraries.dev
-        product: DistortionWavesKit
 
   FocusClockTests:
     type: bundle.unit-test

@@ -1929,24 +1929,36 @@ private struct FocusBuddyView: View {
     var isActive: Bool = true
     var isFocusActive: Bool = false
     var prefersReducedCadence: Bool = false
+    var chatPhase: MoriChatPhase = .idle
+    var energyBand: MoriEnergyBand = .balanced
     let onInteract: (Int) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var interactionStartedAt: TimeInterval = -10_000
     @State private var actionStartedAt: TimeInterval = Date().timeIntervalSinceReferenceDate
     @State private var interactionCount: Int = 0
+    @State private var thinkingStartedAt: TimeInterval = Date().timeIntervalSinceReferenceDate
 
     private let buddyWidth: CGFloat = 142
     private let buddyHeight: CGFloat = 126
 
     var body: some View {
         TimelineView(.animation(minimumInterval: (isFocusActive || prefersReducedCadence) ? 1.0 / 30.0 : 1.0 / 60.0, paused: !isActive || reduceMotion)) { timeline in
+            let currentTime = timeline.date.timeIntervalSinceReferenceDate
             let frame = animationFrame(
-                at: timeline.date.timeIntervalSinceReferenceDate,
+                at: currentTime,
                 interactionCount: interactionCount,
                 action: action,
-                actionAge: timeline.date.timeIntervalSinceReferenceDate - actionStartedAt
+                actionAge: currentTime - actionStartedAt
             )
+            let thinkingProfile = MoriThinkingMotionProfile.forBand(energyBand)
+            let reducedMotionScale = reduceMotion ? 0.0 : 1.0
+            let thinkingBreath = sin(currentTime * thinkingProfile.breathingFrequency)
+                * thinkingProfile.breathingAmplitude * reducedMotionScale
+            let thinkingTilt = sin(currentTime * thinkingProfile.tiltFrequency)
+                * thinkingProfile.tiltAmplitudeDegrees * reducedMotionScale
+            let thinkingFloat = sin(currentTime * thinkingProfile.breathingFrequency * 0.5)
+                * 1.1 * reducedMotionScale
 
             ZStack {
                 Ellipse()
@@ -1958,6 +1970,19 @@ private struct FocusBuddyView: View {
                 pose(image: FocusBuddyArtwork.low, motion: frame.low)
                 pose(image: FocusBuddyArtwork.balanced, motion: frame.balanced)
                 pose(image: FocusBuddyArtwork.high, motion: frame.high)
+
+                if chatPhase == .thinking, let thinkingImage = FocusBuddyArtwork.thinking {
+                    Image(uiImage: thinkingImage)
+                        .resizable()
+                        .interpolation(.high)
+                        .scaledToFit()
+                        .frame(width: buddyWidth, height: buddyHeight)
+                        .scaleEffect(1 + thinkingBreath)
+                        .rotationEffect(.degrees(thinkingTilt))
+                        .offset(y: thinkingFloat)
+                        .transition(.opacity)
+                        .accessibilityHidden(true)
+                }
 
                 if frame.sparkleOpacity > 0 {
                     Image(systemName: "sparkle")
@@ -1976,6 +2001,10 @@ private struct FocusBuddyView: View {
         .contentShape(Rectangle())
         .onTapGesture(perform: interact)
         .onChange(of: action) { _ in actionStartedAt = Date().timeIntervalSinceReferenceDate }
+        .onChange(of: chatPhase) { phase in
+            if phase == .thinking { thinkingStartedAt = Date().timeIntervalSinceReferenceDate }
+        }
+        .animation(.easeInOut(duration: 0.28), value: chatPhase)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(l10n.assistantLabel)
         .accessibilityHint(l10n.assistantTouchHint)
@@ -2152,7 +2181,7 @@ private struct FocusBuddyView: View {
             }
         }
         .frame(width: buddyWidth, height: buddyHeight)
-        .opacity(Double(max(0, min(1, motion.opacity))))
+        .opacity(Double(max(0, min(1, motion.opacity))) * (chatPhase == .thinking ? 0 : 1))
         .scaleEffect(x: motion.scaleX, y: motion.scaleY)
         .rotationEffect(.degrees(motion.rotation))
         .offset(x: motion.offsetX, y: motion.offsetY)
@@ -2231,16 +2260,18 @@ private struct MoriDetailSpaceView: View {
     let onRequestHealthAccess: () -> Void
     let aiEndpoint: String
     let heroNamespace: Namespace.ID
+    @Binding var conversation: [MoriChatMessage]
+    let chatPhase: MoriChatPhase
+    let chatError: String?
     let onInteract: (Int) -> Void
     let onSendMessage: (String) -> Void
+    let onSubmitConversation: () -> Void
+    let onCancelConversation: () -> Void
     let onClose: () -> Void
 
     @State private var reactionIndex: Int = 0
     @State private var draftMessage: String = ""
     @AppStorage("mori.chat.conversation.v1") private var conversationJSON: String = "[]"
-    @State private var conversation: [MoriChatMessage] = []
-    @State private var isSendingMessage: Bool = false
-    @State private var chatError: String? = nil
 
     var body: some View {
         VStack(spacing: 0) {
@@ -2270,6 +2301,8 @@ private struct MoriDetailSpaceView: View {
                         action: action,
                         motionIntensity: motionIntensity,
                         isActive: isActive,
+                        chatPhase: chatPhase,
+                        energyBand: .balanced,
                         onInteract: { sequence in
                             reactionIndex = sequence
                             onInteract(sequence)
@@ -2337,13 +2370,18 @@ private struct MoriDetailSpaceView: View {
                         }
                         .frame(maxWidth: .infinity)
                     }
-                    if isSendingMessage {
+                    if chatPhase == .thinking {
                         HStack(spacing: 8) {
                             ProgressView().controlSize(.small)
                             Text(localized(zh: "沐芽正在思考…", en: "Mori is thinking…", ko: "모리가 생각하고 있어요…", ja: "沐芽が考えています…", ru: "Мори думает…"))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                             Spacer()
+                            Button(localized(zh: "取消", en: "Cancel", ko: "취소", ja: "キャンセル", ru: "Отмена")) {
+                                onCancelConversation()
+                            }
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(accentColor)
                         }
                     }
                     if let chatError {
@@ -2355,7 +2393,7 @@ private struct MoriDetailSpaceView: View {
                             Button(localized(zh: "重试", en: "Retry", ko: "다시 시도", ja: "再試行", ru: "Повторить")) { retryLastMessage() }
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(accentColor)
-                                .disabled(isSendingMessage || !conversation.contains(where: { $0.role == "user" }))
+                                .disabled(chatPhase == .thinking || !conversation.contains(where: { $0.role == "user" }))
                         }
                     }
                 }
@@ -2387,8 +2425,8 @@ private struct MoriDetailSpaceView: View {
                             .background(Circle().fill(accentColor))
                     }
                     .buttonStyle(.plain)
-                    .disabled(isSendingMessage || draftMessage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .opacity(isSendingMessage || draftMessage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.45 : 1)
+                    .disabled(chatPhase == .thinking || draftMessage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .opacity(chatPhase == .thinking || draftMessage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.45 : 1)
                     .accessibilityLabel(l10n.moriSendLabel)
                 }
                 .padding(.horizontal, 13)
@@ -2405,7 +2443,8 @@ private struct MoriDetailSpaceView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onAppear {
-            if let data = conversationJSON.data(using: .utf8),
+            if conversation.isEmpty,
+               let data = conversationJSON.data(using: .utf8),
                let saved = try? JSONDecoder().decode([MoriChatMessage].self, from: data) {
                 conversation = saved
             }
@@ -2593,33 +2632,17 @@ private struct MoriDetailSpaceView: View {
 
     private func sendMessage() {
         let message = draftMessage.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !message.isEmpty, !isSendingMessage else { return }
+        guard !message.isEmpty, chatPhase != .thinking else { return }
         conversation.append(MoriChatMessage(role: "user", content: message))
         draftMessage = ""
         onSendMessage(message)
-        submitConversation()
+        onSubmitConversation()
     }
 
     private func retryLastMessage() {
-        guard !isSendingMessage,
+        guard chatPhase != .thinking,
               conversation.last?.role == "user" else { return }
-        submitConversation()
-    }
-
-    private func submitConversation() {
-        guard !isSendingMessage, conversation.last?.role == "user" else { return }
-        chatError = nil
-        isSendingMessage = true
-        let requestMessages = conversation
-        Task { @MainActor in
-            defer { isSendingMessage = false }
-            do {
-                let response = try await MoriAIService.reply(endpoint: aiEndpoint, messages: requestMessages)
-                conversation.append(MoriChatMessage(role: "assistant", content: response))
-            } catch {
-                chatError = error.localizedDescription
-            }
-        }
+        onSubmitConversation()
     }
 }
 
@@ -2914,6 +2937,11 @@ struct ContentView: View {
     @State private var moriTouchUntil: Date = .distantPast
     @State private var moriClockTick: Int = 0
     @State private var showMoriSpace: Bool = false
+    @State private var moriConversation: [MoriChatMessage] = []
+    @State private var moriChatPhase: MoriChatPhase = .idle
+    @State private var moriChatError: String? = nil
+    @State private var activeChatRequestID: UUID? = nil
+    @State private var activeChatTask: Task<Void, Never>? = nil
     @State private var moriSourceFrame: CGRect = .zero
     @State private var moriWaveIsActive: Bool = false
     @State private var moriTransitionTask: Task<Void, Never>?
@@ -3215,6 +3243,53 @@ struct ContentView: View {
         moriTouchUntil = Date().addingTimeInterval(1.4)
     }
 
+    private func submitMoriConversation() {
+        guard moriChatPhase != .thinking, moriConversation.last?.role == "user" else { return }
+        activeChatTask?.cancel()
+        let requestID = UUID()
+        activeChatRequestID = requestID
+        moriChatError = nil
+        moriChatPhase = .thinking
+        let requestMessages = moriConversation
+        let endpoint = moriAIEndpoint.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            ? "https://zhixu-mori-ai.zhixu-mori.workers.dev"
+            : moriAIEndpoint
+
+        activeChatTask = Task { @MainActor in
+            do {
+                let response = try await MoriAIService.reply(endpoint: endpoint, messages: requestMessages)
+                guard activeChatRequestID == requestID else { return }
+                moriConversation.append(MoriChatMessage(role: "assistant", content: response))
+                moriChatPhase = .responding
+                try? await Task.sleep(nanoseconds: 420_000_000)
+                guard activeChatRequestID == requestID else { return }
+                moriChatPhase = .idle
+                activeChatRequestID = nil
+                activeChatTask = nil
+            } catch is CancellationError {
+                guard activeChatRequestID == requestID else { return }
+                moriChatPhase = .cancelled
+                activeChatRequestID = nil
+                activeChatTask = nil
+            } catch {
+                guard activeChatRequestID == requestID else { return }
+                moriChatError = error.localizedDescription
+                moriChatPhase = .failed
+                activeChatRequestID = nil
+                activeChatTask = nil
+            }
+        }
+    }
+
+    private func cancelMoriConversation() {
+        guard moriChatPhase == .thinking else { return }
+        let task = activeChatTask
+        activeChatRequestID = nil
+        activeChatTask = nil
+        moriChatPhase = .cancelled
+        task?.cancel()
+    }
+
     private func openMoriSpace() {
         moriTransitionTask?.cancel()
         showMoriSpace = false
@@ -3371,8 +3446,13 @@ struct ContentView: View {
                                 ? "https://zhixu-mori-ai.zhixu-mori.workers.dev"
                                 : moriAIEndpoint,
                             heroNamespace: moriHeroNamespace,
+                            conversation: $moriConversation,
+                            chatPhase: moriChatPhase,
+                            chatError: moriChatError,
                             onInteract: { _ in interactWithMori() },
                             onSendMessage: { _ in interactWithMori() },
+                            onSubmitConversation: { submitMoriConversation() },
+                            onCancelConversation: { cancelMoriConversation() },
                             onClose: { closeMoriSpace() }
                         )
                         .background(Color(uiColor: .systemBackground).ignoresSafeArea())

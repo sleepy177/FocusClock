@@ -61,11 +61,11 @@ The renderer still uses conservative full-character SwiftUI/programmatic motion 
 - Touch no longer switches energy pose.
 - Action timestamp writeback and cooldown enforcement have regression coverage.
 - First WidgetKit implementation and App Group snapshot synchronization are in the development branch.
-- HealthKit authorization now runs from the explicit permission button; the UI explains read scope, historical access, local processing, AI separation, and the difference between disabling app reads and revoking Apple Health permission. In-flight reads are invalidated on disable and refreshed on foreground return.
+- HealthKit authorization is initiated only by the explicit permission button after the full disclosure; app launch and legacy toggle changes never trigger a permission prompt. The UI explains read scope, historical access, local processing, AI separation, and the difference between disabling app reads and revoking Apple Health permission. In-flight reads are invalidated on disable and refreshed on foreground return.
 - Readiness estimates now require at least two independent baseline comparisons, with regression tests.
 - Swipe recognition now uses 16pt / 1.5 thresholds, with QA documentation aligned.
 - Worker request parsing now enforces a streamed 20 KB byte cap and validates the JSON root object.
 - Both widgets support all three system sizes and interactive Start / Pause / Resume; snapshots preserve task ID and app language.
 - Added `PrivacyInfo.xcprivacy` for UserDefaults required-reason APIs and the AI chat user-content category.
-- Latest source commit at the time of this document update is `3cc3bf3139ab5ca1b5dbf95b50949b95977f8456`. Actions run #363 (ID `51093171192`) is queued for this revision. No new IPA is available until the run completes successfully.
+- Latest source commit at the time of this document update is `4af6c30ba74fceee0bc6c3a1d72f7b250201b6a0`. Actions run #366 (ID `51093585910`) is pending for this revision. No new IPA is available until the run completes successfully.
 - Main remains unchanged; all work is isolated to `work/mori-life-system`.

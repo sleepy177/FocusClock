@@ -53,7 +53,7 @@ vertex VertexOut moriParticleVertex(
     pos += float3(sin(t * 0.61 + phase) * flow, cos(t * 0.49 + phase * 0.7) * flow, sin(t * 0.73 + phase * 1.3) * flow);
     pos += float3(sin(t * 1.3 + phase * 2.0), cos(t * 1.1 + phase * 1.4), 0) * (observing * 0.012 + touched * 0.035);
     pos += float3(0, abs(sin(t * 1.1 + phase)) * stretching * 0.055, sin(t * 1.7 + phase) * capeAdjust * 0.04);
-    float touchWave = sin(length(base) * 13.0 - t * 5.2) * exp(-pow((t - 0.48) * 1.25, 2.0));
+    float touchWave = sin(length(base) * 13.0 - t * 5.2);
     pos += normalize(base + float3(0.001)) * touchWave * touched * 0.045;
     pos *= 1.0 - cancelled * 0.018 * (0.5 + 0.5 * sin(t * 2.0));
     float swirl = thinking * (0.055 + 0.035 * sin(t * 1.8 + phase));
@@ -65,9 +65,9 @@ vertex VertexOut moriParticleVertex(
     if (p.position.w > 0.5) {
         // Eye particles stay face-locked and breathe only subtly.
         float blink = max(pow(max(0.0, sin(t * 0.78 + 1.35)), 28.0), blinkingAction * pow(max(0.0, sin(t * 2.4)), 18.0));
-        pos.x += observing * sin(t * 0.62) * 0.018;
+        float eyeX = base.x + observing * sin(t * 0.62) * 0.018;
         float eyeY = 0.18 + (base.y - 0.18) * (1.0 - blink * 0.94);
-        pos = float3(base.x, eyeY + sin(t * 1.2) * 0.003 * u.intensity, base.z);
+        pos = float3(eyeX, eyeY + sin(t * 1.2) * 0.003 * u.intensity, base.z);
     }
     float3 camera = float3(0, 0, 3.4);
     float depth = max(1.2, camera.z - pos.z);

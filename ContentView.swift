@@ -930,7 +930,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
     // finger continuously while this single action is progressively revealed.
     // The revealed delete key is a true peer of the row pill: it uses the
     // measured pill height for both dimensions instead of a wider, shorter button.
-    private var actionDimension: CGFloat { max(52, measuredRowHeight) }
+    private var actionDimension: CGFloat { max(1, measuredRowHeight.rounded(.toNearestOrAwayFromZero)) }
     private var actionHeight: CGFloat { actionDimension }
     private var actionWidth: CGFloat { actionDimension }
     private let actionGap: CGFloat = 8

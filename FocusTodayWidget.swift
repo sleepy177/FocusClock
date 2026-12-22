@@ -94,15 +94,26 @@ private struct FocusTodayWidgetView: View {
             }
             .buttonStyle(.plain)
         } else if snapshot.isRunning || snapshot.isPaused {
-            Button(intent: ToggleFocusWidgetIntent()) {
-                Label(snapshot.isPaused ? snapshot.localized("继续", "Resume", "계속", "再開", "Продолжить") : snapshot.localized("暂停", "Pause", "일시 정지", "一時停止", "Пауза"), systemImage: snapshot.isPaused ? "play.fill" : "pause.fill")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(tint)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(tint.opacity(0.13), in: Capsule())
+            HStack(spacing: 7) {
+                Button(intent: ToggleFocusWidgetIntent()) {
+                    Label(snapshot.isPaused ? snapshot.localized("继续", "Resume", "계속", "再開", "Продолжить") : snapshot.localized("暂停", "Pause", "일시 정지", "一時停止", "Пауза"), systemImage: snapshot.isPaused ? "play.fill" : "pause.fill")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(tint)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(tint.opacity(0.13), in: Capsule())
+                }
+                .buttonStyle(.plain)
+                Button(intent: EndFocusWidgetIntent()) {
+                    Image(systemName: "stop.fill")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(.red)
+                        .frame(width: 34, height: 34)
+                        .background(Color.red.opacity(0.10), in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(snapshot.localized("结束专注", "End focus", "집중 종료", "集中を終了", "Завершить фокус"))
             }
-            .buttonStyle(.plain)
         } else {
             Button(intent: StartFocusWidgetIntent()) {
                 Label(snapshot.localized("开始专注", "Start focus", "집중 시작", "集中を開始", "Начать фокус"), systemImage: "play.fill")

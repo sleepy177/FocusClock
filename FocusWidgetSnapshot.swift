@@ -111,6 +111,28 @@ struct FocusWidgetSnapshot: Codable {
         return true
     }
 
+    /// Freezes the current session when the user ends it from a widget.
+    /// Returns true only when a countdown has naturally reached zero.
+    @discardableResult
+    mutating func finish(at now: Date) -> Bool {
+        guard isRunning || isPaused else { return false }
+        let completedNaturally: Bool
+        if modeRaw == "countdown" {
+            let remaining = remainingSeconds(at: now)
+            completedNaturally = isRunning && remaining == 0
+            frozenSeconds = remaining
+        } else {
+            completedNaturally = false
+            frozenSeconds = elapsedSeconds(at: now)
+        }
+        isRunning = false
+        isPaused = false
+        endDate = nil
+        startDate = nil
+        updatedAt = now
+        return completedNaturally
+    }
+
     static let idle = FocusWidgetSnapshot(
         modeRaw: "countdown",
         title: "FocusClock",

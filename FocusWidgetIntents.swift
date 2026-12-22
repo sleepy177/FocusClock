@@ -25,6 +25,17 @@ struct ToggleFocusWidgetIntent: AppIntent {
     }
 }
 
+struct EndFocusWidgetIntent: AppIntent {
+    static var title: LocalizedStringResource = "结束专注"
+    static var description = IntentDescription("结束当前专注，并在下次打开 App 时补全记录。")
+    static var openAppWhenRun: Bool = false
+
+    func perform() async throws -> some IntentResult {
+        await FocusWidgetIntentController.finish()
+        return .result()
+    }
+}
+
 private enum FocusWidgetIntentController {
     static func start() async {
         var snapshot = FocusWidgetSharedStore.load()
@@ -58,9 +69,26 @@ private enum FocusWidgetIntentController {
         WidgetCenter.shared.reloadAllTimelines()
         await FocusWidgetActivityBridge.publish(snapshot, startIfMissing: snapshot.isRunning)
     }
+
+    static func finish() async {
+        var snapshot = FocusWidgetSharedStore.load()
+        guard snapshot.isRunning || snapshot.isPaused else { return }
+        let completedNaturally = snapshot.finish(at: Date())
+        FocusWidgetSharedStore.save(snapshot)
+        FocusWidgetSharedStore.postCommand(completedNaturally ? "finishCompleted" : "finish")
+        WidgetCenter.shared.reloadAllTimelines()
+        await FocusWidgetActivityBridge.endAll()
+    }
 }
 
 private enum FocusWidgetActivityBridge {
+    static func endAll() async {
+        guard #available(iOS 16.2, *) else { return }
+        for activity in Activity<FocusActivityAttributes>.activities {
+            await activity.end(nil, dismissalPolicy: .immediate)
+        }
+    }
+
     static func publish(_ snapshot: FocusWidgetSnapshot, startIfMissing: Bool) async {
         guard #available(iOS 16.2, *),
               ActivityAuthorizationInfo().areActivitiesEnabled else { return }

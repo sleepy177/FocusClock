@@ -263,6 +263,8 @@ struct TaskBoardView: View {
             useLiquidGlass: useLiquidGlass,
             colorScheme: colorScheme,
             interactiveContent: !task.isCompleted,
+            swipeMinimumDistance: 24,
+            horizontalIntentRatio: 1.75,
             wrapsGlassContainer: false,
             l10n: l10n,
             activeSwipedKey: $activeSwipedKey,

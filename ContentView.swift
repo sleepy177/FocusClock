@@ -2664,7 +2664,7 @@ private struct MoriDetailSpaceView: View {
                     .padding(.horizontal, 18)
                     .padding(.vertical, 12)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(Color(uiColor: .systemBackground).opacity(0.68))
+                    .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, cornerRadius: 13)
                     .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
                 }
             }
@@ -2686,7 +2686,7 @@ private struct MoriDetailSpaceView: View {
             }
         }
         .padding(14)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(accentColor.opacity(0.055)))
+        .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, cornerRadius: 18)
     }
 
     private func healthMetricTile(title: String, value: String, detail: String) -> some View {
@@ -2709,7 +2709,7 @@ private struct MoriDetailSpaceView: View {
         }
         .frame(maxWidth: .infinity, minHeight: 76, alignment: .leading)
         .padding(11)
-        .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(Color.primary.opacity(0.045)))
+        .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, cornerRadius: 13)
     }
 
     private func localized(zh: String, en: String, ko: String, ja: String, ru: String) -> String {
@@ -5054,15 +5054,24 @@ struct ContentView: View {
     private func handleWidgetCommand() {
         guard didLoadData, scenePhase == .active,
               let command = FocusWidgetSharedStore.consumeCommand() else { return }
-        if command == "sync" {
+        switch command {
+        case "sync":
             restoreTimerFromWidgetSnapshotIfNeeded(force: true)
+        case "finish":
+            restoreTimerFromWidgetSnapshotIfNeeded(force: true, allowInactive: true)
+            finishSession(completedNaturally: false)
+        case "finishCompleted":
+            restoreTimerFromWidgetSnapshotIfNeeded(force: true, allowInactive: true)
+            finishSession(completedNaturally: true)
+        default:
+            break
         }
     }
 
-    private func restoreTimerFromWidgetSnapshotIfNeeded(force: Bool = false) {
+    private func restoreTimerFromWidgetSnapshotIfNeeded(force: Bool = false, allowInactive: Bool = false) {
         guard force || (!isRunning && !isPaused) else { return }
         let snapshot = FocusWidgetSharedStore.load()
-        guard snapshot.isRunning || snapshot.isPaused else { return }
+        guard snapshot.isRunning || snapshot.isPaused || allowInactive else { return }
         hasStartedSessionBefore = true
         mode = ClockMode(rawValue: snapshot.modeRaw) ?? .countdown
         totalSessionSeconds = max(1, snapshot.totalSeconds)

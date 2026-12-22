@@ -4081,51 +4081,57 @@ struct ContentView: View {
         let maxTotal = max(1, dates.map { date in
             records(on: date).reduce(0) { $0 + $1.durationSeconds }
         }.max() ?? 1)
-        return HStack(alignment: .bottom, spacing: 6) {
+        return VStack(spacing: 7) {
             ForEach(dates, id: \.self) { date in
                 let dayRecords = records(on: date)
                 let total = dayRecords.reduce(0) { $0 + $1.durationSeconds }
                 let selected = selectedStatsDetailDate.map { Calendar.current.isDate($0, inSameDayAs: date) } ?? false
-                let barHeight = total > 0 ? max(8, 88 * CGFloat(total) / CGFloat(maxTotal)) : 0
                 Button {
                     openStatsDayDetail(date)
                 } label: {
-                    VStack(spacing: 7) {
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(date.formatted(.dateTime.weekday(.abbreviated).locale(currentLocale)))
+                                .font(.caption.weight(selected ? .bold : .medium))
+                                .foregroundStyle(selected ? accentColor : .secondary)
+                                .lineLimit(1)
+                            Text(date.formatted(.dateTime.month(.twoDigits).day(.twoDigits).locale(currentLocale)))
+                                .font(.system(size: 10, weight: .medium, design: .rounded))
+                                .monospacedDigit()
+                                .foregroundStyle(.tertiary)
+                        }
+                        .frame(width: 52, alignment: .leading)
+
+                        GeometryReader { proxy in
+                            ZStack(alignment: .leading) {
+                                Capsule()
+                                    .fill(Color.primary.opacity(0.07))
+                                    .frame(height: 9)
+                                if total > 0 {
+                                    Capsule()
+                                        .fill(accentColor)
+                                        .frame(width: max(5, proxy.size.width * CGFloat(total) / CGFloat(maxTotal)), height: 9)
+                                        .animation(.spring(response: 0.34, dampingFraction: 0.82), value: total)
+                                }
+                            }
+                            .frame(maxHeight: .infinity)
+                        }
+                        .frame(height: 20)
+
                         Text(total > 0 ? l10n.formatShortDuration(total) : "—")
-                            .font(.system(size: 9, weight: .semibold, design: .rounded))
+                            .font(.system(size: 11, weight: .semibold, design: .rounded))
                             .monospacedDigit()
                             .foregroundStyle(total > 0 ? accentColor : Color.secondary)
                             .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                            .frame(maxWidth: .infinity)
-                        ZStack(alignment: .bottom) {
-                            if total > 0 {
-                                Capsule()
-                                    .fill(Color.primary.opacity(0.055))
-                                    .frame(height: 88)
-                                Capsule()
-                                    .fill(accentColor)
-                                    .frame(height: barHeight)
-                                    .animation(.spring(response: 0.34, dampingFraction: 0.82), value: total)
-                            }
-                        }
-                        .frame(height: 88)
-                        Text(date.formatted(.dateTime.weekday(.abbreviated).locale(currentLocale)))
-                            .font(.system(size: 10, weight: selected ? .bold : .medium))
-                            .foregroundStyle(selected ? accentColor : .secondary)
-                            .lineLimit(1)
-                        Text(date.formatted(.dateTime.day().locale(currentLocale)))
-                            .font(.system(size: 10, weight: .medium, design: .rounded))
-                            .monospacedDigit()
-                            .foregroundStyle(selected ? accentColor : .secondary)
+                            .minimumScaleFactor(0.75)
+                            .frame(width: 58, alignment: .trailing)
                     }
-                    .frame(maxWidth: .infinity)
-                    .padding(.horizontal, 2)
-                    .padding(.vertical, 8)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 9)
                     .background {
                         if selected {
                             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .fill(accentColor.opacity(0.10))
+                                .fill(Color.primary.opacity(0.045))
                         }
                     }
                     .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))

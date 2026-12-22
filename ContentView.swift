@@ -4061,7 +4061,7 @@ struct ContentView: View {
             l10n: l10n,
             action: moriBehaviorFrame.action,
             motionIntensity: moriBehaviorFrame.motionIntensity,
-            isActive: scenePhase == .active && selectedTab == .timeline && !showMoriSpace,
+            isActive: scenePhase == .active && selectedTab == .timeline && !showMoriSpace && !moriWaveIsActive,
             isFocusActive: isRunning && !isBreakMode,
             prefersReducedCadence: true,
             onInteract: { _ in
@@ -4084,8 +4084,8 @@ struct ContentView: View {
             cornerRadius: AppRadius.card,
             interactive: true
         )
-        .opacity(showMoriSpace ? 0 : 1)
-        .animation(.easeOut(duration: 0.2), value: showMoriSpace)
+        .opacity(showMoriSpace || moriWaveIsActive ? 0 : 1)
+        .animation(.easeOut(duration: 0.2), value: showMoriSpace || moriWaveIsActive)
         .accessibilityLabel(l10n.assistantLabel)
         .accessibilityHint(l10n.assistantTouchHint)
     }

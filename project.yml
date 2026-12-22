@@ -72,7 +72,7 @@ targets:
     type: app-extension
     platform: iOS
     sources:
-      - path: PrivacyInfo.xcprivacy
+      - path: FocusWidgetPrivacyInfo.xcprivacy
         buildPhase: resources
       - FocusWidgetBundle.swift
       - FocusLiveActivityWidget.swift

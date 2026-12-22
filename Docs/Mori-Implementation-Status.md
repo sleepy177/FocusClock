@@ -75,5 +75,5 @@ The renderer still uses conservative full-character SwiftUI/programmatic motion 
 - Added `PrivacyInfo.xcprivacy` for UserDefaults required-reason APIs and the AI chat user-content category.
 - The three approved energy poses remain the only runtime artwork. Thinking uses continuous breathing/tilt/float motion on the active pose; independent pseudo-random idle-action scheduling and the unapproved fourth thinking image were removed.
 - Seven-day baselines now require at least three observed days; RHR/HRV are reduced to per-day medians and overlapping sleep intervals are merged.
-- Latest source commit at the time of this document update is `c6cd21844b078823777b38f7cb91b1c0952bd897`. The final source run is pending behind an earlier queued/in-progress build. No new IPA is available until the latest source run completes successfully.
+- Latest source commit at the time of this document update is `19641852966af6dbbe98286c5ad62d9da1d9edf7`. Run #395 is pending after #394 in the new CI concurrency group; older run #386 compiled the app but remains in unit tests. No new IPA is available until the latest source run completes successfully.
 - Main remains unchanged; all work is isolated to `work/mori-life-system`.

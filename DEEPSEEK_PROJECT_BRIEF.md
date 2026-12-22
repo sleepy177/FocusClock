@@ -83,9 +83,10 @@ The user has personally reviewed and approved the replacement package: `mori_low
 
 ## CI — latest known state
 
-Latest source/test commit: `c6cd21844b078823777b38f7cb91b1c0952bd897`.
-- The latest source commit `c6cd21844b078823777b38f7cb91b1c0952bd897` has not yet completed a CI build. Runs #389–#392 were cancelled while the earlier run #386 was still in progress; no current artifact has been confirmed.
-- The build workflow now sets `cancel-in-progress: false`, so a running compiler job should complete before the latest pending source revision starts.
+Latest source/test commit: `19641852966af6dbbe98286c5ad62d9da1d9edf7`.
+- Run #395 (ID `51128227824`) targets the latest source commit `19641852966af6dbbe98286c5ad62d9da1d9edf7` and is pending. Run #394 (ID `51128147747`) is queued immediately ahead of it; both use the new concurrency group and a 45-minute job timeout.
+- Older run #386 (ID `51125235824`) has compiled the app successfully but is still in its unit-test step. It belongs to the previous concurrency group and is not the final source revision. No current artifact has been confirmed.
+- The build workflow preserves running jobs and bounds future CI jobs to 45 minutes.
 - Build concurrency was corrected to preserve a running build. Documentation-only pushes are excluded from the workflow.
 - Do not claim build verification or provide an IPA until the latest source run passes XcodeGen, Release compilation, unit tests, IPA packaging and artifact upload.
 

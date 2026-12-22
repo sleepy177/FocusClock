@@ -318,7 +318,9 @@ struct TaskBoardView: View {
 
                 Button {
                     guard let index = tasks.firstIndex(where: { $0.id == task.id }) else { return }
-                    tasks[index].isCompleted.toggle()
+                    withAnimation(.spring(response: 0.36, dampingFraction: 0.84)) {
+                        tasks[index].isCompleted.toggle()
+                    }
                 } label: {
                     Image(systemName: task.isCompleted ? "checkmark.circle.fill" : "circle")
                         .font(.system(size: 21, weight: .medium))

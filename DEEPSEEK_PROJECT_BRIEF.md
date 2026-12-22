@@ -1,6 +1,6 @@
 # FocusClock / Mori — Project Brief for External Review
 
-Last verified: 2026-12-22
+Last verified: 2026-12-23
 Repository: https://github.com/sleepy177/FocusClock
 Active development branch: `work/mori-life-system`
 Stable branch: `main` (do not treat the development branch as released)
@@ -36,6 +36,10 @@ The image is a composite visual reference, not a production sprite atlas guarant
 
 ### Present in development source (not release-validated)
 - Focus timing, task records/history, and day/week/month statistics.
+- Mori's full-screen view has a pinned close header, a keyboard-aware floating Liquid Glass chat composer, and automatic scroll-to-latest conversation behavior.
+- Health cards are generated only for available HealthKit samples; the layout adapts to the available metrics. HealthKit permission entry points are centralized in Mori. Overlapping sleep intervals are merged, including support for legacy `.asleep` samples.
+- Mori AI chat has endpoint-specific first-use consent with a visible data-processing explanation and a Settings revocation control. HealthKit, focus and device data are excluded from the AI request.
+- Lock Screen Live Activity uses native Liquid Glass on iOS 26+ with a material fallback on earlier supported systems.
 - Mori behavior model, local continuity state, energy-band pose selection, touch response and cooldown writeback.
 - HealthKit signals are processed locally for a basic confidence-aware readiness estimate; this is not medical or clinically validated.
 - Live Activity / Dynamic Island implementation.
@@ -51,6 +55,7 @@ The image is a composite visual reference, not a production sprite atlas guarant
 ### Not implemented / roadmap
 
 - Face-safe blink/eye rig, head/leaf/cape/limb rig, cape physics and authored multi-phase keyframe sequences.
+- Required account authentication, hybrid local/cloud synchronization and StoreKit subscription entitlements (free/basic versus paid advanced AI) are not implemented. These require a selected identity/cloud provider, backend configuration, and App Store Connect product identifiers; do not treat the current IPA as commercial-release ready.
 - Full lifecycle/UI and physical-device QA.
 - Robust local personal baseline model and confidence-gated recommendations.
 - Optional cloud AI explanations of personal trends.
@@ -60,6 +65,9 @@ The image is a composite visual reference, not a production sprite atlas guarant
 The user has personally reviewed and approved the replacement package: `mori_low_energy_2048.png`, `mori_balanced_2048.png`, and `mori_high_energy_2048.png`, each 2048×2048 RGBA with transparency. The approved images are stored directly in the corresponding `Assets.xcassets` image sets. The build workflow validates the Asset Catalog paths before XcodeGen; it no longer expects or unpacks a root-level ZIP. Runtime integration is implemented; a fresh CI build/test run is pending. The old root `FocusBuddyReference.png` is obsolete; `IMG_7836.jpeg` remains the canonical visual reference.
 
 ## Recent code work
+
+- Unified primary-tab top/bottom content clearances and task/history swipe recognition thresholds; removed the duplicate HealthKit toggle from the nested readiness page.
+- Removed unused legacy root-level `FocusBuddy*.webp` files and the obsolete root `FocusBuddyReference.png`; approved runtime PNGs remain in the Asset Catalog.
 
 - `MoriEnergyBand`: low/balanced/high pose state derives from decayed Mori tendencies.
 - Touch no longer causes cross-energy-pose crossfades.

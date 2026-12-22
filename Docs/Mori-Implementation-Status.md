@@ -12,7 +12,7 @@ Branch: `work/mori-life-system`
 - Idle behavior includes breathing/observing beats and state-driven actions. The blink model exists, but true eyelid animation is not implemented.
 - Mori appears only in Insights, as most recently specified. The character animation conveys its own action; redundant action-description copy is not rendered.
 - The full-screen Mori detail view now uses a safe-area-aware floating Liquid Glass chat composer, a pinned close header and automatic conversation scrolling. Health metric cards are built only from available HealthKit samples and adapt their grid to the number of readable metrics.
-- HealthKit permission controls are centralized in Mori's health section; the duplicate toggle was removed from the nested readiness page.
+- HealthKit permission controls are centralized in Mori's health section; the duplicate toggle was removed from the nested readiness page. Sleep intervals from multiple HealthKit sources are merged, and legacy `.asleep` samples are included to avoid missing or double-counted sleep.
 - Lock Screen Live Activity uses native `.glassEffect` on iOS 26+ and a translucent material fallback on iOS 17–25.
 - Mori AI chat now requires explicit first-use permission per configured endpoint; the disclosure states that chat text and recent conversation context are sent to the configured service/DeepSeek and excludes HealthKit, focus and device data. Permission can be revoked in Settings.
 - Energy pose is separated from instantaneous behavior: low/balanced/high derives from slowly decaying Mori tendencies.

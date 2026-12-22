@@ -58,7 +58,7 @@ vertex VertexOut moriParticleVertex(
     projected.x /= max(0.5, u.aspect);
     float2 corners[6] = {float2(-1,-1), float2(1,-1), float2(-1,1), float2(-1,1), float2(1,-1), float2(1,1)};
     float2 corner = corners[vertexID];
-    float size = p.position.w > 0.5 ? 0.0095 : (0.0040 + 0.0015 * (0.5 + 0.5 * sin(t * 1.4 + phase)));
+    float size = p.position.w > 0.5 ? 0.024 : (0.010 + 0.003 * (0.5 + 0.5 * sin(t * 1.4 + phase)));
     size *= (1.0 + active * 0.25 + thinking * 0.18);
     float2 clip = projected + corner * size * float2(1.0, 1.0);
     VertexOut out;

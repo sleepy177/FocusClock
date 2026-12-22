@@ -90,7 +90,7 @@ targets:
     info:
       path: FocusWidget-Info.plist
       properties:
-        CFBundleDisplayName: 自律钟小组件
+        CFBundleDisplayName: 知序小组件
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:

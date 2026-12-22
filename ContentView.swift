@@ -2061,20 +2061,17 @@ private struct FocusBuddyView: View {
         let motionScale: CGFloat = reduceMotion ? 0 : CGFloat(max(0.15, min(1, motionIntensity)))
         let interactionAge = time - interactionStartedAt
 
-        // Each idle gesture is scheduled from a deterministic pseudo-random
-        // interval. Mori therefore has a quiet, varied rhythm instead of a
-        // visible 17/20/22-second animation loop.
+        // Idle motion is continuous, low-amplitude and deterministic.
+        // Distinct behavior beats are supplied by MoriBehaviorEngine through action.
         let breathingMultiplier: CGFloat = action == .breathe ? 1.55 : (action == .rest ? 0.62 : (action == .supportivePresence ? 0.78 : 1.0))
         let breath = breathingValue(at: time) * motionScale * breathingMultiplier
-        let restSettle = organicPulse(at: time, seed: 2.1, interval: 23.0) * motionScale
-        let restNuzzle = organicPulse(at: time, seed: 8.4, interval: 31.0) * motionScale
-
-        let seatedLook = organicPulse(at: time, seed: 3.7, interval: 18.0) * motionScale
-        let seatedPause = organicPulse(at: time, seed: 9.2, interval: 27.0) * motionScale
-        let standingStretch = organicPulse(at: time, seed: 5.3, interval: 21.0) * motionScale
-        let standingShift = organicPulse(at: time, seed: 11.6, interval: 15.0) * motionScale
-        let standingStep = organicPulse(at: time, seed: 14.2, interval: 29.0) * motionScale
-        let stepDirection: CGFloat = organicDirection(at: time, seed: 6.8)
+        let restSettle = CGFloat(max(0, sin(time * 0.12 + 0.8))) * motionScale
+        let restNuzzle = CGFloat(sin(time * 0.085 + 1.7)) * motionScale
+        let seatedLook = CGFloat(sin(time * 0.095 + 0.6)) * motionScale
+        let seatedPause = CGFloat(max(0, sin(time * 0.055 + 2.2))) * motionScale
+        let standingStretch = CGFloat(max(0, sin(time * 0.11 + 1.1))) * motionScale
+        let standingShift = CGFloat(sin(time * 0.13 + 0.3)) * motionScale
+        let standingSway = CGFloat(sin(time * 0.075 + 0.9)) * motionScale
 
         // Touch is a small event with preparation, response and recovery.
         let wakeUp = scaledPulse(interactionAge, start: 0.0, peak: 0.82, end: 3.0, scale: motionScale)
@@ -2130,10 +2127,10 @@ private struct FocusBuddyView: View {
         var high = FocusBuddyPoseMotion(
             opacity: highOpacity,
             scaleX: 1 + standingStretch * 0.006 - touchStretch * 0.008 + touchLand * 0.004,
-            scaleY: 1 + breath * 0.002 + standingStretch * 0.024 + touchStretch * 0.032 + touchHop * 0.018 - touchLand * 0.008,
-            rotation: Double(standingShift * 0.85 + stepDirection * standingStep * 1.1 + stepDirection * touchStep * 1.5 - touchBow * 1.8),
-            offsetX: standingShift * 0.9 + stepDirection * standingStep * 1.8 + stepDirection * touchStep * 2.6,
-            offsetY: -standingStretch * 1.8 - standingStep * 0.45 - touchStretch * 2.6 - touchHop * 3.0 + touchLand * 0.6 - touchBow * 1.2,
+            scaleY: 1 + breath * 0.002 + standingStretch * 0.024 + standingSway * 0.004 + touchStretch * 0.032 + touchHop * 0.018 - touchLand * 0.008,
+            rotation: Double(standingShift * 0.85 + standingSway * 0.55 + touchStep * 1.5 - touchBow * 1.8),
+            offsetX: standingShift * 0.9 + standingSway * 0.9 + (interactionCount.isMultiple(of: 2) ? 1 : -1) * touchStep * 2.6,
+            offsetY: -standingStretch * 1.8 - standingSway * 0.25 - touchStretch * 2.6 - touchHop * 3.0 + touchLand * 0.6 - touchBow * 1.2,
             headMotion: nil
         )
 
@@ -2161,7 +2158,7 @@ private struct FocusBuddyView: View {
             shadowScale -= actionPulse * 0.08
             shadowOpacity -= actionPulse * 0.025
         case .curiousLook:
-            let direction = organicDirection(at: time, seed: 22.4)
+            let direction: CGFloat = interactionCount.isMultiple(of: 2) ? 1 : -1
             low.offsetX += direction * actionPulse * 1.6
             balanced.offsetX += direction * actionPulse * 1.6
             high.offsetX += direction * actionPulse * 1.6
@@ -2184,7 +2181,7 @@ private struct FocusBuddyView: View {
             shadowScale -= actionPulse * 0.08
             shadowOpacity -= actionPulse * 0.025
         case .observe:
-            let direction = organicDirection(at: time, seed: 17.2)
+            let direction: CGFloat = interactionCount.isMultiple(of: 2) ? -1 : 1
             low.rotation += Double(actionPulse * 0.35)
             balanced.rotation += Double(actionPulse * 0.35)
             high.rotation += Double(actionPulse * 0.35)
@@ -2253,23 +2250,6 @@ private struct FocusBuddyView: View {
 
     private func breathingValue(at time: Double) -> CGFloat {
         CGFloat(sin(time * 0.62 + sin(time * 0.073) * 0.28))
-    }
-
-    private func organicPulse(at time: Double, seed: Double, interval: Double) -> CGFloat {
-        let slot = floor(time / interval)
-        let phase = time - slot * interval
-        let rawA = sin(slot * 12.9898 + seed * 78.233) * 43758.5453
-        let rawB = sin(slot * 39.3467 + seed * 11.135) * 24634.6345
-        let unitA = rawA - floor(rawA)
-        let unitB = rawB - floor(rawB)
-        let start = 1.0 + unitA * interval * 0.38
-        let duration = 1.25 + unitB * 1.15
-        return pulse(phase, start: start, peak: start + duration * 0.42, end: start + duration)
-    }
-
-    private func organicDirection(at time: Double, seed: Double) -> CGFloat {
-        let slot = floor(time / 29.0)
-        return sin(slot * 17.173 + seed * 4.91) >= 0 ? 1 : -1
     }
 
     private func scaledPulse(_ time: Double, start: Double, peak: Double, end: Double, scale: CGFloat) -> CGFloat {

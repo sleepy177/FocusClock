@@ -1980,6 +1980,7 @@ private struct FocusBuddyView: View {
                         .scaleEffect(1 + thinkingBreath)
                         .rotationEffect(.degrees(thinkingTilt))
                         .offset(y: thinkingFloat)
+                        .opacity(min(1, max(0, (currentTime - thinkingStartedAt) / 0.28)))
                         .transition(.opacity)
                         .accessibilityHidden(true)
                 }
@@ -2001,6 +2002,9 @@ private struct FocusBuddyView: View {
         .contentShape(Rectangle())
         .onTapGesture(perform: interact)
         .onChange(of: action) { _ in actionStartedAt = Date().timeIntervalSinceReferenceDate }
+        .onAppear {
+            if chatPhase == .thinking { thinkingStartedAt = Date().timeIntervalSinceReferenceDate }
+        }
         .onChange(of: chatPhase) { phase in
             if phase == .thinking { thinkingStartedAt = Date().timeIntervalSinceReferenceDate }
         }
@@ -2181,7 +2185,7 @@ private struct FocusBuddyView: View {
             }
         }
         .frame(width: buddyWidth, height: buddyHeight)
-        .opacity(Double(max(0, min(1, motion.opacity))) * (chatPhase == .thinking ? 0 : 1))
+        .opacity(Double(max(0, min(1, motion.opacity))) * ((chatPhase == .thinking && FocusBuddyArtwork.thinking != nil) ? 0 : 1))
         .scaleEffect(x: motion.scaleX, y: motion.scaleY)
         .rotationEffect(.degrees(motion.rotation))
         .offset(x: motion.offsetX, y: motion.offsetY)
@@ -2262,6 +2266,7 @@ private struct MoriDetailSpaceView: View {
     let heroNamespace: Namespace.ID
     @Binding var conversation: [MoriChatMessage]
     let chatPhase: MoriChatPhase
+    let energyBand: MoriEnergyBand
     let chatError: String?
     let onInteract: (Int) -> Void
     let onSendMessage: (String) -> Void
@@ -2302,7 +2307,7 @@ private struct MoriDetailSpaceView: View {
                         motionIntensity: motionIntensity,
                         isActive: isActive,
                         chatPhase: chatPhase,
-                        energyBand: .balanced,
+                        energyBand: energyBand,
                         onInteract: { sequence in
                             reactionIndex = sequence
                             onInteract(sequence)
@@ -3448,6 +3453,7 @@ struct ContentView: View {
                             heroNamespace: moriHeroNamespace,
                             conversation: $moriConversation,
                             chatPhase: moriChatPhase,
+                            energyBand: MoriBehaviorEngine.energyBand(for: moriIndividualState),
                             chatError: moriChatError,
                             onInteract: { _ in interactWithMori() },
                             onSendMessage: { _ in interactWithMori() },

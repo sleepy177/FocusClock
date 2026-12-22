@@ -185,6 +185,8 @@ private struct FocusLockScreenView: View {
         .padding(.horizontal, 18)
         .padding(.vertical, 17)
         .frame(maxWidth: .infinity, alignment: .leading)
+        // Keep the activity surface transparent so iOS 26 Glass and the
+        // system appearance can render the Lock Screen card without a black fill.
         .background {
             let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
             if #available(iOS 26.0, *) {

@@ -73,17 +73,20 @@ vertex VertexOut moriParticleVertex(
     float depth = max(1.2, camera.z - pos.z);
     float2 projected = pos.xy * (2.0 / depth);
     projected.x /= max(0.5, u.aspect);
-    float spread = mix(u.baseScale, 4.4, clamp(u.expansion, 0.0, 1.0));
+    // A phase-staggered front makes the body unfurl as a living flow,
+    // rather than sending every particle outward like an explosion.
+    float transitionProgress = clamp((u.expansion - fract(phase * 0.6180339) * 0.14) / 0.86, 0.0, 1.0);
+    float spread = mix(u.baseScale, 4.4, transitionProgress);
     if (p.position.w > 0.5) spread = mix(u.baseScale, 0.92, clamp(u.expansion, 0.0, 1.0));
     float2 anchor = float2(u.anchorX * 2.0 - 1.0, 1.0 - u.anchorY * 2.0);
-    float twist = u.expansion * (0.18 + 0.08 * sin(phase));
+    float twist = transitionProgress * (0.18 + 0.08 * sin(phase));
     float2 rotated = float2(cos(twist) * projected.x - sin(twist) * projected.y, sin(twist) * projected.x + cos(twist) * projected.y);
     projected = anchor + rotated * spread;
     float2 corners[6] = {float2(-1,-1), float2(1,-1), float2(-1,1), float2(-1,1), float2(1,-1), float2(1,1)};
     float2 corner = corners[vertexID];
     float size = p.position.w > 0.5 ? 0.024 : (0.010 + 0.003 * (0.5 + 0.5 * sin(t * 1.4 + phase)));
     size *= (1.0 + active * 0.25 + thinking * 0.18);
-    float2 clip = projected + corner * size * float2(1.0, 1.0) * mix(u.baseScale, 0.72, clamp(u.expansion, 0.0, 1.0));
+    float2 clip = projected + corner * size * float2(1.0, 1.0) * mix(u.baseScale, 0.72, transitionProgress);
     VertexOut out;
     float clipDepth = clamp(0.5 - pos.z * 0.12, 0.0, 1.0);
     out.position = float4(clip, clipDepth, 1.0);

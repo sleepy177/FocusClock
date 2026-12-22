@@ -14,6 +14,7 @@ struct MoriParticleView: UIViewRepresentable {
     var prefersReducedCadence: Bool
     var expansion: Double = 0
     var expansionAnchor: CGPoint = CGPoint(x: 0.5, y: 0.5)
+    var expansionTarget: CGPoint = CGPoint(x: 0.5, y: 0.20)
     var expansionBaseScale: Double = 1
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -46,6 +47,7 @@ struct MoriParticleView: UIViewRepresentable {
         context.coordinator.prefersReducedCadence = prefersReducedCadence
         context.coordinator.expansion = Float(max(0, min(1, expansion)))
         context.coordinator.expansionAnchor = SIMD2<Float>(Float(expansionAnchor.x), Float(expansionAnchor.y))
+        context.coordinator.expansionTarget = SIMD2<Float>(Float(expansionTarget.x), Float(expansionTarget.y))
         context.coordinator.expansionBaseScale = Float(max(0.05, min(1, expansionBaseScale)))
         view.isPaused = !isActive
         view.preferredFramesPerSecond = reduceMotion ? 1 : ((isFocusActive || prefersReducedCadence) ? 30 : 60)
@@ -67,6 +69,8 @@ struct MoriParticleView: UIViewRepresentable {
             var anchorX: Float
             var anchorY: Float
             var baseScale: Float
+            var targetX: Float
+            var targetY: Float
             var padding: Float = 0
         }
 
@@ -86,6 +90,7 @@ struct MoriParticleView: UIViewRepresentable {
         var prefersReducedCadence = false
         var expansion: Float = 0
         var expansionAnchor = SIMD2<Float>(0.5, 0.5)
+        var expansionTarget = SIMD2<Float>(0.5, 0.20)
         var expansionBaseScale: Float = 1
 
         func configure(view: MTKView) {
@@ -256,7 +261,9 @@ struct MoriParticleView: UIViewRepresentable {
                 expansion: expansion,
                 anchorX: expansionAnchor.x,
                 anchorY: expansionAnchor.y,
-                baseScale: expansionBaseScale
+                baseScale: expansionBaseScale,
+                targetX: expansionTarget.x,
+                targetY: expansionTarget.y
             )
             encoder.setRenderPipelineState(pipeline)
             if let depthState { encoder.setDepthStencilState(depthState) }

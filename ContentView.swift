@@ -1798,7 +1798,7 @@ final class HealthKitService: ObservableObject {
     nonisolated private static func sleepInterval(for sample: HKCategorySample) -> DateInterval? {
         guard sample.endDate > sample.startDate,
               let value = HKCategoryValueSleepAnalysis(rawValue: sample.value),
-              [.asleep, .asleepCore, .asleepDeep, .asleepREM, .asleepUnspecified].contains(value) else {
+              [.asleepCore, .asleepDeep, .asleepREM, .asleepUnspecified].contains(value) else {
             return nil
         }
         return DateInterval(start: sample.startDate, end: sample.endDate)
@@ -2007,7 +2007,6 @@ private struct MoriHealthMetric: Identifiable {
 
 private struct MoriDetailSpaceView: View {
     let action: MoriAction
-    let level: ReadinessLevel
     let accentColor: Color
     let l10n: L10n
     let recentFocusMinutes: Double
@@ -3222,6 +3221,7 @@ struct ContentView: View {
     private var moriDetailSpaceView: some View {
         MoriDetailSpaceView(
             action: moriBehaviorFrame.action,
+            accentColor: accentColor,
             l10n: l10n,
             recentFocusMinutes: moriUserSignals.recentFocusMinutes ?? 0,
             motionIntensity: moriBehaviorFrame.motionIntensity,

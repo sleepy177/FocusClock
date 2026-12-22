@@ -12,6 +12,8 @@ struct MoriParticleView: UIViewRepresentable {
     var isActive: Bool
     var isFocusActive: Bool
     var prefersReducedCadence: Bool
+    var expansion: Double = 0
+    var expansionAnchor: CGPoint = CGPoint(x: 0.5, y: 0.5)
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -40,6 +42,8 @@ struct MoriParticleView: UIViewRepresentable {
         context.coordinator.isFocusActive = isFocusActive
         context.coordinator.reduceMotion = reduceMotion
         context.coordinator.prefersReducedCadence = prefersReducedCadence
+        context.coordinator.expansion = Float(max(0, min(1, expansion)))
+        context.coordinator.expansionAnchor = SIMD2<Float>(Float(expansionAnchor.x), Float(expansionAnchor.y))
         view.isPaused = !isActive
         view.preferredFramesPerSecond = reduceMotion ? 1 : ((isFocusActive || prefersReducedCadence) ? 30 : 60)
     }
@@ -57,6 +61,8 @@ struct MoriParticleView: UIViewRepresentable {
             var energy: Float
             var aspect: Float
             var expansion: Float
+            var anchorX: Float
+            var anchorY: Float
             var padding: Float = 0
         }
 
@@ -73,6 +79,8 @@ struct MoriParticleView: UIViewRepresentable {
         var isFocusActive = false
         var reduceMotion = false
         var prefersReducedCadence = false
+        var expansion: Float = 0
+        var expansionAnchor = SIMD2<Float>(0.5, 0.5)
 
         func configure(view: MTKView) {
             guard let device = view.device,
@@ -141,11 +149,14 @@ struct MoriParticleView: UIViewRepresentable {
             let actionValue: Float
             switch action {
             case .some(.rest): actionValue = 1
-            case .some(.observe), .some(.curiousLook): actionValue = 2
+            case .some(.observe): actionValue = 2
             case .some(.stretch): actionValue = 3
             case .some(.acknowledgeTouch): actionValue = 4
             case .some(.breathe), .some(.supportivePresence): actionValue = 5
-            default: actionValue = 0
+            case .some(.blink): actionValue = 6
+            case .some(.adjustCape): actionValue = 7
+            case .some(.curiousLook): actionValue = 8
+            case .some(.quietIdle), .none: actionValue = 0
             }
             let chatValue: Float
             switch chatPhase {
@@ -162,7 +173,9 @@ struct MoriParticleView: UIViewRepresentable {
                 chat: chatValue,
                 energy: energy,
                 aspect: Float(view.drawableSize.width / max(1, view.drawableSize.height)),
-                expansion: 0
+                expansion: expansion,
+                anchorX: expansionAnchor.x,
+                anchorY: expansionAnchor.y
             )
             encoder.setRenderPipelineState(pipeline)
             encoder.setVertexBuffer(particles, offset: 0, index: 0)

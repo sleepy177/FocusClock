@@ -9,8 +9,7 @@ struct FocusLiveActivityWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: FocusActivityAttributes.self) { context in
             FocusLockScreenView(state: context.state)
-                // Let iOS provide its native adaptive Live Activity material.
-                // An explicit black tint forces the card to remain dark in Light Mode.
+                .activityBackgroundTint(Color.clear)
                 .activitySystemActionForegroundColor(accentColor(for: context.state))
         } dynamicIsland: { context in
             let state = context.state
@@ -137,6 +136,7 @@ private enum WidgetL10n {
 
 @available(iOS 16.2, *)
 private struct FocusLockScreenView: View {
+    @Environment(\.colorScheme) private var colorScheme
     let state: FocusActivityAttributes.ContentState
     private var tint: Color { Color(hex: state.colorHex) ?? .blue }
 
@@ -185,6 +185,26 @@ private struct FocusLockScreenView: View {
         .padding(.horizontal, 18)
         .padding(.vertical, 17)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .fill(.ultraThinMaterial)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .fill(LinearGradient(
+                            colors: [
+                                Color.white.opacity(colorScheme == .dark ? 0.16 : 0.42),
+                                Color.white.opacity(0.025),
+                                Color.black.opacity(colorScheme == .dark ? 0.12 : 0.035)
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ))
+                }
+                .overlay {
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .strokeBorder(Color.white.opacity(colorScheme == .dark ? 0.20 : 0.48), lineWidth: 0.8)
+                }
+        }
     }
 }
 

@@ -102,6 +102,82 @@ final class FocusWidgetSnapshotTests: XCTestCase {
         XCTAssertNil(decoded.isFocusSession)
     }
 
+    func testWidgetCountdownStartUsesAbsoluteEndDate() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        var snapshot = FocusWidgetSnapshot.idle
+        snapshot.totalSeconds = 1_500
+        snapshot.start(at: start)
+
+        XCTAssertTrue(snapshot.isRunning)
+        XCTAssertFalse(snapshot.isPaused)
+        XCTAssertEqual(snapshot.endDate, start.addingTimeInterval(1_500))
+        XCTAssertNil(snapshot.startDate)
+        XCTAssertEqual(snapshot.frozenSeconds, 1_500)
+    }
+
+    func testWidgetStopwatchStartsFromZeroLikeTheApp() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        var snapshot = FocusWidgetSnapshot.idle
+        snapshot.modeRaw = "stopwatch"
+        snapshot.totalSeconds = 1_500
+        snapshot.start(at: start)
+
+        XCTAssertTrue(snapshot.isRunning)
+        XCTAssertEqual(snapshot.startDate, start)
+        XCTAssertNil(snapshot.endDate)
+        XCTAssertEqual(snapshot.frozenSeconds, 0)
+    }
+
+    func testWidgetCountdownPauseAndResumePreserveRemainingTime() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        var snapshot = FocusWidgetSnapshot.idle
+        snapshot.totalSeconds = 1_500
+        snapshot.start(at: start)
+
+        XCTAssertTrue(snapshot.toggle(at: start.addingTimeInterval(400)))
+        XCTAssertTrue(snapshot.isPaused)
+        XCTAssertEqual(snapshot.frozenSeconds, 1_100)
+        XCTAssertNil(snapshot.endDate)
+
+        XCTAssertTrue(snapshot.toggle(at: start.addingTimeInterval(500)))
+        XCTAssertTrue(snapshot.isRunning)
+        XCTAssertEqual(snapshot.endDate, start.addingTimeInterval(1_600))
+        XCTAssertEqual(snapshot.frozenSeconds, 1_100)
+    }
+
+    func testExpiredWidgetCountdownRequestsAppReconciliation() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        var snapshot = FocusWidgetSnapshot.idle
+        snapshot.totalSeconds = 60
+        snapshot.start(at: start)
+
+        XCTAssertFalse(snapshot.toggle(at: start.addingTimeInterval(61)))
+        XCTAssertTrue(snapshot.isRunning)
+        XCTAssertEqual(snapshot.endDate, start.addingTimeInterval(60))
+    }
+
+    func testTodayFocusDurationUsesTheSameAbsoluteClock() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        var snapshot = FocusWidgetSnapshot.idle
+        snapshot.modeRaw = "stopwatch"
+        snapshot.todayFocusSeconds = 300
+        snapshot.start(at: start)
+
+        XCTAssertEqual(snapshot.todayFocusDuration(at: start.addingTimeInterval(300)), 600)
+        XCTAssertEqual(snapshot.todayFocusDuration(at: start.addingTimeInterval(900)), 1_200)
+    }
+
+    func testBreakSessionIsNotAddedToTodayFocusTotal() {
+        var snapshot = FocusWidgetSnapshot.idle
+        snapshot.todayFocusSeconds = 900
+        snapshot.isRunning = true
+        snapshot.isFocusSession = false
+        snapshot.modeRaw = "stopwatch"
+        snapshot.startDate = Date(timeIntervalSince1970: 1_800_000_000)
+
+        XCTAssertEqual(snapshot.todayFocusDuration(at: Date(timeIntervalSince1970: 1_800_000_300)), 900)
+    }
+
     func testWidgetCommandIsConsumedExactlyOnce() {
         FocusWidgetSharedStore.postCommand("sync")
 

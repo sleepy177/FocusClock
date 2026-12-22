@@ -41,66 +41,48 @@ private struct FocusTodayWidgetView: View {
     let date: Date
 
     private var tint: Color { Color(hex: snapshot.colorHex) ?? .blue }
-    private var totalSeconds: Int {
-        let completed = max(0, snapshot.todayFocusSeconds ?? 0)
-        guard (snapshot.isFocusSession ?? true), snapshot.isRunning || snapshot.isPaused else { return completed }
-        let active: Int
-        if snapshot.modeRaw == "countdown" {
-            if snapshot.isPaused {
-                active = min(max(0, snapshot.totalSeconds), max(0, snapshot.totalSeconds - snapshot.frozenSeconds))
-            } else if let end = snapshot.endDate {
-                active = min(max(0, snapshot.totalSeconds), max(0, snapshot.totalSeconds - Int(ceil(end.timeIntervalSince(date)))))
-            } else {
-                active = 0
-            }
-        } else if snapshot.isPaused {
-            active = max(0, snapshot.frozenSeconds)
-        } else if let start = snapshot.startDate {
-            active = max(0, Int(date.timeIntervalSince(start)))
-        } else {
-            active = 0
-        }
-        return completed + active
-    }
-
     var body: some View {
-        Group {
-            if family != .systemSmall {
-                HStack(alignment: .center, spacing: 14) {
-                    valueBlock
-                    Spacer(minLength: 0)
-                    actionButton
-                }
-            } else {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(snapshot.localized("今日专注", "Today", "오늘 집중", "今日の集中", "Фокус сегодня"))
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.secondary)
-                    Spacer(minLength: 0)
-                    valueBlock
-                    actionButton
-                    Spacer(minLength: 0)
-                    Text(snapshot.isRunning && (snapshot.isFocusSession ?? true) ? snapshot.localized("正在累计", "Counting", "기록 중", "計測中", "Идёт подсчёт") : snapshot.localized("累计时长", "Total focus", "총 집중 시간", "合計集中時間", "Всего фокуса"))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+        TimelineView(.periodic(from: date, by: 1)) { context in
+            let now = context.date
+            let liveTotalSeconds = snapshot.todayFocusDuration(at: now)
+            Group {
+                if family != .systemSmall {
+                    HStack(alignment: .center, spacing: 14) {
+                        valueBlock(totalSeconds: liveTotalSeconds)
+                        Spacer(minLength: 0)
+                        actionButton(now: now)
+                    }
+                } else {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(snapshot.localized("今日专注", "Today", "오늘 집중", "今日の集中", "Фокус сегодня"))
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(.secondary)
+                        Spacer(minLength: 0)
+                        valueBlock(totalSeconds: liveTotalSeconds)
+                        actionButton(now: now)
+                        Spacer(minLength: 0)
+                        Text(snapshot.isRunning && (snapshot.isFocusSession ?? true) ? snapshot.localized("正在累计", "Counting", "기록 중", "計測中", "Идёт подсчёт") : snapshot.localized("累计时长", "Total focus", "총 집중 시간", "合計集中時間", "Всего фокуса"))
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
                 }
             }
-        }
-        .padding(16)
-        .containerBackground(for: .widget) {
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(.background)
-                .overlay {
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .strokeBorder(tint.opacity(0.16), lineWidth: 1)
-                }
+            .padding(16)
+            .containerBackground(for: .widget) {
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .fill(.background)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 22, style: .continuous)
+                            .strokeBorder(tint.opacity(0.16), lineWidth: 1)
+                    }
+            }
         }
     }
 
     @ViewBuilder
-    private var actionButton: some View {
+    private func actionButton(now: Date) -> some View {
         let countdownExpired = snapshot.isRunning && snapshot.modeRaw == "countdown" &&
-            (snapshot.endDate.map { $0 <= date } ?? false)
+            (snapshot.endDate.map { $0 <= now } ?? false)
         if countdownExpired {
             Button(intent: StartFocusWidgetIntent()) {
                 Label(snapshot.localized("重新开始", "Restart", "다시 시작", "再開", "Начать заново"), systemImage: "arrow.clockwise")
@@ -134,7 +116,7 @@ private struct FocusTodayWidgetView: View {
         }
     }
 
-    private var valueBlock: some View {
+    private func valueBlock(totalSeconds: Int) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(formatDuration(totalSeconds))
                 .font(.system(size: family == .systemSmall ? 29 : 36, weight: .bold, design: .rounded))

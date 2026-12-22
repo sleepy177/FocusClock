@@ -907,6 +907,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
 
     @State private var pullAmount: CGFloat = 0
     @State private var basePull: CGFloat = 0
+    @State private var gestureOriginPull: CGFloat?
     @State private var measuredRowHeight: CGFloat = 64
     @State private var measuredRowWidth: CGFloat = 320
     @State private var isConfirmingDelete = false
@@ -983,7 +984,28 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                 })
                 .adaptiveGlassID("card_\(rowKey)", in: swipeMorphNS, useLiquidGlass: useLiquidGlass)
                 .contentShape(shape)
+                .overlay(alignment: .trailing) {
+                    Capsule()
+                        .fill(LinearGradient(
+                            colors: [
+                                Color.white.opacity(colorScheme == .dark ? 0.30 : 0.62),
+                                Color.white.opacity(0.02)
+                            ],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        ))
+                        .frame(width: min(24, max(0, pullAmount * 0.12)), height: max(8, measuredRowHeight * 0.32))
+                        .blur(radius: 5)
+                        .opacity(min(0.62, revealProgress * 0.8))
+                        .offset(x: 8)
+                        .allowsHitTesting(false)
+                }
                 .offset(x: -pullAmount)
+                .scaleEffect(
+                    x: 1 + min(0.045, max(0, pullAmount) / max(1, openPull) * 0.045),
+                    y: 1,
+                    anchor: .trailing
+                )
                 .opacity(isDeleting ? 0 : 1)
                 .scaleEffect(isDeleting ? 0.985 : 1, anchor: .trailing)
                 .onTapGesture {
@@ -1022,7 +1044,8 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                         activeSwipedKey = rowKey
                     }
 
-                    let target = basePull - dx
+                    if gestureOriginPull == nil { gestureOriginPull = pullAmount }
+                    let target = (gestureOriginPull ?? basePull) - dx
                     if target < 0 {
                         pullAmount = 0
                     } else if target <= openPull {
@@ -1037,12 +1060,16 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                     let dy = value.translation.height
                     guard abs(dx) > abs(dy) * horizontalIntentRatio,
                           abs(dx) > 12 else {
+                        gestureOriginPull = nil
                         if activeSwipedKey == rowKey && pullAmount < 4 { closeRow() }
                         return
                     }
 
-                    let projected = basePull - value.predictedEndTranslation.width
-                    let shouldOpen = projected > openPull * 0.82 || (basePull > 0 && dx < 28)
+                    let origin = gestureOriginPull ?? basePull
+                    let projected = origin - value.predictedEndTranslation.width
+                    gestureOriginPull = nil
+                    let threshold = origin > 0 ? 0.75 : 0.56
+                    let shouldOpen = projected > openPull * threshold
                     if shouldOpen {
                         withAnimation(.spring(response: 0.38, dampingFraction: 0.78)) {
                             pullAmount = openPull
@@ -1058,7 +1085,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
             if !dragging {
                 let target = isOpen ? openPull : 0
                 if abs(pullAmount - target) > 0.5 || abs(basePull - target) > 0.5 {
-                    withAnimation(.spring(response: 0.36, dampingFraction: 0.78)) {
+                    withAnimation(.interactiveSpring(response: 0.28, dampingFraction: 0.84, blendDuration: 0.12)) {
                         pullAmount = target
                         basePull = target
                     }
@@ -1090,7 +1117,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                 .frame(width: actionWidth, height: actionHeight)
                 .background {
                     actionShape
-                        .fill(.ultraThinMaterial)
+                        .fill(Color.clear)
                         .overlay { actionShape.fill(tint) }
                         .overlay {
                             actionShape.fill(
@@ -1126,6 +1153,12 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                         .shadow(color: Color.black.opacity(0.12), radius: 12, y: 4)
                 }
         }
+        .adaptiveRoundedSurface(
+            useLiquidGlass: useLiquidGlass,
+            colorScheme: colorScheme,
+            cornerRadius: min(22, actionHeight * 0.23),
+            interactive: true
+        )
         .buttonStyle(.plain)
         .contentShape(actionShape)
         .accessibilityLabel(title)
@@ -1173,7 +1206,8 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
 
     private func closeRow() {
         confirmationResetTask?.cancel()
-        withAnimation(.spring(response: 0.38, dampingFraction: 0.74)) {
+        gestureOriginPull = nil
+        withAnimation(.interactiveSpring(response: 0.30, dampingFraction: 0.86, blendDuration: 0.12)) {
             if activeSwipedKey == rowKey {
                 activeSwipedKey = nil
             }
@@ -2301,6 +2335,7 @@ private struct MoriDetailSpaceView: View {
     let onClose: () -> Void
 
     @State private var draftMessage: String = ""
+    @FocusState private var chatInputFocused: Bool
     @AppStorage("mori.chat.conversation.v1") private var conversationJSON: String = "[]"
 
     var body: some View {
@@ -2424,12 +2459,14 @@ private struct MoriDetailSpaceView: View {
                 .frame(maxWidth: .infinity)
             }
             .scrollBounceBehavior(.basedOnSize, axes: .vertical)
+            .scrollDismissesKeyboard(.interactively)
 
             VStack(alignment: .leading, spacing: 7) {
                 HStack(alignment: .center, spacing: 10) {
                     TextField(l10n.moriChatPlaceholder, text: $draftMessage, axis: .vertical)
                         .font(.subheadline)
                         .lineLimit(1...3)
+                        .focused($chatInputFocused)
                         .submitLabel(.send)
                         .onSubmit(sendMessage)
                         .textFieldStyle(.plain)
@@ -2449,15 +2486,38 @@ private struct MoriDetailSpaceView: View {
                 }
                 .padding(.horizontal, 13)
                 .padding(.vertical, 8)
-                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.primary.opacity(0.065)))
+                .contentShape(Capsule())
                 Text(l10n.moriChatPreparing)
                     .font(.caption2)
                     .foregroundStyle(.tertiary)
+                    .padding(.horizontal, 12)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 9)
+            .background {
+                RoundedRectangle(cornerRadius: 25, style: .continuous)
+                    .fill(.ultraThinMaterial)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 25, style: .continuous)
+                            .fill(LinearGradient(
+                                colors: [
+                                    Color.white.opacity(0.20),
+                                    Color.white.opacity(0.025),
+                                    Color.black.opacity(0.035)
+                                ],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ))
+                    }
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 25, style: .continuous)
+                            .strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.75)
+                    }
+                    .shadow(color: Color.black.opacity(0.10), radius: 16, y: 6)
             }
             .padding(.horizontal, 18)
-            .padding(.top, 10)
+            .padding(.top, 8)
             .padding(.bottom, 12)
-            .background(.ultraThinMaterial)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onAppear {
@@ -3460,7 +3520,10 @@ struct ContentView: View {
                 if moriWaveIsActive {
                     DistortionWave(
                         isRevealed: showMoriSpace,
-                        source: moriSourceFrame,
+                        source: moriSourceFrame.offsetBy(
+                            dx: transitionGeometry.safeAreaInsets.leading,
+                            dy: transitionGeometry.safeAreaInsets.top
+                        ),
                         style: moriWaveStyle,
                         appearance: .automatic,
                         onFinish: {
@@ -3513,11 +3576,17 @@ struct ContentView: View {
                             onCancelConversation: { cancelMoriConversation() },
                             onClose: { closeMoriSpace() }
                         )
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                         .background(Color(uiColor: .systemBackground).ignoresSafeArea())
                     }
-                    .frame(width: transitionGeometry.size.width, height: transitionGeometry.size.height)
+                    .frame(
+                        width: transitionGeometry.size.width + transitionGeometry.safeAreaInsets.leading + transitionGeometry.safeAreaInsets.trailing,
+                        height: transitionGeometry.size.height + transitionGeometry.safeAreaInsets.top + transitionGeometry.safeAreaInsets.bottom
+                    )
+                    .offset(x: -transitionGeometry.safeAreaInsets.leading, y: -transitionGeometry.safeAreaInsets.top)
                     .ignoresSafeArea()
                     .allowsHitTesting(true)
+                    .zIndex(100)
                 }
             }
             .simultaneousGesture(
@@ -3545,7 +3614,8 @@ struct ContentView: View {
                         withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) {
                             selectedTab = tabs[nextIndex]
                         }
-                    }
+                    },
+                including: timelinePath.isEmpty ? .all : .none
             )
         }
         .coordinateSpace(name: "focusclock-mori-wave")
@@ -4506,6 +4576,8 @@ struct ContentView: View {
                     rowKey: "rec_\(rec.id.uuidString)",
                     useLiquidGlass: useLiquidGlass,
                     colorScheme: effectiveColorScheme,
+                    swipeMinimumDistance: 28,
+                    horizontalIntentRatio: 1.85,
                     l10n: l10n,
                     activeSwipedKey: $activeSwipedKey,
                     onTapCard: nil,
@@ -4608,7 +4680,8 @@ struct ContentView: View {
             .frame(maxWidth: .infinity)
         }
         .adaptiveGlassContainer(useLiquidGlass: useLiquidGlass, spacing: 12)
-        .scrollBounceBehavior(.basedOnSize)
+        .scrollDisabled(false)
+        .scrollBounceBehavior(.always, axes: .vertical)
     }
 
     private var hourlyBarChartCard: some View {
@@ -4948,7 +5021,7 @@ struct ContentView: View {
         activeSessionTaskTitle = snapshot.title
         activeSessionColorHex = snapshot.colorHex
         activeSessionTaskID = snapshot.taskID
-        isBreakMode = false
+        isBreakMode = !(snapshot.isFocusSession ?? true)
         isPaused = snapshot.isPaused
         isRunning = snapshot.isRunning
         if mode == .countdown {

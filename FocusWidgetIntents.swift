@@ -35,17 +35,7 @@ private enum FocusWidgetIntentController {
         guard (!snapshot.isRunning && !snapshot.isPaused) || expiredCountdown else { return }
 
 
-        let duration = max(60, snapshot.totalSeconds)
-        let isCountdown = snapshot.modeRaw != "stopwatch"
-        snapshot.modeRaw = isCountdown ? "countdown" : "stopwatch"
-        snapshot.isRunning = true
-        snapshot.isPaused = false
-        snapshot.totalSeconds = duration
-        snapshot.endDate = isCountdown ? now.addingTimeInterval(TimeInterval(duration)) : nil
-        snapshot.startDate = isCountdown ? nil : now
-        snapshot.frozenSeconds = duration
-        snapshot.isFocusSession = true
-        snapshot.updatedAt = now
+        snapshot.start(at: now)
 
         FocusWidgetSharedStore.save(snapshot)
         FocusWidgetSharedStore.postCommand("sync")
@@ -57,40 +47,12 @@ private enum FocusWidgetIntentController {
         var snapshot = FocusWidgetSharedStore.load()
         let now = Date()
 
-        if snapshot.isRunning, snapshot.modeRaw == "countdown",
-           let end = snapshot.endDate, end <= now {
-            // Let the app reconcile and record a naturally completed session.
+        guard snapshot.toggle(at: now) else {
+            // An expired countdown is reconciled by the app so the completed session is recorded.
             FocusWidgetSharedStore.postCommand("sync")
             WidgetCenter.shared.reloadAllTimelines()
             return
         }
-
-        if !snapshot.isRunning && !snapshot.isPaused {
-            await start()
-            return
-        }
-
-        if snapshot.isRunning {
-            if snapshot.modeRaw == "countdown", let end = snapshot.endDate {
-                snapshot.frozenSeconds = max(0, Int(ceil(end.timeIntervalSince(now))))
-            } else if let start = snapshot.startDate {
-                snapshot.frozenSeconds = max(0, Int(now.timeIntervalSince(start)))
-            }
-            snapshot.isRunning = false
-            snapshot.isPaused = true
-            snapshot.endDate = nil
-            snapshot.startDate = nil
-        } else {
-            if snapshot.modeRaw == "countdown" {
-                snapshot.endDate = now.addingTimeInterval(TimeInterval(max(0, snapshot.frozenSeconds)))
-            } else {
-                snapshot.startDate = now.addingTimeInterval(-TimeInterval(max(0, snapshot.frozenSeconds)))
-            }
-            snapshot.isRunning = true
-            snapshot.isPaused = false
-        }
-
-        snapshot.updatedAt = now
         FocusWidgetSharedStore.save(snapshot)
         FocusWidgetSharedStore.postCommand("sync")
         WidgetCenter.shared.reloadAllTimelines()
@@ -117,8 +79,12 @@ private enum FocusWidgetActivityBridge {
         )
         let content = ActivityContent(state: state, staleDate: snapshot.isPaused ? nil : snapshot.endDate)
 
-        if let activity = Activity<FocusActivityAttributes>.activities.first {
+        let activities = Activity<FocusActivityAttributes>.activities
+        if let activity = activities.first {
             await activity.update(content)
+            for duplicate in activities.dropFirst() {
+                await duplicate.end(nil, dismissalPolicy: .immediate)
+            }
         } else if startIfMissing && snapshot.isRunning {
             let attributes = FocusActivityAttributes(sessionID: UUID().uuidString)
             do {

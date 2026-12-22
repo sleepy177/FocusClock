@@ -266,8 +266,6 @@ struct TaskBoardView: View {
             wrapsGlassContainer: false,
             l10n: l10n,
             activeSwipedKey: $activeSwipedKey,
-            secondaryActionTitle: l10n.swipeEdit,
-            onSecondaryAction: { editorRoute = TaskEditorRoute(task: task) },
             onTapCard: {
                 guard !task.isCompleted else { return }
                 onSelect(task)
@@ -331,9 +329,6 @@ struct TaskBoardView: View {
                     if let index = tasks.firstIndex(where: { $0.id == task.id }) {
                         tasks[index].isCompleted.toggle()
                     }
-                }
-                Button(l10n.taskEdit, systemImage: "pencil") {
-                    editorRoute = TaskEditorRoute(task: task)
                 }
             }
         }

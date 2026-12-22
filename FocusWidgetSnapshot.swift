@@ -28,6 +28,86 @@ struct FocusWidgetSnapshot: Codable {
         }
     }
 
+    /// Computes today's focus total against the same absolute clock used by the app and Live Activity.
+    func todayFocusDuration(at now: Date) -> Int {
+        let completed = max(0, todayFocusSeconds ?? 0)
+        guard (isFocusSession ?? true), isRunning || isPaused else { return completed }
+        let active: Int
+        if modeRaw == "countdown" {
+            if isPaused {
+                active = min(max(0, totalSeconds), max(0, totalSeconds - frozenSeconds))
+            } else if let endDate {
+                let remaining = max(0, Int(ceil(endDate.timeIntervalSince(now))))
+                active = min(max(0, totalSeconds), max(0, totalSeconds - remaining))
+            } else {
+                active = 0
+            }
+        } else if isPaused {
+            active = max(0, frozenSeconds)
+        } else if let startDate {
+            active = max(0, Int(now.timeIntervalSince(startDate)))
+        } else {
+            active = 0
+        }
+        return completed + active
+    }
+
+    /// Starts a widget-originated session using absolute dates, not a view animation.
+    mutating func start(at now: Date) {
+        let isCountdown = modeRaw != "stopwatch"
+        modeRaw = isCountdown ? "countdown" : "stopwatch"
+        if isCountdown {
+            let duration = max(60, totalSeconds)
+            totalSeconds = duration
+            frozenSeconds = duration
+            endDate = now.addingTimeInterval(TimeInterval(duration))
+            startDate = nil
+        } else {
+            totalSeconds = max(0, totalSeconds)
+            frozenSeconds = 0
+            startDate = now
+            endDate = nil
+        }
+        isRunning = true
+        isPaused = false
+        isFocusSession = true
+        updatedAt = now
+    }
+
+    /// Returns false when an expired countdown must first be reconciled by the app.
+    @discardableResult
+    mutating func toggle(at now: Date) -> Bool {
+        if isRunning {
+            if modeRaw == "countdown" {
+                guard let endDate else { return false }
+                let remaining = Int(ceil(endDate.timeIntervalSince(now)))
+                guard remaining > 0 else { return false }
+                frozenSeconds = remaining
+            } else if let startDate {
+                frozenSeconds = max(0, Int(now.timeIntervalSince(startDate)))
+            }
+            isRunning = false
+            isPaused = true
+            endDate = nil
+            startDate = nil
+        } else if isPaused {
+            if modeRaw == "countdown" {
+                endDate = now.addingTimeInterval(TimeInterval(max(0, frozenSeconds)))
+                startDate = nil
+            } else {
+                startDate = now.addingTimeInterval(-TimeInterval(max(0, frozenSeconds)))
+                endDate = nil
+            }
+            isRunning = true
+            isPaused = false
+        } else {
+            start(at: now)
+            return true
+        }
+        updatedAt = now
+        return true
+    }
+
     static let idle = FocusWidgetSnapshot(
         modeRaw: "countdown",
         title: "FocusClock",

@@ -33,6 +33,9 @@ jobs:
           test -s FocusWidgetSnapshot.swift
           test -s Tests/MoriLifeSystemTests.swift
           test -s Tests/MoriChatPhaseTests.swift
+          test -s PrivacyInfo.xcprivacy
+          test -s FocusWidgetPrivacyInfo.xcprivacy
+          grep -q "FocusWidgetPrivacyInfo.xcprivacy" project.yml
           grep -q "moriParticleVertex" MoriParticles.metal
           grep -q "moriParticleFragment" MoriParticles.metal
           grep -q "expansionTarget" MoriParticleView.swift

@@ -2246,6 +2246,7 @@ private struct MoriDetailSpaceView: View {
 
     @State private var reactionIndex: Int = 0
     @State private var draftMessage: String = ""
+    @AppStorage("mori.chat.conversation.v1") private var conversationJSON: String = "[]"
     @State private var conversation: [MoriChatMessage] = []
     @State private var isSendingMessage: Bool = false
     @State private var chatError: String? = nil
@@ -2355,10 +2356,16 @@ private struct MoriDetailSpaceView: View {
                         }
                     }
                     if let chatError {
-                        Text(chatError)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                        HStack(alignment: .firstTextBaseline, spacing: 10) {
+                            Text(chatError)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            Button("重试") { retryLastMessage() }
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(accentColor)
+                                .disabled(isSendingMessage || !conversation.contains(where: { $0.role == "user" }))
+                        }
                     }
                 }
                 .padding(.horizontal, 22)
@@ -2406,6 +2413,18 @@ private struct MoriDetailSpaceView: View {
             .background(.ultraThinMaterial)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onAppear {
+            if let data = conversationJSON.data(using: .utf8),
+               let saved = try? JSONDecoder().decode([MoriChatMessage].self, from: data) {
+                conversation = saved
+            }
+        }
+        .onChange(of: conversation) { messages in
+            if let data = try? JSONEncoder().encode(messages),
+               let json = String(data: data, encoding: .utf8) {
+                conversationJSON = json
+            }
+        }
     }
 
     private var healthMetricsSection: some View {
@@ -2583,22 +2602,32 @@ private struct MoriDetailSpaceView: View {
 
     private func sendMessage() {
         let message = draftMessage.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !message.isEmpty else { return }
-        guard !isSendingMessage else { return }
+        guard !message.isEmpty, !isSendingMessage else { return }
         conversation.append(MoriChatMessage(role: "user", content: message))
         draftMessage = ""
-        chatError = nil
         onSendMessage(message)
-        let requestMessages = conversation
+        submitConversation()
+    }
+
+    private func retryLastMessage() {
+        guard !isSendingMessage,
+              conversation.last?.role == "user" else { return }
+        submitConversation()
+    }
+
+    private func submitConversation() {
+        guard !isSendingMessage, conversation.last?.role == "user" else { return }
+        chatError = nil
         isSendingMessage = true
+        let requestMessages = conversation
         Task { @MainActor in
+            defer { isSendingMessage = false }
             do {
                 let response = try await MoriAIService.reply(endpoint: aiEndpoint, messages: requestMessages)
                 conversation.append(MoriChatMessage(role: "assistant", content: response))
             } catch {
                 chatError = error.localizedDescription
             }
-            isSendingMessage = false
         }
     }
 }

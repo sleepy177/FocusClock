@@ -36,6 +36,10 @@ vertex VertexOut moriParticleVertex(
     float t = u.time;
     float3 base = p.position.xyz;
     float phase = p.seed.x;
+    float kind = p.seed.y;
+    bool isEye = p.position.w > 0.5 && p.position.w < 1.5;
+    bool isAccent = p.position.w > 1.5;
+
     float breathe = sin(t * (u.energy == 0 ? 0.42 : 0.72) + phase * 0.08);
     float flow = sin(t * 0.83 + phase) * 0.025 + cos(t * 0.37 + phase * 1.7) * 0.018;
     float thinking = u.chat == 1 ? 1.0 : 0.0;
@@ -48,58 +52,120 @@ vertex VertexOut moriParticleVertex(
     float blinkingAction = u.action == 6.0 ? 1.0 : 0.0;
     float cancelled = u.chat == 4.0 ? 1.0 : 0.0;
     float active = u.energy == 2.0 ? 1.0 : 0.0;
+
     float3 pos = base;
     pos += normalize(base + float3(0.001)) * (breathe * 0.025 * u.intensity);
-    pos += float3(sin(t * 0.61 + phase) * flow, cos(t * 0.49 + phase * 0.7) * flow, sin(t * 0.73 + phase * 1.3) * flow);
-    pos += float3(sin(t * 1.3 + phase * 2.0), cos(t * 1.1 + phase * 1.4), 0) * (observing * 0.012 + touched * 0.035);
+    pos += float3(
+        sin(t * 0.61 + phase) * flow,
+        cos(t * 0.49 + phase * 0.7) * flow,
+        sin(t * 0.73 + phase * 1.3) * flow
+    );
+
+    // Identity accents have their own restrained motion while remaining
+    // attached to the same living particle body.
+    if (isAccent) {
+        float flutter = sin(t * (kind == 1.0 ? 0.92 : 0.58) + phase);
+        if (kind == 1.0) {
+            pos.x += flutter * 0.012 * u.intensity;
+            pos.y += cos(t * 0.72 + phase) * 0.009 * u.intensity;
+        } else if (kind == 2.0) {
+            pos.y += flutter * 0.014 * u.intensity;
+            pos.z += cos(t * 0.67 + phase) * 0.012 * u.intensity;
+        } else if (kind == 3.0) {
+            pos.y += flutter * 0.018 * u.intensity;
+            pos.x += cos(t * 0.48 + phase) * 0.012 * u.intensity;
+        } else {
+            pos *= 1.0 + sin(t * 1.1) * 0.025 * u.intensity;
+        }
+    }
+
+    pos += float3(sin(t * 1.3 + phase * 2.0), cos(t * 1.1 + phase * 1.4), 0)
+        * (observing * 0.012 + touched * 0.035);
     pos += float3(0, abs(sin(t * 1.1 + phase)) * stretching * 0.055, sin(t * 1.7 + phase) * capeAdjust * 0.04);
     float touchWave = sin(length(base) * 13.0 - t * 5.2);
     pos += normalize(base + float3(0.001)) * touchWave * touched * 0.045;
     pos *= 1.0 - cancelled * 0.018 * (0.5 + 0.5 * sin(t * 2.0));
+
     float swirl = thinking * (0.055 + 0.035 * sin(t * 1.8 + phase));
     float angle = t * (0.42 + thinking * 1.8 + responding * 0.8) + phase;
     pos.xy += float2(cos(angle), sin(angle)) * swirl * (1.0 - abs(base.y) * 0.25);
     float outward = responding * (0.035 + 0.02 * sin(t * 2.1 + phase)) + active * 0.018 * sin(t + phase);
     pos += normalize(base + float3(0.001)) * outward;
     pos *= 1.0 - resting * 0.035;
-    if (p.position.w > 0.5) {
-        // Eye particles stay face-locked and breathe only subtly.
-        float blink = max(pow(max(0.0, sin(t * 0.78 + 1.35)), 28.0), blinkingAction * pow(max(0.0, sin(t * 2.4)), 18.0));
+
+    if (isEye) {
+        // The eyes stay face-locked and remain individually traceable through
+        // the expansion/collapse; only gaze and blink subtly change.
+        float blink = max(
+            pow(max(0.0, sin(t * 0.78 + 1.35)), 28.0),
+            blinkingAction * pow(max(0.0, sin(t * 2.4)), 18.0)
+        );
         float eyeX = base.x + observing * sin(t * 0.62) * 0.018;
         float eyeY = 0.18 + (base.y - 0.18) * (1.0 - blink * 0.94);
         pos = float3(eyeX, eyeY + sin(t * 1.2) * 0.003 * u.intensity, base.z);
     }
+
     float3 camera = float3(0, 0, 3.4);
     float depth = max(1.2, camera.z - pos.z);
     float2 projected = pos.xy * (2.0 / depth);
     projected.x /= max(0.5, u.aspect);
-    // A phase-staggered front makes the body unfurl as a living flow,
-    // rather than sending every particle outward like an explosion.
+
+    // A phase-staggered front unfolds the particle silhouette organically.
     float transitionProgress = clamp((u.expansion - fract(phase * 0.6180339) * 0.14) / 0.86, 0.0, 1.0);
     float spread = mix(u.baseScale, 4.4, transitionProgress);
-    if (p.position.w > 0.5) spread = mix(u.baseScale, 0.92, clamp(u.expansion, 0.0, 1.0));
+    if (isEye) spread = mix(u.baseScale, 0.92, clamp(u.expansion, 0.0, 1.0));
     float2 anchor = float2(u.anchorX * 2.0 - 1.0, 1.0 - u.anchorY * 2.0);
     float twist = transitionProgress * (0.18 + 0.08 * sin(phase));
-    float2 rotated = float2(cos(twist) * projected.x - sin(twist) * projected.y, sin(twist) * projected.x + cos(twist) * projected.y);
+    float2 rotated = float2(
+        cos(twist) * projected.x - sin(twist) * projected.y,
+        sin(twist) * projected.x + cos(twist) * projected.y
+    );
     projected = anchor + rotated * spread;
-    float2 corners[6] = {float2(-1,-1), float2(1,-1), float2(-1,1), float2(-1,1), float2(1,-1), float2(1,1)};
+
+    float2 corners[6] = {
+        float2(-1,-1), float2(1,-1), float2(-1,1),
+        float2(-1,1), float2(1,-1), float2(1,1)
+    };
     float2 corner = corners[vertexID];
-    float size = p.position.w > 0.5 ? 0.024 : (0.010 + 0.003 * (0.5 + 0.5 * sin(t * 1.4 + phase)));
-    size *= (1.0 + active * 0.25 + thinking * 0.18);
-    float2 clip = projected + corner * size * float2(1.0, 1.0) * mix(u.baseScale, 0.72, transitionProgress);
+    float size = isEye ? 0.024 : (isAccent ? (kind == 4.0 ? 0.013 : 0.0115) :
+        (0.010 + 0.003 * (0.5 + 0.5 * sin(t * 1.4 + phase))));
+    size *= 1.0 + active * 0.25 + thinking * 0.18;
+    float2 clip = projected + corner * size * mix(u.baseScale, 0.72, transitionProgress);
+
     VertexOut out;
     float clipDepth = clamp(0.5 - pos.z * 0.12, 0.0, 1.0);
     out.position = float4(clip, clipDepth, 1.0);
     out.uv = corner;
-    out.eye = p.position.w;
+    out.eye = isEye ? 1.0 : 0.0;
+
     float depthGlow = clamp((pos.z + 0.9) / 1.8, 0.25, 1.0);
     float verticalTint = clamp((base.y + 1.1) / 2.2, 0.0, 1.0);
-    float3 bodyColor = mix(float3(0.78, 0.88, 0.82), float3(0.30, 0.76, 0.72), verticalTint * 0.72 + depthGlow * 0.28);
+    float3 bodyColor = mix(
+        float3(0.78, 0.88, 0.82),
+        float3(0.30, 0.76, 0.72),
+        verticalTint * 0.72 + depthGlow * 0.28
+    );
     bodyColor += float3(0.06, 0.08, 0.07) * (thinking * 0.45 + responding * (0.25 + 0.15 * sin(t * 2.0)));
     bodyColor += float3(0.07, 0.12, 0.11) * (thinking * exp(-dot(base, base) * 2.5));
     bodyColor *= 1.0 - cancelled * 0.12;
+
+    if (isAccent) {
+        float3 accentColor = bodyColor;
+        if (kind == 1.0) {
+            accentColor = mix(float3(0.28, 0.55, 0.53), float3(0.43, 0.72, 0.66), depthGlow);
+        } else if (kind == 2.0) {
+            accentColor = mix(float3(0.39, 0.53, 0.62), float3(0.30, 0.67, 0.68), depthGlow);
+        } else if (kind == 3.0) {
+            accentColor = mix(float3(0.17, 0.48, 0.49), float3(0.26, 0.66, 0.62), depthGlow);
+        } else if (kind == 4.0) {
+            accentColor = float3(0.83, 0.78, 0.62);
+        }
+        bodyColor = mix(bodyColor, accentColor, 0.94);
+    }
+
     bodyColor = mix(bodyColor, float3(0.78, 0.60, 0.39), u.chat == 3 ? 0.42 : 0.0);
-    out.color = p.position.w > 0.5 ? float4(0.025, 0.055, 0.065, 1.0) : float4(bodyColor, 0.82 * depthGlow);
+    out.color = isEye ? float4(0.025, 0.055, 0.065, 1.0) :
+        float4(bodyColor, isAccent ? 0.90 * depthGlow : 0.82 * depthGlow);
     out.size = size;
     return out;
 }

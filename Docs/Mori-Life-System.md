@@ -82,10 +82,10 @@ Performance targets:
 
 ## 7. Interface architecture
 
-- Focus tab: Mori is the visual center; timer controls, active task, and concise live context support it.
-- Tasks tab: task management first; Mori may appear subtly but must not compete with task operations.
-- Insights tab: records and trends first; Mori helps interpret patterns and connect data to the user's experience.
-- Settings tab: app, account, privacy, HealthKit permissions, and Mori behavior preferences.
+- Focus tab: timer controls, active task, and concise live context remain the focus.
+- Tasks tab: task management first; Mori does not appear here.
+- Insights tab: records and trends first; Mori appears here to interpret patterns and connect data to the user's experience.
+- Settings tab: app, account, privacy, HealthKit permissions, and Mori behavior preferences. HealthKit access can also be stopped from the health section in Mori's Insights detail space.
 - Mori detail space: opened by tapping Mori, not by adding another bottom tab. It is a dedicated interaction/relationship space, not a settings screen.
 - Do not place a dense record dashboard beside Mori on the focus home screen. Capture operational events automatically; put historical records and analysis in Insights.
 

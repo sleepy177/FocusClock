@@ -1,5 +1,32 @@
 import Foundation
 
+/// Merges overlapping HealthKit sleep intervals so samples from multiple
+/// devices or sources cannot inflate the user's total sleep duration.
+enum SleepIntervalMerger {
+    static func totalDuration(_ intervals: [DateInterval]) -> TimeInterval {
+        let sorted = intervals
+            .filter { $0.end > $0.start }
+            .sorted { $0.start < $1.start }
+        guard let first = sorted.first else { return 0 }
+
+        var currentStart = first.start
+        var currentEnd = first.end
+        var total: TimeInterval = 0
+
+        for interval in sorted.dropFirst() {
+            if interval.start <= currentEnd {
+                currentEnd = max(currentEnd, interval.end)
+            } else {
+                total += currentEnd.timeIntervalSince(currentStart)
+                currentStart = interval.start
+                currentEnd = interval.end
+            }
+        }
+
+        return total + currentEnd.timeIntervalSince(currentStart)
+    }
+}
+
 /// User-derived signals. HealthKit values are optional and remain local by default.
 struct MoriUserSignals: Codable, Equatable {
     enum FocusPhase: String, Codable {

@@ -1782,6 +1782,15 @@ final class HealthKitService: ObservableObject {
         lastRefresh = nil
     }
 #if canImport(HealthKit)
+    nonisolated private static func sleepInterval(for sample: HKCategorySample) -> DateInterval? {
+        guard sample.endDate > sample.startDate,
+              let value = HKCategoryValueSleepAnalysis(rawValue: sample.value),
+              [.asleep, .asleepCore, .asleepDeep, .asleepREM, .asleepUnspecified].contains(value) else {
+            return nil
+        }
+        return DateInterval(start: sample.startDate, end: sample.endDate)
+    }
+
     nonisolated private static func querySleepLastNight(store: HKHealthStore) async -> Double? {
         guard let type = HKObjectType.categoryType(forIdentifier: .sleepAnalysis) else { return nil }
         let calendar = Calendar.current
@@ -1793,13 +1802,8 @@ final class HealthKitService: ObservableObject {
         return await withCheckedContinuation { continuation in
             let q = HKSampleQuery(sampleType: type, predicate: predicate, limit: HKObjectQueryNoLimit, sortDescriptors: nil) { _, samples, _ in
                 guard let samples = samples as? [HKCategorySample] else { continuation.resume(returning: nil); return }
-                var total: Double = 0
-                for s in samples {
-                    if let v = HKCategoryValueSleepAnalysis(rawValue: s.value),
-                       v == .asleepCore || v == .asleepDeep || v == .asleepREM || v == .asleepUnspecified {
-                        total += s.endDate.timeIntervalSince(s.startDate)
-                    }
-                }
+                let intervals = samples.compactMap { sleepInterval(for: $0) }
+                let total = SleepIntervalMerger.totalDuration(intervals)
                 continuation.resume(returning: total > 0 ? total / 3600 : nil)
             }
             store.execute(q)
@@ -1814,15 +1818,16 @@ final class HealthKitService: ObservableObject {
         return await withCheckedContinuation { continuation in
             let q = HKSampleQuery(sampleType: type, predicate: predicate, limit: HKObjectQueryNoLimit, sortDescriptors: nil) { _, samples, _ in
                 guard let samples = samples as? [HKCategorySample] else { continuation.resume(returning: nil); return }
-                var daily: [Date: Double] = [:]
-                for s in samples {
-                    if let v = HKCategoryValueSleepAnalysis(rawValue: s.value),
-                       v == .asleepCore || v == .asleepDeep || v == .asleepREM || v == .asleepUnspecified {
-                        let day = calendar.startOfDay(for: s.startDate)
-                        daily[day, default: 0] += s.endDate.timeIntervalSince(s.startDate)
-                    }
+                var daily: [Date: [DateInterval]] = [:]
+                for sample in samples {
+                    guard let interval = sleepInterval(for: sample) else { continue }
+                    let day = calendar.startOfDay(for: sample.startDate)
+                    daily[day, default: []].append(interval)
                 }
-                let vals = daily.values.filter { $0 > 0 }.map { $0 / 3600 }.sorted()
+                let vals = daily.values
+                    .map { SleepIntervalMerger.totalDuration($0) / 3600 }
+                    .filter { $0 > 0 }
+                    .sorted()
                 guard !vals.isEmpty else { continuation.resume(returning: nil); return }
                 continuation.resume(returning: vals[vals.count / 2])
             }

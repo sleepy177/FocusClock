@@ -19,7 +19,7 @@ These approved files are the production assets. Preserve their identity and appe
 
 ## Runtime assets
 
-The user has personally reviewed and approved `mori_low_energy_2048.png`, `mori_balanced_2048.png`, and `mori_high_energy_2048.png` (each 2048 × 2048 RGBA PNG with alpha). The images live directly under `Assets.xcassets/MoriLowEnergy.imageset`, `MoriBalanced.imageset`, `MoriHighEnergy.imageset`, and `MoriThinking.imageset`. The build workflow validates these paths and `project.yml` registers the Asset Catalog. Runtime integration is implemented on `work/mori-life-system`; CI verification is pending.
+The user has personally reviewed and approved `mori_low_energy_2048.png`, `mori_balanced_2048.png`, and `mori_high_energy_2048.png` (each 2048 × 2048 RGBA PNG with alpha). The three approved images live directly under `Assets.xcassets/MoriLowEnergy.imageset`, `MoriBalanced.imageset`, and `MoriHighEnergy.imageset`. Chat thinking reuses the active approved pose with restrained whole-character breathing and tilt; it does not introduce an unapproved fourth artwork pose. The build workflow validates these paths and `project.yml` registers the Asset Catalog. Runtime integration is implemented on `work/mori-life-system`; CI verification is pending.
 
 ## Animation architecture
 

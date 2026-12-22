@@ -1937,12 +1937,11 @@ final class HealthKitService: ObservableObject {
 // MARK: - Living Focus Companion
 
 private enum FocusBuddyArtwork {
-    // Mori's four approved poses live in the asset catalog and are cached by UIKit.
-    // Thinking is a chat presentation state, not an additional energy band.
+    // Only the three user-approved energy poses are runtime artwork.
+    // Thinking is expressed through restrained motion on the active approved pose.
     static let low = load("MoriLowEnergy")
     static let balanced = load("MoriBalanced")
     static let high = load("MoriHighEnergy")
-    static let thinking = load("MoriThinking")
 
     private static func load(_ name: String) -> UIImage? {
 #if canImport(UIKit)
@@ -1996,7 +1995,6 @@ private struct FocusBuddyView: View {
     @State private var interactionStartedAt: TimeInterval = -10_000
     @State private var actionStartedAt: TimeInterval = Date().timeIntervalSinceReferenceDate
     @State private var interactionCount: Int = 0
-    @State private var thinkingStartedAt: TimeInterval = Date().timeIntervalSinceReferenceDate
 
     private let buddyWidth: CGFloat = 142
     private let buddyHeight: CGFloat = 126
@@ -2030,23 +2028,9 @@ private struct FocusBuddyView: View {
                     .blur(radius: 7 + (1 - frame.shadowOpacity) * 5)
                     .offset(y: 57)
 
-                pose(image: FocusBuddyArtwork.low, motion: frame.low)
-                pose(image: FocusBuddyArtwork.balanced, motion: frame.balanced)
-                pose(image: FocusBuddyArtwork.high, motion: frame.high)
-
-                if chatPhase == .thinking, let thinkingImage = FocusBuddyArtwork.thinking {
-                    Image(uiImage: thinkingImage)
-                        .resizable()
-                        .interpolation(.high)
-                        .scaledToFit()
-                        .frame(width: buddyWidth, height: buddyHeight)
-                        .scaleEffect(1 + thinkingBreath)
-                        .rotationEffect(.degrees(thinkingTilt))
-                        .offset(y: thinkingFloat)
-                        .opacity(reduceMotion ? 1 : min(1, max(0, (currentTime - thinkingStartedAt) / 0.28)))
-                        .transition(.opacity)
-                        .accessibilityHidden(true)
-                }
+                pose(image: FocusBuddyArtwork.low, motion: frame.low, thinkingBreath: thinkingBreath, thinkingTilt: thinkingTilt, thinkingFloat: thinkingFloat)
+                pose(image: FocusBuddyArtwork.balanced, motion: frame.balanced, thinkingBreath: thinkingBreath, thinkingTilt: thinkingTilt, thinkingFloat: thinkingFloat)
+                pose(image: FocusBuddyArtwork.high, motion: frame.high, thinkingBreath: thinkingBreath, thinkingTilt: thinkingTilt, thinkingFloat: thinkingFloat)
 
                 if frame.sparkleOpacity > 0 {
                     Image(systemName: "sparkle")
@@ -2065,12 +2049,6 @@ private struct FocusBuddyView: View {
         .contentShape(Rectangle())
         .onTapGesture(perform: interact)
         .onChange(of: action) { _ in actionStartedAt = Date().timeIntervalSinceReferenceDate }
-        .onAppear {
-            if chatPhase == .thinking { thinkingStartedAt = Date().timeIntervalSinceReferenceDate }
-        }
-        .onChange(of: chatPhase) { phase in
-            if phase == .thinking { thinkingStartedAt = Date().timeIntervalSinceReferenceDate }
-        }
         .animation(.easeInOut(duration: 0.28), value: chatPhase)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(l10n.assistantLabel)
@@ -2230,7 +2208,13 @@ private struct FocusBuddyView: View {
     }
 
     @ViewBuilder
-    private func pose(image: UIImage?, motion: FocusBuddyPoseMotion) -> some View {
+    private func pose(
+        image: UIImage?,
+        motion: FocusBuddyPoseMotion,
+        thinkingBreath: CGFloat,
+        thinkingTilt: Double,
+        thinkingFloat: CGFloat
+    ) -> some View {
         // Keep the source illustration intact until each movable part has a
         // properly authored alpha mask. A horizontal gradient split cuts
         // through the original silhouette and creates a visible, false seam.
@@ -2248,10 +2232,13 @@ private struct FocusBuddyView: View {
             }
         }
         .frame(width: buddyWidth, height: buddyHeight)
-        .opacity(Double(max(0, min(1, motion.opacity))) * ((chatPhase == .thinking && FocusBuddyArtwork.thinking != nil) ? 0 : 1))
-        .scaleEffect(x: motion.scaleX, y: motion.scaleY)
-        .rotationEffect(.degrees(motion.rotation))
-        .offset(x: motion.offsetX, y: motion.offsetY)
+        .opacity(Double(max(0, min(1, motion.opacity))))
+        .scaleEffect(
+            x: motion.scaleX * (chatPhase == .thinking ? 1 + thinkingBreath : 1),
+            y: motion.scaleY * (chatPhase == .thinking ? 1 + thinkingBreath : 1)
+        )
+        .rotationEffect(.degrees(motion.rotation + (chatPhase == .thinking ? thinkingTilt : 0)))
+        .offset(x: motion.offsetX, y: motion.offsetY + (chatPhase == .thinking ? thinkingFloat : 0))
         .shadow(color: .black.opacity(0.035), radius: 3, y: 2)
     }
 

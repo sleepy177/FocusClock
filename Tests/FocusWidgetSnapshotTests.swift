@@ -197,9 +197,49 @@ final class FocusWidgetSnapshotTests: XCTestCase {
         XCTAssertNil(FocusWidgetSharedStore.consumeCommand())
     }
 
+    func testWidgetFinishFreezesInterruptedCountdown() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        var snapshot = FocusWidgetSnapshot.idle
+        snapshot.totalSeconds = 1_500
+        snapshot.start(at: start)
+
+        let completedNaturally = snapshot.finish(at: start.addingTimeInterval(300))
+
+        XCTAssertFalse(completedNaturally)
+        XCTAssertFalse(snapshot.isRunning)
+        XCTAssertFalse(snapshot.isPaused)
+        XCTAssertEqual(snapshot.frozenSeconds, 1_200)
+        XCTAssertNil(snapshot.endDate)
+        XCTAssertNil(snapshot.startDate)
+    }
+
+    func testWidgetFinishRecognizesNaturallyExpiredCountdown() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        var snapshot = FocusWidgetSnapshot.idle
+        snapshot.totalSeconds = 60
+        snapshot.start(at: start)
+
+        XCTAssertTrue(snapshot.finish(at: start.addingTimeInterval(61)))
+        XCTAssertEqual(snapshot.frozenSeconds, 0)
+        XCTAssertFalse(snapshot.isRunning)
+    }
+
+    func testWidgetFinishFreezesStopwatchElapsedTime() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        var snapshot = FocusWidgetSnapshot.idle
+        snapshot.modeRaw = "stopwatch"
+        snapshot.start(at: start)
+
+        XCTAssertFalse(snapshot.finish(at: start.addingTimeInterval(125)))
+        XCTAssertEqual(snapshot.frozenSeconds, 125)
+        XCTAssertFalse(snapshot.isRunning)
+        XCTAssertNil(snapshot.startDate)
+    }
+
     func testWidgetActionsDoNotOpenTheApp() {
         XCTAssertFalse(StartFocusWidgetIntent.openAppWhenRun)
         XCTAssertFalse(ToggleFocusWidgetIntent.openAppWhenRun)
+        XCTAssertFalse(EndFocusWidgetIntent.openAppWhenRun)
     }
 
     func testPausedStopwatchSnapshotPreservesFrozenElapsedTime() throws {

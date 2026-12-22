@@ -102,12 +102,15 @@ private struct FocusStartWidgetView: View {
     @ViewBuilder
     private var actionButton: some View {
         if countdownExpired {
-            Text("已结束")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 10)
-                .background(tint.opacity(0.08), in: Capsule())
+            Button(intent: StartFocusWidgetIntent()) {
+                Label("重新开始", systemImage: "arrow.clockwise")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 10)
+                    .background(tint, in: Capsule())
+            }
+            .buttonStyle(.plain)
         } else if active {
             Button(intent: ToggleFocusWidgetIntent()) {
                 Label(snapshot.isPaused ? "继续" : "暂停", systemImage: snapshot.isPaused ? "play.fill" : "pause.fill")

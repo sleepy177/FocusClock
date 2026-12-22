@@ -8,6 +8,8 @@ private extension L10n {
     var taskEmptyHint: String { taskText("创建任务后，点击任务即可将它带入专注计时。", "Create a task, then tap it to use it in the focus timer.", "작업을 만든 뒤 탭하면 집중 타이머에 연결됩니다.", "タスクを作成してタップすると集中タイマーに設定できます。", "Создайте задачу и нажмите на неё, чтобы связать с таймером.") }
     var taskActive: String { taskText("进行中", "Active", "진행 중", "進行中", "Активные") }
     var taskCompleted: String { taskText("已完成", "Completed", "완료", "完了", "Завершённые") }
+    var taskMarkComplete: String { taskText("标记完成", "Mark complete", "완료로 표시", "完了にする", "Отметить выполненной") }
+    var taskReopen: String { taskText("恢复任务", "Reopen task", "작업 다시 열기", "タスクを再開", "Возобновить задачу") }
     var taskContent: String { taskText("任务内容", "Task Details", "작업 내용", "タスク内容", "Описание задачи") }
     var taskNamePlaceholder: String { taskText("任务名称", "Task name", "작업 이름", "タスク名", "Название задачи") }
     var taskDescriptionHint: String { taskText("写下这次准备完成的具体事项，方便之后把专注记录归到对应任务。", "Describe what you plan to complete so focus sessions can be linked to this task.", "완료할 구체적인 내용을 적어 집중 기록을 이 작업에 연결하세요.", "取り組む内容を入力すると、集中記録をこのタスクに関連付けられます。", "Опишите задачу, чтобы связывать с ней сеансы фокусировки.") }
@@ -251,73 +253,87 @@ struct TaskBoardView: View {
             rowKey: "task_\(task.id.uuidString)",
             useLiquidGlass: useLiquidGlass,
             colorScheme: colorScheme,
-            interactiveContent: !task.isCompleted,
+            interactiveContent: true,
             swipeMinimumDistance: 24,
             horizontalIntentRatio: 1.75,
             l10n: l10n,
             activeSwipedKey: $activeSwipedKey,
-            onTapCard: {
-                guard !task.isCompleted else { return }
-                onSelect(task)
-            },
+            onTapCard: nil,
             onConfirmDelete: {
                 tasks.removeAll { $0.id == task.id }
             }
         ) {
-            HStack(spacing: 12) {
-                RoundedRectangle(cornerRadius: 3, style: .continuous)
-                    .fill(Color(hex: task.colorHex) ?? accentColor)
-                    .frame(width: 4, height: 38)
+            HStack(spacing: 8) {
+                Button {
+                    guard !task.isCompleted else { return }
+                    onSelect(task)
+                } label: {
+                    HStack(spacing: 12) {
+                        RoundedRectangle(cornerRadius: 3, style: .continuous)
+                            .fill(Color(hex: task.colorHex) ?? accentColor)
+                            .frame(width: 4, height: 38)
 
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 7) {
-                        Text(task.title)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.primary)
-                            .lineLimit(1)
-                            .strikethrough(task.isCompleted)
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack(spacing: 7) {
+                                Text(task.title)
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(.primary)
+                                    .lineLimit(1)
+                                    .strikethrough(task.isCompleted)
 
-                        if task.priority != .normal {
-                            Text(l10n.priorityName(task.priority))
-                                .font(.caption2.weight(.semibold))
-                                .foregroundStyle(task.priority == .high ? Color.orange : Color.secondary)
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 2)
-                                .background(Capsule().fill(task.priority == .high ? Color.orange.opacity(0.12) : Color.primary.opacity(0.06)))
+                                if task.priority != .normal {
+                                    Text(l10n.priorityName(task.priority))
+                                        .font(.caption2.weight(.semibold))
+                                        .foregroundStyle(task.priority == .high ? Color.orange : Color.secondary)
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 2)
+                                        .background(Capsule().fill(task.priority == .high ? Color.orange.opacity(0.12) : Color.primary.opacity(0.06)))
+                                }
+
+                                Spacer(minLength: 4)
+                            }
+
+                            HStack(spacing: 6) {
+                                if !task.category.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                    Text(task.category)
+                                        .lineLimit(1)
+                                    Text("·")
+                                        .foregroundStyle(.tertiary)
+                                }
+                                Text(l10n.formatMinutes(task.estimatedMinutes))
+                                    .monospacedDigit()
+                                Spacer(minLength: 0)
+                            }
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                         }
-
-                        Spacer(minLength: 4)
                     }
-
-                    HStack(spacing: 6) {
-                        if !task.category.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                            Text(task.category)
-                                .lineLimit(1)
-                            Text("·")
-                                .foregroundStyle(.tertiary)
-                        }
-                        Text(l10n.formatMinutes(task.estimatedMinutes))
-                            .monospacedDigit()
-                        Spacer(minLength: 0)
-                    }
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .padding(.leading, 14)
+                    .padding(.vertical, 14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .disabled(task.isCompleted)
+                .accessibilityHint(task.isCompleted ? l10n.taskCompleted : l10n.taskEmptyHint)
 
-                if task.isCompleted {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 16, weight: .medium))
-                        .foregroundStyle(.green)
-                        .accessibilityLabel(l10n.taskCompleted)
+                Button {
+                    guard let index = tasks.firstIndex(where: { $0.id == task.id }) else { return }
+                    tasks[index].isCompleted.toggle()
+                } label: {
+                    Image(systemName: task.isCompleted ? "checkmark.circle.fill" : "circle")
+                        .font(.system(size: 21, weight: .medium))
+                        .foregroundStyle(task.isCompleted ? Color.green : Color.secondary.opacity(0.7))
+                        .frame(width: 42, height: 42)
+                        .contentShape(Circle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel(task.isCompleted ? l10n.taskReopen : l10n.taskMarkComplete)
+                .padding(.trailing, 8)
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 14)
             .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
-
-    }
-}
+    }}
 
 private struct TaskEditorSheet: View {
     @Environment(\.dismiss) private var dismiss

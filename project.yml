@@ -25,6 +25,8 @@ targets:
     platform: iOS
     sources:
       - FocusClockApp.swift
+    resources:
+      - PrivacyInfo.xcprivacy
       - ContentView.swift
       - FocusTask.swift
       - FocusActivityAttributes.swift
@@ -73,6 +75,8 @@ targets:
   FocusWidget:
     type: app-extension
     platform: iOS
+    resources:
+      - PrivacyInfo.xcprivacy
     sources:
       - FocusWidgetBundle.swift
       - FocusLiveActivityWidget.swift

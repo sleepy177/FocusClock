@@ -261,8 +261,8 @@ struct MoriParticleView: UIViewRepresentable {
             }
             let energy: Float = energyBand == .low ? 0 : (energyBand == .high ? 2 : 1)
             var uniforms = Uniforms(
-                time: reduceMotion ? 0 : now,
-                intensity: reduceMotion ? 0.12 : max(0.22, motionIntensity) * (isFocusActive ? 0.58 : 1),
+                time: now,
+                intensity: reduceMotion ? 0.18 : max(0.22, motionIntensity) * (isFocusActive ? 0.58 : 1),
                 action: actionValue,
                 chat: chatValue,
                 energy: energy,

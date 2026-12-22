@@ -28,26 +28,29 @@ struct FocusWidgetSnapshot: Codable {
         }
     }
 
+    /// Canonical countdown value derived from the shared absolute end date.
+    func remainingSeconds(at now: Date) -> Int {
+        if isPaused || !isRunning { return max(0, frozenSeconds) }
+        guard modeRaw == "countdown", let endDate else { return max(0, frozenSeconds) }
+        return max(0, Int(ceil(endDate.timeIntervalSince(now))))
+    }
+
+    /// Canonical stopwatch value derived from the shared absolute start date.
+    func elapsedSeconds(at now: Date) -> Int {
+        if isPaused || !isRunning { return max(0, frozenSeconds) }
+        guard modeRaw == "stopwatch", let startDate else { return max(0, frozenSeconds) }
+        return max(0, Int(now.timeIntervalSince(startDate)))
+    }
+
     /// Computes today's focus total against the same absolute clock used by the app and Live Activity.
     func todayFocusDuration(at now: Date) -> Int {
         let completed = max(0, todayFocusSeconds ?? 0)
         guard (isFocusSession ?? true), isRunning || isPaused else { return completed }
         let active: Int
         if modeRaw == "countdown" {
-            if isPaused {
-                active = min(max(0, totalSeconds), max(0, totalSeconds - frozenSeconds))
-            } else if let endDate {
-                let remaining = max(0, Int(ceil(endDate.timeIntervalSince(now))))
-                active = min(max(0, totalSeconds), max(0, totalSeconds - remaining))
-            } else {
-                active = 0
-            }
-        } else if isPaused {
-            active = max(0, frozenSeconds)
-        } else if let startDate {
-            active = max(0, Int(now.timeIntervalSince(startDate)))
+            active = min(max(0, totalSeconds), max(0, totalSeconds - remainingSeconds(at: now)))
         } else {
-            active = 0
+            active = elapsedSeconds(at: now)
         }
         return completed + active
     }

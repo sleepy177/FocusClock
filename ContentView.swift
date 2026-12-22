@@ -5072,23 +5072,14 @@ struct ContentView: View {
         isBreakMode = !(snapshot.isFocusSession ?? true)
         isPaused = snapshot.isPaused
         isRunning = snapshot.isRunning
+        let now = Date()
         if mode == .countdown {
-            if snapshot.isRunning, let end = snapshot.endDate {
-                targetEndDate = end
-                remainingSeconds = max(0, Int(ceil(end.timeIntervalSinceNow)))
-            } else {
-                targetEndDate = nil
-                remainingSeconds = max(0, snapshot.frozenSeconds)
-            }
+            targetEndDate = snapshot.isRunning ? snapshot.endDate : nil
+            remainingSeconds = snapshot.remainingSeconds(at: now)
             sessionStartDate = nil
         } else {
-            if snapshot.isRunning, let start = snapshot.startDate {
-                sessionStartDate = start
-                elapsedSeconds = max(0, Int(Date().timeIntervalSince(start)))
-            } else {
-                sessionStartDate = nil
-                elapsedSeconds = max(0, snapshot.frozenSeconds)
-            }
+            sessionStartDate = snapshot.isRunning ? snapshot.startDate : nil
+            elapsedSeconds = snapshot.elapsedSeconds(at: now)
             accumulatedElapsedSeconds = elapsedSeconds
             targetEndDate = nil
         }

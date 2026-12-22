@@ -102,6 +102,18 @@ final class FocusWidgetSnapshotTests: XCTestCase {
         XCTAssertNil(decoded.isFocusSession)
     }
 
+    func testSharedTimerValuesUseAbsoluteDates() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        var countdown = FocusWidgetSnapshot.idle
+        countdown.start(at: now)
+        XCTAssertEqual(countdown.remainingSeconds(at: now.addingTimeInterval(125)), 1_375)
+
+        var stopwatch = FocusWidgetSnapshot.idle
+        stopwatch.modeRaw = "stopwatch"
+        stopwatch.start(at: now)
+        XCTAssertEqual(stopwatch.elapsedSeconds(at: now.addingTimeInterval(125)), 125)
+    }
+
     func testWidgetCountdownStartUsesAbsoluteEndDate() {
         let start = Date(timeIntervalSince1970: 1_800_000_000)
         var snapshot = FocusWidgetSnapshot.idle

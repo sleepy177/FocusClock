@@ -2272,6 +2272,7 @@ private struct MoriDetailSpaceView: View {
     let healthAccessEnabled: Bool
     let healthAccessRequested: Bool
     let onRequestHealthAccess: () -> Void
+    let onDisableHealthAccess: () -> Void
     let aiEndpoint: String
     let heroNamespace: Namespace.ID
     @Binding var conversation: [MoriChatMessage]
@@ -2485,6 +2486,17 @@ private struct MoriDetailSpaceView: View {
                 .foregroundStyle(.secondary)
             }
 
+            Text(localized(
+                zh: "读取范围：昨晚约 18:00 至今天 12:00 的睡眠；今日静息心率与 HRV；昨日活动能量；并读取过去 7 天对应数据作个人基线。授权后也可能读取你此前已存在的历史记录。数据仅在本机用于状态趋势与休息建议，不写入 Apple 健康，也不会发送给沐芽 AI。关闭下方开关会停止本应用后续读取并清除本机当前状态快照，但不会撤销 Apple 健康的系统授权；如需撤销，请在 Apple 健康或系统设置中管理知序的权限。已保存专注记录中的状态标签不会因此自动删除。",
+                en: "Access scope: sleep from about 6 PM yesterday to noon today; today's resting heart rate and HRV; yesterday's active energy; and corresponding data from the past 7 days for personal baselines. Existing historical records may also be read after authorization. Data is analyzed on this device for readiness trends and break suggestions only; it is not written to Apple Health or sent to Mori AI. Turning access off stops future reads by this app and clears the current local snapshot, but does not revoke Apple Health system permission. Revoke that separately in Apple Health or Settings. State labels already saved in focus records are not automatically deleted.",
+                ko: "접근 범위: 어제 오후 6시경부터 오늘 정오까지의 수면, 오늘의 안정 시 심박수와 HRV, 어제의 활동 에너지, 개인 기준선 계산을 위한 최근 7일 데이터입니다. 허용 후 기존 과거 기록도 읽을 수 있습니다. 데이터는 상태 추세와 휴식 제안을 위해 이 기기에서만 분석하며 Apple 건강에 기록하거나 Mori AI로 보내지 않습니다. 아래에서 접근을 끄면 앱의 후속 읽기가 중지되고 현재 로컬 스냅샷이 삭제되지만 Apple 건강 시스템 권한 자체는 취소되지 않습니다. 시스템 권한은 Apple 건강 또는 설정에서 별도로 취소하세요. 기존 집중 기록의 상태 라벨은 자동 삭제되지 않습니다.",
+                ja: "読み取り範囲：昨日18時頃から今日正午までの睡眠、今日の安静時心拍数とHRV、昨日のアクティブエネルギー、および個人基準値用の過去7日分のデータです。許可後は既存の過去データも読み取る場合があります。データは状態の傾向と休憩提案のために端末内だけで分析し、Apple ヘルスへの書き込みや Mori AI への送信は行いません。下の設定をオフにすると、このアプリによる今後の読み取りを停止し、現在のローカルスナップショットを消去しますが、Apple ヘルスのシステム権限は取り消されません。権限の取り消しは Apple ヘルスまたは設定で別途行ってください。既存の集中記録に保存された状態ラベルは自動削除されません。",
+                ru: "Объём доступа: сон примерно с 18:00 вчера до 12:00 сегодня; сегодняшний пульс в покое и HRV; активная энергия за вчера; соответствующие данные за последние 7 дней для личной базовой линии. После разрешения могут читаться и ранее сохранённые записи. Данные анализируются только на устройстве для тенденций состояния и рекомендаций по отдыху; они не записываются в Apple Health и не отправляются Mori AI. Отключение ниже остановит дальнейшее чтение приложением и очистит текущий локальный снимок, но не отменит системное разрешение Apple Health. Отмените его отдельно в Apple Health или Настройках. Метки состояния в уже сохранённых записях фокуса автоматически не удаляются."
+            ))
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+
             if healthAccessEnabled, let signals = healthSignals,
                signals.sleepHours != nil ||
                signals.restingHeartRateBPM != nil ||
@@ -2593,6 +2605,22 @@ private struct MoriDetailSpaceView: View {
                     .background(Color(uiColor: .systemBackground).opacity(0.68))
                     .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
                 }
+            }
+
+            if healthAccessRequested {
+                Button(action: onDisableHealthAccess) {
+                    Text(localized(
+                        zh: "停止本机健康数据读取",
+                        en: "Stop health data access in this app",
+                        ko: "이 앱의 건강 데이터 읽기 중지",
+                        ja: "このアプリの健康データ読み取りを停止",
+                        ru: "Остановить чтение данных здоровья в приложении"
+                    ))
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .buttonStyle(.plain)
             }
         }
         .padding(14)
@@ -3442,6 +3470,12 @@ struct ContentView: View {
                                     }
                                     await healthKit.refresh()
                                 }
+                            },
+                            onDisableHealthAccess: {
+                                healthKitEnabled = false
+                                healthKit.clear()
+                                readinessSnapshot = nil
+                                readinessSnapshotJSON = ""
                             },
                             aiEndpoint: moriAIEndpoint.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                                 ? "https://zhixu-mori-ai.zhixu-mori.workers.dev"

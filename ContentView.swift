@@ -4978,7 +4978,8 @@ struct ContentView: View {
             updatedAt: Date(),
             todayFocusSeconds: records.filter { Calendar.current.isDate($0.completedAt, inSameDayAs: Date()) }.reduce(0) { $0 + $1.durationSeconds },
             isFocusSession: !isBreakMode,
-            taskID: activeSessionTaskID ?? selectedTask?.id
+            taskID: activeSessionTaskID ?? selectedTask?.id,
+            languageRaw: appLanguage.rawValue
         )
         FocusWidgetSharedStore.save(snapshot)
         WidgetCenter.shared.reloadAllTimelines()

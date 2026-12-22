@@ -44,6 +44,7 @@ final class FocusWidgetSnapshotTests: XCTestCase {
         XCTAssertEqual(decoded.frozenSeconds, snapshot.frozenSeconds)
         XCTAssertEqual(decoded.updatedAt, snapshot.updatedAt)
         XCTAssertNil(decoded.taskID)
+        XCTAssertNil(decoded.languageRaw)
     }
 
 
@@ -51,11 +52,13 @@ final class FocusWidgetSnapshotTests: XCTestCase {
         let taskID = UUID()
         var snapshot = FocusWidgetSnapshot.idle
         snapshot.taskID = taskID
+        snapshot.languageRaw = "ja"
 
         let data = try JSONEncoder().encode(snapshot)
         let decoded = try JSONDecoder().decode(FocusWidgetSnapshot.self, from: data)
 
         XCTAssertEqual(decoded.taskID, taskID)
+        XCTAssertEqual(decoded.languageRaw, "ja")
     }
 
     func testTodayFocusDurationSurvivesSnapshotEncoding() throws {

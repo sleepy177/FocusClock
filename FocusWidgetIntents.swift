@@ -113,7 +113,7 @@ private enum FocusWidgetActivityBridge {
             endDate: snapshot.isPaused ? nil : snapshot.endDate,
             startDate: snapshot.isPaused ? nil : snapshot.startDate,
             frozenSeconds: snapshot.frozenSeconds,
-            langRaw: "zh-Hans"
+            langRaw: snapshot.languageRaw ?? "zh-Hans"
         )
         let content = ActivityContent(state: state, staleDate: snapshot.isPaused ? nil : snapshot.endDate)
 

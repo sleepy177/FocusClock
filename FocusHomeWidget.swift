@@ -46,7 +46,7 @@ private struct FocusStartWidgetView: View {
 
     var body: some View {
         Group {
-            if family == .systemMedium {
+            if family != .systemSmall {
                 mediumLayout
             } else {
                 smallLayout

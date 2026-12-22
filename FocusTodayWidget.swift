@@ -65,7 +65,7 @@ private struct FocusTodayWidgetView: View {
 
     var body: some View {
         Group {
-            if family == .systemMedium {
+            if family != .systemSmall {
                 HStack(alignment: .center, spacing: 14) {
                     valueBlock
                     Spacer(minLength: 0)

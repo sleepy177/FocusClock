@@ -1,5 +1,6 @@
 import SwiftUI
 import MetalKit
+import QuartzCore
 
 /// Native Metal particle organism. SwiftUI owns layout and accessibility;
 /// Metal owns the continuously evolving particle field.
@@ -107,7 +108,7 @@ struct MoriParticleView: UIViewRepresentable {
             }
             // Two unmistakable eyes on the front hemisphere, each made of
             // tightly grouped dark particles rather than a flat drawn shape.
-            for eyeX: Float in [-0.27, 0.27] {
+            for eyeX in [-0.27 as Float, 0.27] {
                 for row in -2...2 {
                     for col in -2...2 where row * row + col * col <= 5 {
                         let x = eyeX + Float(col) * 0.018

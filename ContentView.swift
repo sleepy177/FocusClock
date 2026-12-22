@@ -2323,6 +2323,8 @@ private struct MoriDetailSpaceView: View {
     let onRequestHealthAccess: () -> Void
     let onDisableHealthAccess: () -> Void
     let aiEndpoint: String
+    let useLiquidGlass: Bool
+    let colorScheme: ColorScheme
     let heroNamespace: Namespace.ID
     @Binding var conversation: [MoriChatMessage]
     let chatPhase: MoriChatPhase
@@ -2494,27 +2496,12 @@ private struct MoriDetailSpaceView: View {
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 9)
-            .background {
-                RoundedRectangle(cornerRadius: 25, style: .continuous)
-                    .fill(.ultraThinMaterial)
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 25, style: .continuous)
-                            .fill(LinearGradient(
-                                colors: [
-                                    Color.white.opacity(0.20),
-                                    Color.white.opacity(0.025),
-                                    Color.black.opacity(0.035)
-                                ],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            ))
-                    }
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 25, style: .continuous)
-                            .strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.75)
-                    }
-                    .shadow(color: Color.black.opacity(0.10), radius: 16, y: 6)
-            }
+            .adaptiveRoundedSurface(
+                useLiquidGlass: useLiquidGlass,
+                colorScheme: colorScheme,
+                cornerRadius: 25,
+                interactive: true
+            )
             .padding(.horizontal, 18)
             .padding(.top, 8)
             .padding(.bottom, 12)
@@ -3042,6 +3029,7 @@ struct ContentView: View {
     @State private var moriTouchUntil: Date = .distantPast
     @State private var moriClockTick: Int = 0
     @State private var showMoriSpace: Bool = false
+    @State private var moriSpaceContentVisible: Bool = false
     @State private var moriConversation: [MoriChatMessage] = []
     @State private var moriChatPhase: MoriChatPhase = .idle
     @State private var moriChatError: String? = nil
@@ -3395,8 +3383,95 @@ struct ContentView: View {
         task?.cancel()
     }
 
+    private var moriDetailSpaceView: some View {
+        MoriDetailSpaceView(
+            action: moriBehaviorFrame.action,
+            level: moriEnergyPoseLevel,
+            accentColor: accentColor,
+            l10n: l10n,
+            recentFocusMinutes: moriUserSignals.recentFocusMinutes ?? 0,
+            motionIntensity: moriBehaviorFrame.motionIntensity,
+            isActive: scenePhase == .active,
+            sessionCount: records.filter { $0.completedAt >= Date().addingTimeInterval(-7 * 24 * 60 * 60) }.count,
+            healthSignals: healthKitEnabled ? healthKit.latestSignals : nil,
+            healthAccessEnabled: healthKitEnabled && healthKit.hasReadableData,
+            healthAccessRequested: healthKitEnabled && healthKit.hasRequestedAuthorization,
+            onRequestHealthAccess: {
+                healthKitEnabled = true
+                Task {
+                    if !healthKit.hasRequestedAuthorization { _ = await healthKit.requestAuthorization() }
+                    guard healthKitEnabled, healthKit.hasRequestedAuthorization else { return }
+                    await healthKit.refresh()
+                }
+            },
+            onDisableHealthAccess: {
+                healthKitEnabled = false
+                healthKit.clear()
+                readinessSnapshot = nil
+                readinessSnapshotJSON = ""
+            },
+            aiEndpoint: moriAIEndpoint.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                ? "https://zhixu-mori-ai.zhixu-mori.workers.dev"
+                : moriAIEndpoint,
+            useLiquidGlass: useLiquidGlass,
+            colorScheme: effectiveColorScheme,
+            heroNamespace: moriHeroNamespace,
+            conversation: $moriConversation,
+            chatPhase: moriChatPhase,
+            energyBand: MoriBehaviorEngine.energyBand(for: moriIndividualState),
+            chatError: moriChatError,
+            onInteract: { _ in interactWithMori() },
+            onSendMessage: { _ in interactWithMori() },
+            onSubmitConversation: { submitMoriConversation() },
+            onCancelConversation: { cancelMoriConversation() },
+            onClose: { closeMoriSpace() }
+        )
+    }
+
+    /// A shader-safe destination: no text inputs or material layers are rendered by the wave.
+    private var moriTransitionShell: some View {
+        VStack(spacing: 16) {
+            HStack {
+                Text(l10n.assistantLabel).font(.headline.weight(.semibold)).foregroundStyle(.primary)
+                Spacer()
+                Button { closeMoriSpace() } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 44, height: 44)
+                        .background(Circle().fill(Color.primary.opacity(0.07)))
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.top, 8)
+            FocusBuddyView(
+                level: moriEnergyPoseLevel,
+                accentColor: accentColor,
+                l10n: l10n,
+                action: moriBehaviorFrame.action,
+                motionIntensity: moriBehaviorFrame.motionIntensity,
+                isActive: scenePhase == .active,
+                chatPhase: moriChatPhase,
+                energyBand: MoriBehaviorEngine.energyBand(for: moriIndividualState),
+                onInteract: { _ in interactWithMori() }
+            )
+            .frame(width: 218, height: 190)
+            .matchedGeometryEffect(id: "mori-hero", in: moriHeroNamespace, isSource: false)
+            Text(l10n.moriSpaceIntro)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 22)
+        .padding(.top, 16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(Color(uiColor: .systemBackground))
+    }
+
     private func openMoriSpace() {
         moriTransitionTask?.cancel()
+        moriSpaceContentVisible = false
         showMoriSpace = false
         moriWaveIsActive = true
         // Mount the wave while collapsed first; then reveal it in a separate
@@ -3414,6 +3489,7 @@ struct ContentView: View {
 
     private func closeMoriSpace() {
         moriTransitionTask?.cancel()
+        moriSpaceContentVisible = false
         // Use the same return curve and duration as DistortionWaveKit so the
         // hero morph and the full reverse wave collapse together.
         withAnimation(.timingCurve(
@@ -3527,57 +3603,17 @@ struct ContentView: View {
                         style: moriWaveStyle,
                         appearance: .automatic,
                         onFinish: {
-                            if !showMoriSpace { moriWaveIsActive = false }
+                            if showMoriSpace {
+                                moriSpaceContentVisible = true
+                            } else {
+                                moriSpaceContentVisible = false
+                                moriWaveIsActive = false
+                            }
                         }
                     ) {
                         Color.clear
                     } revealed: {
-                        MoriDetailSpaceView(
-                            action: moriBehaviorFrame.action,
-                            level: moriEnergyPoseLevel,
-                            accentColor: accentColor,
-                            l10n: l10n,
-                            recentFocusMinutes: moriUserSignals.recentFocusMinutes ?? 0,
-                            motionIntensity: moriBehaviorFrame.motionIntensity,
-                            isActive: scenePhase == .active,
-                            sessionCount: records.filter { $0.completedAt >= Date().addingTimeInterval(-7 * 24 * 60 * 60) }.count,
-                            healthSignals: healthKitEnabled ? healthKit.latestSignals : nil,
-                            healthAccessEnabled: healthKitEnabled && healthKit.hasReadableData,
-                            healthAccessRequested: healthKitEnabled && healthKit.hasRequestedAuthorization,
-                            onRequestHealthAccess: {
-                                healthKitEnabled = true
-                                Task {
-                                    if !healthKit.hasRequestedAuthorization {
-                                        _ = await healthKit.requestAuthorization()
-                                    }
-                                    // The user may turn access off while the system
-                                    // authorization sheet is visible.
-                                    guard healthKitEnabled, healthKit.hasRequestedAuthorization else { return }
-                                    await healthKit.refresh()
-                                }
-                            },
-                            onDisableHealthAccess: {
-                                healthKitEnabled = false
-                                healthKit.clear()
-                                readinessSnapshot = nil
-                                readinessSnapshotJSON = ""
-                            },
-                            aiEndpoint: moriAIEndpoint.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                                ? "https://zhixu-mori-ai.zhixu-mori.workers.dev"
-                                : moriAIEndpoint,
-                            heroNamespace: moriHeroNamespace,
-                            conversation: $moriConversation,
-                            chatPhase: moriChatPhase,
-                            energyBand: MoriBehaviorEngine.energyBand(for: moriIndividualState),
-                            chatError: moriChatError,
-                            onInteract: { _ in interactWithMori() },
-                            onSendMessage: { _ in interactWithMori() },
-                            onSubmitConversation: { submitMoriConversation() },
-                            onCancelConversation: { cancelMoriConversation() },
-                            onClose: { closeMoriSpace() }
-                        )
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                        .background(Color(uiColor: .systemBackground).ignoresSafeArea())
+                        moriTransitionShell
                     }
                     .frame(
                         width: transitionGeometry.size.width + transitionGeometry.safeAreaInsets.leading + transitionGeometry.safeAreaInsets.trailing,
@@ -3587,6 +3623,18 @@ struct ContentView: View {
                     .ignoresSafeArea()
                     .allowsHitTesting(true)
                     .zIndex(100)
+                }
+                if showMoriSpace && moriSpaceContentVisible {
+                    moriDetailSpaceView
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        .background(Color(uiColor: .systemBackground).ignoresSafeArea())
+                        .frame(
+                            width: transitionGeometry.size.width + transitionGeometry.safeAreaInsets.leading + transitionGeometry.safeAreaInsets.trailing,
+                            height: transitionGeometry.size.height + transitionGeometry.safeAreaInsets.top + transitionGeometry.safeAreaInsets.bottom
+                        )
+                        .offset(x: -transitionGeometry.safeAreaInsets.leading, y: -transitionGeometry.safeAreaInsets.top)
+                        .ignoresSafeArea()
+                        .zIndex(101)
                 }
             }
             .simultaneousGesture(

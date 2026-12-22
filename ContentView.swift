@@ -427,7 +427,7 @@ struct L10n {
     var postSessionRestAction: String { t(zh: "开始休息", en: "Start Break", ko: "휴식 시작", ja: "休憩開始", ru: "Начать отдых") }
     var postSessionContinue: String { t(zh: "继续专注", en: "Continue", ko: "계속", ja: "続ける", ru: "Продолжить") }
     var postSessionSkip: String { t(zh: "跳过", en: "Skip", ko: "건너뛰기", ja: "スキップ", ru: "Пропустить") }
-    var postSessionInterrupted: String { t(zh: "已中断", en: "Interrupted", ko: "중단됨", ja: "中断", ru: "Прервано") }
+    var postSessionEnded: String { t(zh: "本次专注已结束", en: "Focus session ended", ko: "집중 세션 종료", ja: "今回の集中は終了しました", ru: "Сеанс завершён") }
     var postSessionDowngradeHint: String { t(zh: "降到 5 分钟重新开始？", en: "Downgrade to 5 min and restart?", ko: "5분으로 낮춰 다시 시작?", ja: "5分に下げて再開？", ru: "Снизить до 5 мин и начать снова?") }
     var postSessionDowngradeAction: String { t(zh: "降到 5 分钟", en: "Downgrade to 5 min", ko: "5분으로 낮추기", ja: "5分に下げる", ru: "Снизить до 5 мин") }
     var postSessionEnd: String { t(zh: "结束", en: "End", ko: "종료", ja: "終了", ru: "Завершить") }
@@ -455,7 +455,6 @@ struct L10n {
     var statCountLabel: String { t(zh: "次数", en: "Sessions", ko: "횟수", ja: "回数", ru: "Сессии") }
     var statDurationLabel: String { t(zh: "时长", en: "Duration", ko: "시간", ja: "時間", ru: "Время") }
     var statDailyAvgLabel: String { t(zh: "日均时长", en: "Daily Avg", ko: "일 평균", ja: "1日平均", ru: "В день") }
-    var statAbandonedLabel: String { t(zh: "放弃次数", en: "Interrupted", ko: "중단", ja: "中断回数", ru: "Прервано") }
     var statsDistributionTitle: String { t(zh: "专注时长分布", en: "Focus Distribution", ko: "집중 시간 분포", ja: "集中時間の分布", ru: "Распределение") }
     var statsDay: String { t(zh: "日", en: "Day", ko: "일", ja: "日", ru: "День") }
     var statsWeek: String { t(zh: "周", en: "Week", ko: "주", ja: "週", ru: "Нед") }
@@ -3018,7 +3017,7 @@ private struct PostSessionCard: View {
         switch kind { case .rest: return "cup.and.saucer.fill"; case .recover: return "arrow.uturn.backward.circle.fill" }
     }
     private var titleText: String {
-        switch kind { case .rest: return l10n.postSessionCompleted; case .recover: return l10n.postSessionInterrupted }
+        switch kind { case .rest: return l10n.postSessionCompleted; case .recover: return l10n.postSessionEnded }
     }
     private var subtitleText: String {
         switch kind {
@@ -3064,6 +3063,8 @@ struct ContentView: View {
     @AppStorage("zilvzhong.v7.recordsJSON") private var recordsJSON: String = "[]"
     @AppStorage("focusclock.tasks.v1") private var tasksJSON: String = "[]"
     @AppStorage("zilvzhong.v7.healthKitEnabled") private var healthKitEnabled: Bool = false
+    @AppStorage("focusclock.health.permissionIntroSeen.v1") private var healthPermissionIntroSeen: Bool = false
+    @State private var showHealthPermissionIntro: Bool = false
     @AppStorage("focusclock.mori.aiEndpoint.v1") private var moriAIEndpoint: String = ""
     @AppStorage("focusclock.mori.ai.chatConsentEndpoint.v1") private var moriAIConsentedEndpoint: String = ""
     @AppStorage("zilvzhong.v7.manualReadiness") private var manualReadinessRaw: String = ""
@@ -3220,7 +3221,6 @@ struct ContentView: View {
     private var todayRecords: [SessionRecord] { records.filter { Calendar.current.isDateInToday($0.completedAt) } }
     private var todayTotalSeconds: Int { todayRecords.reduce(0) { $0 + $1.durationSeconds } }
     private var lifetimeTotalSeconds: Int { records.reduce(0) { $0 + $1.durationSeconds } }
-    private var todayAbandonedCount: Int { todayRecords.filter { $0.wasInterrupted == true }.count }
     private var dailyAverageSeconds: Int {
         guard !records.isEmpty else { return 0 }
         let cal = Calendar.current
@@ -3713,6 +3713,34 @@ struct ContentView: View {
             loadDataIfNeeded()
             handleWidgetCommand()
             syncHomeWidget()
+            if !healthPermissionIntroSeen && healthKit.isAvailable && !healthKit.hasRequestedAuthorization {
+                showHealthPermissionIntro = true
+            }
+            }
+            .alert(
+                Text(localized(zh: "连接 Apple 健康？", en: "Connect Apple Health?", ko: "Apple 건강에 연결할까요?", ja: "Apple ヘルスに接続しますか？", ru: "Подключить Apple Health?")),
+                isPresented: $showHealthPermissionIntro
+            ) {
+                Button(localized(zh: "继续并请求授权", en: "Continue to permission", ko: "계속하고 권한 요청", ja: "続行して許可を求める", ru: "Продолжить и запросить доступ")) {
+                    healthPermissionIntroSeen = true
+                    healthKitEnabled = true
+                    Task {
+                        if await healthKit.requestAuthorization() {
+                            await healthKit.refresh()
+                        }
+                    }
+                }
+                Button(localized(zh: "暂不", en: "Not now", ko: "나중에", ja: "今はしない", ru: "Не сейчас"), role: .cancel) {
+                    healthPermissionIntroSeen = true
+                }
+            } message: {
+                Text(localized(
+                    zh: "知序希望读取 Apple 健康中的睡眠、静息心率、心率变异性（HRV）和活动能量，并可能读取过去 7 天的相关记录以建立个人基线。数据只在本机用于状态趋势与休息建议，不会写入 Apple 健康，也不会发送给沐芽 AI。你可以选择暂不授权，计时和任务功能仍可正常使用；之后也可在沐芽页面主动开启。",
+                    en: "Zhixu can read sleep, resting heart rate, heart-rate variability (HRV), and active energy from Apple Health, including relevant records from the previous 7 days for a personal baseline. Data stays on this device for readiness trends and break suggestions; it is not written to Apple Health or sent to Mori AI. You can decline and continue using timers and tasks, or enable access later from Mori.",
+                    ko: "知序는 Apple 건강에서 수면, 안정 시 심박수, 심박변이도(HRV), 활동 에너지 및 개인 기준선을 위한 최근 7일 관련 기록을 읽을 수 있습니다. 데이터는 상태 추세와 휴식 제안을 위해 이 기기에서만 사용되며 Apple 건강에 기록되거나 Mori AI로 전송되지 않습니다. 지금 거절해도 타이머와 작업 기능은 계속 사용할 수 있으며 나중에 Mori 화면에서 켤 수 있습니다.",
+                    ja: "知序は Apple ヘルスから睡眠、安静時心拍数、心拍変動（HRV）、アクティブエネルギー、および個人基準値用の過去7日間の関連記録を読み取ります。データは状態の傾向と休憩提案のため端末内だけで使用し、Apple ヘルスへの書き込みや Mori AI への送信は行いません。今は許可しなくてもタイマーとタスクは利用でき、後から Mori 画面で有効にできます。",
+                    ru: "知序 может читать данные Apple Health: сон, пульс в покое, вариабельность сердечного ритма (HRV), активную энергию и соответствующие записи за последние 7 дней для личной базовой линии. Данные остаются на устройстве и используются для анализа состояния и рекомендаций по отдыху; они не записываются в Apple Health и не отправляются Mori AI. Отказ не ограничит таймеры и задачи; доступ можно включить позже на экране Mori."
+                ))
             }
             .onReceive(ticker) { _ in
             handleWidgetCommand()
@@ -3722,8 +3750,6 @@ struct ContentView: View {
             handleTick()
             }
             .task {
-            // Never present a HealthKit permission prompt on launch. The user
-            // must initiate it from the explained permission control in Mori.
             if healthKitEnabled && healthKit.isAvailable && healthKit.hasRequestedAuthorization {
                 await healthKit.refresh()
             }
@@ -4459,7 +4485,6 @@ struct ContentView: View {
                         Divider().frame(height: 30).opacity(0.4)
                         statMetricColumn(label: l10n.statDurationLabel, value: l10n.formatShortDuration(todayTotalSeconds))
                         Divider().frame(height: 30).opacity(0.4)
-                        statMetricColumn(label: l10n.statAbandonedLabel, value: "\(todayAbandonedCount)")
                     }
                 }
                 .padding(16)
@@ -4756,11 +4781,6 @@ struct ContentView: View {
                                     .font(.caption2)
                                     .foregroundStyle(accentColor)
                                     .lineLimit(1)
-                            }
-                            if rec.wasInterrupted == true {
-                                Text(l10n.postSessionInterrupted)
-                                    .font(.caption2.weight(.medium))
-                                    .foregroundStyle(.orange)
                             }
                         }
                         Spacer()

@@ -122,7 +122,7 @@ struct MoriParticleView: UIViewRepresentable {
             let count = 1500
             let golden = Float.pi * (3 - sqrt(Float(5)))
             var values: [Particle] = []
-            values.reserveCapacity(count + 420)
+            values.reserveCapacity(count + 800)
 
             func appendParticle(_ x: Float, _ y: Float, _ z: Float, marker: Float, kind: Float = 0) {
                 let phase = Float(values.count) * 0.137

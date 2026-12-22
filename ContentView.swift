@@ -296,6 +296,18 @@ struct L10n {
     var chartTapHint: String { t(zh: "点击切换时长 / 名称", en: "Tap to toggle duration / name", ko: "탭하여 시간 / 이름 전환", ja: "タップで時間 / 名前を切替", ru: "Нажмите для смены") }
     func chartSessionCount(_ count: Int) -> String { t(zh: "共 \(count) 轮", en: "\(count) sessions", ko: "총 \(count)회", ja: "計\(count)回", ru: "Сессий: \(count)") }
     var swipeHint: String { t(zh: "左滑可删除", en: "Swipe left to delete", ko: "왼쪽으로 밀어 삭제", ja: "左スワイプで削除", ru: "Свайп влево для удаления") }
+    var healthPermissionIntroTitle: String { t(zh: "连接 Apple 健康？", en: "Connect Apple Health?", ko: "Apple 건강에 연결할까요?", ja: "Apple ヘルスに接続しますか？", ru: "Подключить Apple Health?") }
+    var healthPermissionIntroContinue: String { t(zh: "继续并请求授权", en: "Continue to permission", ko: "계속하고 권한 요청", ja: "続行して許可を求める", ru: "Продолжить и запросить доступ") }
+    var healthPermissionIntroLater: String { t(zh: "暂不", en: "Not now", ko: "나중에", ja: "今はしない", ru: "Не сейчас") }
+    var healthPermissionIntroMessage: String {
+        t(
+            zh: "知序希望读取 Apple 健康中的睡眠、静息心率、心率变异性（HRV）和活动能量，并可能读取过去 7 天的相关记录以建立个人基线。数据只在本机用于状态趋势与休息建议，不会写入 Apple 健康，也不会发送给沐芽 AI。你可以选择暂不授权，计时和任务功能仍可正常使用；之后也可在沐芽页面主动开启。",
+            en: "Zhixu can read sleep, resting heart rate, heart-rate variability (HRV), and active energy from Apple Health, including relevant records from the previous 7 days for a personal baseline. Data stays on this device for readiness trends and break suggestions; it is not written to Apple Health or sent to Mori AI. You can decline and continue using timers and tasks, or enable access later from Mori.",
+            ko: "知序는 Apple 건강에서 수면, 안정 시 심박수, 심박변이도(HRV), 활동 에너지 및 개인 기준선을 위한 최근 7일 관련 기록을 읽을 수 있습니다. 데이터는 상태 추세와 휴식 제안을 위해 이 기기에서만 사용되며 Apple 건강에 기록되거나 Mori AI로 전송되지 않습니다. 지금 거절해도 타이머와 작업 기능은 계속 사용할 수 있으며 나중에 Mori 화면에서 켤 수 있습니다.",
+            ja: "知序は Apple ヘルスから睡眠、安静時心拍数、心拍変動（HRV）、アクティブエネルギー、および個人基準値用の過去7日間の関連記録を読み取ります。データは状態の傾向と休憩提案のため端末内だけで使用し、Apple ヘルスへの書き込みや Mori AI への送信は行いません。今は許可しなくてもタイマーとタスクは利用でき、後から Mori 画面で有効にできます。",
+            ru: "知序 может читать данные Apple Health: сон, пульс в покое, вариабельность сердечного ритма (HRV), активную энергию и соответствующие записи за последние 7 дней для личной базовой линии. Данные остаются на устройстве и используются для анализа состояния и рекомендаций по отдыху; они не записываются в Apple Health и не отправляются Mori AI. Отказ не ограничит таймеры и задачи; доступ можно включить позже на экране Mori."
+        )
+    }
     var materialSection: String { t(zh: "界面材质", en: "Appearance", ko: "화면 재질", ja: "外観スタイル", ru: "Стиль") }
     var systemFollowHint: String { t(zh: "全局跟随系统材质与层级", en: "Follows system materials globally", ko: "시스템 재질을 전역으로 따릅니다", ja: "システムの外観に連動します", ru: "Следует системному стилю") }
     var currentMaterial: String { t(zh: "当前材质", en: "Current Style", ko: "현재 재질", ja: "現在のスタイル", ru: "Текущий стиль") }
@@ -3331,23 +3343,9 @@ struct ContentView: View {
             .compatHapticSelection(glassAppearanceRaw)
             .modifier(ActionHapticsModifier(mediumTrigger: hapticMediumTrigger, successTrigger: hapticSuccessTrigger, warningTrigger: hapticWarningTrigger))
             .onChange(of: tasks) { _ in
-            if let selectedTaskID {
-            if let updatedTask = tasks.first(where: { $0.id == selectedTaskID && !$0.isCompleted }) {
-            if !isRunning && !isPaused {
-            mode = updatedTask.mode
-            focusMinutes = updatedTask.estimatedMinutes
-            wheelHours = updatedTask.estimatedMinutes / 60
-            wheelMinutes = updatedTask.estimatedMinutes % 60
-            totalSessionSeconds = updatedTask.estimatedMinutes * 60
-            remainingSeconds = totalSessionSeconds
-            elapsedSeconds = 0
-            }
-            } else {
-            self.selectedTaskID = nil
-            }
-            }
-            syncHomeWidget()
-            saveTasks()
+                syncSelectedTaskAfterTaskMutation()
+                syncHomeWidget()
+                saveTasks()
             }
             .onChange(of: selectedTab) { _ in
             activeSwipedKey = nil; confirmDeleteBgID = nil; confirmDeleteBgTask?.cancel()
@@ -3394,10 +3392,10 @@ struct ContentView: View {
             }
             }
             .alert(
-                Text(localized(zh: "连接 Apple 健康？", en: "Connect Apple Health?", ko: "Apple 건강에 연결할까요?", ja: "Apple ヘルスに接続しますか？", ru: "Подключить Apple Health?")),
+                Text(l10n.healthPermissionIntroTitle),
                 isPresented: $showHealthPermissionIntro
             ) {
-                Button(localized(zh: "继续并请求授权", en: "Continue to permission", ko: "계속하고 권한 요청", ja: "続行して許可を求める", ru: "Продолжить и запросить доступ")) {
+                Button(l10n.healthPermissionIntroContinue) {
                     healthPermissionIntroSeen = true
                     healthKitEnabled = true
                     Task {
@@ -3406,17 +3404,11 @@ struct ContentView: View {
                         }
                     }
                 }
-                Button(localized(zh: "暂不", en: "Not now", ko: "나중에", ja: "今はしない", ru: "Не сейчас"), role: .cancel) {
+                Button(l10n.healthPermissionIntroLater, role: .cancel) {
                     healthPermissionIntroSeen = true
                 }
             } message: {
-                Text(localized(
-                    zh: "知序希望读取 Apple 健康中的睡眠、静息心率、心率变异性（HRV）和活动能量，并可能读取过去 7 天的相关记录以建立个人基线。数据只在本机用于状态趋势与休息建议，不会写入 Apple 健康，也不会发送给沐芽 AI。你可以选择暂不授权，计时和任务功能仍可正常使用；之后也可在沐芽页面主动开启。",
-                    en: "Zhixu can read sleep, resting heart rate, heart-rate variability (HRV), and active energy from Apple Health, including relevant records from the previous 7 days for a personal baseline. Data stays on this device for readiness trends and break suggestions; it is not written to Apple Health or sent to Mori AI. You can decline and continue using timers and tasks, or enable access later from Mori.",
-                    ko: "知序는 Apple 건강에서 수면, 안정 시 심박수, 심박변이도(HRV), 활동 에너지 및 개인 기준선을 위한 최근 7일 관련 기록을 읽을 수 있습니다. 데이터는 상태 추세와 휴식 제안을 위해 이 기기에서만 사용되며 Apple 건강에 기록되거나 Mori AI로 전송되지 않습니다. 지금 거절해도 타이머와 작업 기능은 계속 사용할 수 있으며 나중에 Mori 화면에서 켤 수 있습니다.",
-                    ja: "知序は Apple ヘルスから睡眠、安静時心拍数、心拍変動（HRV）、アクティブエネルギー、および個人基準値用の過去7日間の関連記録を読み取ります。データは状態の傾向と休憩提案のため端末内だけで使用し、Apple ヘルスへの書き込みや Mori AI への送信は行いません。今は許可しなくてもタイマーとタスクは利用でき、後から Mori 画面で有効にできます。",
-                    ru: "知序 может читать данные Apple Health: сон, пульс в покое, вариабельность сердечного ритма (HRV), активную энергию и соответствующие записи за последние 7 дней для личной базовой линии. Данные остаются на устройстве и используются для анализа состояния и рекомендаций по отдыху; они не записываются в Apple Health и не отправляются Mori AI. Отказ не ограничит таймеры и задачи; доступ можно включить позже на экране Mori."
-                ))
+                Text(l10n.healthPermissionIntroMessage)
             }
             .onReceive(ticker) { _ in
             handleWidgetCommand()
@@ -5166,6 +5158,25 @@ struct ContentView: View {
 
     private func saveRecords() {
         if let data = try? JSONEncoder().encode(records), let json = String(data: data, encoding: .utf8) { recordsJSON = json }
+    }
+
+    private func syncSelectedTaskAfterTaskMutation() {
+        guard let selectedTaskID else { return }
+        let updatedTask = tasks.first { task in
+            task.id == selectedTaskID && !task.isCompleted
+        }
+        guard let updatedTask else {
+            self.selectedTaskID = nil
+            return
+        }
+        guard !isRunning && !isPaused else { return }
+        mode = updatedTask.mode
+        focusMinutes = updatedTask.estimatedMinutes
+        wheelHours = updatedTask.estimatedMinutes / 60
+        wheelMinutes = updatedTask.estimatedMinutes % 60
+        totalSessionSeconds = updatedTask.estimatedMinutes * 60
+        remainingSeconds = totalSessionSeconds
+        elapsedSeconds = 0
     }
 
     private func saveTasks() {

@@ -1,6 +1,6 @@
 # FocusClock / Mori — Project Brief for External Review
 
-Last verified: 2026-12-21
+Last verified: 2026-12-22
 Repository: https://github.com/sleepy177/FocusClock
 Active development branch: `work/mori-life-system`
 Stable branch: `main` (do not treat the development branch as released)
@@ -57,7 +57,7 @@ The image is a composite visual reference, not a production sprite atlas guarant
 
 ## Asset audit
 
-The user has personally reviewed and approved the replacement package: `mori_low_energy_2048.png`, `mori_balanced_2048.png`, and `mori_high_energy_2048.png`, each 2048×2048 RGBA with transparency. The ZIP is committed at repository root on `work/mori-life-system`; the workflow unpacks it before XcodeGen. `project.yml` registers all three PNG resources and `FocusBuddyArtwork` now loads the PNG names instead of the legacy WebP files. Runtime integration is implemented; a fresh CI build/test run is pending. The old root `FocusBuddyReference.png` is obsolete; `IMG_7836.jpeg` remains the canonical visual reference.
+The user has personally reviewed and approved the replacement package: `mori_low_energy_2048.png`, `mori_balanced_2048.png`, and `mori_high_energy_2048.png`, each 2048×2048 RGBA with transparency. The approved images are stored directly in the corresponding `Assets.xcassets` image sets. The build workflow validates the Asset Catalog paths before XcodeGen; it no longer expects or unpacks a root-level ZIP. Runtime integration is implemented; a fresh CI build/test run is pending. The old root `FocusBuddyReference.png` is obsolete; `IMG_7836.jpeg` remains the canonical visual reference.
 
 ## Recent code work
 

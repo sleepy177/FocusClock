@@ -289,7 +289,6 @@ struct L10n {
     var saved: String { t(zh: "已保存", en: "Saved", ko: "저장됨", ja: "保存済み", ru: "Сохранено") }
     var clear: String { t(zh: "清空", en: "Clear", ko: "지우기", ja: "クリア", ru: "Очистить") }
     var delete: String { t(zh: "删除", en: "Delete", ko: "삭제", ja: "削除", ru: "Удалить") }
-    var swipeEdit: String { t(zh: "编辑", en: "Edit", ko: "편집", ja: "編集", ru: "Изменить") }
     var swipeClear: String { t(zh: "清除", en: "Clear", ko: "지우기", ja: "消去", ru: "Очистить") }
     var confirmDelete: String { t(zh: "确认删除", en: "Confirm", ko: "삭제 확인", ja: "削除確認", ru: "Удалить?") }
     var emptyToday: String { t(zh: "今天还没有完成的专注记录", en: "No completed sessions today", ko: "오늘 완료된 집중 기록이 없습니다", ja: "今日の完了記録はまだありません", ru: "Сегодня ещё нет записей") }
@@ -862,13 +861,10 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
     let useLiquidGlass: Bool
     let colorScheme: ColorScheme
     let interactiveContent: Bool
-    let wrapsGlassContainer: Bool
     let swipeMinimumDistance: CGFloat
     let horizontalIntentRatio: CGFloat
     let l10n: L10n
     @Binding var activeSwipedKey: String?
-    let secondaryActionTitle: String?
-    let onSecondaryAction: (() -> Void)?
     let onTapCard: (() -> Void)?
     let onConfirmDelete: () -> Void
     @ViewBuilder let content: () -> RowContent
@@ -878,13 +874,10 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
         useLiquidGlass: Bool,
         colorScheme: ColorScheme,
         interactiveContent: Bool = false,
-        wrapsGlassContainer: Bool = true,
         swipeMinimumDistance: CGFloat = 16,
         horizontalIntentRatio: CGFloat = 1.5,
         l10n: L10n,
         activeSwipedKey: Binding<String?>,
-        secondaryActionTitle: String? = nil,
-        onSecondaryAction: (() -> Void)? = nil,
         onTapCard: (() -> Void)?,
         onConfirmDelete: @escaping () -> Void,
         @ViewBuilder content: @escaping () -> RowContent
@@ -893,13 +886,10 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
         self.useLiquidGlass = useLiquidGlass
         self.colorScheme = colorScheme
         self.interactiveContent = interactiveContent
-        self.wrapsGlassContainer = wrapsGlassContainer
         self.swipeMinimumDistance = swipeMinimumDistance
         self.horizontalIntentRatio = horizontalIntentRatio
         self.l10n = l10n
         self._activeSwipedKey = activeSwipedKey
-        self.secondaryActionTitle = secondaryActionTitle
-        self.onSecondaryAction = onSecondaryAction
         self.onTapCard = onTapCard
         self.onConfirmDelete = onConfirmDelete
         self.content = content
@@ -918,15 +908,11 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
     @GestureState private var isDragging: Bool = false
     @Namespace private var swipeMorphNS
 
-    // Action tiles stay square-ish and exactly as tall as the card, as in
-    // Notification Center. A task may expose Edit + Clear; records expose Clear.
+    // The action strip is mounted only while the row is being revealed.
     private var actionHeight: CGFloat { max(64, measuredRowHeight) }
     private var actionWidth: CGFloat { min(250, max(72, actionHeight * 1.06)) }
     private let actionGap: CGFloat = 8
-    private var actionCount: Int { secondaryActionTitle == nil || onSecondaryAction == nil ? 1 : 2 }
-    private var actionStripWidth: CGFloat {
-        CGFloat(actionCount) * actionWidth + CGFloat(max(0, actionCount - 1)) * actionGap
-    }
+    private var actionStripWidth: CGFloat { actionWidth }
     private var openPull: CGFloat { actionStripWidth + actionGap }
     private var isOpen: Bool { activeSwipedKey == rowKey }
     private var actionShape: RoundedRectangle {
@@ -939,30 +925,23 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: AppRadius.listRow, style: .continuous)
         ZStack(alignment: .trailing) {
-            HStack(spacing: actionGap) {
-                if let title = secondaryActionTitle, let secondaryAction = onSecondaryAction {
-                    notificationAction(title: title, tint: Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.035)) {
-                        lightTrigger += 1
-                        confirmationResetTask?.cancel()
-                        closeRow()
-                        secondaryAction()
-                    }
-                }
-
-                notificationAction(
+            if pullAmount > 0.5 {
+                HStack(spacing: actionGap) {
+                    notificationAction(
                     title: isConfirmingDelete ? l10n.confirmDelete : l10n.swipeClear,
                     tint: isConfirmingDelete
                         ? Color.red.opacity(colorScheme == .dark ? 0.30 : 0.17)
                         : Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.045)
-                ) {
-                    handleClearTap()
+                    ) {
+                        handleClearTap()
+                    }
                 }
+                .frame(width: actionStripWidth, height: actionHeight)
+                .opacity(Double(revealProgress) * (isDeleting ? 0 : 1))
+                .allowsHitTesting(pullAmount > actionGap + 12 || isOpen)
+                .accessibilityHidden(revealProgress == 0 && !isOpen)
+                .zIndex(0)
             }
-            .frame(width: actionStripWidth, height: actionHeight)
-            .opacity(Double(revealProgress) * (isDeleting ? 0 : 1))
-            .allowsHitTesting(pullAmount > actionGap + 12 || isOpen)
-            .accessibilityHidden(revealProgress == 0 && !isOpen)
-            .zIndex(0)
 
             content()
                 .frame(maxWidth: .infinity)
@@ -1017,8 +996,9 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                 }
                 .zIndex(1)
         }
-        .adaptiveGlassContainer(useLiquidGlass: useLiquidGlass && wrapsGlassContainer, spacing: 14)
+        .adaptiveGlassContainer(useLiquidGlass: useLiquidGlass, spacing: 14)
         .frame(minHeight: 64)
+        .clipShape(shape)
         .compatHapticLight(lightTrigger)
         .compatHapticMedium(mediumTrigger)
         .allowsHitTesting(!isDeleting)
@@ -1100,6 +1080,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
         .onDisappear {
             confirmationResetTask?.cancel()
         }
+        .zIndex(isOpen || pullAmount > 0.5 ? 20 : 0)
     }
 
     private func notificationAction(
@@ -3426,6 +3407,21 @@ struct ContentView: View {
             onCancelConversation: { cancelMoriConversation() },
             onClose: { closeMoriSpace() }
         )
+        .overlay(alignment: .leading) {
+            Color.clear
+                .frame(width: 28)
+                .contentShape(Rectangle())
+                .gesture(
+                    DragGesture(minimumDistance: 26, coordinateSpace: .local)
+                        .onEnded { value in
+                            let dx = value.translation.width
+                            let dy = value.translation.height
+                            guard dx > 72, dx > abs(dy) * 1.35 else { return }
+                            closeMoriSpace()
+                        }
+                )
+                .allowsHitTesting(showMoriSpace && moriSpaceContentVisible)
+        }
     }
 
     /// A shader-safe destination: no text inputs or material layers are rendered by the wave.
@@ -3491,6 +3487,13 @@ struct ContentView: View {
             // linear wave timeline so Mori moves as the wave leaves the source.
             withAnimation(.linear(duration: moriWaveStyle.duration)) {
                 showMoriSpace = true
+            }
+            // A missed shader completion callback must never strand the user
+            // on the transition shell without the interactive full-screen page.
+            try? await Task.sleep(nanoseconds: UInt64((moriWaveStyle.duration + 0.35) * 1_000_000_000))
+            guard !Task.isCancelled, showMoriSpace else { return }
+            if !moriSpaceContentVisible {
+                moriSpaceContentVisible = true
             }
         }
     }
@@ -3601,6 +3604,30 @@ struct ContentView: View {
                 await healthKit.refresh()
             }
             }
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 26, coordinateSpace: .local)
+                    .onEnded { value in
+                        guard !showMoriSpace, !moriWaveIsActive, !isDraggingWheel,
+                              activeSwipedKey == nil, selectedTab != .readiness,
+                              timelinePath.isEmpty else { return }
+                        let dx = value.translation.width
+                        let dy = value.translation.height
+                        // Page navigation is restricted to the outermost edge,
+                        // outside the task and record row hit regions.
+                        let edgeSwipeInset: CGFloat = 16
+                        let beganAtEdge = value.startLocation.x < edgeSwipeInset ||
+                            value.startLocation.x > transitionGeometry.size.width - edgeSwipeInset
+                        guard beganAtEdge, abs(dx) > 72, abs(dx) > abs(dy) * 1.35 else { return }
+                        let tabs = DockTab.primaryTabs
+                        guard let index = tabs.firstIndex(of: selectedTab) else { return }
+                        let nextIndex = dx < 0 ? index + 1 : index - 1
+                        guard tabs.indices.contains(nextIndex) else { return }
+                        withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) {
+                            selectedTab = tabs[nextIndex]
+                        }
+                    },
+                including: timelinePath.isEmpty ? .all : .none
+            )
                 if moriWaveIsActive {
                     DistortionWave(
                         isRevealed: showMoriSpace,
@@ -3638,41 +3665,13 @@ struct ContentView: View {
                         .background(Color(uiColor: .systemBackground).ignoresSafeArea())
                         .frame(
                             width: transitionGeometry.size.width + transitionGeometry.safeAreaInsets.leading + transitionGeometry.safeAreaInsets.trailing,
-                            height: transitionGeometry.size.height + transitionGeometry.safeAreaInsets.top + transitionGeometry.safeAreaInsets.bottom
+                            height: transitionGeometry.size.height + transitionGeometry.safeAreaInsets.top
                         )
                         .offset(x: -transitionGeometry.safeAreaInsets.leading, y: -transitionGeometry.safeAreaInsets.top)
-                        .ignoresSafeArea()
+                        .ignoresSafeArea(.container, edges: .top)
                         .zIndex(101)
                 }
             }
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 26, coordinateSpace: .local)
-                    .onEnded { value in
-                        let dx = value.translation.width
-                        let dy = value.translation.height
-                        if showMoriSpace {
-                            let beganAtLeadingEdge = value.startLocation.x < 28
-                            let isBackSwipe = beganAtLeadingEdge && dx > 72 && dx > abs(dy) * 1.35
-                            let isDownSwipe = value.startLocation.y < 90 && dy > 96 && dy > abs(dx) * 1.2
-                            if isBackSwipe || isDownSwipe { closeMoriSpace() }
-                            return
-                        }
-                        guard !moriWaveIsActive, !isDraggingWheel, activeSwipedKey == nil,
-                              selectedTab != .readiness, timelinePath.isEmpty else { return }
-                        // Keep horizontal scroll controls (which start at the 16pt content margin) outside the page-switch gesture zone.
-                        let edgeSwipeInset: CGFloat = 16
-                        let beganAtEdge = value.startLocation.x < edgeSwipeInset || value.startLocation.x > transitionGeometry.size.width - edgeSwipeInset
-                        guard beganAtEdge, abs(dx) > 72, abs(dx) > abs(dy) * 1.35 else { return }
-                        let tabs = DockTab.primaryTabs
-                        guard let index = tabs.firstIndex(of: selectedTab) else { return }
-                        let nextIndex = dx < 0 ? index + 1 : index - 1
-                        guard tabs.indices.contains(nextIndex) else { return }
-                        withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) {
-                            selectedTab = tabs[nextIndex]
-                        }
-                    },
-                including: timelinePath.isEmpty ? .all : .none
-            )
         }
         .coordinateSpace(name: "focusclock-mori-wave")
         .onPreferenceChange(MoriSourceFramePreferenceKey.self) { frame in
@@ -4735,7 +4734,6 @@ struct ContentView: View {
             .frame(maxWidth: profile.contentMaxWidth)
             .frame(maxWidth: .infinity)
         }
-        .adaptiveGlassContainer(useLiquidGlass: useLiquidGlass, spacing: 12)
         .scrollDisabled(false)
         .scrollBounceBehavior(.always, axes: .vertical)
     }

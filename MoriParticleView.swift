@@ -112,11 +112,21 @@ struct MoriParticleView: UIViewRepresentable {
             depthDescriptor.isDepthWriteEnabled = true
             depthState = device.makeDepthStencilState(descriptor: depthDescriptor)
 
-            // Fibonacci sphere for an even, organic 3-D body distribution.
+            // Fibonacci sphere body plus particle-built Mori identity cues.
+            // Marker: 0 = body, 1 = eyes, 2 = leaf/sprout/cape/star accents.
             let count = 1500
             let golden = Float.pi * (3 - sqrt(Float(5)))
             var values: [Particle] = []
-            values.reserveCapacity(count + 100)
+            values.reserveCapacity(count + 420)
+
+            func appendParticle(_ x: Float, _ y: Float, _ z: Float, marker: Float, kind: Float = 0) {
+                let phase = Float(values.count) * 0.137
+                values.append(Particle(
+                    position: SIMD4<Float>(x, y, z, marker),
+                    seed: SIMD4<Float>(phase, kind, 0, 0)
+                ))
+            }
+
             for i in 0..<count {
                 let y = 1 - (Float(i) / Float(count - 1)) * 2
                 let radius = sqrt(max(0, 1 - y * y))
@@ -124,26 +134,84 @@ struct MoriParticleView: UIViewRepresentable {
                 let x = cos(theta) * radius
                 let z = sin(theta) * radius
                 let organic = 0.82 + 0.12 * sin(Float(i) * 0.37)
-                values.append(Particle(
-                    position: SIMD4<Float>(x * organic, y * 1.08 * organic, z * 0.78 * organic, 0),
-                    seed: SIMD4<Float>(Float(i) * 0.173, 0.0, 0.0, 0.0)
-                ))
+                appendParticle(x * organic, y * 1.08 * organic, z * 0.78 * organic, marker: 0)
             }
-            // Two unmistakable eyes on the front hemisphere, each made of
-            // tightly grouped dark particles rather than a flat drawn shape.
+
+            // Two unmistakable, face-locked eyes made from dark particles.
             for eyeX in [-0.27 as Float, 0.27] {
                 for row in -2...2 {
                     for col in -2...2 where row * row + col * col <= 5 {
                         let x = eyeX + Float(col) * 0.018
                         let y = 0.18 + Float(row) * 0.018
                         let z = sqrt(max(0.01, 1 - x*x - y*y)) * 0.80
-                        values.append(Particle(
-                            position: SIMD4<Float>(x, y, z, 1),
-                            seed: SIMD4<Float>(Float(values.count) * 0.13, 1, 0, 0)
-                        ))
+                        appendParticle(x, y, z, marker: 1, kind: 0)
                     }
                 }
             }
+
+            // Small top sprout: a curved stem and two soft leaf lobes.
+            for i in 0..<20 {
+                let t = Float(i) / 19
+                appendParticle(sin(t * .pi) * 0.025, 1.02 + t * 0.28, 0.04 + t * 0.05, marker: 2, kind: 1)
+            }
+            for side in [-1 as Float, 1] {
+                for i in 0..<28 {
+                    let t = Float(i) / 27
+                    let x = side * (0.025 + t * 0.235)
+                    let y = 1.24 + sin(t * .pi) * 0.12 - t * 0.085
+                    let z = 0.07 + sin(t * .pi) * 0.055
+                    for rib in -1...1 {
+                        appendParticle(x, y + Float(rib) * 0.018, z, marker: 2, kind: 1)
+                    }
+                }
+            }
+
+            // Blue-grey/teal side leaves extend the silhouette beyond the round body.
+            for side in [-1 as Float, 1] {
+                for i in 0..<46 {
+                    let t = Float(i) / 45
+                    let x = side * (0.69 + t * 0.39)
+                    let y = 0.18 + sin(t * .pi) * 0.23 - t * 0.18
+                    let z = 0.10 + sin(t * .pi) * 0.20
+                    for rib in -1...1 {
+                        appendParticle(x, y + Float(rib) * 0.024, z, marker: 2, kind: 2)
+                    }
+                }
+            }
+
+            // Teal neck-leaf cape: a curved collar and two gently falling tips.
+            for i in 0..<84 {
+                let t = Float(i) / 83
+                let angle = (t - 0.5) * .pi * 1.45
+                let x = sin(angle) * 0.62
+                let y = -0.43 - cos(angle) * 0.10
+                let z = 0.59 + cos(angle) * 0.075
+                appendParticle(x, y, z, marker: 2, kind: 3)
+                appendParticle(x * 1.045, y - 0.035, z - 0.015, marker: 2, kind: 3)
+            }
+            for side in [-1 as Float, 1] {
+                for i in 0..<22 {
+                    let t = Float(i) / 21
+                    appendParticle(side * (0.48 + t * 0.14), -0.48 - t * 0.34, 0.53 - t * 0.09, marker: 2, kind: 3)
+                }
+            }
+
+            // A small chest star, kept subtle and built entirely from particles.
+            for edge in 0..<10 {
+                let angle = -Float.pi / 2 + Float(edge) * Float.pi / 5
+                let radius: Float = edge.isMultiple(of: 2) ? 0.078 : 0.036
+                let x = cos(angle) * radius
+                let y = -0.13 + sin(angle) * radius
+                let nextAngle = -Float.pi / 2 + Float(edge + 1) * Float.pi / 5
+                let nextRadius: Float = (edge + 1).isMultiple(of: 2) ? 0.078 : 0.036
+                let nextX = cos(nextAngle) * nextRadius
+                let nextY = -0.13 + sin(nextAngle) * nextRadius
+                for step in 0..<5 {
+                    let t = Float(step) / 5
+                    appendParticle(x + (nextX - x) * t, y + (nextY - y) * t, 0.79, marker: 2, kind: 4)
+                }
+            }
+
             particleCount = values.count
             particles = device.makeBuffer(bytes: values, length: MemoryLayout<Particle>.stride * values.count, options: .storageModeShared)
         }

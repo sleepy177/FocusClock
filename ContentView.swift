@@ -1950,32 +1950,6 @@ private enum FocusBuddyArtwork {
     }
 }
 
-private struct FocusBuddyHeadMotion {
-    let rotation: Double
-    let offsetX: CGFloat
-    let offsetY: CGFloat
-}
-
-private struct FocusBuddyPoseMotion {
-    var opacity: CGFloat
-    var scaleX: CGFloat
-    var scaleY: CGFloat
-    var rotation: Double
-    var offsetX: CGFloat
-    var offsetY: CGFloat
-    var headMotion: FocusBuddyHeadMotion?
-}
-
-private struct FocusBuddyAnimationFrame {
-    let low: FocusBuddyPoseMotion
-    let balanced: FocusBuddyPoseMotion
-    let high: FocusBuddyPoseMotion
-    let sparkleOpacity: CGFloat
-    let sparkleScale: CGFloat
-    let shadowScale: CGFloat
-    let shadowOpacity: CGFloat
-}
-
 private struct FocusBuddyView: View {
     let level: ReadinessLevel
     let accentColor: Color
@@ -1988,11 +1962,6 @@ private struct FocusBuddyView: View {
     var chatPhase: MoriChatPhase = .idle
     var energyBand: MoriEnergyBand = .balanced
     let onInteract: (Int) -> Void
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var interactionStartedAt: TimeInterval = -10_000
-    @State private var actionStartedAt: TimeInterval = Date().timeIntervalSinceReferenceDate
-    @State private var interactionCount: Int = 0
 
     private let buddyWidth: CGFloat = 142
     private let buddyHeight: CGFloat = 126
@@ -2010,8 +1979,6 @@ private struct FocusBuddyView: View {
         .frame(width: buddyWidth, height: buddyHeight)
         .contentShape(Rectangle())
         .onTapGesture(perform: interact)
-        .onChange(of: action) { _ in actionStartedAt = Date().timeIntervalSinceReferenceDate }
-        .animation(.easeInOut(duration: 0.28), value: chatPhase)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(l10n.assistantLabel)
         .accessibilityHint(l10n.assistantTouchHint)
@@ -2019,217 +1986,9 @@ private struct FocusBuddyView: View {
         .accessibilityAction { interact() }
     }
 
-    private func animationFrame(at time: Double, interactionCount: Int, action: MoriAction?, actionAge: Double) -> FocusBuddyAnimationFrame {
-        let motionScale: CGFloat = reduceMotion ? 0 : CGFloat(max(0.15, min(1, motionIntensity)))
-        let interactionAge = time - interactionStartedAt
-
-        // Idle motion is continuous, low-amplitude and deterministic.
-        // Distinct behavior beats are supplied by MoriBehaviorEngine through action.
-        let breathingMultiplier: CGFloat = action == .breathe ? 1.55 : (action == .rest ? 0.62 : (action == .supportivePresence ? 0.78 : 1.0))
-        let breath = breathingValue(at: time) * motionScale * breathingMultiplier
-        let restSettle = CGFloat(max(0, sin(time * 0.12 + 0.8))) * motionScale
-        let restNuzzle = CGFloat(sin(time * 0.085 + 1.7)) * motionScale
-        let seatedLook = CGFloat(sin(time * 0.095 + 0.6)) * motionScale
-        let seatedPause = CGFloat(max(0, sin(time * 0.055 + 2.2))) * motionScale
-        let standingStretch = CGFloat(max(0, sin(time * 0.11 + 1.1))) * motionScale
-        let standingShift = CGFloat(sin(time * 0.13 + 0.3)) * motionScale
-        let standingSway = CGFloat(sin(time * 0.075 + 0.9)) * motionScale
-
-        // Touch is a small event with preparation, response and recovery.
-        let wakeUp = scaledPulse(interactionAge, start: 0.0, peak: 0.82, end: 3.0, scale: motionScale)
-        let seatedGreeting = scaledPulse(interactionAge, start: 0.0, peak: 0.70, end: 2.55, scale: motionScale)
-        let variant = max(0, interactionCount - 1) % 3
-        let touchDirection: CGFloat = interactionCount.isMultiple(of: 2) ? 1 : -1
-        let touchStretch = variant == 0
-            ? scaledPulse(interactionAge, start: 0.10, peak: 0.78, end: 2.0, scale: motionScale) : 0
-        let touchStep = variant == 1
-            ? scaledPulse(interactionAge, start: 0.08, peak: 0.48, end: 1.2, scale: motionScale) : 0
-        let touchHop = variant == 1
-            ? scaledPulse(interactionAge, start: 0.62, peak: 0.86, end: 1.36, scale: motionScale) : 0
-        let touchLand = variant == 1
-            ? scaledPulse(interactionAge, start: 1.30, peak: 1.54, end: 1.9, scale: motionScale) : 0
-        let touchBow = variant == 2
-            ? scaledPulse(interactionAge, start: 0.05, peak: 0.62, end: 1.8, scale: motionScale) : 0
-
-        var lowOpacity: CGFloat = 0
-        var balancedOpacity: CGFloat = 0
-        var highOpacity: CGFloat = 0
-        switch level {
-        case .low:
-            lowOpacity = 1
-        case .moderate:
-            balancedOpacity = 1
-        case .high:
-            highOpacity = 1
-        }
-
-        // Energy pose is a slow, independent layer. Contextual actions and touch
-        // responses may add small motion, but never crossfade into another energy pose.
-        // The complete original illustration moves as one intact character.
-        // No guessed crop, seam, or independently rotated piece is introduced.
-        var low = FocusBuddyPoseMotion(
-            opacity: lowOpacity,
-            scaleX: 1 - restSettle * 0.010,
-            scaleY: 1 + breath * 0.009 - restSettle * 0.014 + restNuzzle * 0.006,
-            rotation: Double(-restSettle * 0.75 + restNuzzle * 0.45),
-            offsetX: -restNuzzle * 0.45,
-            offsetY: restSettle * 1.0 - breath * 0.28 + wakeUp * -2.0,
-            headMotion: nil
-        )
-
-        var balanced = FocusBuddyPoseMotion(
-            opacity: balancedOpacity,
-            scaleX: 1 + breath * 0.0015,
-            scaleY: 1 + breath * 0.003 - seatedPause * 0.006,
-            rotation: Double(-seatedLook * 0.45 + seatedPause * 0.35 - seatedGreeting * 0.7),
-            offsetX: -seatedLook * 0.55,
-            offsetY: -seatedPause * 0.55 - seatedGreeting * 1.2,
-            headMotion: nil
-        )
-
-        var high = FocusBuddyPoseMotion(
-            opacity: highOpacity,
-            scaleX: 1 + standingStretch * 0.006 - touchStretch * 0.008 + touchLand * 0.004,
-            scaleY: 1 + breath * 0.002 + standingStretch * 0.024 + standingSway * 0.004 + touchStretch * 0.032 + touchHop * 0.018 - touchLand * 0.008,
-            rotation: Double(standingShift * 0.85 + standingSway * 0.55 + touchStep * 1.5 - touchBow * 1.8),
-            offsetX: standingShift * 0.9 + standingSway * 0.9 + touchDirection * touchStep * 2.6,
-            offsetY: -standingStretch * 1.8 - standingSway * 0.25 - touchStretch * 2.6 - touchHop * 3.0 + touchLand * 0.6 - touchBow * 1.2,
-            headMotion: nil
-        )
-
-        let actionPulse = scaledPulse(actionAge, start: 0.02, peak: 0.48, end: 1.35, scale: motionScale)
-        var shadowScale: CGFloat = 1
-        var shadowOpacity: CGFloat = 0.10
-        switch action {
-        case .rest:
-            // Rest is a contextual behavior, not a command to change energy pose.
-            low.scaleY += actionPulse * 0.008
-            balanced.scaleY += actionPulse * 0.008
-            high.scaleY += actionPulse * 0.008
-            low.offsetY += actionPulse * 0.7
-            balanced.offsetY += actionPulse * 0.7
-            high.offsetY += actionPulse * 0.7
-            shadowScale += actionPulse * 0.06
-            shadowOpacity -= actionPulse * 0.012
-        case .stretch:
-            low.scaleY += actionPulse * 0.018
-            low.offsetY -= actionPulse * 1.2
-            balanced.scaleY += actionPulse * 0.018
-            balanced.offsetY -= actionPulse * 1.2
-            high.scaleY += actionPulse * 0.018
-            high.offsetY -= actionPulse * 1.2
-            shadowScale -= actionPulse * 0.08
-            shadowOpacity -= actionPulse * 0.025
-        case .curiousLook:
-            let direction: CGFloat = interactionCount.isMultiple(of: 2) ? 1 : -1
-            low.offsetX += direction * actionPulse * 1.6
-            balanced.offsetX += direction * actionPulse * 1.6
-            high.offsetX += direction * actionPulse * 1.6
-            low.rotation += Double(actionPulse * 0.8)
-            balanced.rotation += Double(actionPulse * 0.8)
-            high.rotation += Double(actionPulse * 0.8)
-            shadowScale -= actionPulse * 0.025
-        case .adjustCape:
-            // Until a validated cape rig exists, keep this a restrained whole-body cue.
-            low.rotation -= Double(actionPulse * 0.45)
-            balanced.rotation -= Double(actionPulse * 0.45)
-            high.rotation -= Double(actionPulse * 0.45)
-        case .acknowledgeTouch:
-            low.scaleY += actionPulse * 0.018
-            balanced.scaleY += actionPulse * 0.018
-            high.scaleY += actionPulse * 0.018
-            low.offsetY -= actionPulse * 2.2
-            balanced.offsetY -= actionPulse * 2.2
-            high.offsetY -= actionPulse * 2.2
-            shadowScale -= actionPulse * 0.08
-            shadowOpacity -= actionPulse * 0.025
-        case .observe:
-            let direction: CGFloat = interactionCount.isMultiple(of: 2) ? -1 : 1
-            low.rotation += Double(actionPulse * 0.35)
-            balanced.rotation += Double(actionPulse * 0.35)
-            high.rotation += Double(actionPulse * 0.35)
-            low.offsetX += direction * actionPulse * 0.8
-            balanced.offsetX += direction * actionPulse * 0.8
-            high.offsetX += direction * actionPulse * 0.8
-        case .supportivePresence, .breathe, .blink, .quietIdle, .none:
-            break
-        }
-
-        let sparkle = scaledPulse(interactionAge, start: 0.12, peak: 0.38, end: 1.05, scale: motionScale)
-        return FocusBuddyAnimationFrame(
-            low: low,
-            balanced: balanced,
-            high: high,
-            sparkleOpacity: sparkle * 0.72,
-            sparkleScale: 0.82 + (1 - sparkle) * 0.22,
-            shadowScale: shadowScale,
-            shadowOpacity: shadowOpacity
-        )
-    }
-
-    @ViewBuilder
-    private func pose(
-        image: UIImage?,
-        motion: FocusBuddyPoseMotion,
-        thinkingBreath: CGFloat,
-        thinkingTilt: Double,
-        thinkingFloat: CGFloat
-    ) -> some View {
-        // Keep the source illustration intact until each movable part has a
-        // properly authored alpha mask. A horizontal gradient split cuts
-        // through the original silhouette and creates a visible, false seam.
-        Group {
-            if let image {
-                Image(uiImage: image)
-                    .resizable()
-                    .interpolation(.high)
-                    .scaledToFit()
-                    .frame(width: buddyWidth, height: buddyHeight)
-            } else {
-                Image(systemName: "leaf.fill")
-                    .font(.system(size: 58, weight: .light))
-                    .foregroundStyle(accentColor.opacity(0.68))
-            }
-        }
-        .frame(width: buddyWidth, height: buddyHeight)
-        .opacity(Double(max(0, min(1, motion.opacity))))
-        .scaleEffect(
-            x: motion.scaleX * (chatPhase == .thinking ? 1 + thinkingBreath : 1),
-            y: motion.scaleY * (chatPhase == .thinking ? 1 + thinkingBreath : 1)
-        )
-        .rotationEffect(.degrees(motion.rotation + (chatPhase == .thinking ? thinkingTilt : 0)))
-        .offset(x: motion.offsetX, y: motion.offsetY + (chatPhase == .thinking ? thinkingFloat : 0))
-        .shadow(color: .black.opacity(0.035), radius: 3, y: 2)
-    }
-
-
     private func interact() {
-        interactionCount = interactionCount % 3 + 1
-        interactionStartedAt = Date().timeIntervalSinceReferenceDate
-        actionStartedAt = interactionStartedAt
-        onInteract(interactionCount)
+        onInteract(1)
         HapticCompat.light()
-    }
-
-    private func breathingValue(at time: Double) -> CGFloat {
-        CGFloat(sin(time * 0.62 + sin(time * 0.073) * 0.28))
-    }
-
-    private func scaledPulse(_ time: Double, start: Double, peak: Double, end: Double, scale: CGFloat) -> CGFloat {
-        pulse(time, start: start, peak: peak, end: end) * scale
-    }
-
-    private func pulse(_ time: Double, start: Double, peak: Double, end: Double) -> CGFloat {
-        guard time >= start, time <= end else { return 0 }
-        if time <= peak {
-            return smoothStep((time - start) / max(0.001, peak - start))
-        }
-        return 1 - smoothStep((time - peak) / max(0.001, end - peak))
-    }
-
-    private func smoothStep(_ value: Double) -> CGFloat {
-        let t = max(0, min(1, value))
-        return CGFloat(t * t * (3 - 2 * t))
     }
 }
 

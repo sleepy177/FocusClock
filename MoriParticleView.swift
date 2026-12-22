@@ -167,7 +167,8 @@ struct MoriParticleView: UIViewRepresentable {
             case .thinking: chatValue = 1
             case .responding: chatValue = 2
             case .failed: chatValue = 3
-            default: chatValue = 0
+            case .cancelled: chatValue = 4
+            case .idle: chatValue = 0
             }
             let energy: Float = energyBand == .low ? 0 : (energyBand == .high ? 2 : 1)
             var uniforms = Uniforms(

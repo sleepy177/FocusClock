@@ -15,6 +15,7 @@ struct Uniforms {
     float expansion;
     float anchorX;
     float anchorY;
+    float baseScale;
     float padding;
 };
 struct VertexOut {
@@ -66,21 +67,27 @@ vertex VertexOut moriParticleVertex(
     float depth = max(1.2, camera.z - pos.z);
     float2 projected = pos.xy * (2.0 / depth);
     projected.x /= max(0.5, u.aspect);
-    float spread = mix(1.05, 4.4, clamp(u.expansion, 0.0, 1.0));
-    if (p.position.w > 0.5) spread = mix(1.05, 0.92, clamp(u.expansion, 0.0, 1.0));
+    float spread = mix(u.baseScale, 4.4, clamp(u.expansion, 0.0, 1.0));
+    if (p.position.w > 0.5) spread = mix(u.baseScale, 0.92, clamp(u.expansion, 0.0, 1.0));
     float2 anchor = float2(u.anchorX * 2.0 - 1.0, 1.0 - u.anchorY * 2.0);
-    projected = anchor + projected * spread;
+    float twist = u.expansion * (0.18 + 0.08 * sin(phase));
+    float2 rotated = float2(cos(twist) * projected.x - sin(twist) * projected.y, sin(twist) * projected.x + cos(twist) * projected.y);
+    projected = anchor + rotated * spread;
     float2 corners[6] = {float2(-1,-1), float2(1,-1), float2(-1,1), float2(-1,1), float2(1,-1), float2(1,1)};
     float2 corner = corners[vertexID];
     float size = p.position.w > 0.5 ? 0.024 : (0.010 + 0.003 * (0.5 + 0.5 * sin(t * 1.4 + phase)));
     size *= (1.0 + active * 0.25 + thinking * 0.18);
-    float2 clip = projected + corner * size * float2(1.0, 1.0) * mix(0.58, 1.0, clamp(u.expansion, 0.0, 1.0));
+    float2 clip = projected + corner * size * float2(1.0, 1.0) * mix(u.baseScale, 0.72, clamp(u.expansion, 0.0, 1.0));
     VertexOut out;
     out.position = float4(clip, 0.0, 1.0);
     out.uv = corner;
     out.eye = p.position.w;
     float depthGlow = clamp((pos.z + 0.9) / 1.8, 0.25, 1.0);
-    out.color = p.position.w > 0.5 ? float4(0.035, 0.075, 0.085, 1.0) : float4(0.36, 0.73 + 0.05 * sin(phase), 0.70, 0.78 * depthGlow);
+    float verticalTint = clamp((base.y + 1.1) / 2.2, 0.0, 1.0);
+    float3 bodyColor = mix(float3(0.78, 0.88, 0.82), float3(0.30, 0.76, 0.72), verticalTint * 0.72 + depthGlow * 0.28);
+    bodyColor += float3(0.06, 0.08, 0.07) * (thinking * 0.45 + responding * (0.25 + 0.15 * sin(t * 2.0)));
+    bodyColor = mix(bodyColor, float3(0.78, 0.60, 0.39), u.chat == 3 ? 0.42 : 0.0);
+    out.color = p.position.w > 0.5 ? float4(0.025, 0.055, 0.065, 1.0) : float4(bodyColor, 0.82 * depthGlow);
     out.size = size;
     return out;
 }

@@ -56,7 +56,7 @@ struct MoriParticleView: UIViewRepresentable {
         context.coordinator.expansionTarget = SIMD2<Float>(Float(expansionTarget.x), Float(expansionTarget.y))
         context.coordinator.expansionBaseScale = Float(max(0.05, min(1, expansionBaseScale)))
         view.isPaused = !isActive
-        view.preferredFramesPerSecond = reduceMotion ? 1 : ((isFocusActive || prefersReducedCadence) ? 30 : 60)
+        view.preferredFramesPerSecond = (isFocusActive || prefersReducedCadence) ? 30 : 60
     }
 
     final class Coordinator: NSObject, MTKViewDelegate {
@@ -77,6 +77,7 @@ struct MoriParticleView: UIViewRepresentable {
             var baseScale: Float
             var targetX: Float
             var targetY: Float
+            var viewportScale: Float
             var padding: Float = 0
         }
 
@@ -119,13 +120,15 @@ struct MoriParticleView: UIViewRepresentable {
             descriptor.colorAttachments[0].destinationAlphaBlendFactor = .oneMinusSourceAlpha
             pipeline = try? device.makeRenderPipelineState(descriptor: descriptor)
             let depthDescriptor = MTLDepthStencilDescriptor()
-            depthDescriptor.depthCompareFunction = .less
-            depthDescriptor.isDepthWriteEnabled = true
+            // Particle instances are emitted in organic surface order, not depth-sorted.
+            // Disable depth writes so one particle cannot incorrectly punch holes in later layers.
+            depthDescriptor.depthCompareFunction = .always
+            depthDescriptor.isDepthWriteEnabled = false
             depthState = device.makeDepthStencilState(descriptor: depthDescriptor)
 
             // Fibonacci sphere body plus particle-built Mori identity cues.
             // Marker: 0 = body, 1 = eyes, 2 = leaf/sprout/cape/star accents.
-            let count = 1500
+            let count = 2200
             let golden = Float.pi * (3 - sqrt(Float(5)))
             var values: [Particle] = []
             values.reserveCapacity(count + 800)
@@ -259,7 +262,7 @@ struct MoriParticleView: UIViewRepresentable {
             let energy: Float = energyBand == .low ? 0 : (energyBand == .high ? 2 : 1)
             var uniforms = Uniforms(
                 time: reduceMotion ? 0 : now,
-                intensity: reduceMotion ? 0 : motionIntensity * (isFocusActive ? 0.42 : 1),
+                intensity: reduceMotion ? 0.12 : max(0.22, motionIntensity) * (isFocusActive ? 0.58 : 1),
                 action: actionValue,
                 chat: chatValue,
                 energy: energy,
@@ -269,7 +272,8 @@ struct MoriParticleView: UIViewRepresentable {
                 anchorY: expansionAnchor.y,
                 baseScale: expansionBaseScale,
                 targetX: expansionTarget.x,
-                targetY: expansionTarget.y
+                targetY: expansionTarget.y,
+                viewportScale: 720 / max(1, Float(view.drawableSize.height))
             )
             encoder.setRenderPipelineState(pipeline)
             if let depthState { encoder.setDepthStencilState(depthState) }

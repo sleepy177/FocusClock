@@ -18,6 +18,16 @@ struct FocusWidgetSnapshot: Codable {
     var taskID: UUID? = nil
     var languageRaw: String? = nil
 
+    func localized(_ zh: String, _ en: String, _ ko: String, _ ja: String, _ ru: String) -> String {
+        switch languageRaw {
+        case "en": return en
+        case "ko": return ko
+        case "ja": return ja
+        case "ru": return ru
+        default: return zh
+        }
+    }
+
     static let idle = FocusWidgetSnapshot(
         modeRaw: "countdown",
         title: "FocusClock",

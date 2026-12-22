@@ -73,14 +73,14 @@ private struct FocusTodayWidgetView: View {
                 }
             } else {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("今日专注")
+                    Text(snapshot.localized("今日专注", "Today", "오늘 집중", "今日の集中", "Фокус сегодня"))
                         .font(.caption.weight(.medium))
                         .foregroundStyle(.secondary)
                     Spacer(minLength: 0)
                     valueBlock
                     actionButton
                     Spacer(minLength: 0)
-                    Text(snapshot.isRunning && (snapshot.isFocusSession ?? true) ? "正在累计" : "累计时长")
+                    Text(snapshot.isRunning && (snapshot.isFocusSession ?? true) ? snapshot.localized("正在累计", "Counting", "기록 중", "計測中", "Идёт подсчёт") : snapshot.localized("累计时长", "Total focus", "총 집중 시간", "合計集中時間", "Всего фокуса"))
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
@@ -99,9 +99,21 @@ private struct FocusTodayWidgetView: View {
 
     @ViewBuilder
     private var actionButton: some View {
-        if snapshot.isRunning || snapshot.isPaused {
+        let countdownExpired = snapshot.isRunning && snapshot.modeRaw == "countdown" &&
+            (snapshot.endDate.map { $0 <= date } ?? false)
+        if countdownExpired {
+            Button(intent: StartFocusWidgetIntent()) {
+                Label(snapshot.localized("重新开始", "Restart", "다시 시작", "再開", "Начать заново"), systemImage: "arrow.clockwise")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(tint, in: Capsule())
+            }
+            .buttonStyle(.plain)
+        } else if snapshot.isRunning || snapshot.isPaused {
             Button(intent: ToggleFocusWidgetIntent()) {
-                Label(snapshot.isPaused ? "继续" : "暂停", systemImage: snapshot.isPaused ? "play.fill" : "pause.fill")
+                Label(snapshot.isPaused ? snapshot.localized("继续", "Resume", "계속", "再開", "Продолжить") : snapshot.localized("暂停", "Pause", "일시 정지", "一時停止", "Пауза"), systemImage: snapshot.isPaused ? "play.fill" : "pause.fill")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(tint)
                     .padding(.horizontal, 12)
@@ -111,7 +123,7 @@ private struct FocusTodayWidgetView: View {
             .buttonStyle(.plain)
         } else {
             Button(intent: StartFocusWidgetIntent()) {
-                Label("开始专注", systemImage: "play.fill")
+                Label(snapshot.localized("开始专注", "Start focus", "집중 시작", "集中を開始", "Начать фокус"), systemImage: "play.fill")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 12)
@@ -131,7 +143,7 @@ private struct FocusTodayWidgetView: View {
                 .monospacedDigit()
                 .foregroundStyle(.primary)
             if family == .systemMedium {
-                Text("今日专注时长")
+                Text(snapshot.localized("今日专注时长", "Today’s focus", "오늘 집중 시간", "今日の集中時間", "Фокус за сегодня"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

@@ -13,14 +13,14 @@ private extension L10n {
     var taskNamePlaceholder: String { taskText("任务名称", "Task name", "작업 이름", "タスク名", "Название задачи") }
     var taskDescriptionHint: String { taskText("写下这次准备完成的具体事项，方便之后把专注记录归到对应任务。", "Describe what you plan to complete so focus sessions can be linked to this task.", "완료할 구체적인 내용을 적어 집중 기록을 이 작업에 연결하세요.", "取り組む内容を入力すると、集中記録をこのタスクに関連付けられます。", "Опишите задачу, чтобы связывать с ней сеансы фокусировки.") }
     var taskCategoryPlaceholder: String { taskText("类别（例如：数学、工作、阅读）", "Category (e.g. study, work, reading)", "분류 (예: 공부, 업무, 독서)", "カテゴリ（例：勉強、仕事、読書）", "Категория (например, учёба, работа, чтение)") }
-    var taskCategoryHint: String { taskText("类别会作为任务类型数据，供助手理解你的任务内容，并用于后续专注表现与时间分配分析；不填写也可以。", "The category helps classify tasks and analyze focus performance and time allocation. It is optional.", "분류는 작업 유형과 집중 성과 및 시간 배분 분석에 사용되며 선택 사항입니다.", "カテゴリはタスクの分類や集中状況・時間配分の分析に使われます。入力は任意です。", "Категория помогает классифицировать задачи и анализировать фокус и распределение времени. Необязательно.") }
+    var taskCategoryHint: String { taskText("类别是可选的本地任务标签，方便你整理任务和回顾记录。", "An optional task label, stored locally to help you organize tasks and review your records.", "선택 사항인 작업 라벨로, 기기에서 작업을 정리하고 기록을 돌아보는 데 사용됩니다.", "任意のタスクラベルです。端末内でタスクを整理し、記録を振り返るために使います。", "Необязательная метка задачи, которая хранится на устройстве и помогает упорядочивать задачи и просматривать записи.") }
     var taskModeDuration: String { taskText("模式与时长", "Mode & Duration", "모드 및 시간", "モードと時間", "Режим и длительность") }
     var taskTimerMode: String { taskText("计时模式", "Timer Mode", "타이머 모드", "タイマーモード", "Режим таймера") }
     var taskPlannedDuration: String { taskText("计划专注时长", "Planned Focus Duration", "계획 집중 시간", "予定集中時間", "Планируемое время фокуса") }
     var taskTargetDuration: String { taskText("目标参考时长", "Target Duration", "목표 시간", "目標時間", "Целевое время") }
     var taskProperties: String { taskText("任务属性", "Task Properties", "작업 속성", "タスク属性", "Параметры задачи") }
     var taskPriority: String { taskText("优先级", "Priority", "우선순위", "優先度", "Приоритет") }
-    var taskCognitiveLoadHint: String { taskText("用于记录任务本身的思考强度，帮助助手分析不同负荷下的专注表现。", "Records the task's cognitive demand to help analyze focus performance at different load levels.", "작업의 인지적 부담을 기록해 부하 수준별 집중 성과를 분석합니다.", "タスクの思考負荷を記録し、負荷レベル別の集中状況を分析します。", "Фиксирует когнитивную нагрузку задачи для анализа эффективности фокуса.") }
+    var taskCognitiveLoadHint: String { taskText("记录你对任务思考强度的主观判断，供自己回顾；目前不会发送给沐芽 AI。", "Records your own estimate of task cognitive demand for later review; it is not sent to Mori AI.", "작업의 인지적 부담에 대한 본인의 판단을 기록해 나중에 확인합니다. Mori AI로 전송되지 않습니다.", "タスクの思考負荷に関する自己評価を記録し、後から振り返るために使います。Mori AIには送信されません。", "Сохраняет вашу оценку когнитивной нагрузки для последующего просмотра. Данные не отправляются Mori AI.") }
     var taskColor: String { taskText("任务颜色", "Task Color", "작업 색상", "タスクの色", "Цвет задачи") }
     var taskChooseColor: String { taskText("选择任务颜色", "Choose task color", "작업 색상 선택", "タスクの色を選択", "Выбрать цвет задачи") }
     var taskSetDueDate: String { taskText("设置截止日期", "Set Due Date", "마감일 설정", "期限を設定", "Установить срок") }

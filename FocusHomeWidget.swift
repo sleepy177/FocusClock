@@ -65,7 +65,7 @@ private struct FocusStartWidgetView: View {
 
     private var smallLayout: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(active ? (snapshot.isPaused ? "已暂停" : "专注中") : "准备开始")
+            Text(active ? (snapshot.isPaused ? snapshot.localized("已暂停", "Paused", "일시 정지", "一時停止", "Пауза") : snapshot.localized("专注中", "Focusing", "집중 중", "集中中", "В фокусе")) : snapshot.localized("准备开始", "Ready", "시작 준비", "開始できます", "Готово к старту"))
                 .font(.caption.weight(.medium))
                 .foregroundStyle(active ? tint : .secondary)
             Spacer(minLength: 8)
@@ -82,7 +82,7 @@ private struct FocusStartWidgetView: View {
     private var mediumLayout: some View {
         HStack(spacing: 16) {
             VStack(alignment: .leading, spacing: 7) {
-                Text(active ? (snapshot.isPaused ? "已暂停" : "专注中") : "准备开始")
+                Text(active ? (snapshot.isPaused ? snapshot.localized("已暂停", "Paused", "일시 정지", "一時停止", "Пауза") : snapshot.localized("专注中", "Focusing", "집중 중", "集中中", "В фокусе")) : snapshot.localized("准备开始", "Ready", "시작 준비", "開始できます", "Готово к старту"))
                     .font(.caption.weight(.medium))
                     .foregroundStyle(active ? tint : .secondary)
                 timer
@@ -103,7 +103,7 @@ private struct FocusStartWidgetView: View {
     private var actionButton: some View {
         if countdownExpired {
             Button(intent: StartFocusWidgetIntent()) {
-                Label("重新开始", systemImage: "arrow.clockwise")
+                Label(snapshot.localized("重新开始", "Restart", "다시 시작", "再開", "Начать заново"), systemImage: "arrow.clockwise")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
@@ -113,7 +113,7 @@ private struct FocusStartWidgetView: View {
             .buttonStyle(.plain)
         } else if active {
             Button(intent: ToggleFocusWidgetIntent()) {
-                Label(snapshot.isPaused ? "继续" : "暂停", systemImage: snapshot.isPaused ? "play.fill" : "pause.fill")
+                Label(snapshot.isPaused ? snapshot.localized("继续", "Resume", "계속", "再開", "Продолжить") : snapshot.localized("暂停", "Pause", "일시 정지", "一時停止", "Пауза"), systemImage: snapshot.isPaused ? "play.fill" : "pause.fill")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(tint)
                     .frame(maxWidth: .infinity)
@@ -123,7 +123,7 @@ private struct FocusStartWidgetView: View {
             .buttonStyle(.plain)
         } else {
             Button(intent: StartFocusWidgetIntent()) {
-                Label("开始计时", systemImage: "play.fill")
+                Label(snapshot.localized("开始计时", "Start focus", "집중 시작", "集中を開始", "Начать фокус"), systemImage: "play.fill")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)

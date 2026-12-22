@@ -3662,6 +3662,7 @@ struct ContentView: View {
                 if showMoriSpace && moriSpaceContentVisible {
                     moriDetailSpaceView
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        .padding(.top, transitionGeometry.safeAreaInsets.top)
                         .background(Color(uiColor: .systemBackground).ignoresSafeArea())
                         .frame(
                             width: transitionGeometry.size.width + transitionGeometry.safeAreaInsets.leading + transitionGeometry.safeAreaInsets.trailing,

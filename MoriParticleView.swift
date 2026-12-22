@@ -30,6 +30,7 @@ struct MoriParticleView: UIViewRepresentable {
         view.backgroundColor = .clear
         view.clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
         view.colorPixelFormat = .bgra8Unorm
+        view.depthStencilPixelFormat = .depth32Float
         view.delegate = context.coordinator
         context.coordinator.configure(view: view)
         return view
@@ -72,6 +73,7 @@ struct MoriParticleView: UIViewRepresentable {
         private var device: MTLDevice?
         private var queue: MTLCommandQueue?
         private var pipeline: MTLRenderPipelineState?
+        private var depthState: MTLDepthStencilState?
         private var particles: MTLBuffer?
         private var particleCount = 0
         private var start = CACurrentMediaTime()
@@ -98,12 +100,17 @@ struct MoriParticleView: UIViewRepresentable {
             descriptor.vertexFunction = vertex
             descriptor.fragmentFunction = fragment
             descriptor.colorAttachments[0].pixelFormat = view.colorPixelFormat
+            descriptor.depthAttachmentPixelFormat = view.depthStencilPixelFormat
             descriptor.colorAttachments[0].isBlendingEnabled = true
             descriptor.colorAttachments[0].sourceRGBBlendFactor = .sourceAlpha
             descriptor.colorAttachments[0].destinationRGBBlendFactor = .oneMinusSourceAlpha
             descriptor.colorAttachments[0].sourceAlphaBlendFactor = .one
             descriptor.colorAttachments[0].destinationAlphaBlendFactor = .oneMinusSourceAlpha
             pipeline = try? device.makeRenderPipelineState(descriptor: descriptor)
+            let depthDescriptor = MTLDepthStencilDescriptor()
+            depthDescriptor.depthCompareFunction = .less
+            depthDescriptor.isDepthWriteEnabled = true
+            depthState = device.makeDepthStencilState(descriptor: depthDescriptor)
 
             // Fibonacci sphere for an even, organic 3-D body distribution.
             let count = 1500
@@ -184,6 +191,7 @@ struct MoriParticleView: UIViewRepresentable {
                 baseScale: expansionBaseScale
             )
             encoder.setRenderPipelineState(pipeline)
+            if let depthState { encoder.setDepthStencilState(depthState) }
             encoder.setVertexBuffer(particles, offset: 0, index: 0)
             encoder.setVertexBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 1)
             encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6, instanceCount: particleCount)

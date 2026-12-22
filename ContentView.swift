@@ -254,6 +254,7 @@ struct L10n {
     var readyFocus: String { t(zh: "准备专注", en: "Ready to focus", ko: "집중 준비", ja: "集中の準備", ru: "Готов к фокусу") }
     var firstSessionPromptTitle: String { t(zh: "先设定专注时长", en: "Set your focus time", ko: "집중 시간을 먼저 설정하세요", ja: "集中時間を設定", ru: "Сначала задайте время фокуса") }
     var firstSessionPromptHint: String { t(zh: "点击时间盘，选择本次专注时长", en: "Tap the dial to choose a session length", ko: "다이얼을 눌러 집중 시간을 선택하세요", ja: "ダイヤルをタップして時間を選択", ru: "Нажмите на циферблат, чтобы выбрать длительность") }
+    var firstSessionActionTitle: String { t(zh: "设定时长", en: "Set Duration", ko: "시간 설정", ja: "時間を設定", ru: "Задать время") }
     var focusing: String { t(zh: "专注中", en: "Focusing", ko: "집중 중", ja: "集中中", ru: "В фокусе") }
     var paused: String { t(zh: "已暂停", en: "Paused", ko: "일시정지", ja: "一時停止", ru: "Пауза") }
     func readyCustom(_ name: String) -> String { t(zh: "准备\(name)", en: "Ready: \(name)", ko: "\(name) 준비", ja: "\(name)の準備", ru: "Готов: \(name)") }
@@ -3126,9 +3127,10 @@ struct ContentView: View {
         let t = customMotto.trimmingCharacters(in: .whitespacesAndNewlines)
         return t.isEmpty ? l10n.appTitle : t
     }
-    private var primaryActionIcon: String { (isRunning || isPaused) ? (isPaused ? "play.fill" : "pause.fill") : "play.fill" }
+    private var primaryActionIcon: String { shouldShowFirstSessionPrompt ? "clock" : ((isRunning || isPaused) ? (isPaused ? "play.fill" : "pause.fill") : "play.fill") }
     private var primaryActionTitle: String {
         if isRunning || isPaused { return isPaused ? l10n.resume : l10n.pause }
+        if shouldShowFirstSessionPrompt { return l10n.firstSessionActionTitle }
         if isBreakMode { return l10n.startBreak }
         return mode == .countdown ? l10n.startFocus : l10n.startStopwatch
     }
@@ -3768,7 +3770,13 @@ struct ContentView: View {
                     .allowsHitTesting(isActive).accessibilityHidden(!isActive)
                 }.zIndex(1)
                 Button {
-                    if isActive { togglePauseResume() } else { startSession() }
+                    if isActive {
+                        togglePauseResume()
+                    } else if shouldShowFirstSessionPrompt {
+                        withAnimation(.spring(response: 0.42, dampingFraction: 0.82)) { showDurationWheel = true }
+                    } else {
+                        startSession()
+                    }
                 } label: {
                     HStack(spacing: primaryIconSpacing) {
                         Image(systemName: primaryActionIcon).font(.system(size: 14, weight: .semibold))

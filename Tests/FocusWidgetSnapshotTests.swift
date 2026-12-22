@@ -48,6 +48,15 @@ final class FocusWidgetSnapshotTests: XCTestCase {
     }
 
 
+    func testSnapshotLocalizationUsesSavedAppLanguage() {
+        var snapshot = FocusWidgetSnapshot.idle
+        snapshot.languageRaw = "ja"
+        XCTAssertEqual(snapshot.localized("中文", "English", "한국어", "日本語", "Русский"), "日本語")
+
+        snapshot.languageRaw = "ru"
+        XCTAssertEqual(snapshot.localized("中文", "English", "한국어", "日本語", "Русский"), "Русский")
+    }
+
     func testSnapshotPreservesSelectedTaskID() throws {
         let taskID = UUID()
         var snapshot = FocusWidgetSnapshot.idle

@@ -19,11 +19,11 @@ These approved files are the production assets. Preserve their identity and appe
 
 ## Runtime assets
 
-The user has personally reviewed and approved `mori_low_energy_2048.png`, `mori_balanced_2048.png`, and `mori_high_energy_2048.png` (each 2048 × 2048 RGBA PNG with alpha). The three approved images live directly under `Assets.xcassets/MoriLowEnergy.imageset`, `MoriBalanced.imageset`, and `MoriHighEnergy.imageset`. Chat thinking reuses the active approved pose with restrained whole-character breathing and tilt; it does not introduce an unapproved fourth artwork pose. The build workflow validates these paths and `project.yml` registers the Asset Catalog. Runtime integration is implemented on `work/mori-life-system`; CI verification is pending.
+The three approved 2048 × 2048 RGBA PNGs remain under `Assets.xcassets` as archived source-of-truth references for the former illustrated character. They are no longer rendered at runtime. The runtime renderer is the native Metal particle organism described below.
 
 ## Animation architecture
 
-Slow energy pose (low/balanced/high) is separate from instant behavior (breathing, looking, touch response, stretching, cape adjustment). Instant actions must not cause energy-state crossfades. Full skeletal animation, independent eyelid/limb/cape articulation and cape physics are not yet implemented.
+The previous illustrated energy-pose architecture is retired from runtime. Energy bands now modulate particle density, scale, breathing and movement intensity; instantaneous behavior and AI chat phases independently drive particle flow, gaze, blinking, touch ripples, thinking vortices and response pulses.
 
 
 ## Runtime design decision — 2026-12-23

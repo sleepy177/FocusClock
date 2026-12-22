@@ -3517,6 +3517,13 @@ struct ContentView: View {
         moriSpaceContentVisible = false
         showMoriSpace = false
         moriParticleExpansion = 0
+        if accessibilityReduceMotion {
+            moriWaveIsActive = false
+            moriParticleExpansion = 0
+            showMoriSpace = true
+            moriSpaceContentVisible = true
+            return
+        }
         moriWaveIsActive = true
         moriTransitionTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: 50_000_000)
@@ -3536,6 +3543,12 @@ struct ContentView: View {
     private func closeMoriSpace() {
         moriTransitionTask?.cancel()
         moriSpaceContentVisible = false
+        if accessibilityReduceMotion {
+            moriWaveIsActive = false
+            moriParticleExpansion = 0
+            showMoriSpace = false
+            return
+        }
         moriWaveIsActive = true
         moriParticleExpansion = 1
         moriTransitionTask = Task { @MainActor in
@@ -3689,9 +3702,12 @@ struct ContentView: View {
                 if moriWaveIsActive {
                     let fullWidth = transitionGeometry.size.width + transitionGeometry.safeAreaInsets.leading + transitionGeometry.safeAreaInsets.trailing
                     let fullHeight = transitionGeometry.size.height + transitionGeometry.safeAreaInsets.top + transitionGeometry.safeAreaInsets.bottom
+                    let sourceFrame = moriSourceFrame == .zero
+                        ? CGRect(x: fullWidth * 0.5 - 75, y: fullHeight * 0.5 - 67, width: 150, height: 134)
+                        : moriSourceFrame.offsetBy(dx: transitionGeometry.safeAreaInsets.leading, dy: transitionGeometry.safeAreaInsets.top)
                     let anchor = CGPoint(
-                        x: min(1, max(0, (moriSourceFrame.midX + transitionGeometry.safeAreaInsets.leading) / max(1, fullWidth))),
-                        y: min(1, max(0, (moriSourceFrame.midY + transitionGeometry.safeAreaInsets.top) / max(1, fullHeight)))
+                        x: min(1, max(0, sourceFrame.midX / max(1, fullWidth))),
+                        y: min(1, max(0, sourceFrame.midY / max(1, fullHeight)))
                     )
                     ZStack {
                         Color(uiColor: .systemBackground)
@@ -3706,7 +3722,7 @@ struct ContentView: View {
                             prefersReducedCadence: false,
                             expansion: Double(moriParticleExpansion),
                             expansionAnchor: anchor,
-                            expansionBaseScale: Double(moriSourceFrame.height / max(1, fullHeight))
+                            expansionBaseScale: Double(sourceFrame.height / max(1, fullHeight))
                         )
                         .opacity(1 - Double(moriParticleExpansion) * 0.94)
                         .allowsHitTesting(false)

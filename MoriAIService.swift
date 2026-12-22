@@ -1,5 +1,36 @@
 import Foundation
 
+enum MoriChatPhase: String, Codable, Equatable {
+    case idle
+    case thinking
+    case responding
+    case failed
+    case cancelled
+}
+
+/// A restrained whole-character motion profile for the thinking presentation.
+/// Energy bands tune rhythm only; they never become chat states.
+struct MoriThinkingMotionProfile: Equatable {
+    let breathingFrequency: Double
+    let breathingAmplitude: Double
+    let tiltFrequency: Double
+    let tiltAmplitudeDegrees: Double
+
+    static func forBand(_ energyBand: MoriEnergyBand) -> MoriThinkingMotionProfile {
+        switch energyBand {
+        case .low:
+            return .init(breathingFrequency: 0.46, breathingAmplitude: 0.0035,
+                         tiltFrequency: 0.19, tiltAmplitudeDegrees: 0.22)
+        case .balanced:
+            return .init(breathingFrequency: 0.62, breathingAmplitude: 0.0055,
+                         tiltFrequency: 0.29, tiltAmplitudeDegrees: 0.38)
+        case .high:
+            return .init(breathingFrequency: 0.78, breathingAmplitude: 0.0075,
+                         tiltFrequency: 0.39, tiltAmplitudeDegrees: 0.55)
+        }
+    }
+}
+
 struct MoriChatMessage: Codable, Identifiable, Equatable {
     let id: UUID = UUID()
     let role: String

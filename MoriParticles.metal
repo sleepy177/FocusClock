@@ -66,8 +66,8 @@ vertex VertexOut moriParticleVertex(
     float depth = max(1.2, camera.z - pos.z);
     float2 projected = pos.xy * (2.0 / depth);
     projected.x /= max(0.5, u.aspect);
-    float spread = mix(0.58, 4.4, clamp(u.expansion, 0.0, 1.0));
-    if (p.position.w > 0.5) spread = mix(0.58, 0.92, clamp(u.expansion, 0.0, 1.0));
+    float spread = mix(1.05, 4.4, clamp(u.expansion, 0.0, 1.0));
+    if (p.position.w > 0.5) spread = mix(1.05, 0.92, clamp(u.expansion, 0.0, 1.0));
     float2 anchor = float2(u.anchorX * 2.0 - 1.0, 1.0 - u.anchorY * 2.0);
     projected = anchor + projected * spread;
     float2 corners[6] = {float2(-1,-1), float2(1,-1), float2(-1,1), float2(-1,1), float2(1,-1), float2(1,1)};

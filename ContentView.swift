@@ -1935,8 +1935,6 @@ final class HealthKitService: ObservableObject {
 // MARK: - Living Focus Companion
 
 private struct FocusBuddyView: View {
-    let level: ReadinessLevel
-    let accentColor: Color
     let l10n: L10n
     var action: MoriAction? = nil
     var motionIntensity: Double = 0.3
@@ -2058,8 +2056,6 @@ private struct MoriDetailSpaceView: View {
                 ScrollView(.vertical, showsIndicators: false) {
                     VStack(spacing: 16) {
                         FocusBuddyView(
-                            level: level,
-                            accentColor: accentColor,
                             l10n: l10n,
                             action: action,
                             motionIntensity: motionIntensity,
@@ -3199,8 +3195,6 @@ struct ContentView: View {
     private var moriDetailSpaceView: some View {
         MoriDetailSpaceView(
             action: moriBehaviorFrame.action,
-            level: moriEnergyPoseLevel,
-            accentColor: accentColor,
             l10n: l10n,
             recentFocusMinutes: moriUserSignals.recentFocusMinutes ?? 0,
             motionIntensity: moriBehaviorFrame.motionIntensity,

@@ -2315,7 +2315,6 @@ private struct MoriDetailSpaceView: View {
     let isActive: Bool
     let sessionCount: Int
     let healthSignals: ReadinessSignals?
-    let healthAccessEnabled: Bool
     let healthAccessRequested: Bool
     let onRequestHealthAccess: () -> Void
     let onDisableHealthAccess: () -> Void
@@ -2626,7 +2625,7 @@ private struct MoriDetailSpaceView: View {
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
 
-            if healthAccessEnabled {
+            if healthAccessRequested {
                 if !availableHealthMetrics.isEmpty {
                     LazyVGrid(
                         columns: [GridItem(.adaptive(minimum: 132, maximum: 220), spacing: 10)],
@@ -3176,6 +3175,10 @@ struct ContentView: View {
 
     private var appLanguage: AppLanguage { AppLanguage(rawValue: languageRaw) ?? .zhHans }
     private var l10n: L10n { L10n(lang: appLanguage) }
+    private var resolvedMoriAIEndpoint: String {
+        let configured = moriAIEndpoint.trimmingCharacters(in: .whitespacesAndNewlines)
+        return configured.isEmpty ? "https://zhixu-mori-ai.zhixu-mori.workers.dev" : configured
+    }
     private var glassAppearance: GlassAppearance {
         guard GlassAppearance.supportsLiquidGlass else { return .frosted }
         return GlassAppearance(rawValue: glassAppearanceRaw) ?? .liquidGlass
@@ -3517,7 +3520,6 @@ struct ContentView: View {
             isActive: scenePhase == .active,
             sessionCount: records.filter { $0.completedAt >= Date().addingTimeInterval(-7 * 24 * 60 * 60) }.count,
             healthSignals: healthKitEnabled ? healthKit.latestSignals : nil,
-            healthAccessEnabled: healthKitEnabled && healthKit.hasRequestedAuthorization,
             healthAccessRequested: healthKitEnabled && healthKit.hasRequestedAuthorization,
             onRequestHealthAccess: {
                 healthKitEnabled = true
@@ -3533,9 +3535,7 @@ struct ContentView: View {
                 readinessSnapshot = nil
                 readinessSnapshotJSON = ""
             },
-            aiEndpoint: moriAIEndpoint.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                ? "https://zhixu-mori-ai.zhixu-mori.workers.dev"
-                : moriAIEndpoint,
+            aiEndpoint: resolvedMoriAIEndpoint,
             useLiquidGlass: useLiquidGlass,
             colorScheme: effectiveColorScheme,
             heroNamespace: moriHeroNamespace,
@@ -4996,7 +4996,7 @@ struct ContentView: View {
                 VStack(alignment: .leading, spacing: 9) {
                     Text(l10n.moriAIConsentTitle).font(.subheadline.weight(.semibold))
                     HStack(spacing: 10) {
-                        Text(moriAIConsentedEndpoint == (moriAIEndpoint.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "https://zhixu-mori-ai.zhixu-mori.workers.dev" : moriAIEndpoint.trimmingCharacters(in: .whitespacesAndNewlines))
+                        Text(moriAIConsentedEndpoint == resolvedMoriAIEndpoint
                              ? l10n.moriAIConsentGranted
                              : l10n.moriAIConsentPending)
                             .font(.caption)

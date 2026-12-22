@@ -1934,22 +1934,6 @@ final class HealthKitService: ObservableObject {
 
 // MARK: - Living Focus Companion
 
-private enum FocusBuddyArtwork {
-    // Only the three user-approved energy poses are runtime artwork.
-    // Thinking is expressed through restrained motion on the active approved pose.
-    static let low = load("MoriLowEnergy")
-    static let balanced = load("MoriBalanced")
-    static let high = load("MoriHighEnergy")
-
-    private static func load(_ name: String) -> UIImage? {
-#if canImport(UIKit)
-        return UIImage(named: name, in: Bundle.main, compatibleWith: nil)?.preparingForDisplay()
-#else
-        return nil
-#endif
-    }
-}
-
 private struct FocusBuddyView: View {
     let level: ReadinessLevel
     let accentColor: Color

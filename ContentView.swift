@@ -2707,7 +2707,7 @@ private struct MoriDetailSpaceView: View {
         .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, cornerRadius: 18)
     }
 
-    private func healthMetricTile(title: String, value: String, detail: String) -> some View {    private var availableHealthMetrics: [MoriHealthMetric] {
+    private var availableHealthMetrics: [MoriHealthMetric] {
         guard let signals = healthSignals else { return [] }
         var metrics: [MoriHealthMetric] = []
 
@@ -2758,7 +2758,7 @@ private struct MoriDetailSpaceView: View {
         return metrics
     }
 
-
+    private func healthMetricTile(title: String, value: String, detail: String) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(title)
                 .font(.caption.weight(.medium))

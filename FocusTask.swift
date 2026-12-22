@@ -149,6 +149,7 @@ struct TaskBoardView: View {
     let onSelect: (FocusTask) -> Void
     @State private var editorRoute: TaskEditorRoute?
     @State private var activeSwipedKey: String?
+    @State private var optionsTaskID: UUID?
 
     private var activeTasks: [FocusTask] { tasks.filter { !$0.isCompleted } }
     private var completedTasks: [FocusTask] { tasks.filter { $0.isCompleted } }
@@ -268,6 +269,7 @@ struct TaskBoardView: View {
             horizontalIntentRatio: 1.3,
             l10n: l10n,
             activeSwipedKey: $activeSwipedKey,
+            onOptions: { optionsTaskID = task.id },
             onTapCard: {
                 guard !task.isCompleted else { return }
                 onSelect(task)
@@ -336,6 +338,29 @@ struct TaskBoardView: View {
                     editorRoute = TaskEditorRoute(task: task)
                 }
             }
+        }
+        .confirmationDialog(
+            l10n.options,
+            isPresented: Binding(
+                get: { optionsTaskID == task.id },
+                set: { if !$0 && optionsTaskID == task.id { optionsTaskID = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button(
+                task.isCompleted ? l10n.taskReopen : l10n.taskMarkComplete,
+                systemImage: task.isCompleted ? "arrow.uturn.backward" : "checkmark"
+            ) {
+                if let index = tasks.firstIndex(where: { $0.id == task.id }) {
+                    tasks[index].isCompleted.toggle()
+                }
+                optionsTaskID = nil
+            }
+            Button(l10n.taskEdit, systemImage: "pencil") {
+                editorRoute = TaskEditorRoute(task: task)
+                optionsTaskID = nil
+            }
+            Button(l10n.cancel, role: .cancel) { optionsTaskID = nil }
         }
     }
 }

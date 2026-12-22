@@ -287,6 +287,9 @@ struct L10n {
     var clear: String { t(zh: "清空", en: "Clear", ko: "지우기", ja: "クリア", ru: "Очистить") }
     var delete: String { t(zh: "删除", en: "Delete", ko: "삭제", ja: "削除", ru: "Удалить") }
     var confirmDelete: String { t(zh: "确认删除", en: "Confirm", ko: "삭제 확인", ja: "削除確認", ru: "Удалить?") }
+    var options: String { t(zh: "选项", en: "Options", ko: "옵션", ja: "オプション", ru: "Параметры") }
+    var swipeClear: String { t(zh: "清除", en: "Clear", ko: "지우기", ja: "消去", ru: "Очистить") }
+    var copyDetails: String { t(zh: "复制记录摘要", en: "Copy Details", ko: "기록 복사", ja: "記録をコピー", ru: "Копировать запись") }
     var emptyToday: String { t(zh: "今天还没有完成的专注记录", en: "No completed sessions today", ko: "오늘 완료된 집중 기록이 없습니다", ja: "今日の完了記録はまだありません", ru: "Сегодня ещё нет записей") }
     var chartDurationValue: String { t(zh: "时长", en: "Duration", ko: "시간", ja: "時間", ru: "Время") }
     var chartNameLabel: String { t(zh: "名称", en: "Name", ko: "이름", ja: "名前", ru: "Название") }
@@ -844,7 +847,7 @@ private struct StandByClockDigits: View {
     }
 }
 
-// MARK: - Swipe Delete Row (Liquid Glass Morph Preserved)
+// MARK: - Notification-Style Swipe Actions (Liquid Glass Preserved)
 
 struct LiquidSwipeDeleteRow<RowContent: View>: View {
     let rowKey: String
@@ -856,6 +859,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
     let horizontalIntentRatio: CGFloat
     let l10n: L10n
     @Binding var activeSwipedKey: String?
+    let onOptions: (() -> Void)?
     let onTapCard: (() -> Void)?
     let onConfirmDelete: () -> Void
     @ViewBuilder let content: () -> RowContent
@@ -870,6 +874,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
         horizontalIntentRatio: CGFloat = 1.25,
         l10n: L10n,
         activeSwipedKey: Binding<String?>,
+        onOptions: (() -> Void)? = nil,
         onTapCard: (() -> Void)?,
         onConfirmDelete: @escaping () -> Void,
         @ViewBuilder content: @escaping () -> RowContent
@@ -883,6 +888,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
         self.horizontalIntentRatio = horizontalIntentRatio
         self.l10n = l10n
         self._activeSwipedKey = activeSwipedKey
+        self.onOptions = onOptions
         self.onTapCard = onTapCard
         self.onConfirmDelete = onConfirmDelete
         self.content = content
@@ -890,71 +896,53 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
 
     @State private var pullAmount: CGFloat = 0
     @State private var basePull: CGFloat = 0
+    @State private var measuredRowHeight: CGFloat = 64
+    @State private var measuredRowWidth: CGFloat = 320
+    @State private var isConfirmingDelete = false
+    @State private var isDeleting = false
+    @State private var confirmationResetTask: Task<Void, Never>?
     @State private var lightTrigger: Int = 0
     @State private var mediumTrigger: Int = 0
     @GestureState private var isDragging: Bool = false
     @Namespace private var swipeMorphNS
 
-    // Match the notification pattern: the complete row moves left and exposes
-    // one clearly labelled destructive action on its trailing edge.
-    private let actionWidth: CGFloat = 80
-    @State private var measuredRowHeight: CGFloat = 64
+    // Two equal, notification-style action tiles. Their height tracks the card;
+    // their width follows the compact square proportions in the system UI.
     private var actionHeight: CGFloat { max(64, measuredRowHeight) }
+    private var actionWidth: CGFloat { min(96, max(72, actionHeight * 1.1)) }
     private let actionGap: CGFloat = 8
-    private var openPull: CGFloat { actionWidth + actionGap }
+    private var actionStripWidth: CGFloat { actionWidth * 2 + actionGap }
+    private var openPull: CGFloat { actionStripWidth + actionGap }
     private var isOpen: Bool { activeSwipedKey == rowKey }
     private var actionShape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: 14, style: .continuous)
+        RoundedRectangle(cornerRadius: min(26, actionHeight * 0.33), style: .continuous)
     }
     private var revealProgress: CGFloat {
-        min(1, max(0, (pullAmount - actionGap) / actionWidth))
+        min(1, max(0, (pullAmount - actionGap) / actionStripWidth))
     }
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: AppRadius.listRow, style: .continuous)
         ZStack(alignment: .trailing) {
-            Button(action: deleteRow) {
-                HStack(spacing: 7) {
-                    Image(systemName: "trash")
-                        .font(.system(size: 14, weight: .semibold))
-                    Text(l10n.delete)
-                        .font(.system(size: 14, weight: .semibold))
-                        .lineLimit(1)
+            HStack(spacing: actionGap) {
+                notificationAction(title: l10n.options, tint: Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.035)) {
+                    lightTrigger += 1
+                    confirmationResetTask?.cancel()
+                    closeRow()
+                    onOptions?()
                 }
-                .foregroundStyle(Color.white)
-                .frame(width: actionWidth, height: actionHeight)
-                .background {
-                    actionShape
-                        .fill(LinearGradient(
-                            colors: [
-                                Color(red: 0.88, green: 0.24, blue: 0.23),
-                                Color(red: 0.72, green: 0.12, blue: 0.14),
-                                Color(red: 0.91, green: 0.30, blue: 0.27)
-                            ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ))
-                        .overlay {
-                            Canvas { context, size in
-                                for y in stride(from: 1.0, through: size.height, by: 2.0) {
-                                    var line = Path()
-                                    line.move(to: CGPoint(x: 0, y: y))
-                                    line.addLine(to: CGPoint(x: size.width, y: y))
-                                    let opacity = y.truncatingRemainder(dividingBy: 4) < 2 ? 0.13 : 0.035
-                                    context.stroke(line, with: .color(.white.opacity(opacity)), lineWidth: 0.45)
-                                }
-                            }
-                            .clipShape(actionShape)
-                        }
-                        .overlay {
-                            actionShape.strokeBorder(Color.white.opacity(0.24), lineWidth: 0.8)
-                        }
+
+                notificationAction(
+                    title: isConfirmingDelete ? l10n.confirmDelete : l10n.swipeClear,
+                    tint: isConfirmingDelete
+                        ? Color.red.opacity(colorScheme == .dark ? 0.28 : 0.18)
+                        : Color.blue.opacity(colorScheme == .dark ? 0.12 : 0.055)
+                ) {
+                    handleClearTap()
                 }
-                .contentShape(actionShape)
             }
-            .buttonStyle(SpringCapsuleStyle(shape: actionShape))
-            .accessibilityLabel(l10n.delete)
-            .opacity(Double(revealProgress))
+            .frame(width: actionStripWidth, height: actionHeight)
+            .opacity(Double(revealProgress) * (isDeleting ? 0 : 1))
             .allowsHitTesting(pullAmount > actionGap + 12 || isOpen)
             .accessibilityHidden(revealProgress == 0 && !isOpen)
             .zIndex(0)
@@ -970,12 +958,18 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                 .clipShape(shape)
                 .background(GeometryReader { proxy in
                     Color.clear
-                        .onAppear { measuredRowHeight = proxy.size.height }
+                        .onAppear {
+                            measuredRowHeight = proxy.size.height
+                            measuredRowWidth = proxy.size.width
+                        }
                         .onChange(of: proxy.size.height) { measuredRowHeight = $0 }
+                        .onChange(of: proxy.size.width) { measuredRowWidth = $0 }
                 })
                 .adaptiveGlassID("card_\(rowKey)", in: swipeMorphNS, useLiquidGlass: useLiquidGlass)
                 .contentShape(shape)
                 .offset(x: -pullAmount)
+                .opacity(isDeleting ? 0 : 1)
+                .scaleEffect(isDeleting ? 0.985 : 1, anchor: .trailing)
                 .onTapGesture {
                     if isOpen || pullAmount > 4 {
                         closeRow()
@@ -989,6 +983,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
         .frame(minHeight: 64)
         .compatHapticLight(lightTrigger)
         .compatHapticMedium(mediumTrigger)
+        .allowsHitTesting(!isDeleting)
         .simultaneousGesture(
             DragGesture(minimumDistance: swipeMinimumDistance, coordinateSpace: .local)
                 .updating($isDragging) { value, state, _ in
@@ -997,6 +992,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                     state = abs(dx) > abs(dy) * horizontalIntentRatio && abs(dx) > 8
                 }
                 .onChanged { value in
+                    guard !isDeleting else { return }
                     let dx = value.translation.width
                     let dy = value.translation.height
                     guard abs(dx) > abs(dy) * horizontalIntentRatio,
@@ -1012,6 +1008,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                     }
                 }
                 .onEnded { value in
+                    guard !isDeleting else { return }
                     let dx = value.translation.width
                     let dy = value.translation.height
                     guard abs(dx) > abs(dy) * horizontalIntentRatio,
@@ -1034,6 +1031,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                 }
         )
         .onChange(of: isDragging) { dragging in
+            guard !isDeleting else { return }
             if !dragging {
                 let target = isOpen ? openPull : 0
                 if abs(pullAmount - target) > 0.5 || abs(basePull - target) > 0.5 {
@@ -1045,35 +1043,125 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
             }
         }
         .onChange(of: activeSwipedKey) { newValue in
-            if newValue != rowKey && pullAmount > 0 {
-                withAnimation(.spring(response: 0.36, dampingFraction: 0.78)) {
-                    pullAmount = 0
-                    basePull = 0
+            if newValue != rowKey && !isDeleting && (pullAmount > 0 || isConfirmingDelete) {
+                closeRow()
+            }
+        }
+        .onDisappear {
+            confirmationResetTask?.cancel()
+        }
+    }
+
+    private func notificationAction(
+        title: String,
+        tint: Color,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(colorScheme == .dark ? Color.white : Color.primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.76)
+                .allowsTightening(true)
+                .frame(width: actionWidth, height: actionHeight)
+                .background {
+                    actionShape
+                        .fill(.ultraThinMaterial)
+                        .overlay { actionShape.fill(tint) }
+                        .overlay {
+                            actionShape.fill(
+                                LinearGradient(
+                                    colors: [
+                                        Color.white.opacity(colorScheme == .dark ? 0.15 : 0.40),
+                                        Color.white.opacity(0.015),
+                                        Color.black.opacity(colorScheme == .dark ? 0.12 : 0.035)
+                                    ],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                            )
+                        }
+                        .overlay {
+                            Canvas { context, size in
+                                for y in stride(from: 1.0, through: size.height, by: 2.0) {
+                                    var line = Path()
+                                    line.move(to: CGPoint(x: 0, y: y))
+                                    line.addLine(to: CGPoint(x: size.width, y: y))
+                                    let opacity = y.truncatingRemainder(dividingBy: 4) < 2 ? 0.075 : 0.018
+                                    context.stroke(line, with: .color(.white.opacity(opacity)), lineWidth: 0.42)
+                                }
+                            }
+                            .clipShape(actionShape)
+                        }
+                        .overlay {
+                            actionShape.strokeBorder(
+                                Color.white.opacity(colorScheme == .dark ? 0.25 : 0.54),
+                                lineWidth: 0.8
+                            )
+                        }
+                        .shadow(color: Color.black.opacity(0.12), radius: 12, y: 4)
                 }
+        }
+        .buttonStyle(.plain)
+        .contentShape(actionShape)
+        .accessibilityLabel(title)
+    }
+
+    private func handleClearTap() {
+        if isConfirmingDelete {
+            deleteRow()
+            return
+        }
+
+        lightTrigger += 1
+        withAnimation(.spring(response: 0.28, dampingFraction: 0.76)) {
+            isConfirmingDelete = true
+        }
+        confirmationResetTask?.cancel()
+        confirmationResetTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            guard !Task.isCancelled, !isDeleting else { return }
+            withAnimation(.spring(response: 0.30, dampingFraction: 0.82)) {
+                isConfirmingDelete = false
             }
         }
     }
 
     private func deleteRow() {
+        guard !isDeleting else { return }
+        confirmationResetTask?.cancel()
         mediumTrigger += 1
-        activeSwipedKey = nil
-        withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) {
-            pullAmount = 0
-            basePull = 0
-            onConfirmDelete()
+        withAnimation(.timingCurve(0.22, 1.0, 0.36, 1.0, duration: 0.26)) {
+            isConfirmingDelete = false
+            isDeleting = true
+            activeSwipedKey = nil
+            pullAmount = measuredRowWidth + openPull
+            basePull = pullAmount
+        }
+
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 270_000_000)
+            withAnimation(.spring(response: 0.40, dampingFraction: 0.88)) {
+                onConfirmDelete()
+            }
         }
     }
 
     private func closeRow() {
+        confirmationResetTask?.cancel()
         withAnimation(.spring(response: 0.38, dampingFraction: 0.74)) {
             if activeSwipedKey == rowKey {
                 activeSwipedKey = nil
             }
+            isConfirmingDelete = false
             pullAmount = 0
             basePull = 0
         }
     }
 }
+
+// MARK: - Color Swatch Row
 
 // MARK: - Color Swatch Row
 
@@ -2771,6 +2859,7 @@ struct ContentView: View {
     @State private var dayPieShowsNames: Bool = false
     @State private var timelinePath: [TimelineRoute] = []
     @State private var activeSwipedKey: String? = nil
+    @State private var optionsRecordID: UUID? = nil
     @State private var confirmDeleteBgID: String? = nil
     @State private var mottoDraft: String = ""
     @State private var mottoJustSaved: Bool = false
@@ -4227,6 +4316,7 @@ struct ContentView: View {
                     colorScheme: effectiveColorScheme,
                     l10n: l10n,
                     activeSwipedKey: $activeSwipedKey,
+                    onOptions: { optionsRecordID = rec.id },
                     onTapCard: nil,
                     onConfirmDelete: {
                         records.removeAll { $0.id == rec.id }
@@ -4264,6 +4354,26 @@ struct ContentView: View {
                     }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 12)
+                }
+                .confirmationDialog(
+                    l10n.options,
+                    isPresented: Binding(
+                        get: { optionsRecordID == rec.id },
+                        set: { if !$0 && optionsRecordID == rec.id { optionsRecordID = nil } }
+                    ),
+                    titleVisibility: .visible
+                ) {
+                    Button(l10n.copyDetails, systemImage: "doc.on.doc") {
+                        let taskName = rec.taskTitleSnapshot ?? tasks.first(where: { $0.id == rec.taskID })?.title
+                        let taskLine = taskName.map { "\n\($0)" } ?? ""
+                        let interruptedLine = rec.wasInterrupted == true ? "\n\(l10n.postSessionInterrupted)" : ""
+                        let details = "\(rec.title)\n\(rec.completedAt.formatted(.dateTime.year().month().day().hour().minute().locale(currentLocale))) · \(l10n.modeLabel(rec.mode))\n\(l10n.formatShortDuration(rec.durationSeconds))\(taskLine)\(interruptedLine)"
+                        #if canImport(UIKit)
+                        UIPasteboard.general.string = details
+                        #endif
+                        optionsRecordID = nil
+                    }
+                    Button(l10n.cancel, role: .cancel) { optionsRecordID = nil }
                 }
             }
         }

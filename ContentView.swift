@@ -3884,21 +3884,6 @@ struct ContentView: View {
 
                 taskInsightsCard(records: records)
 
-                VStack(alignment: .leading, spacing: 9) {
-                    Text(l10n.moriAIEndpointTitle).font(.subheadline.weight(.semibold))
-                    TextField(l10n.moriAIEndpointPlaceholder, text: $moriAIEndpoint)
-                        .font(.subheadline)
-                        .keyboardType(.URL)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .textFieldStyle(.roundedBorder)
-                    Text(l10n.moriAIEndpointHint)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                .padding(16)
-                .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
-
                 VStack(alignment: .leading, spacing: 10) {
                     Text(l10n.healthKitSection).font(.subheadline.weight(.semibold))
                     if healthKit.isAvailable {
@@ -4636,6 +4621,22 @@ struct ContentView: View {
                         }
                     }
                     .disabled(moriQuietMode)
+                }
+                .padding(16)
+                .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
+
+                VStack(alignment: .leading, spacing: 9) {
+                    Text(l10n.moriAIEndpointTitle).font(.subheadline.weight(.semibold))
+                    TextField(l10n.moriAIEndpointPlaceholder, text: $moriAIEndpoint)
+                        .font(.subheadline)
+                        .keyboardType(.URL)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .textFieldStyle(.roundedBorder)
+                    Text(l10n.moriAIEndpointHint)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(16)
                 .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)

@@ -2870,6 +2870,7 @@ struct ContentView: View {
     @AppStorage("focusclock.mori.quietMode.v1") private var moriQuietMode: Bool = false
     @AppStorage("focusclock.mori.autonomous.v1") private var moriAutonomousEnabled: Bool = true
     @AppStorage("focusclock.timer.hasStartedSession.v1") private var hasStartedSessionBefore: Bool = false
+    @AppStorage("focusclock.timer.hasConfiguredInitialDuration.v1") private var hasConfiguredInitialDuration: Bool = false
 
     @StateObject private var healthKit = HealthKitService()
 
@@ -2993,7 +2994,7 @@ struct ContentView: View {
     }
     private var displayedSeconds: Int { mode == .countdown ? remainingSeconds : elapsedSeconds }
     private var shouldShowFirstSessionPrompt: Bool {
-        mode == .countdown && !hasStartedSessionBefore && records.isEmpty && !isRunning && !isPaused && !isBreakMode
+        mode == .countdown && !hasStartedSessionBefore && !hasConfiguredInitialDuration && selectedTask == nil && records.isEmpty && !isRunning && !isPaused && !isBreakMode
     }
     private var ringProgress: Double {
         if shouldShowFirstSessionPrompt { return 0 }
@@ -3639,13 +3640,14 @@ struct ContentView: View {
                         hours: $wheelHours, minutes: $wheelMinutes, isDraggingWheel: $isDraggingWheel,
                         useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, accentColor: accentColor, l10n: l10n,
                         onLiveChange: { newTotalMins in
+                            hasConfiguredInitialDuration = true
                             let clamped = min(720, max(1, newTotalMins))
                             if newTotalMins > 720 { wheelHours = 12; wheelMinutes = 0 }
                             else if newTotalMins < 1 { wheelHours = 0; wheelMinutes = 1 }
                             totalSessionSeconds = clamped * 60; remainingSeconds = clamped * 60; focusMinutes = clamped
                             syncHomeWidget()
                         },
-                        onDone: { isDraggingWheel = false; withAnimation(.spring(response: 0.42, dampingFraction: 0.82)) { showDurationWheel = false } }
+                        onDone: { hasConfiguredInitialDuration = true; isDraggingWheel = false; withAnimation(.spring(response: 0.42, dampingFraction: 0.82)) { showDurationWheel = false } }
                     )
                     .frame(maxWidth: profile.timerControlMaxWidth)
                     .transition(.asymmetric(insertion: .scale(scale: 0.90, anchor: .center).combined(with: .opacity), removal: .scale(scale: 0.92, anchor: .center).combined(with: .opacity)))
@@ -3865,6 +3867,7 @@ struct ContentView: View {
                     l10n: l10n,
                     onApplySuggestion: { mins in
                         postSessionKind = nil
+                        hasConfiguredInitialDuration = true
                         isBreakMode = false
                         mode = .countdown
                         totalSessionSeconds = mins * 60

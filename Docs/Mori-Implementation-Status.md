@@ -10,11 +10,11 @@ Branch: `work/mori-life-system`
 - HealthKit influence is confidence-aware. Raw HealthKit samples are not sent to a server. This readiness estimate is not a medical assessment.
 - During focus, Mori selects low-intensity supportive presence; during breaks it selects rest-oriented behavior. Quiet Mode suppresses autonomous behavior.
 - Idle behavior includes breathing/observing beats and state-driven actions. The blink model exists, but true eyelid animation is not implemented.
-- Mori appears on focus, responds to touch and opens a dedicated interaction sheet. State is also consumed by readiness/insights surfaces.
+- Mori appears only in Insights, as most recently specified. The character animation conveys its own action; redundant action-description copy is not rendered.
 - Energy pose is separated from instantaneous behavior: low/balanced/high derives from slowly decaying Mori tendencies.
 - Touch feedback no longer crossfades between energy poses.
 - Action recording is deterministic; quiet-idle and repeated actions do not reset cooldown timestamps.
-- The app has a WidgetKit home-screen extension with small/medium/large families, matching App Group entitlements, shared timer snapshots, interactive Start / Pause / Resume AppIntent controls, command consumption and timer restoration on cold launch. CI and physical-device validation are pending.
+- Both WidgetKit widgets support small/medium/large families. The Start widget and Today widget expose Start / Pause / Resume AppIntent controls; snapshots preserve the selected task ID and app language. CI and physical-device validation are pending.
 
 ## Canonical visual reference and asset status
 
@@ -22,7 +22,7 @@ The only approved visual reference is the user's `IMG_7836.jpeg` (1444×1536). T
 
 Use it as a visual specification only. Reconstruct three separate transparent production poses while preserving exact character identity, proportions, top sprout, side leaf silhouette, layered cape, face, palette and shading. Do not add features or redesign the character. Validate each pose against the reference before integrating.
 
-The user has personally inspected and approved the three 2048×2048 RGBA transparent PNGs (`mori_low_energy_2048.png`, `mori_balanced_2048.png`, `mori_high_energy_2048.png`). Their ZIP is committed at repository root on `work/mori-life-system`; CI unpacks it before XcodeGen. `project.yml` registers the three PNGs as app resources and `FocusBuddyArtwork` loads them by their new names. Runtime integration is implemented; fresh CI verification is pending. The old root `FocusBuddyReference.png` is obsolete.
+The user has personally inspected and approved the three 2048×2048 RGBA transparent PNGs (`mori_low_energy_2048.png`, `mori_balanced_2048.png`, `mori_high_energy_2048.png`). The four runtime images are stored directly in their matching `Assets.xcassets` image sets; the build workflow validates those paths and no longer expects an obsolete root ZIP. `project.yml` registers `Assets.xcassets` as app resources.
 
 ## Animation status
 
@@ -53,14 +53,19 @@ The renderer still uses conservative full-character SwiftUI/programmatic motion 
 - Face-safe eyelid/gaze animation and proper head/leaf/cape/limb rig.
 - Authored multi-phase wake, stretch, turn, cape adjustment, playful movement and settle sequences.
 - Full lifecycle/UI integration tests and physical-device visual/performance QA.
-- Widget command delivery, timer synchronization, widget visual quality and physical-device QA remain to be validated.
+- Widget command delivery, timer synchronization, widget visual quality and physical-device QA remain to be validated. The latest source changes have not yet passed a fresh CI build.
 
-## Latest update — 2026-12-21
+## Latest update — 2026-12-22
 
 - Energy pose selection derives from decayed Mori tendencies.
 - Touch no longer switches energy pose.
 - Action timestamp writeback and cooldown enforcement have regression coverage.
 - First WidgetKit implementation and App Group snapshot synchronization are in the development branch.
-- The user-reported widget and UI regressions are being addressed on the development branch: interactive widget controls and shared command handling, horizontal seven-day theme-colored bar chart, smaller delete controls, explicit insights scroll viewport, immediate selected-swatch tint, and a persistent tint underlay for Liquid Glass controls. These changes are implemented in source but not yet CI-verified.
-- Latest source/test commit: `6a39bc077b3ec99de8ee6e274735d2812138059b`. Run #256 (ID `50828108732`) passed asset extraction and XcodeGen but was cancelled during Release compilation when the final Insights scroll-cadence commit arrived. Run #257 (ID `50828195508`) is pending for the latest revision. No new IPA is available yet.
+- HealthKit authorization now runs from the explicit permission button; the UI explains read scope, historical access, local processing, AI separation, and the difference between disabling app reads and revoking Apple Health permission. In-flight reads are invalidated on disable and refreshed on foreground return.
+- Readiness estimates now require at least two independent baseline comparisons, with regression tests.
+- Swipe recognition now uses 16pt / 1.5 thresholds, with QA documentation aligned.
+- Worker request parsing now enforces a streamed 20 KB byte cap and validates the JSON root object.
+- Both widgets support all three system sizes and interactive Start / Pause / Resume; snapshots preserve task ID and app language.
+- Added `PrivacyInfo.xcprivacy` for UserDefaults required-reason APIs and the AI chat user-content category.
+- Latest source commit at the time of this document update is `3cc3bf3139ab5ca1b5dbf95b50949b95977f8456`. Actions run #363 (ID `51093171192`) is queued for this revision. No new IPA is available until the run completes successfully.
 - Main remains unchanged; all work is isolated to `work/mori-life-system`.

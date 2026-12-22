@@ -23,12 +23,12 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
 
-      - name: Unpack approved Mori artwork
+      - name: Validate Mori artwork in Asset Catalog
         run: |
-          unzip -o mori_ios_assets_2048_png.zip -d .
-          test -s mori_low_energy_2048.png
-          test -s mori_balanced_2048.png
-          test -s mori_high_energy_2048.png
+          test -s Assets.xcassets/MoriLowEnergy.imageset/mori_low_energy_2048.png
+          test -s Assets.xcassets/MoriBalanced.imageset/mori_balanced_2048.png
+          test -s Assets.xcassets/MoriHighEnergy.imageset/mori_high_energy_2048.png
+          test -s Assets.xcassets/MoriThinking.imageset/mori_thinking_2048.png
 
       - name: Generate Xcode Project
         run: xcodegen generate

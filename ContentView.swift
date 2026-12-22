@@ -440,10 +440,6 @@ struct L10n {
         case .recovery: return t(zh: "恢复", en: "Recovery", ko: "회복", ja: "回復", ru: "Восстановление")
         }
     }
-    var healthKitEnable: String { t(zh: "启用健康数据", en: "Enable Health Data", ko: "건강 데이터 사용", ja: "ヘルスケアデータを有効化", ru: "Включить Health") }
-    var healthKitHint: String { t(zh: "仅读取睡眠、静息心率、HRV 和活动能量，用于本机状态分析；不会写入健康数据，也不会随 Mori 聊天发送。拒绝授权仍可手动标记状态。", en: "Reads sleep, resting heart rate, HRV and active energy for on-device readiness analysis only. It does not write to Health or send health data with Mori chats. Manual status entry remains available if you decline.", ko: "수면, 안정 시 심박수, HRV 및 활동 에너지를 읽어 기기 내 상태 분석에만 사용합니다. 건강 데이터는 기록하거나 Mori 채팅으로 전송하지 않습니다. 권한을 거부해도 상태를 직접 입력할 수 있습니다.", ja: "睡眠、安静時心拍数、HRV、アクティブエネルギーを読み取り、端末内のコンディション分析にのみ使用します。ヘルスケアへの書き込みやMoriチャットへの送信は行いません。許可しなくても状態を手動入力できます。", ru: "Читает сон, пульс в покое, HRV и активную энергию только для анализа состояния на устройстве. Данные не записываются в Health и не отправляются в чаты Mori. При отказе состояние можно вводить вручную.") }
-    var healthKitUnavailable: String { t(zh: "此设备不支持健康数据", en: "Health data not available on this device", ko: "이 기기에서 건강 데이터 사용 불가", ja: "このデバイスでは利用不可", ru: "Недоступно на этом устройстве") }
-    var healthKitSection: String { t(zh: "健康数据", en: "Health Data", ko: "건강 데이터", ja: "ヘルスケア", ru: "Health") }
     var secondaryBackLabel: String { t(zh: "返回", en: "Back", ko: "뒤로", ja: "戻る", ru: "Назад") }
     var dueDatePrefix: String { t(zh: "截止", en: "Due", ko: "마감", ja: "期限", ru: "Срок") }
     var readinessActionLabel: String { t(zh: "查看状态分析", en: "View readiness", ko: "상태 분석 보기", ja: "状態分析を見る", ru: "Анализ состояния") }
@@ -2350,133 +2346,163 @@ private struct MoriDetailSpaceView: View {
     }
 
     var body: some View {
-        ScrollView(.vertical, showsIndicators: false) {
-            VStack(spacing: 16) {
-                HStack {
-                    Text(l10n.assistantLabel)
-                        .font(.headline.weight(.semibold))
-                    Spacer()
-                    Button { onClose() } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(.secondary)
-                            .frame(width: 44, height: 44)
-                            .background(Circle().fill(Color.primary.opacity(0.07)))
-                            .contentShape(Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(l10n.moriCloseLabel)
+        VStack(spacing: 0) {
+            HStack {
+                Text(l10n.assistantLabel)
+                    .font(.headline.weight(.semibold))
+                Spacer()
+                Button { onClose() } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 44, height: 44)
+                        .background(Circle().fill(Color.primary.opacity(0.07)))
+                        .contentShape(Circle())
                 }
-                .padding(.top, 8)
+                .buttonStyle(.plain)
+                .accessibilityLabel(l10n.moriCloseLabel)
+            }
+            .padding(.horizontal, 22)
+            .padding(.top, 8)
+            .frame(maxWidth: 720)
+            .frame(maxWidth: .infinity)
 
-                FocusBuddyView(
-                    level: level,
-                    accentColor: accentColor,
-                    l10n: l10n,
-                    action: action,
-                    motionIntensity: motionIntensity,
-                    isActive: isActive,
-                    chatPhase: chatPhase,
-                    energyBand: energyBand,
-                    onInteract: onInteract
-                )
-                .frame(width: 218, height: 190)
-                .matchedGeometryEffect(id: "mori-hero", in: heroNamespace, isSource: false)
-                .contentShape(Rectangle())
+            ScrollViewReader { proxy in
+                ScrollView(.vertical, showsIndicators: false) {
+                    VStack(spacing: 16) {
+                        FocusBuddyView(
+                            level: level,
+                            accentColor: accentColor,
+                            l10n: l10n,
+                            action: action,
+                            motionIntensity: motionIntensity,
+                            isActive: isActive,
+                            chatPhase: chatPhase,
+                            energyBand: energyBand,
+                            onInteract: onInteract
+                        )
+                        .frame(width: 218, height: 190)
+                        .matchedGeometryEffect(id: "mori-hero", in: heroNamespace, isSource: false)
+                        .contentShape(Rectangle())
 
-                Text(l10n.moriSpaceIntro)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                healthMetricsSection
-
-                HStack(spacing: 12) {
-                    VStack(spacing: 4) {
-                        Text(l10n.statDurationLabel)
-                            .font(.caption2)
+                        Text(l10n.moriSpaceIntro)
+                            .font(.caption)
                             .foregroundStyle(.secondary)
-                        Text(l10n.formatShortDuration(Int(recentFocusMinutes * 60)))
-                            .font(.subheadline.weight(.semibold).monospacedDigit())
-                    }
-                    .frame(maxWidth: .infinity)
-                    Divider().frame(height: 32)
-                    VStack(spacing: 4) {
-                        Text(l10n.statCountLabel)
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                        Text(l10n.taskSessionCount(sessionCount))
-                            .font(.subheadline.weight(.semibold))
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(accentColor.opacity(0.07)))
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
 
-                if !conversation.isEmpty {
-                    VStack(spacing: 9) {
-                        ForEach(conversation) { message in
-                            HStack(alignment: .bottom) {
-                                if message.role == "user" { Spacer(minLength: 36) }
-                                Text(message.content)
-                                    .font(.subheadline)
-                                    .foregroundStyle(.primary)
-                                    .textSelection(.enabled)
-                                    .padding(.horizontal, 13)
-                                    .padding(.vertical, 10)
-                                    .background(
-                                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                            .fill(message.role == "user" ? accentColor.opacity(0.13) : Color.primary.opacity(0.065))
-                                    )
-                                if message.role == "assistant" { Spacer(minLength: 36) }
+                        healthMetricsSection
+
+                        HStack(spacing: 12) {
+                            VStack(spacing: 4) {
+                                Text(l10n.statDurationLabel)
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                                Text(l10n.formatShortDuration(Int(recentFocusMinutes * 60)))
+                                    .font(.subheadline.weight(.semibold).monospacedDigit())
+                            }
+                            .frame(maxWidth: .infinity)
+                            Divider().frame(height: 32)
+                            VStack(spacing: 4) {
+                                Text(l10n.statCountLabel)
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                                Text(l10n.taskSessionCount(sessionCount))
+                                    .font(.subheadline.weight(.semibold))
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(accentColor.opacity(0.07)))
+
+                        if !conversation.isEmpty {
+                            VStack(spacing: 9) {
+                                ForEach(conversation) { message in
+                                    HStack(alignment: .bottom) {
+                                        if message.role == "user" { Spacer(minLength: 36) }
+                                        Text(message.content)
+                                            .font(.subheadline)
+                                            .foregroundStyle(.primary)
+                                            .textSelection(.enabled)
+                                            .padding(.horizontal, 13)
+                                            .padding(.vertical, 10)
+                                            .background(
+                                                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                                    .fill(message.role == "user" ? accentColor.opacity(0.13) : Color.primary.opacity(0.065))
+                                            )
+                                        if message.role == "assistant" { Spacer(minLength: 36) }
+                                    }
+                                }
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+
+                        if chatPhase == .thinking {
+                            HStack(spacing: 8) {
+                                ProgressView().controlSize(.small)
+                                Text(localized(zh: "沐芽正在思考…", en: "Mori is thinking…", ko: "모리가 생각하고 있어요…", ja: "沐芽が考えています…", ru: "Мори думает…"))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                Spacer()
+                                Button(localized(zh: "取消", en: "Cancel", ko: "취소", ja: "キャンセル", ru: "Отмена")) {
+                                    onCancelConversation()
+                                }
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(accentColor)
                             }
                         }
+
+                        if let chatError {
+                            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                                Text(chatError)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                Button(localized(zh: "重试", en: "Retry", ko: "다시 시도", ja: "再試行", ru: "Повторить")) {
+                                    retryLastMessage()
+                                }
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(accentColor)
+                                .disabled(chatPhase == .thinking || !conversation.contains(where: { $0.role == "user" }))
+                            }
+                        }
+
+                        Color.clear
+                            .frame(height: 1)
+                            .id("mori-chat-bottom")
                     }
+                    .padding(.horizontal, 22)
+                    .padding(.top, 16)
+                    .padding(.bottom, 24)
+                    .frame(maxWidth: 720)
                     .frame(maxWidth: .infinity)
                 }
-
-                if chatPhase == .thinking {
-                    HStack(spacing: 8) {
-                        ProgressView().controlSize(.small)
-                        Text(localized(zh: "沐芽正在思考…", en: "Mori is thinking…", ko: "모리가 생각하고 있어요…", ja: "沐芽が考えています…", ru: "Мори думает…"))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        Button(localized(zh: "取消", en: "Cancel", ko: "취소", ja: "キャンセル", ru: "Отмена")) {
-                            onCancelConversation()
-                        }
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(accentColor)
+                .scrollBounceBehavior(.basedOnSize, axes: .vertical)
+                .scrollDismissesKeyboard(.interactively)
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    chatComposer
+                }
+                .onChange(of: conversation.count) { _ in
+                    withAnimation(.easeOut(duration: 0.22)) {
+                        proxy.scrollTo("mori-chat-bottom", anchor: .bottom)
                     }
                 }
-
-                if let chatError {
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        Text(chatError)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        Button(localized(zh: "重试", en: "Retry", ko: "다시 시도", ja: "再試行", ru: "Повторить")) {
-                            retryLastMessage()
+                .onChange(of: chatPhase) { phase in
+                    if phase == .thinking {
+                        withAnimation(.easeOut(duration: 0.22)) {
+                            proxy.scrollTo("mori-chat-bottom", anchor: .bottom)
                         }
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(accentColor)
-                        .disabled(chatPhase == .thinking || !conversation.contains(where: { $0.role == "user" }))
+                    }
+                }
+                .onChange(of: chatInputFocused) { focused in
+                    if focused {
+                        withAnimation(.easeOut(duration: 0.22)) {
+                            proxy.scrollTo("mori-chat-bottom", anchor: .bottom)
+                        }
                     }
                 }
             }
-            .padding(.horizontal, 22)
-            .padding(.top, 16)
-            .padding(.bottom, 24)
-            .frame(maxWidth: 720)
-            .frame(maxWidth: .infinity)
-        }
-        .scrollBounceBehavior(.basedOnSize, axes: .vertical)
-        .scrollDismissesKeyboard(.interactively)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            chatComposer
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onAppear {
@@ -4258,33 +4284,6 @@ struct ContentView: View {
 
                 taskInsightsCard(records: records)
 
-                VStack(alignment: .leading, spacing: 10) {
-                    Text(l10n.healthKitSection).font(.subheadline.weight(.semibold))
-                    if healthKit.isAvailable {
-                        Toggle(isOn: $healthKitEnabled) {
-                            Text(l10n.healthKitEnable).font(.subheadline.weight(.medium))
-                        }
-                        .onChange(of: healthKitEnabled) { enabled in
-                            Task {
-                                if enabled {
-                                    // Permission requests are only initiated by the explicit,
-                                    // fully explained control in Mori's Insights detail space.
-                                    if healthKit.hasRequestedAuthorization { await healthKit.refresh() }
-                                } else {
-                                    healthKit.clear()
-                                    readinessSnapshot = nil
-                                    readinessSnapshotJSON = ""
-                                }
-                            }
-                        }
-                        Text(l10n.healthKitHint).font(.caption).foregroundStyle(.secondary)
-                    } else {
-                        Text(l10n.healthKitUnavailable).font(.subheadline).foregroundStyle(.secondary)
-                    }
-                }
-                .padding(16)
-                .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
-            }
             .padding(.top, isPushed ? 16 : headerContentClearance + 8)
             .padding(.horizontal, profile.horizontalMargin)
             .padding(.bottom, isPushed ? 28 : (useLiquidGlass ? 110 : 86))

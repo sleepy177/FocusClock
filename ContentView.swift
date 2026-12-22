@@ -2376,31 +2376,31 @@ private struct MoriDetailSpaceView: View {
                             .font(.system(size: 22, weight: .semibold))
                             .foregroundStyle(accentColor)
                         Text(localized(
-                            zh: healthAccessRequested ? "暂未读取到健康记录" : "需要授予 Apple 健康权限",
-                            en: healthAccessRequested ? "No readable health records yet" : "Apple Health permission required",
-                            ko: healthAccessRequested ? "읽을 수 있는 건강 기록이 없습니다" : "Apple 건강 권한이 필요합니다",
-                            ja: healthAccessRequested ? "読み取れる健康記録がありません" : "Apple ヘルスの許可が必要です",
-                            ru: healthAccessRequested ? "Нет доступных записей здоровья" : "Требуется доступ к Apple Здоровью"
+                            zh: "需要授予 Apple 健康权限",
+                            en: "Apple Health permission required",
+                            ko: "Apple 건강 권한이 필요합니다",
+                            ja: "Apple ヘルスの許可が必要です",
+                            ru: "Требуется доступ к Apple Здоровью"
                         ))
                         .font(.subheadline.weight(.semibold))
                         .multilineTextAlignment(.center)
                         Text(localized(
-                            zh: healthAccessRequested ? "HealthKit 不会向应用公开读取权限状态。若你已允许访问，请在健康 App 中检查知序的数据权限，或确认已有相关记录。" : "开启后，沐芽才能读取并展示你的健康数据。",
-                            en: healthAccessRequested ? "HealthKit does not expose read permission status. Check FocusClock's access in Apple Health, or confirm that relevant records exist." : "Allow access so Mori can read and show your health metrics.",
-                            ko: healthAccessRequested ? "HealthKit은 읽기 권한 상태를 앱에 공개하지 않습니다. Apple 건강에서 접근 권한과 관련 기록을 확인해 주세요." : "권한을 허용하면 모리가 건강 데이터를 읽고 표시합니다.",
-                            ja: healthAccessRequested ? "HealthKitは読み取り権限の状態をアプリに公開しません。ヘルスケアアプリで知序のアクセス権と記録を確認してください。" : "許可すると、沐芽が健康データを読み取って表示します。",
-                            ru: healthAccessRequested ? "HealthKit не раскрывает приложениям статус разрешения на чтение. Проверьте доступ и наличие записей в Apple Здоровье." : "Разрешите доступ, чтобы Мори могла показывать показатели здоровья."
+                            zh: "开启后，沐芽才能读取并展示你的健康数据。",
+                            en: "Allow access so Mori can read and show your health metrics.",
+                            ko: "권한을 허용하면 모리가 건강 데이터를 읽고 표시합니다.",
+                            ja: "許可すると、沐芽が健康データを読み取って表示します。",
+                            ru: "Разрешите доступ, чтобы Мори могла показывать показатели здоровья."
                         ))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                         Button(action: onRequestHealthAccess) {
                             Text(localized(
-                                zh: healthAccessRequested ? "重新读取" : "授予权限",
-                                en: healthAccessRequested ? "Check again" : "Grant access",
-                                ko: healthAccessRequested ? "다시 확인" : "권한 허용",
-                                ja: healthAccessRequested ? "再確認" : "アクセスを許可",
-                                ru: healthAccessRequested ? "Проверить снова" : "Разрешить доступ"
+                                zh: "授予权限",
+                                en: "Grant access",
+                                ko: "권한 허용",
+                                ja: "アクセスを許可",
+                                ru: "Разрешить доступ"
                             ))
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(.white)

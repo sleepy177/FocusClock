@@ -3402,6 +3402,9 @@ struct ContentView: View {
             handleWidgetCommand()
             syncTimerWithClock()
             syncHomeWidget()
+            if healthKitEnabled && healthKit.hasRequestedAuthorization {
+                Task { await healthKit.refresh() }
+            }
             }
             }
             .onDisappear { confirmEndTask?.cancel(); confirmDeleteBgTask?.cancel(); mottoResetTask?.cancel(); photoLoadTask?.cancel(); moriTransitionTask?.cancel() }

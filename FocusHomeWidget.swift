@@ -10,7 +10,7 @@ struct FocusHomeWidget: Widget {
         }
         .configurationDisplayName("开始计时")
         .description("无需打开 App，直接从桌面开始或暂停专注。")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
 

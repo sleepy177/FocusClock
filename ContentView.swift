@@ -2257,6 +2257,7 @@ private struct MoriDetailSpaceView: View {
     let recentFocusMinutes: Double
     let motionIntensity: Double
     let isActive: Bool
+    let isFocusActive: Bool
     let sessionCount: Int
     let healthSignals: ReadinessSignals?
     let healthAccessRequested: Bool
@@ -2320,6 +2321,7 @@ private struct MoriDetailSpaceView: View {
                             action: action,
                             motionIntensity: motionIntensity,
                             isActive: isActive,
+                            isFocusActive: isFocusActive,
                             chatPhase: chatPhase,
                             energyBand: energyBand,
                             onInteract: onInteract
@@ -3460,6 +3462,7 @@ struct ContentView: View {
             recentFocusMinutes: moriUserSignals.recentFocusMinutes ?? 0,
             motionIntensity: moriBehaviorFrame.motionIntensity,
             isActive: scenePhase == .active,
+            isFocusActive: isRunning && !isBreakMode,
             sessionCount: records.filter { $0.completedAt >= Date().addingTimeInterval(-7 * 24 * 60 * 60) }.count,
             healthSignals: healthKitEnabled ? healthKit.latestSignals : nil,
             healthAccessRequested: healthKitEnabled && healthKit.hasRequestedAuthorization,
@@ -3509,54 +3512,6 @@ struct ContentView: View {
     }
 
     /// A shader-safe destination: no text inputs or material layers are rendered by the wave.
-    private var moriTransitionShell: some View {
-        Group {
-            if !moriSpaceContentVisible {
-                VStack(spacing: 16) {
-                    HStack {
-                        Text(l10n.assistantLabel).font(.headline.weight(.semibold)).foregroundStyle(.primary)
-                        Spacer()
-                        Button { closeMoriSpace() } label: {
-                            Image(systemName: "xmark")
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(.secondary)
-                                .frame(width: 44, height: 44)
-                                .background(Circle().fill(Color.primary.opacity(0.07)))
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    .padding(.top, 8)
-                    FocusBuddyView(
-                        level: moriEnergyPoseLevel,
-                        accentColor: accentColor,
-                        l10n: l10n,
-                        action: moriBehaviorFrame.action,
-                        motionIntensity: moriBehaviorFrame.motionIntensity,
-                        isActive: scenePhase == .active,
-                        chatPhase: moriChatPhase,
-                        energyBand: MoriBehaviorEngine.energyBand(for: moriIndividualState),
-                        onInteract: { _ in interactWithMori() }
-                    )
-                    .frame(width: 218, height: 190)
-                    .matchedGeometryEffect(id: "mori-hero", in: moriHeroNamespace, isSource: false)
-                    Text(l10n.moriSpaceIntro)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(.horizontal, 22)
-                .padding(.top, 16)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .background(Color(uiColor: .systemBackground))
-            } else {
-                // The transition destination relinquishes the matched-geometry
-                // hero once the interactive full-screen content takes over.
-                Color.clear
-            }
-        }
-    }
-
     private func openMoriSpace() {
         moriTransitionTask?.cancel()
         moriSpaceContentVisible = false
@@ -4352,6 +4307,7 @@ struct ContentView: View {
             action: moriBehaviorFrame.action,
             motionIntensity: moriBehaviorFrame.motionIntensity,
             isActive: scenePhase == .active && selectedTab == .timeline && !showMoriSpace,
+            isFocusActive: isRunning && !isBreakMode,
             prefersReducedCadence: true,
             onInteract: { _ in
                 interactWithMori()

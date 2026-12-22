@@ -575,6 +575,12 @@ struct ReadinessSignals: Codable, Equatable {
         hrvMilliseconds != nil ||
         yesterdayActiveEnergyKcal != nil
     }
+
+    // A readiness estimate requires at least two independent comparisons to
+    // the user's own baseline; a single metric must never drive a strong label.
+    var hasEnoughForReadiness: Bool {
+        [sleepRatio, rhrDelta, hrvRatio, yesterdayLoad].compactMap { $0 }.count >= 2
+    }
 }
 
 struct ReadinessSnapshot: Codable, Equatable {
@@ -1723,6 +1729,11 @@ final class HealthKitService: ObservableObject {
         )
         self.latestSignals = signals
         guard signals.hasReadableMetrics else {
+            self.snapshot = nil
+            self.lastRefresh = Date()
+            return
+        }
+        guard signals.hasEnoughForReadiness else {
             self.snapshot = nil
             self.lastRefresh = Date()
             return

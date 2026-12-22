@@ -13,6 +13,8 @@ struct MoriParticleView: UIViewRepresentable {
     var isFocusActive: Bool
     var prefersReducedCadence: Bool
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     func makeUIView(context: Context) -> MTKView {
@@ -36,9 +38,10 @@ struct MoriParticleView: UIViewRepresentable {
         context.coordinator.energyBand = energyBand
         context.coordinator.motionIntensity = Float(max(0, min(1, motionIntensity)))
         context.coordinator.isFocusActive = isFocusActive
+        context.coordinator.reduceMotion = reduceMotion
         context.coordinator.prefersReducedCadence = prefersReducedCadence
         view.isPaused = !isActive
-        view.preferredFramesPerSecond = (isFocusActive || prefersReducedCadence) ? 30 : 60
+        view.preferredFramesPerSecond = reduceMotion ? 1 : ((isFocusActive || prefersReducedCadence) ? 30 : 60)
     }
 
     final class Coordinator: NSObject, MTKViewDelegate {
@@ -68,6 +71,7 @@ struct MoriParticleView: UIViewRepresentable {
         var energyBand: MoriEnergyBand = .balanced
         var motionIntensity: Float = 0.35
         var isFocusActive = false
+        var reduceMotion = false
         var prefersReducedCadence = false
 
         func configure(view: MTKView) {
@@ -152,8 +156,8 @@ struct MoriParticleView: UIViewRepresentable {
             }
             let energy: Float = energyBand == .low ? 0 : (energyBand == .high ? 2 : 1)
             var uniforms = Uniforms(
-                time: now,
-                intensity: motionIntensity * (isFocusActive ? 0.42 : 1),
+                time: reduceMotion ? 0 : now,
+                intensity: reduceMotion ? 0 : motionIntensity * (isFocusActive ? 0.42 : 1),
                 action: actionValue,
                 chat: chatValue,
                 energy: energy,

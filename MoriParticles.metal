@@ -50,7 +50,9 @@ vertex VertexOut moriParticleVertex(
     pos *= 1.0 - resting * 0.035;
     if (p.position.w > 0.5) {
         // Eye particles stay face-locked and breathe only subtly.
-        pos = base + float3(0, sin(t * 1.2) * 0.004 * u.intensity, 0);
+        float blink = pow(max(0.0, sin(t * 0.78 + 1.35)), 28.0);
+        float eyeY = 0.18 + (base.y - 0.18) * (1.0 - blink * 0.94);
+        pos = float3(base.x, eyeY + sin(t * 1.2) * 0.003 * u.intensity, base.z);
     }
     float3 camera = float3(0, 0, 3.4);
     float depth = max(1.2, camera.z - pos.z);

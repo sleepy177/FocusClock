@@ -4056,8 +4056,6 @@ struct ContentView: View {
 
     private func insightsBuddyEntryCard() -> some View {
         FocusBuddyView(
-            level: moriEnergyPoseLevel,
-            accentColor: accentColor,
             l10n: l10n,
             action: moriBehaviorFrame.action,
             motionIntensity: moriBehaviorFrame.motionIntensity,

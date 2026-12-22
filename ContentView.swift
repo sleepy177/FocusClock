@@ -286,6 +286,8 @@ struct L10n {
     var saved: String { t(zh: "已保存", en: "Saved", ko: "저장됨", ja: "保存済み", ru: "Сохранено") }
     var clear: String { t(zh: "清空", en: "Clear", ko: "지우기", ja: "クリア", ru: "Очистить") }
     var delete: String { t(zh: "删除", en: "Delete", ko: "삭제", ja: "削除", ru: "Удалить") }
+    var swipeEdit: String { t(zh: "编辑", en: "Edit", ko: "편집", ja: "編集", ru: "Изменить") }
+    var swipeClear: String { t(zh: "清除", en: "Clear", ko: "지우기", ja: "消去", ru: "Очистить") }
     var confirmDelete: String { t(zh: "确认删除", en: "Confirm", ko: "삭제 확인", ja: "削除確認", ru: "Удалить?") }
     var emptyToday: String { t(zh: "今天还没有完成的专注记录", en: "No completed sessions today", ko: "오늘 완료된 집중 기록이 없습니다", ja: "今日の完了記録はまだありません", ru: "Сегодня ещё нет записей") }
     var chartDurationValue: String { t(zh: "时长", en: "Duration", ko: "시간", ja: "時間", ru: "Время") }
@@ -938,7 +940,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                 }
 
                 notificationAction(
-                    title: isConfirmingDelete ? l10n.confirmDelete : l10n.clear,
+                    title: isConfirmingDelete ? l10n.confirmDelete : l10n.swipeClear,
                     tint: isConfirmingDelete
                         ? Color.red.opacity(colorScheme == .dark ? 0.30 : 0.17)
                         : Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.045)
@@ -3414,7 +3416,6 @@ struct ContentView: View {
             content = AnyView(
                 TaskBoardView(
                     tasks: $tasks,
-                    activeSwipedKey: $activeSwipedKey,
                     l10n: l10n,
                     accentColor: accentColor,
                     useLiquidGlass: useLiquidGlass,
@@ -3434,7 +3435,8 @@ struct ContentView: View {
                         withAnimation(.spring(response: 0.34, dampingFraction: 0.80)) {
                             selectedTab = .timer
                         }
-                    }
+                    },
+                    activeSwipedKey: $activeSwipedKey
                 )
                 .padding(.top, headerContentClearance + 8)
                 .padding(.bottom, useLiquidGlass ? 72 : 64)

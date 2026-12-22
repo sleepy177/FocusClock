@@ -268,7 +268,7 @@ struct TaskBoardView: View {
             horizontalIntentRatio: 1.3,
             l10n: l10n,
             activeSwipedKey: $activeSwipedKey,
-            secondaryActionTitle: l10n.taskEdit,
+            secondaryActionTitle: l10n.swipeEdit,
             onSecondaryAction: { editorRoute = TaskEditorRoute(task: task) },
             onTapCard: {
                 guard !task.isCompleted else { return }

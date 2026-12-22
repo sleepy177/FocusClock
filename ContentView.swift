@@ -226,7 +226,7 @@ struct L10n {
         case .ru: return ru
         }
     }
-    var appTitle: String { t(zh: "自律钟", en: "Focus Clock", ko: "집중 시계", ja: "集中タイマー", ru: "Фокус") }
+    var appTitle: String { t(zh: "知序", en: "Focus Clock", ko: "집중 시계", ja: "集中タイマー", ru: "Фокус") }
     func tabTitle(_ tab: DockTab) -> String {
         switch tab {
         case .timer: return t(zh: "专注", en: "Focus", ko: "집중", ja: "集中", ru: "Фокус")

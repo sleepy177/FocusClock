@@ -299,7 +299,7 @@ struct L10n {
     var systemFollowHint: String { t(zh: "全局跟随系统材质与层级", en: "Follows system materials globally", ko: "시스템 재질을 전역으로 따릅니다", ja: "システムの外観に連動します", ru: "Следует системному стилю") }
     var currentMaterial: String { t(zh: "当前材质", en: "Current Style", ko: "현재 재질", ja: "現在のスタイル", ru: "Текущий стиль") }
     var mottoSection: String { t(zh: "自律格言", en: "Personal Motto", ko: "나의 다짐", ja: "マイ格言", ru: "Девиз") }
-    var mottoPlaceholder: String { t(zh: "替代首页左上角「自律钟」标题", en: "Replaces the home title", ko: "홈 제목을 대체합니다", ja: "ホームのタイトルを置換", ru: "Заменяет заголовок") }
+    var mottoPlaceholder: String { t(zh: "替代首页左上角「知序」标题", en: "Replaces the home title", ko: "홈 제목을 대체합니다", ja: "ホームのタイトルを置換", ru: "Заменяет заголовок") }
     var mottoHelp: String { t(zh: "这段文字会显示在首页左上角，用来替代应用名称；留空则显示默认标题。", en: "This text replaces the app name in the top-left corner of the home screen. Leave it blank to use the default title.", ko: "이 문구는 홈 화면 왼쪽 상단의 앱 이름을 대체합니다. 비워 두면 기본 제목이 표시됩니다.", ja: "ホーム画面左上のアプリ名を置き換えます。空欄の場合は既定のタイトルが表示されます。", ru: "Этот текст заменяет название приложения в левом верхнем углу главного экрана. Если оставить поле пустым, будет показан заголовок по умолчанию.") }
     var themeColorSection: String { t(zh: "主题颜色", en: "Theme Color", ko: "테마 색상", ja: "テーマカラー", ru: "Цвет темы") }
     var bgColorSection: String { t(zh: "背景颜色与图片", en: "Background", ko: "배경 및 이미지", ja: "背景と画像", ru: "Фон и фото") }
@@ -337,22 +337,22 @@ struct L10n {
 
     // MARK: Readiness strings
     var readinessCardTitle: String { t(zh: "今天状态", en: "Today's Readiness", ko: "오늘 상태", ja: "今日の状態", ru: "Состояние") }
-    var assistantLabel: String { t(zh: "Mori · 专注伙伴", en: "Mori · Focus buddy", ko: "Mori · 집중 파트너", ja: "Mori · 集中パートナー", ru: "Mori · помощник фокуса") }
-    var moriSpaceIntro: String { t(zh: "Mori 会结合你的专注记录、精力与状态变化，逐步理解你的个人节奏。它不会催促或评判你：专注时安静陪伴，你需要时可以向它表达或提问。", en: "Mori uses your focus history and the changes in your energy and readiness to understand your personal rhythm over time. It does not rush or judge you: it stays quiet while you focus and is here when you want to reflect or ask a question.", ko: "Mori는 집중 기록과 에너지 및 컨디션의 변화를 바탕으로 당신만의 리듬을 조금씩 이해합니다. 재촉하거나 평가하지 않으며, 집중할 때는 조용히 곁에 있고 필요할 때 이야기를 나눌 수 있습니다.", ja: "Moriは集中記録やエネルギー、コンディションの変化から、あなた自身のリズムを少しずつ理解します。急かしたり評価したりせず、集中中は静かに寄り添い、必要なときに気持ちや質問を伝えられます。", ru: "Mori постепенно изучает ваш ритм по истории фокус-сессий, уровню энергии и изменениям самочувствия. Он не торопит и не оценивает: спокойно рядом во время фокуса и готов выслушать, когда это нужно.") }
-    var moriChatTitle: String { t(zh: "和 Mori 聊聊", en: "Talk with Mori", ko: "Mori와 대화하기", ja: "Moriと話す", ru: "Поговорить с Mori") }
-    var moriChatPlaceholder: String { t(zh: "输入你想问 Mori 的内容…", en: "Ask Mori something…", ko: "Mori에게 물어보세요…", ja: "Moriへの質問を入力…", ru: "Задайте вопрос Mori…") }
+    var assistantLabel: String { t(zh: "沐芽 · 专注伙伴", en: "Mori · Focus buddy", ko: "Mori · 집중 파트너", ja: "Mori · 集中パートナー", ru: "Mori · помощник фокуса") }
+    var moriSpaceIntro: String { t(zh: "沐芽会结合你的专注记录、精力与状态变化，逐步理解你的个人节奏。它不会催促或评判你：专注时安静陪伴，你需要时可以向它表达或提问。", en: "Mori uses your focus history and the changes in your energy and readiness to understand your personal rhythm over time. It does not rush or judge you: it stays quiet while you focus and is here when you want to reflect or ask a question.", ko: "Mori는 집중 기록과 에너지 및 컨디션의 변화를 바탕으로 당신만의 리듬을 조금씩 이해합니다. 재촉하거나 평가하지 않으며, 집중할 때는 조용히 곁에 있고 필요할 때 이야기를 나눌 수 있습니다.", ja: "Moriは集中記録やエネルギー、コンディションの変化から、あなた自身のリズムを少しずつ理解します。急かしたり評価したりせず、集中中は静かに寄り添い、必要なときに気持ちや質問を伝えられます。", ru: "Mori постепенно изучает ваш ритм по истории фокус-сессий, уровню энергии и изменениям самочувствия. Он не торопит и не оценивает: спокойно рядом во время фокуса и готов выслушать, когда это нужно.") }
+    var moriChatTitle: String { t(zh: "和沐芽聊聊", en: "Talk with Mori", ko: "Mori와 대화하기", ja: "Moriと話す", ru: "Поговорить с Mori") }
+    var moriChatPlaceholder: String { t(zh: "输入你想问沐芽的内容…", en: "Ask Mori something…", ko: "Mori에게 물어보세요…", ja: "Moriへの質問を入力…", ru: "Задайте вопрос Mori…") }
     var moriChatPreparing: String { t(zh: "由 DeepSeek 提供回复；消息会发送至配置的 AI 服务处理。", en: "Replies are powered by DeepSeek. Messages are sent to your configured AI service.", ko: "DeepSeek가 답변을 생성합니다. 메시지는 설정된 AI 서비스로 전송됩니다.", ja: "DeepSeekが返信を生成します。メッセージは設定済みのAIサービスに送信されます。", ru: "Ответы создаёт DeepSeek. Сообщения отправляются в настроенный AI-сервис.") }
     var moriAIEndpointTitle: String { t(zh: "沐芽 AI 服务地址", en: "Mori AI service URL", ko: "Mori AI 서비스 주소", ja: "Mori AI サービス URL", ru: "Адрес сервиса Mori AI") }
     var moriAIEndpointPlaceholder: String { t(zh: "https://你的 Worker 地址", en: "https://your-worker-url", ko: "https://worker-주소", ja: "https://workerのURL", ru: "https://адрес-worker") }
     var moriAIEndpointHint: String { t(zh: "填写已部署的安全代理地址，不要填写 API Key。", en: "Enter your deployed secure proxy URL. Never enter an API key here.", ko: "배포한 보안 프록시 URL을 입력하세요. API Key는 입력하지 마세요.", ja: "デプロイ済みの安全なプロキシURLを入力してください。API Keyは入力しないでください。", ru: "Укажите URL защищённого прокси. Не вводите сюда API-ключ.") }
-    var moriCloseLabel: String { t(zh: "关闭 Mori 对话", en: "Close Mori", ko: "Mori 닫기", ja: "Moriを閉じる", ru: "Закрыть Mori") }
+    var moriCloseLabel: String { t(zh: "关闭沐芽对话", en: "Close Mori", ko: "Mori 닫기", ja: "Moriを閉じる", ru: "Закрыть Mori") }
     var moriSendLabel: String { t(zh: "发送消息", en: "Send message", ko: "메시지 보내기", ja: "メッセージを送信", ru: "Отправить сообщение") }
     var moriSettingsTitle: String { t(zh: "Mori 行为", en: "Mori Behavior", ko: "Mori 행동", ja: "Mori の行動", ru: "Поведение Mori") }
     var moriQuietModeTitle: String { t(zh: "安静模式", en: "Quiet Mode", ko: "조용한 모드", ja: "静音モード", ru: "Тихий режим") }
     var moriQuietModeHint: String { t(zh: "减少自主动作，只保留安静陪伴；专注时始终不会主动打扰。", en: "Reduce autonomous gestures and keep Mori quietly present. Mori never interrupts an active focus session.", ko: "자율 동작을 줄이고 조용히 곁에 머뭅니다. 집중 중에는 방해하지 않습니다.", ja: "自発的な動きを減らし、静かに寄り添います。集中中に邪魔することはありません。", ru: "Меньше самостоятельных движений, больше спокойного присутствия. Во время фокуса Mori не отвлекает.") }
     var moriAutonomousTitle: String { t(zh: "自主动作", en: "Autonomous Gestures", ko: "자율 동작", ja: "自発的な動き", ru: "Самостоятельные жесты") }
-    var moriAutonomousHint: String { t(zh: "允许 Mori 在你暂时没有互动时，按自己的节奏观察、呼吸和活动。", en: "Let Mori observe, breathe, and move gently on its own when you're not interacting.", ko: "상호작용하지 않을 때 Mori가 스스로 관찰하고 호흡하며 움직이도록 합니다.", ja: "操作していないとき、Moriが自分のリズムで観察し、呼吸し、動けるようにします。", ru: "Позволяет Mori самостоятельно наблюдать, дышать и мягко двигаться, когда вы не взаимодействуете.") }
-    var assistantTouchHint: String { t(zh: "轻点 Mori，让它回应你", en: "Tap Mori to interact", ko: "Mori를 탭해 상호작용하세요", ja: "Moriをタップしてふれあいましょう", ru: "Коснитесь Mori, чтобы взаимодействовать") }
+    var moriAutonomousHint: String { t(zh: "允许沐芽在你暂时没有互动时，按自己的节奏观察、呼吸和活动。", en: "Let Mori observe, breathe, and move gently on its own when you're not interacting.", ko: "상호작용하지 않을 때 Mori가 스스로 관찰하고 호흡하며 움직이도록 합니다.", ja: "操作していないとき、Moriが自分のリズムで観察し、呼吸し、動けるようにします。", ru: "Позволяет Mori самостоятельно наблюдать, дышать и мягко двигаться, когда вы не взаимодействуете.") }
+    var assistantTouchHint: String { t(zh: "轻点沐芽，让它回应你", en: "Tap Mori to interact", ko: "Mori를 탭해 상호작용하세요", ja: "Moriをタップしてふれあいましょう", ru: "Коснитесь Mori, чтобы взаимодействовать") }
     func moriActionDescription(_ action: MoriAction) -> String {
         switch action {
         case .quietIdle: return t(zh: "安静地待在你身边", en: "Quietly here with you", ko: "조용히 곁에 있어요", ja: "静かにそばにいます", ru: "Тихо рядом с вами")

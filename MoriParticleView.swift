@@ -14,6 +14,7 @@ struct MoriParticleView: UIViewRepresentable {
     var prefersReducedCadence: Bool
     var expansion: Double = 0
     var expansionAnchor: CGPoint = CGPoint(x: 0.5, y: 0.5)
+    var expansionBaseScale: Double = 1
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -44,6 +45,7 @@ struct MoriParticleView: UIViewRepresentable {
         context.coordinator.prefersReducedCadence = prefersReducedCadence
         context.coordinator.expansion = Float(max(0, min(1, expansion)))
         context.coordinator.expansionAnchor = SIMD2<Float>(Float(expansionAnchor.x), Float(expansionAnchor.y))
+        context.coordinator.expansionBaseScale = Float(max(0.05, min(1, expansionBaseScale)))
         view.isPaused = !isActive
         view.preferredFramesPerSecond = reduceMotion ? 1 : ((isFocusActive || prefersReducedCadence) ? 30 : 60)
     }
@@ -63,6 +65,7 @@ struct MoriParticleView: UIViewRepresentable {
             var expansion: Float
             var anchorX: Float
             var anchorY: Float
+            var baseScale: Float
             var padding: Float = 0
         }
 
@@ -81,6 +84,7 @@ struct MoriParticleView: UIViewRepresentable {
         var prefersReducedCadence = false
         var expansion: Float = 0
         var expansionAnchor = SIMD2<Float>(0.5, 0.5)
+        var expansionBaseScale: Float = 1
 
         func configure(view: MTKView) {
             guard let device = view.device,
@@ -175,7 +179,8 @@ struct MoriParticleView: UIViewRepresentable {
                 aspect: Float(view.drawableSize.width / max(1, view.drawableSize.height)),
                 expansion: expansion,
                 anchorX: expansionAnchor.x,
-                anchorY: expansionAnchor.y
+                anchorY: expansionAnchor.y,
+                baseScale: expansionBaseScale
             )
             encoder.setRenderPipelineState(pipeline)
             encoder.setVertexBuffer(particles, offset: 0, index: 0)

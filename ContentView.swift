@@ -53,23 +53,23 @@ extension Animation {
 extension View {
     @ViewBuilder
     func compatHapticSelection<T: Equatable>(_ trigger: T) -> some View {
-        self.onChange(of: trigger) { _ in HapticCompat.selection() }
+        self.onChange(of: trigger) { _, _ in HapticCompat.selection() }
     }
     @ViewBuilder
     func compatHapticSuccess<T: Equatable>(_ trigger: T) -> some View {
-        self.onChange(of: trigger) { _ in HapticCompat.success() }
+        self.onChange(of: trigger) { _, _ in HapticCompat.success() }
     }
     @ViewBuilder
     func compatHapticWarning<T: Equatable>(_ trigger: T) -> some View {
-        self.onChange(of: trigger) { _ in HapticCompat.warning() }
+        self.onChange(of: trigger) { _, _ in HapticCompat.warning() }
     }
     @ViewBuilder
     func compatHapticLight<T: Equatable>(_ trigger: T) -> some View {
-        self.onChange(of: trigger) { _ in HapticCompat.light() }
+        self.onChange(of: trigger) { _, _ in HapticCompat.light() }
     }
     @ViewBuilder
     func compatHapticMedium<T: Equatable>(_ trigger: T) -> some View {
-        self.onChange(of: trigger) { _ in HapticCompat.medium() }
+        self.onChange(of: trigger) { _, _ in HapticCompat.medium() }
     }
 }
 
@@ -980,8 +980,8 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                             measuredRowHeight = proxy.size.height
                             measuredRowWidth = proxy.size.width
                         }
-                        .onChange(of: proxy.size.height) { measuredRowHeight = $0 }
-                        .onChange(of: proxy.size.width) { measuredRowWidth = $0 }
+                        .onChange(of: proxy.size.height) { _, newValue in measuredRowHeight = newValue }
+                        .onChange(of: proxy.size.width) { _, newValue in measuredRowWidth = newValue }
                 })
                 .adaptiveGlassID("card_\(rowKey)", in: swipeMorphNS, useLiquidGlass: useLiquidGlass)
                 .contentShape(shape)
@@ -1082,7 +1082,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                     }
                 }
         )
-        .onChange(of: isDragging) { dragging in
+        .onChange(of: isDragging) { _, dragging in
             guard !isDeleting else { return }
             if !dragging {
                 let target = isOpen ? openPull : 0
@@ -1094,7 +1094,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                 }
             }
         }
-        .onChange(of: activeSwipedKey) { newValue in
+        .onChange(of: activeSwipedKey) { _, newValue in
             if newValue != rowKey && !isDeleting && (pullAmount > 0 || isConfirmingDelete) {
                 closeRow()
             }
@@ -1267,7 +1267,7 @@ private struct ColorSwatchCapsuleRow: View {
                         .labelsHidden().colorMultiply(.clear)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .contentShape(Capsule())
-                        .onChange(of: customPickerColor) { newColor in
+                        .onChange(of: customPickerColor) { _, newColor in
                             if let hex = newColor.toHex() { selectedHex = hex; onSelectPreset?(); selectionTrigger += 1 }
                         }
                 }
@@ -1411,7 +1411,7 @@ struct LiveScrollWheel: View {
                             }
                         }
                 )
-                .onChange(of: wheelGestureActive) { active in
+                .onChange(of: wheelGestureActive) { _, active in
                     isDragging = active
                 }
                 .frame(height: rowHeight * 3)
@@ -1430,7 +1430,7 @@ struct LiveScrollWheel: View {
                 .onAppear {
                     internalSelection = selection
                 }
-                .onChange(of: selection) { newValue in
+                .onChange(of: selection) { _, newValue in
                     guard newValue != internalSelection else { return }
                     internalSelection = newValue
                     if didInitialScroll {
@@ -2180,19 +2180,19 @@ private struct MoriDetailSpaceView: View {
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     chatComposer
                 }
-                .onChange(of: conversation.count) { _ in
+                .onChange(of: conversation.count) { _, _ in
                     withAnimation(.easeOut(duration: 0.22)) {
                         proxy.scrollTo("mori-chat-bottom", anchor: .bottom)
                     }
                 }
-                .onChange(of: chatPhase) { phase in
+                .onChange(of: chatPhase) { _, phase in
                     if phase == .thinking {
                         withAnimation(.easeOut(duration: 0.22)) {
                             proxy.scrollTo("mori-chat-bottom", anchor: .bottom)
                         }
                     }
                 }
-                .onChange(of: chatInputFocused) { focused in
+                .onChange(of: chatInputFocused) { _, focused in
                     if focused {
                         withAnimation(.easeOut(duration: 0.22)) {
                             proxy.scrollTo("mori-chat-bottom", anchor: .bottom)
@@ -2209,7 +2209,7 @@ private struct MoriDetailSpaceView: View {
                 conversation = saved
             }
         }
-        .onChange(of: conversation) { messages in
+        .onChange(of: conversation) { _, messages in
             if let data = try? JSONEncoder().encode(messages),
                let json = String(data: data, encoding: .utf8) {
                 conversationJSON = json
@@ -3342,21 +3342,21 @@ struct ContentView: View {
             .compatHapticSelection(languageRaw)
             .compatHapticSelection(glassAppearanceRaw)
             .modifier(ActionHapticsModifier(mediumTrigger: hapticMediumTrigger, successTrigger: hapticSuccessTrigger, warningTrigger: hapticWarningTrigger))
-            .onChange(of: tasks) { _ in
+            .onChange(of: tasks) { _, _ in
                 syncSelectedTaskAfterTaskMutation()
                 syncHomeWidget()
                 saveTasks()
             }
-            .onChange(of: selectedTab) { _ in
+            .onChange(of: selectedTab) { _, _ in
             activeSwipedKey = nil; confirmDeleteBgID = nil; confirmDeleteBgTask?.cancel()
             showDurationWheel = false; isDraggingWheel = false
             timelinePath.removeAll()
             }
-            .onChange(of: statsRange) { _ in
+            .onChange(of: statsRange) { _, _ in
             selectedStatsDetailDate = nil
             timelinePath.removeAll()
             }
-            .onChange(of: scenePhase) { newPhase in
+            .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .active {
             loadDataIfNeeded()
             handleWidgetCommand()
@@ -3368,8 +3368,8 @@ struct ContentView: View {
             }
             }
             .onDisappear { confirmEndTask?.cancel(); confirmDeleteBgTask?.cancel(); mottoResetTask?.cancel(); photoLoadTask?.cancel(); moriTransitionTask?.cancel() }
-            .onChange(of: selectedPhotoItem) { newItem in handlePhotoSelection(newItem) }
-            .onChange(of: healthKit.snapshot) { snap in
+            .onChange(of: selectedPhotoItem) { _, newItem in handlePhotoSelection(newItem) }
+            .onChange(of: healthKit.snapshot) { _, snap in
             if let snap = snap {
             readinessSnapshot = snap
             persistReadinessSnapshot(snap)
@@ -3379,7 +3379,7 @@ struct ContentView: View {
             }
             }
             }
-            .onChange(of: moriBehaviorFrame.action) { action in recordMoriAction(action) }
+            .onChange(of: moriBehaviorFrame.action) { _, action in recordMoriAction(action) }
             .onAppear {
             if moriAIEndpoint.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 moriAIEndpoint = "https://zhixu-mori-ai.zhixu-mori.workers.dev"
@@ -4792,7 +4792,7 @@ struct ContentView: View {
 
                 VStack(spacing: 12) {
                     Toggle(isOn: $soundEnabled) { Text(l10n.completionSound).font(.subheadline.weight(.medium)) }.padding(.horizontal, 16)
-                        .onChange(of: soundEnabled) { enabled in if enabled { UISounds.playCompletion(id: selectedSoundID) } }
+                        .onChange(of: soundEnabled) { _, enabled in if enabled { UISounds.playCompletion(id: selectedSoundID) } }
                     if soundEnabled {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 8) {

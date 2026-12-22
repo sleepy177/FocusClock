@@ -13,6 +13,8 @@ struct Uniforms {
     float energy;
     float aspect;
     float expansion;
+    float anchorX;
+    float anchorY;
     float padding;
 };
 struct VertexOut {
@@ -38,10 +40,16 @@ vertex VertexOut moriParticleVertex(
     float thinking = u.chat == 1 ? 1.0 : 0.0;
     float responding = u.chat == 2 ? 1.0 : 0.0;
     float resting = u.action == 1.0 || u.energy == 0.0 ? 1.0 : 0.0;
+    float observing = u.action == 2.0 || u.action == 8.0 ? 1.0 : 0.0;
+    float stretching = u.action == 3.0 ? 1.0 : 0.0;
+    float touched = u.action == 4.0 ? 1.0 : 0.0;
+    float capeAdjust = u.action == 7.0 ? 1.0 : 0.0;
     float active = u.energy == 2.0 ? 1.0 : 0.0;
     float3 pos = base;
     pos += normalize(base + float3(0.001)) * (breathe * 0.025 * u.intensity);
     pos += float3(sin(t * 0.61 + phase) * flow, cos(t * 0.49 + phase * 0.7) * flow, sin(t * 0.73 + phase * 1.3) * flow);
+    pos += float3(sin(t * 1.3 + phase * 2.0), cos(t * 1.1 + phase * 1.4), 0) * (observing * 0.012 + touched * 0.035);
+    pos += float3(0, abs(sin(t * 1.1 + phase)) * stretching * 0.055, sin(t * 1.7 + phase) * capeAdjust * 0.04);
     float swirl = thinking * (0.055 + 0.035 * sin(t * 1.8 + phase));
     float angle = t * (0.42 + thinking * 1.8 + responding * 0.8) + phase;
     pos.xy += float2(cos(angle), sin(angle)) * swirl * (1.0 - abs(base.y) * 0.25);
@@ -58,11 +66,15 @@ vertex VertexOut moriParticleVertex(
     float depth = max(1.2, camera.z - pos.z);
     float2 projected = pos.xy * (2.0 / depth);
     projected.x /= max(0.5, u.aspect);
+    float spread = mix(0.58, 4.4, clamp(u.expansion, 0.0, 1.0));
+    if (p.position.w > 0.5) spread = mix(0.58, 0.92, clamp(u.expansion, 0.0, 1.0));
+    float2 anchor = float2(u.anchorX * 2.0 - 1.0, 1.0 - u.anchorY * 2.0);
+    projected = anchor + projected * spread;
     float2 corners[6] = {float2(-1,-1), float2(1,-1), float2(-1,1), float2(-1,1), float2(1,-1), float2(1,1)};
     float2 corner = corners[vertexID];
     float size = p.position.w > 0.5 ? 0.024 : (0.010 + 0.003 * (0.5 + 0.5 * sin(t * 1.4 + phase)));
     size *= (1.0 + active * 0.25 + thinking * 0.18);
-    float2 clip = projected + corner * size * float2(1.0, 1.0);
+    float2 clip = projected + corner * size * float2(1.0, 1.0) * mix(0.58, 1.0, clamp(u.expansion, 0.0, 1.0));
     VertexOut out;
     out.position = float4(clip, 0.0, 1.0);
     out.uv = corner;

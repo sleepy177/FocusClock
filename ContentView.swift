@@ -2333,6 +2333,21 @@ private struct MoriDetailSpaceView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                    Button(action: onRequestHealthAccess) {
+                        Text(localized(
+                            zh: "重新读取",
+                            en: "Check again",
+                            ko: "다시 확인",
+                            ja: "再確認",
+                            ru: "Проверить снова"
+                        ))
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(accentColor)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
                 }
             } else {
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {

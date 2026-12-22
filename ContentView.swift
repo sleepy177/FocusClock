@@ -4938,7 +4938,7 @@ struct ContentView: View {
         totalSessionSeconds = max(1, snapshot.totalSeconds)
         activeSessionTaskTitle = snapshot.title
         activeSessionColorHex = snapshot.colorHex
-        activeSessionTaskID = nil
+        activeSessionTaskID = snapshot.taskID
         isBreakMode = false
         isPaused = snapshot.isPaused
         isRunning = snapshot.isRunning
@@ -4977,7 +4977,8 @@ struct ContentView: View {
             frozenSeconds: mode == .countdown ? remainingSeconds : elapsedSeconds,
             updatedAt: Date(),
             todayFocusSeconds: records.filter { Calendar.current.isDate($0.completedAt, inSameDayAs: Date()) }.reduce(0) { $0 + $1.durationSeconds },
-            isFocusSession: !isBreakMode
+            isFocusSession: !isBreakMode,
+            taskID: activeSessionTaskID ?? selectedTask?.id
         )
         FocusWidgetSharedStore.save(snapshot)
         WidgetCenter.shared.reloadAllTimelines()

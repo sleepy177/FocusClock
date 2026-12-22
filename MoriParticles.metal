@@ -1,0 +1,84 @@
+#include <metal_stdlib>
+using namespace metal;
+
+struct Particle {
+    float4 position;
+    float4 seed;
+};
+struct Uniforms {
+    float time;
+    float intensity;
+    float action;
+    float chat;
+    float energy;
+    float aspect;
+    float expansion;
+    float padding;
+};
+struct VertexOut {
+    float4 position [[position]];
+    float2 uv;
+    float4 color;
+    float size;
+    float eye;
+};
+
+vertex VertexOut moriParticleVertex(
+    uint vertexID [[vertex_id]],
+    uint instanceID [[instance_id]],
+    const device Particle *particles [[buffer(0)]],
+    constant Uniforms &u [[buffer(1)]]
+) {
+    Particle p = particles[instanceID];
+    float t = u.time;
+    float3 base = p.position.xyz;
+    float phase = p.seed.x;
+    float breathe = sin(t * (u.energy == 0 ? 0.42 : 0.72) + phase * 0.08);
+    float flow = sin(t * 0.83 + phase) * 0.025 + cos(t * 0.37 + phase * 1.7) * 0.018;
+    float thinking = u.chat == 1 ? 1.0 : 0.0;
+    float responding = u.chat == 2 ? 1.0 : 0.0;
+    float resting = u.action == 1.0 || u.energy == 0.0 ? 1.0 : 0.0;
+    float active = u.energy == 2.0 ? 1.0 : 0.0;
+    float3 pos = base;
+    pos += normalize(base + float3(0.001)) * (breathe * 0.025 * u.intensity);
+    pos += float3(sin(t * 0.61 + phase) * flow, cos(t * 0.49 + phase * 0.7) * flow, sin(t * 0.73 + phase * 1.3) * flow);
+    float swirl = thinking * (0.055 + 0.035 * sin(t * 1.8 + phase));
+    float angle = t * (0.42 + thinking * 1.8 + responding * 0.8) + phase;
+    pos.xy += float2(cos(angle), sin(angle)) * swirl * (1.0 - abs(base.y) * 0.25);
+    float outward = responding * (0.035 + 0.02 * sin(t * 2.1 + phase)) + active * 0.018 * sin(t + phase);
+    pos += normalize(base + float3(0.001)) * outward;
+    pos *= 1.0 - resting * 0.035;
+    if (p.position.w > 0.5) {
+        // Eye particles stay face-locked and breathe only subtly.
+        pos = base + float3(0, sin(t * 1.2) * 0.004 * u.intensity, 0);
+    }
+    float3 camera = float3(0, 0, 3.4);
+    float depth = max(1.2, camera.z - pos.z);
+    float2 projected = pos.xy * (2.0 / depth);
+    projected.x /= max(0.5, u.aspect);
+    float2 corners[6] = {float2(-1,-1), float2(1,-1), float2(-1,1), float2(-1,1), float2(1,-1), float2(1,1)};
+    float2 corner = corners[vertexID];
+    float size = p.position.w > 0.5 ? 0.0095 : (0.0040 + 0.0015 * (0.5 + 0.5 * sin(t * 1.4 + phase)));
+    size *= (1.0 + active * 0.25 + thinking * 0.18);
+    float2 clip = projected + corner * size * float2(1.0, 1.0);
+    VertexOut out;
+    out.position = float4(clip, 0.0, 1.0);
+    out.uv = corner;
+    out.eye = p.position.w;
+    float depthGlow = clamp((pos.z + 0.9) / 1.8, 0.25, 1.0);
+    out.color = p.position.w > 0.5 ? float4(0.035, 0.075, 0.085, 1.0) : float4(0.36, 0.73 + 0.05 * sin(phase), 0.70, 0.78 * depthGlow);
+    out.size = size;
+    return out;
+}
+
+fragment float4 moriParticleFragment(VertexOut in [[stage_in]]) {
+    float r = length(in.uv);
+    float alpha = 1.0 - smoothstep(0.55, 1.0, r);
+    alpha *= in.color.a;
+    if (in.eye > 0.5) {
+        alpha = 1.0 - smoothstep(0.65, 1.0, r);
+        return float4(in.color.rgb, alpha);
+    }
+    float glow = exp(-r * r * 3.5) * 0.22;
+    return float4(in.color.rgb + glow * float3(0.18, 0.22, 0.20), alpha);
+}

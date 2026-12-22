@@ -33,12 +33,6 @@ targets:
       - MoriLifeSystem.swift
       - MoriAIService.swift
       - Assets.xcassets
-      - path: mori_low_energy_2048.png
-        buildPhase: resources
-      - path: mori_balanced_2048.png
-        buildPhase: resources
-      - path: mori_high_energy_2048.png
-        buildPhase: resources
     info:
       path: FocusClock-Info.plist
       properties:

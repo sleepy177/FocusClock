@@ -1878,33 +1878,16 @@ final class HealthKitService: ObservableObject {
 // MARK: - Living Focus Companion
 
 private enum FocusBuddyArtwork {
-    // The three transparent poses are decoded once and cached for the life of the app.
-    // The shared illustration keeps Mori's face, cape, leaf and material consistent.
-    static let low = load("mori_low_energy_2048")
-    static let balanced = load("mori_balanced_2048")
-    static let high = load("mori_high_energy_2048")
+    // Mori's four approved poses live in the asset catalog and are cached by UIKit.
+    // Thinking is a chat presentation state, not an additional energy band.
+    static let low = load("MoriLowEnergy")
+    static let balanced = load("MoriBalanced")
+    static let high = load("MoriHighEnergy")
+    static let thinking = load("MoriThinking")
 
     private static func load(_ name: String) -> UIImage? {
-#if canImport(UIKit) && canImport(ImageIO)
-        guard
-            let url = Bundle.main.url(forResource: name, withExtension: "png"),
-            let data = try? Data(contentsOf: url)
-        else {
-            return nil
-        }
-
-        // Keep a UIKit decoding fallback as a compatibility path for devices
-        // whose ImageIO decoder cannot create a CGImage for this resource.
-        let fallback = UIImage(data: data, scale: 1)
-        guard
-            let source = CGImageSourceCreateWithData(data as CFData, nil),
-            let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
-        else {
-            return fallback?.preparingForDisplay() ?? fallback
-        }
-
-        let decoded = UIImage(cgImage: image, scale: 1, orientation: .up)
-        return decoded.preparingForDisplay() ?? decoded
+#if canImport(UIKit)
+        return UIImage(named: name, in: Bundle.main, compatibleWith: nil)?.preparingForDisplay()
 #else
         return nil
 #endif

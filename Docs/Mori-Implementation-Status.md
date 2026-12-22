@@ -9,7 +9,7 @@ Branch: `work/mori-life-system`
 - Local behavior inputs include recent focus records, interruption rate, task category/load, planned duration and optional HealthKit-derived readiness.
 - HealthKit influence is confidence-aware. Raw HealthKit samples are not sent to a server. This readiness estimate is not a medical assessment.
 - During focus, Mori selects low-intensity supportive presence; during breaks it selects rest-oriented behavior. Quiet Mode suppresses autonomous behavior.
-- Idle behavior includes breathing/observing beats and state-driven actions. The blink model exists, but true eyelid animation is not implemented.
+- Idle behavior is rendered by the native Metal particle field: continuous breathing, orbital drift, gaze changes, automatic particle-eye blinking, touch ripples, stretching, resting, local flow, thinking vortices and response pulses.
 - Mori appears only in Insights, as most recently specified. The character animation conveys its own action; redundant action-description copy is not rendered.
 - The full-screen Mori detail view now uses a safe-area-aware floating Liquid Glass chat composer, a pinned close header and automatic conversation scrolling. Health metric cards are built only from available HealthKit samples and adapt their grid to the number of readable metrics.
 - HealthKit permission controls are centralized in Mori's health section; the duplicate toggle was removed from the nested readiness page. Sleep intervals from multiple HealthKit sources are merged, and legacy `.asleep` samples are included to avoid missing or double-counted sleep. Seven-day baselines require at least three observed days; RHR and HRV are reduced to daily medians before calculating the baseline median.
@@ -26,11 +26,11 @@ The only approved visual reference is the user's `IMG_7836.jpeg` (1444×1536). T
 
 Use it as a visual specification only. Reconstruct three separate transparent production poses while preserving exact character identity, proportions, top sprout, side leaf silhouette, layered cape, face, palette and shading. Do not add features or redesign the character. Validate each pose against the reference before integrating.
 
-The user has personally inspected and approved the three 2048×2048 RGBA transparent PNGs (`mori_low_energy_2048.png`, `mori_balanced_2048.png`, `mori_high_energy_2048.png`). The three approved runtime images are stored directly in their matching `Assets.xcassets` image sets. Chat thinking reuses the active approved pose with restrained whole-character motion; no unapproved fourth artwork asset is used. The build workflow validates only the three approved images. `project.yml` registers `Assets.xcassets` as app resources.
+The user has personally inspected and approved the three 2048×2048 RGBA transparent PNGs (`mori_low_energy_2048.png`, `mori_balanced_2048.png`, `mori_high_energy_2048.png`). The three approved 2048px PNGs remain in `Assets.xcassets` as archival/reference assets. They are no longer used as the runtime Mori renderer. The runtime character is now a native Metal particle organism; the Asset Catalog remains registered for other app assets.
 
 ## Animation status
 
-The renderer still uses conservative full-character SwiftUI/programmatic motion and shadow response. It does not have a completed skeletal rig or independent head, eyelid, leaf, cape or limb articulation. True blinking, gaze animation, cape physics and authored multi-phase action sequences remain incomplete.
+The runtime renderer is MoriParticleView.swift + MoriParticles.metal. A 3-D spherical particle field is depth-tested by Metal, with two dedicated face-locked particle eyes. Motion is continuous and shader-driven; chat phase, energy band, behavior action and focus activity alter the field. The particle transition expands from the measured source-card position and reverses on close. Reduce Motion bypasses the spatial expansion. This is a particle-organism design, not a skeletal rig; leaf/cape silhouettes from the former illustration are not part of the new particle identity.
 
 ## Required validation
 
@@ -54,8 +54,8 @@ The renderer still uses conservative full-character SwiftUI/programmatic motion 
 ## Not yet complete
 
 
-- Face-safe eyelid/gaze animation and proper head/leaf/cape/limb rig.
-- Authored multi-phase wake, stretch, turn, cape adjustment, playful movement and settle sequences.
+- Visual tuning of particle density, depth, eye shape, gaze and organic movement on real devices.
+- Further authored action choreography and a more distinctive particle silhouette, including whether leaf/cape cues should be represented as particle sub-structures.
 - Full lifecycle/UI integration tests and physical-device visual/performance QA.
 - Widget command delivery, timer synchronization, widget visual quality and physical-device QA remain to be validated. The latest source changes have not yet passed a fresh CI build.
 
@@ -73,14 +73,17 @@ The renderer still uses conservative full-character SwiftUI/programmatic motion 
 - Task and history rows now use the same 24 pt / 1.75 horizontal-intent swipe recognition settings. Primary-tab content top and bottom clearances are aligned.
 - CI concurrency now preserves a running compiler job (`cancel-in-progress: false`) while allowing newer pending branch builds to replace stale queued runs.
 - Added `PrivacyInfo.xcprivacy` for UserDefaults required-reason APIs and the AI chat user-content category.
-- The three approved energy poses remain the only runtime artwork. Thinking uses continuous breathing/tilt/float motion on the active pose; independent pseudo-random idle-action scheduling and the unapproved fourth thinking image were removed.
+- The three approved image assets are retained for reference only; the runtime Mori renderer is now Metal particles. No random action scheduler or fourth illustration was introduced.
 - Seven-day baselines now require at least three observed days; RHR/HRV are reduced to per-day medians and overlapping sleep intervals are merged.
-- Latest source commit at the time of this document update is `19641852966af6dbbe98286c5ad62d9da1d9edf7`. Run #395 is pending after #394 in the new CI concurrency group; older run #386 compiled the app but remains in unit tests. No new IPA is available until the latest source run completes successfully.
+- IPA builds are temporarily limited to manual dispatch and pushes to main; work-branch edits do not start builds before implementation is complete. No IPA is available for the current particle implementation yet.
 - Main remains unchanged; all work is isolated to `work/mori-life-system`.
 
-## Native particle renderer — initial integration
+## Native particle renderer and expansion transition
 
 - Added `MoriParticleView.swift` backed by `MTKView` and a native Metal pipeline; the old three-image SwiftUI pose renderer is no longer used by the Insights Mori view.
 - Added `MoriParticles.metal`: a continuously animated 3-D particle body with two face-locked eyes formed from dedicated dark particle clusters. Breathing, orbital flow, inward thinking motion, outward response pulses, and energy-dependent motion are shader-driven.
 - Particle cadence is reduced during active focus and the Metal view pauses when the host view is inactive. VoiceOver label, hint and touch action remain on the SwiftUI host.
-- This is the first renderer integration, not final visual QA. The full-screen particle expansion/reverse-collapse transition, particle-state polish, thermal/battery profiling, and real-device validation remain outstanding. Do not treat this commit as a release-ready IPA until CI and device checks pass.
+- Replaced the previous DistortionWavesKit transition with an anchored Metal particle expansion and reverse-collapse. The transition begins at the source card, uses a source-size scale match, twists and spreads the particle body, then yields to the existing full-screen health/chat interface.
+- The same particle renderer is used in the Insights card and full-screen Mori hero. The renderer is reduced to 30 fps during active focus and pauses when its host is inactive. System Reduce Motion bypasses the spatial expansion.
+- Chat phases include idle, thinking, responding, failed and cancelled; particle color, swirl and pulse respond to these phases. Touch, gaze, blink, rest and stretch cues are shader-driven.
+- Still outstanding: compile/test verification, real-device visual QA, battery/thermal profiling, and refinement of the particle silhouette. Do not treat this as a release-ready IPA until a fresh CI build and device checks pass.

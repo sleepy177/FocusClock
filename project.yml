@@ -32,6 +32,8 @@ targets:
       - FocusWidgetIntents.swift
       - MoriLifeSystem.swift
       - MoriAIService.swift
+      - MoriParticleView.swift
+      - MoriParticles.metal
       - Assets.xcassets
     resources:
       - PrivacyInfo.xcprivacy

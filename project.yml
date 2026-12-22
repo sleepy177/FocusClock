@@ -31,7 +31,6 @@ targets:
       - MoriParticleView.swift
       - MoriParticles.metal
       - Assets.xcassets
-    resources:
       - PrivacyInfo.xcprivacy
     info:
       path: FocusClock-Info.plist
@@ -71,9 +70,8 @@ targets:
   FocusWidget:
     type: app-extension
     platform: iOS
-    resources:
-      - PrivacyInfo.xcprivacy
     sources:
+      - PrivacyInfo.xcprivacy
       - FocusWidgetBundle.swift
       - FocusLiveActivityWidget.swift
       - FocusActivityAttributes.swift

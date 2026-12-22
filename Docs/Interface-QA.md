@@ -22,6 +22,7 @@ Branch: `work/mori-life-system`
 
 ## Requirements intentionally preserved
 
+- Only the three approved Mori energy poses are used. Thinking uses subtle continuous motion on the active approved pose; no fourth unapproved artwork or independent pseudo-random idle-action scheduler remains.
 - Original Mori artwork and existing whole-character animation / wave transition are retained.
 - The dedicated Mori detail page, close button, left-edge return gesture, HealthKit permission disclosure, chat cancellation and retry behavior remain.
 - Task model fields, historical records, custom duration, timer modes, widget synchronization and Live Activity code are not removed.

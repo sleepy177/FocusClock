@@ -26,7 +26,7 @@ The only approved visual reference is the user's `IMG_7836.jpeg` (1444×1536). T
 
 Use it as a visual specification only. Reconstruct three separate transparent production poses while preserving exact character identity, proportions, top sprout, side leaf silhouette, layered cape, face, palette and shading. Do not add features or redesign the character. Validate each pose against the reference before integrating.
 
-The user has personally inspected and approved the three 2048×2048 RGBA transparent PNGs (`mori_low_energy_2048.png`, `mori_balanced_2048.png`, `mori_high_energy_2048.png`). The four runtime images are stored directly in their matching `Assets.xcassets` image sets; the build workflow validates those paths and no longer expects an obsolete root ZIP. `project.yml` registers `Assets.xcassets` as app resources.
+The user has personally inspected and approved the three 2048×2048 RGBA transparent PNGs (`mori_low_energy_2048.png`, `mori_balanced_2048.png`, `mori_high_energy_2048.png`). The three approved runtime images are stored directly in their matching `Assets.xcassets` image sets. Chat thinking reuses the active approved pose with restrained whole-character motion; no unapproved fourth artwork asset is used. The build workflow validates only the three approved images. `project.yml` registers `Assets.xcassets` as app resources.
 
 ## Animation status
 
@@ -59,19 +59,21 @@ The renderer still uses conservative full-character SwiftUI/programmatic motion 
 - Full lifecycle/UI integration tests and physical-device visual/performance QA.
 - Widget command delivery, timer synchronization, widget visual quality and physical-device QA remain to be validated. The latest source changes have not yet passed a fresh CI build.
 
-## Latest update — 2026-12-22
+## Latest update — 2026-12-23
 
 - Energy pose selection derives from decayed Mori tendencies.
 - Touch no longer switches energy pose.
 - Action timestamp writeback and cooldown enforcement have regression coverage.
 - First WidgetKit implementation and App Group snapshot synchronization are in the development branch.
-- HealthKit authorization is initiated only by the explicit permission button after the full disclosure; app launch and legacy toggle changes never trigger a permission prompt. The UI explains read scope, historical access, local processing, AI separation, and the difference between disabling app reads and revoking Apple Health permission. In-flight reads are invalidated on disable and refreshed on foreground return.
+- HealthKit authorization is initiated only by the explicit permission button in Mori after the full disclosure. The UI explains read scope, historical access, local processing, AI separation, and the difference between disabling app reads and revoking Apple Health permission. In-flight reads are invalidated on disable and refreshed on foreground return.
 - Readiness estimates now require at least two independent baseline comparisons, with regression tests.
-- Swipe recognition now uses 16pt / 1.5 thresholds, with QA documentation aligned.
+- Task and history swipe recognition now share 24pt / 1.75 thresholds, with QA documentation aligned.
 - Worker request parsing now enforces a streamed 20 KB byte cap and validates the JSON root object.
 - Both widgets support all three system sizes and interactive Start / Pause / Resume; snapshots preserve task ID and app language.
 - Task and history rows now use the same 24 pt / 1.75 horizontal-intent swipe recognition settings. Primary-tab content top and bottom clearances are aligned.
 - CI concurrency now preserves a running compiler job (`cancel-in-progress: false`) while allowing newer pending branch builds to replace stale queued runs.
 - Added `PrivacyInfo.xcprivacy` for UserDefaults required-reason APIs and the AI chat user-content category.
-- Latest source commit at the time of this document update is `4af6c30ba74fceee0bc6c3a1d72f7b250201b6a0`. Actions run #366 (ID `51093585910`) is pending for this revision. No new IPA is available until the run completes successfully.
+- The three approved energy poses remain the only runtime artwork. Thinking uses continuous breathing/tilt/float motion on the active pose; independent pseudo-random idle-action scheduling and the unapproved fourth thinking image were removed.
+- Seven-day baselines now require at least three observed days; RHR/HRV are reduced to per-day medians and overlapping sleep intervals are merged.
+- Latest source commit at the time of this document update is `c6cd21844b078823777b38f7cb91b1c0952bd897`. The final source run is pending behind an earlier queued/in-progress build. No new IPA is available until the latest source run completes successfully.
 - Main remains unchanged; all work is isolated to `work/mori-life-system`.

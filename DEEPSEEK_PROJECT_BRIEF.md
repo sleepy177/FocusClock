@@ -37,6 +37,7 @@ The image is a composite visual reference, not a production sprite atlas guarant
 ### Present in development source (not release-validated)
 - Focus timing, task records/history, and day/week/month statistics.
 - Mori's full-screen view has a pinned close header, a keyboard-aware floating Liquid Glass chat composer, and automatic scroll-to-latest conversation behavior.
+- Only the three approved energy poses are runtime art. Thinking is a continuous breathing/tilt/float treatment on the active pose; the extra unapproved thinking asset and pseudo-random idle-action scheduling have been removed.
 - Health cards are generated only for available HealthKit samples; the layout adapts to the available metrics. HealthKit permission entry points are centralized in Mori. Overlapping sleep intervals are merged, including support for legacy `.asleep` samples. Seven-day baselines require at least three observed days, and RHR/HRV use per-day medians to avoid over-weighting high-frequency sources.
 - Mori AI chat has endpoint-specific first-use consent with a visible data-processing explanation and a Settings revocation control. HealthKit, focus and device data are excluded from the AI request.
 - Lock Screen Live Activity uses native Liquid Glass on iOS 26+ with a material fallback on earlier supported systems.
@@ -82,10 +83,9 @@ The user has personally reviewed and approved the replacement package: `mori_low
 
 ## CI — latest known state
 
-Latest source/test commit: `1eb8a0bafa8f70b5dd17a4b77fb9348c65af3ac7`.
-- Run #390 (ID `51126668320`) targets the latest source/test commit and is pending.
-- Run #386 (ID `51125235824`) is still compiling an earlier source revision; it does not contain the final sleep-baseline changes. Run #390 is queued behind it.
-- Runs #387–#389 were cancelled when newer commits replaced pending builds. No current artifact has been confirmed.
+Latest source/test commit: `c6cd21844b078823777b38f7cb91b1c0952bd897`.
+- The latest source commit `c6cd21844b078823777b38f7cb91b1c0952bd897` has not yet completed a CI build. Runs #389–#392 were cancelled while the earlier run #386 was still in progress; no current artifact has been confirmed.
+- The build workflow now sets `cancel-in-progress: false`, so a running compiler job should complete before the latest pending source revision starts.
 - Build concurrency was corrected to preserve a running build. Documentation-only pushes are excluded from the workflow.
 - Do not claim build verification or provide an IPA until the latest source run passes XcodeGen, Release compilation, unit tests, IPA packaging and artifact upload.
 

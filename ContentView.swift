@@ -1664,7 +1664,10 @@ final class HealthKitService: ObservableObject {
 #endif
     var hasReadableData: Bool { latestSignals?.hasReadableMetrics == true }
 
+    private let authorizationRequestedKey = "healthkit.read.authorization.requested.v1"
+
     init() {
+        self.hasRequestedAuthorization = UserDefaults.standard.bool(forKey: authorizationRequestedKey)
 #if canImport(HealthKit)
         self.isAvailable = HKHealthStore.isHealthDataAvailable()
 #else
@@ -1678,9 +1681,11 @@ final class HealthKitService: ObservableObject {
             try await store.requestAuthorization(toShare: [], read: readTypes)
             // A successful request is not proof that HealthKit read access was granted.
             self.hasRequestedAuthorization = true
+            UserDefaults.standard.set(true, forKey: authorizationRequestedKey)
             return true
         } catch {
             self.hasRequestedAuthorization = false
+            UserDefaults.standard.set(false, forKey: authorizationRequestedKey)
             return false
         }
 #else

@@ -2768,6 +2768,7 @@ struct ContentView: View {
     @State private var statsRange: StatsRange = .day
     @State private var statsAnchorDate: Date = Date()
     @State private var selectedStatsDetailDate: Date? = nil
+    @State private var dayPieShowsNames: Bool = false
     @State private var timelinePath: [TimelineRoute] = []
     @State private var activeSwipedKey: String? = nil
     @State private var confirmDeleteBgID: String? = nil
@@ -4012,7 +4013,29 @@ struct ContentView: View {
                     switch statsRange {
                     case .day:
                         if !rangeRecords.isEmpty {
-                            statsRecordRows(date: statsAnchorDate)
+                            VStack(spacing: 10) {
+                                CustomTodayPieChart(
+                                    records: rangeRecords,
+                                    accentColor: accentColor,
+                                    l10n: l10n,
+                                    showsName: dayPieShowsNames
+                                )
+                                .contentShape(Rectangle())
+                                .onTapGesture {
+                                    withAnimation(.easeInOut(duration: 0.18)) {
+                                        dayPieShowsNames.toggle()
+                                    }
+                                }
+                                .accessibilityElement(children: .ignore)
+                                .accessibilityLabel(dayPieShowsNames ? l10n.chartNameLabel : l10n.chartDurationValue)
+                                .accessibilityHint(l10n.chartTapHint)
+
+                                Text(l10n.chartTapHint)
+                                    .font(.caption2)
+                                    .foregroundStyle(.tertiary)
+
+                                statsRecordRows(date: statsAnchorDate)
+                            }
                         } else {
                             statsEmptyState
                         }

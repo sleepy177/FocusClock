@@ -1687,8 +1687,12 @@ final class HealthKitService: ObservableObject {
     func requestAuthorization() async -> Bool {
 #if canImport(HealthKit)
         guard HKHealthStore.isHealthDataAvailable() else { return false }
+        let generation = refreshGeneration
         do {
             try await store.requestAuthorization(toShare: [], read: readTypes)
+            // A user may disable access while the system sheet is open.
+            // Ignore the late completion if the request was invalidated.
+            guard generation == refreshGeneration else { return false }
             // A successful request is not proof that HealthKit read access was granted.
             self.hasRequestedAuthorization = true
             UserDefaults.standard.set(true, forKey: authorizationRequestedKey)
@@ -3483,6 +3487,9 @@ struct ContentView: View {
                                     if !healthKit.hasRequestedAuthorization {
                                         _ = await healthKit.requestAuthorization()
                                     }
+                                    // The user may turn access off while the system
+                                    // authorization sheet is visible.
+                                    guard healthKitEnabled, healthKit.hasRequestedAuthorization else { return }
                                     await healthKit.refresh()
                                 }
                             },

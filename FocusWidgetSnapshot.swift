@@ -19,7 +19,7 @@ struct FocusWidgetSnapshot: Codable {
     var languageRaw: String? = nil
 
     func localized(_ zh: String, _ en: String, _ ko: String, _ ja: String, _ ru: String) -> String {
-        switch languageRaw {
+        switch languageRaw ?? "zh-Hans" {
         case "en": return en
         case "ko": return ko
         case "ja": return ja

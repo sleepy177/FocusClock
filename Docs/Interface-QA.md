@@ -13,8 +13,8 @@ Branch: `work/mori-life-system`
 - Completed tasks retain a clear completion mark and remain editable/reopenable through the context menu.
 
 ### Swipe interaction
-- Increased the swipe recognizer's minimum movement threshold from 12 to 16 points.
-- Tightened horizontal intent recognition from 1.25/1.35 to 1.5 times vertical movement.
+- Increased the swipe recognizer's minimum movement threshold from 10 to 16 points.
+- Tightened horizontal intent recognition from 1.25 to 1.5 times vertical movement.
 - The purpose is to reduce accidental horizontal row movement while the user is vertically scrolling the task list. The swipe-to-delete confirmation and existing spring/morph animations remain in place.
 
 ## Source inspection notes

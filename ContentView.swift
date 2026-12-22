@@ -4070,8 +4070,6 @@ struct ContentView: View {
             }
         )
         .frame(width: 150, height: 134)
-        .opacity(showMoriSpace ? 0 : 1)
-        .animation(.easeOut(duration: 0.2), value: showMoriSpace)
         .background(GeometryReader { proxy in
             Color.clear.preference(
                 key: MoriSourceFramePreferenceKey.self,
@@ -4086,6 +4084,8 @@ struct ContentView: View {
             cornerRadius: AppRadius.card,
             interactive: true
         )
+        .opacity(showMoriSpace ? 0 : 1)
+        .animation(.easeOut(duration: 0.2), value: showMoriSpace)
         .accessibilityLabel(l10n.assistantLabel)
         .accessibilityHint(l10n.assistantTouchHint)
     }

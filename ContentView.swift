@@ -3447,9 +3447,10 @@ struct ContentView: View {
             handleTick()
             }
             .task {
-            if healthKitEnabled && healthKit.isAvailable {
-            if !healthKit.hasRequestedAuthorization { _ = await healthKit.requestAuthorization() }
-            await healthKit.refresh()
+            // Never present a HealthKit permission prompt on launch. The user
+            // must initiate it from the explained permission control in Mori.
+            if healthKitEnabled && healthKit.isAvailable && healthKit.hasRequestedAuthorization {
+                await healthKit.refresh()
             }
             }
                 if moriWaveIsActive {

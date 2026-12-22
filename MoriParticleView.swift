@@ -95,7 +95,7 @@ struct MoriParticleView: UIViewRepresentable {
 
             // Fibonacci sphere for an even, organic 3-D body distribution.
             let count = 1500
-            let golden = Float.pi * (3 - sqrt(5.0))
+            let golden = Float.pi * (3 - sqrt(Float(5)))
             var values: [Particle] = []
             values.reserveCapacity(count + 100)
             for i in 0..<count {
@@ -140,11 +140,11 @@ struct MoriParticleView: UIViewRepresentable {
             let now = Float(CACurrentMediaTime() - start)
             let actionValue: Float
             switch action {
-            case .rest: actionValue = 1
-            case .observe, .curiousLook: actionValue = 2
-            case .stretch: actionValue = 3
-            case .acknowledgeTouch: actionValue = 4
-            case .breathe, .supportivePresence: actionValue = 5
+            case .some(.rest): actionValue = 1
+            case .some(.observe), .some(.curiousLook): actionValue = 2
+            case .some(.stretch): actionValue = 3
+            case .some(.acknowledgeTouch): actionValue = 4
+            case .some(.breathe), .some(.supportivePresence): actionValue = 5
             default: actionValue = 0
             }
             let chatValue: Float

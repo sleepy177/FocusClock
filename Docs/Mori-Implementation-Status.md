@@ -92,6 +92,7 @@ The runtime renderer is MoriParticleView.swift + MoriParticles.metal. A 3-D part
 ## Latest implementation update — 2026-12-23
 
 - Extended the Metal particle field beyond a generic sphere: the top sprout, paired side leaves, neck cape and chest star are now separate animated particle sub-structures. Eyes remain a dedicated face-locked particle cluster.
+- The full-screen expansion now interpolates the entire particle organism, including both eyes, from the measured card center to a responsive full-screen hero anchor derived from the actual header and hero layout; collapse follows the same path in reverse.
 - The swipe-to-delete action now uses the measured row-pill height for both its width and height, so the delete key is square and matches the pill's vertical dimension instead of appearing wider and shorter.
 - The full-screen particle expansion/reverse-collapse and the existing full-screen chat/health content remain implemented in SwiftUI; compile-time and physical-device validation are still pending.
 - Do not claim thermal/battery, real-device animation quality, HealthKit entitlement behavior under free Sideloadly signing, or widget command delivery as verified until tested on an actual device.

@@ -908,9 +908,10 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
     @GestureState private var isDragging: Bool = false
     @Namespace private var swipeMorphNS
 
-    // The action strip is mounted only while the row is being revealed.
-    private var actionHeight: CGFloat { max(64, measuredRowHeight) }
-    private var actionWidth: CGFloat { min(250, max(72, actionHeight * 1.06)) }
+    // Compact notification-style delete surface; the card itself tracks the
+    // finger continuously while this single action is progressively revealed.
+    private let actionHeight: CGFloat = 52
+    private let actionWidth: CGFloat = 84
     private let actionGap: CGFloat = 8
     private var actionStripWidth: CGFloat { actionWidth }
     private var openPull: CGFloat { actionStripWidth + actionGap }
@@ -973,7 +974,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                             startPoint: .leading,
                             endPoint: .trailing
                         ))
-                        .frame(width: min(24, max(0, pullAmount * 0.12)), height: max(8, measuredRowHeight * 0.32))
+                        .frame(width: min(30, max(0, pullAmount * 0.16)), height: max(10, measuredRowHeight * 0.38))
                         .blur(radius: 5)
                         .opacity(min(0.62, revealProgress * 0.8))
                         .offset(x: 8)

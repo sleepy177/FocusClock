@@ -24,3 +24,18 @@ The user has personally reviewed and approved `mori_low_energy_2048.png`, `mori_
 ## Animation architecture
 
 Slow energy pose (low/balanced/high) is separate from instant behavior (breathing, looking, touch response, stretching, cape adjustment). Instant actions must not cause energy-state crossfades. Full skeletal animation, independent eyelid/limb/cape articulation and cape physics are not yet implemented.
+
+
+## Runtime design decision — 2026-12-23
+
+The runtime Mori character has been superseded by the user's newer direction: a fully dynamic particle organism inspired by the fluid particle-AI visual language discussed on 2026-12-23. The former three approved 2048px character PNGs remain archived in the Asset Catalog; they are no longer rendered as the character.
+
+The runtime is native SwiftUI + Metal:
+- MoriParticleView.swift owns the MTKView lifecycle, accessibility and cadence.
+- MoriParticles.metal owns the continuously moving 3-D particle body, face-locked eyes, depth, color and behavior-specific motion.
+- Two clear eyes are mandatory and remain identifiable during the particle expansion.
+- The full-screen transition expands from the source-card position and reverses on close. It must feel like a living body extending into space, not an explosive burst.
+- HealthKit, focus context, Mori behavior continuity and AI conversation remain separate data/behavior systems; they drive the renderer but are not transmitted through the rendering layer.
+- Reduce Motion bypasses the spatial expansion; active focus uses reduced frame cadence and the renderer pauses when inactive.
+
+The older illustration reference still documents Mori's former identity and palette, but does not override the new particle-based runtime direction.

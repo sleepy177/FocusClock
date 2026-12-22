@@ -16,6 +16,8 @@ struct Uniforms {
     float anchorX;
     float anchorY;
     float baseScale;
+    float targetX;
+    float targetY;
     float padding;
 };
 struct VertexOut {
@@ -114,7 +116,11 @@ vertex VertexOut moriParticleVertex(
     float transitionProgress = clamp((u.expansion - fract(phase * 0.6180339) * 0.14) / 0.86, 0.0, 1.0);
     float spread = mix(u.baseScale, 4.4, transitionProgress);
     if (isEye) spread = mix(u.baseScale, 0.92, clamp(u.expansion, 0.0, 1.0));
-    float2 anchor = float2(u.anchorX * 2.0 - 1.0, 1.0 - u.anchorY * 2.0);
+    float2 sourceAnchor = float2(u.anchorX * 2.0 - 1.0, 1.0 - u.anchorY * 2.0);
+    float2 targetAnchor = float2(u.targetX * 2.0 - 1.0, 1.0 - u.targetY * 2.0);
+    // The whole organism, including both eyes, travels to the full-screen
+    // hero position as one body. Per-particle phase only staggers the spread.
+    float2 anchor = mix(sourceAnchor, targetAnchor, clamp(u.expansion, 0.0, 1.0));
     float twist = transitionProgress * (0.18 + 0.08 * sin(phase));
     float2 rotated = float2(
         cos(twist) * projected.x - sin(twist) * projected.y,

@@ -2992,7 +2992,7 @@ struct ContentView: View {
     }
     private var displayedSeconds: Int { mode == .countdown ? remainingSeconds : elapsedSeconds }
     private var shouldShowFirstSessionPrompt: Bool {
-        !hasStartedSessionBefore && records.isEmpty && !isRunning && !isPaused && !isBreakMode
+        mode == .countdown && !hasStartedSessionBefore && records.isEmpty && !isRunning && !isPaused && !isBreakMode
     }
     private var ringProgress: Double {
         if shouldShowFirstSessionPrompt { return 0 }

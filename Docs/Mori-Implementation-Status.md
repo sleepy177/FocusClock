@@ -30,7 +30,7 @@ The user has personally inspected and approved the three 2048×2048 RGBA transpa
 
 ## Animation status
 
-The runtime renderer is MoriParticleView.swift + MoriParticles.metal. A 3-D spherical particle field is depth-tested by Metal, with two dedicated face-locked particle eyes. Motion is continuous and shader-driven; chat phase, energy band, behavior action and focus activity alter the field. The particle transition expands from the measured source-card position and reverses on close. Reduce Motion bypasses the spatial expansion. This is a particle-organism design, not a skeletal rig; leaf/cape silhouettes from the former illustration are not part of the new particle identity.
+The runtime renderer is MoriParticleView.swift + MoriParticles.metal. A 3-D particle body is depth-tested by Metal, with two dedicated face-locked particle eyes. Mori's identity cues are also particle-built: a curved top sprout, blue-grey/teal side leaves, a teal neck cape and a subtle chest star. Motion is continuous and shader-driven; chat phase, energy band, behavior action and focus activity alter the field. The particle transition expands from the measured source-card position and reverses on close. Reduce Motion bypasses the spatial expansion. This is a particle-organism design, not a skeletal rig.
 
 ## Required validation
 
@@ -46,7 +46,7 @@ The runtime renderer is MoriParticleView.swift + MoriParticles.metal. A 3-D sphe
 10. Autonomous gestures disabled → Mori remains quietly present.
 11. App background/inactive → animation pauses; return restores coherent action.
 12. Reduce Motion → no continuous motion.
-13. Confirm artwork remains visually identical to the approved reference.
+13. Confirm the particle silhouette preserves the approved Mori identity cues, proportions and palette.
 14. Confirm animation cadence does not cause thermal/battery regression on physical devices.
 15. Validate widget snapshot updates across start, pause, resume, finish, break and relaunch.
 16. Validate widget extension embedding and App Group entitlements on a real device.
@@ -55,7 +55,7 @@ The runtime renderer is MoriParticleView.swift + MoriParticles.metal. A 3-D sphe
 
 
 - Visual tuning of particle density, depth, eye shape, gaze and organic movement on real devices.
-- Further authored action choreography and a more distinctive particle silhouette, including whether leaf/cape cues should be represented as particle sub-structures.
+- Further tune particle density, silhouette, leaf/sprout/cape definition, gaze and organic movement against the approved reference on real devices.
 - Full lifecycle/UI integration tests and physical-device visual/performance QA.
 - Widget command delivery, timer synchronization, widget visual quality and physical-device QA remain to be validated. The latest source changes have not yet passed a fresh CI build.
 
@@ -87,3 +87,11 @@ The runtime renderer is MoriParticleView.swift + MoriParticles.metal. A 3-D sphe
 - The same particle renderer is used in the Insights card and full-screen Mori hero. The renderer is reduced to 30 fps during active focus and pauses when its host is inactive. System Reduce Motion bypasses the spatial expansion.
 - Chat phases include idle, thinking, responding, failed and cancelled; particle color, swirl and pulse respond to these phases. Touch, gaze, blink, rest and stretch cues are shader-driven.
 - Still outstanding: compile/test verification, real-device visual QA, battery/thermal profiling, and refinement of the particle silhouette. Do not treat this as a release-ready IPA until a fresh CI build and device checks pass.
+
+
+## Latest implementation update — 2026-12-23
+
+- Extended the Metal particle field beyond a generic sphere: the top sprout, paired side leaves, neck cape and chest star are now separate animated particle sub-structures. Eyes remain a dedicated face-locked particle cluster.
+- The swipe-to-delete action now uses the measured row-pill height for both its width and height, so the delete key is square and matches the pill's vertical dimension instead of appearing wider and shorter.
+- The full-screen particle expansion/reverse-collapse and the existing full-screen chat/health content remain implemented in SwiftUI; compile-time and physical-device validation are still pending.
+- Do not claim thermal/battery, real-device animation quality, HealthKit entitlement behavior under free Sideloadly signing, or widget command delivery as verified until tested on an actual device.

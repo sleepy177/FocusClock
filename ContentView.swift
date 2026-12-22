@@ -3449,6 +3449,9 @@ struct ContentView: View {
                         x: min(1, max(0, sourceFrame.midX / max(1, fullWidth))),
                         y: min(1, max(0, sourceFrame.midY / max(1, fullHeight)))
                     )
+                    // Match the center of the 218×190 hero in MoriDetailSpaceView:
+                    // 8pt header top + 44pt close row + 16pt scroll inset + 95pt half-height.
+                    let targetHeroY = min(0.28, max(0.12, 163 / max(1, fullHeight)))
                     ZStack {
                         Color(uiColor: .systemBackground)
                             .opacity(moriParticleExpansion)
@@ -3462,7 +3465,7 @@ struct ContentView: View {
                             prefersReducedCadence: false,
                             expansion: Double(moriParticleExpansion),
                             expansionAnchor: anchor,
-                            expansionTarget: CGPoint(x: 0.5, y: 0.20),
+                            expansionTarget: CGPoint(x: 0.5, y: targetHeroY),
                             expansionBaseScale: Double(sourceFrame.height / max(1, fullHeight))
                         )
                         .opacity(1 - Double(moriParticleExpansion) * 0.94)

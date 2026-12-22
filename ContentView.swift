@@ -344,7 +344,7 @@ struct L10n {
     var moriSpaceIntro: String { t(zh: "沐芽会结合你的专注记录、精力与状态变化，逐步理解你的个人节奏。它不会催促或评判你：专注时安静陪伴，你需要时可以向它表达或提问。", en: "Mori uses your focus history and the changes in your energy and readiness to understand your personal rhythm over time. It does not rush or judge you: it stays quiet while you focus and is here when you want to reflect or ask a question.", ko: "Mori는 집중 기록과 에너지 및 컨디션의 변화를 바탕으로 당신만의 리듬을 조금씩 이해합니다. 재촉하거나 평가하지 않으며, 집중할 때는 조용히 곁에 있고 필요할 때 이야기를 나눌 수 있습니다.", ja: "Moriは集中記録やエネルギー、コンディションの変化から、あなた自身のリズムを少しずつ理解します。急かしたり評価したりせず、集中中は静かに寄り添い、必要なときに気持ちや質問を伝えられます。", ru: "Mori постепенно изучает ваш ритм по истории фокус-сессий, уровню энергии и изменениям самочувствия. Он не торопит и не оценивает: спокойно рядом во время фокуса и готов выслушать, когда это нужно.") }
     var moriChatTitle: String { t(zh: "和沐芽聊聊", en: "Talk with Mori", ko: "Mori와 대화하기", ja: "Moriと話す", ru: "Поговорить с Mori") }
     var moriChatPlaceholder: String { t(zh: "输入你想问沐芽的内容…", en: "Ask Mori something…", ko: "Mori에게 물어보세요…", ja: "Moriへの質問を入力…", ru: "Задайте вопрос Mori…") }
-    var moriChatPreparing: String { t(zh: "由 DeepSeek 提供回复；消息会发送至配置的 AI 服务处理。", en: "Replies are powered by DeepSeek. Messages are sent to your configured AI service.", ko: "DeepSeek가 답변을 생성합니다. 메시지는 설정된 AI 서비스로 전송됩니다.", ja: "DeepSeekが返信を生成します。メッセージは設定済みのAIサービスに送信されます。", ru: "Ответы создаёт DeepSeek. Сообщения отправляются в настроенный AI-сервис.") }
+    var moriChatPreparing: String { t(zh: "由 DeepSeek 提供回复；你发送的聊天消息会交由配置的 AI 服务处理，健康数据不会随聊天发送。", en: "Replies are powered by DeepSeek. Your chat messages are sent to the configured AI service; Health data is not included.", ko: "DeepSeek가 답변을 생성합니다. 채팅 메시지는 설정된 AI 서비스로 전송되며 건강 데이터는 포함되지 않습니다.", ja: "DeepSeekが返信を生成します。チャットメッセージは設定済みのAIサービスに送信され、ヘルスケアデータは含まれません。", ru: "Ответы создаёт DeepSeek. Сообщения чата отправляются в настроенный ИИ-сервис; данные о здоровье не включаются.") }
     var moriAIEndpointTitle: String { t(zh: "沐芽 AI 服务地址", en: "Mori AI service URL", ko: "Mori AI 서비스 주소", ja: "Mori AI サービス URL", ru: "Адрес сервиса Mori AI") }
     var moriAIEndpointPlaceholder: String { t(zh: "https://你的 Worker 地址", en: "https://your-worker-url", ko: "https://worker-주소", ja: "https://workerのURL", ru: "https://адрес-worker") }
     var moriAIEndpointHint: String { t(zh: "填写已部署的安全代理地址，不要填写 API Key。", en: "Enter your deployed secure proxy URL. Never enter an API key here.", ko: "배포한 보안 프록시 URL을 입력하세요. API Key는 입력하지 마세요.", ja: "デプロイ済みの安全なプロキシURLを入力してください。API Keyは入力しないでください。", ru: "Укажите URL защищённого прокси. Не вводите сюда API-ключ.") }
@@ -433,7 +433,7 @@ struct L10n {
         }
     }
     var healthKitEnable: String { t(zh: "启用健康数据", en: "Enable Health Data", ko: "건강 데이터 사용", ja: "ヘルスケアデータを有効化", ru: "Включить Health") }
-    var healthKitHint: String { t(zh: "只读，本地计算，不上传（免费签名包默认不开启权限，可使用状态卡片手动标记）", en: "Read-only, local only (optional; manual override works without HealthKit)", ko: "읽기 전용, 로컬 계산", ja: "読み取り専用、ローカル計算", ru: "Только чтение, локально") }
+    var healthKitHint: String { t(zh: "仅读取睡眠、静息心率、HRV 和活动能量，用于本机状态分析；不会写入健康数据，也不会随 Mori 聊天发送。拒绝授权仍可手动标记状态。", en: "Reads sleep, resting heart rate, HRV and active energy for on-device readiness analysis only. It does not write to Health or send health data with Mori chats. Manual status entry remains available if you decline.", ko: "수면, 안정 시 심박수, HRV 및 활동 에너지를 읽어 기기 내 상태 분석에만 사용합니다. 건강 데이터는 기록하거나 Mori 채팅으로 전송하지 않습니다. 권한을 거부해도 상태를 직접 입력할 수 있습니다.", ja: "睡眠、安静時心拍数、HRV、アクティブエネルギーを読み取り、端末内のコンディション分析にのみ使用します。ヘルスケアへの書き込みやMoriチャットへの送信は行いません。許可しなくても状態を手動入力できます。", ru: "Читает сон, пульс в покое, HRV и активную энергию только для анализа состояния на устройстве. Данные не записываются в Health и не отправляются в чаты Mori. При отказе состояние можно вводить вручную.") }
     var healthKitUnavailable: String { t(zh: "此设备不支持健康数据", en: "Health data not available on this device", ko: "이 기기에서 건강 데이터 사용 불가", ja: "このデバイスでは利用不可", ru: "Недоступно на этом устройстве") }
     var healthKitSection: String { t(zh: "健康数据", en: "Health Data", ko: "건강 데이터", ja: "ヘルスケア", ru: "Health") }
     var secondaryBackLabel: String { t(zh: "返回", en: "Back", ko: "뒤로", ja: "戻る", ru: "Назад") }
@@ -2278,7 +2278,6 @@ private struct MoriDetailSpaceView: View {
     let onCancelConversation: () -> Void
     let onClose: () -> Void
 
-    @State private var reactionIndex: Int = 0
     @State private var draftMessage: String = ""
     @AppStorage("mori.chat.conversation.v1") private var conversationJSON: String = "[]"
 
@@ -2312,20 +2311,11 @@ private struct MoriDetailSpaceView: View {
                         isActive: isActive,
                         chatPhase: chatPhase,
                         energyBand: energyBand,
-                        onInteract: { sequence in
-                            reactionIndex = sequence
-                            onInteract(sequence)
-                        }
+                        onInteract: onInteract
                     )
                     .frame(width: 218, height: 190)
                     .matchedGeometryEffect(id: "mori-hero", in: heroNamespace, isSource: false)
                     .contentShape(Rectangle())
-
-                    Text(reactionIndex == 0 ? l10n.moriActionDescription(action) : l10n.assistantTouchResponse(reactionIndex))
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.primary)
-                        .multilineTextAlignment(.center)
-                        .contentTransition(.opacity)
 
                     Text(l10n.moriSpaceIntro)
                         .font(.caption)
@@ -2414,9 +2404,6 @@ private struct MoriDetailSpaceView: View {
             .scrollBounceBehavior(.basedOnSize, axes: .vertical)
 
             VStack(alignment: .leading, spacing: 7) {
-                Text(l10n.moriChatTitle)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
                 HStack(alignment: .center, spacing: 10) {
                     TextField(l10n.moriChatPlaceholder, text: $draftMessage, axis: .vertical)
                         .font(.subheadline)
@@ -4266,10 +4253,6 @@ struct ContentView: View {
                                 .accessibilityLabel(dayPieShowsNames ? l10n.chartNameLabel : l10n.chartDurationValue)
                                 .accessibilityHint(l10n.chartTapHint)
 
-                                Text(l10n.chartTapHint)
-                                    .font(.caption2)
-                                    .foregroundStyle(.tertiary)
-
                                 statsRecordRows(date: statsAnchorDate)
                             }
                         } else {
@@ -4673,10 +4656,6 @@ struct ContentView: View {
                         .background(RoundedRectangle(cornerRadius: AppRadius.inner, style: .continuous).fill(Color.primary.opacity(0.08)))
                         .contentShape(RoundedRectangle(cornerRadius: AppRadius.inner, style: .continuous))
                         .onTapGesture { mottoFocused = true }
-                    Text(l10n.mottoHelp)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 10) {
                         Button { mottoDraft = ""; customMotto = "" } label: {
                             Text(l10n.clear).font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 8)

@@ -37,7 +37,7 @@ The image is a composite visual reference, not a production sprite atlas guarant
 ### Present in development source (not release-validated)
 - Focus timing, task records/history, and day/week/month statistics.
 - Mori's full-screen view has a pinned close header, a keyboard-aware floating Liquid Glass chat composer, and automatic scroll-to-latest conversation behavior.
-- Health cards are generated only for available HealthKit samples; the layout adapts to the available metrics. HealthKit permission entry points are centralized in Mori. Overlapping sleep intervals are merged, including support for legacy `.asleep` samples.
+- Health cards are generated only for available HealthKit samples; the layout adapts to the available metrics. HealthKit permission entry points are centralized in Mori. Overlapping sleep intervals are merged, including support for legacy `.asleep` samples. Seven-day baselines require at least three observed days, and RHR/HRV use per-day medians to avoid over-weighting high-frequency sources.
 - Mori AI chat has endpoint-specific first-use consent with a visible data-processing explanation and a Settings revocation control. HealthKit, focus and device data are excluded from the AI request.
 - Lock Screen Live Activity uses native Liquid Glass on iOS 26+ with a material fallback on earlier supported systems.
 - Mori behavior model, local continuity state, energy-band pose selection, touch response and cooldown writeback.
@@ -57,7 +57,7 @@ The image is a composite visual reference, not a production sprite atlas guarant
 - Face-safe blink/eye rig, head/leaf/cape/limb rig, cape physics and authored multi-phase keyframe sequences.
 - Required account authentication, hybrid local/cloud synchronization and StoreKit subscription entitlements (free/basic versus paid advanced AI) are not implemented. These require a selected identity/cloud provider, backend configuration, and App Store Connect product identifiers; do not treat the current IPA as commercial-release ready.
 - Full lifecycle/UI and physical-device QA.
-- Robust local personal baseline model and confidence-gated recommendations.
+- A robust long-term personal baseline model and confidence-gated recommendations beyond the current seven-day, three-observed-day minimum.
 - Optional cloud AI explanations of personal trends.
 
 ## Asset audit
@@ -82,10 +82,10 @@ The user has personally reviewed and approved the replacement package: `mori_low
 
 ## CI — latest known state
 
-Latest source/test commit: `a8ab9748b0f4831cce7e3b92813a13071152acef`.
-- Run #389 (ID `51126060598`) targets the latest source/test commit and is pending.
-- Run #386 (ID `51125235824`) targets an earlier source revision and remains queued; it does not contain the final sleep-interval merger or latest Live Activity glass treatment.
-- Runs #387–#388 were cancelled when newer source commits arrived. No current artifact has been confirmed.
+Latest source/test commit: `1eb8a0bafa8f70b5dd17a4b77fb9348c65af3ac7`.
+- Run #390 (ID `51126668320`) targets the latest source/test commit and is pending.
+- Run #386 (ID `51125235824`) is still compiling an earlier source revision; it does not contain the final sleep-baseline changes. Run #390 is queued behind it.
+- Runs #387–#389 were cancelled when newer commits replaced pending builds. No current artifact has been confirmed.
 - Build concurrency was corrected to preserve a running build. Documentation-only pushes are excluded from the workflow.
 - Do not claim build verification or provide an IPA until the latest source run passes XcodeGen, Release compilation, unit tests, IPA packaging and artifact upload.
 

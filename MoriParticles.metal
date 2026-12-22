@@ -45,12 +45,17 @@ vertex VertexOut moriParticleVertex(
     float stretching = u.action == 3.0 ? 1.0 : 0.0;
     float touched = u.action == 4.0 ? 1.0 : 0.0;
     float capeAdjust = u.action == 7.0 ? 1.0 : 0.0;
+    float blinkingAction = u.action == 6.0 ? 1.0 : 0.0;
+    float cancelled = u.chat == 4.0 ? 1.0 : 0.0;
     float active = u.energy == 2.0 ? 1.0 : 0.0;
     float3 pos = base;
     pos += normalize(base + float3(0.001)) * (breathe * 0.025 * u.intensity);
     pos += float3(sin(t * 0.61 + phase) * flow, cos(t * 0.49 + phase * 0.7) * flow, sin(t * 0.73 + phase * 1.3) * flow);
     pos += float3(sin(t * 1.3 + phase * 2.0), cos(t * 1.1 + phase * 1.4), 0) * (observing * 0.012 + touched * 0.035);
     pos += float3(0, abs(sin(t * 1.1 + phase)) * stretching * 0.055, sin(t * 1.7 + phase) * capeAdjust * 0.04);
+    float touchWave = sin(length(base) * 13.0 - t * 5.2) * exp(-pow((t - 0.48) * 1.25, 2.0));
+    pos += normalize(base + float3(0.001)) * touchWave * touched * 0.045;
+    pos *= 1.0 - cancelled * 0.018 * (0.5 + 0.5 * sin(t * 2.0));
     float swirl = thinking * (0.055 + 0.035 * sin(t * 1.8 + phase));
     float angle = t * (0.42 + thinking * 1.8 + responding * 0.8) + phase;
     pos.xy += float2(cos(angle), sin(angle)) * swirl * (1.0 - abs(base.y) * 0.25);
@@ -59,7 +64,8 @@ vertex VertexOut moriParticleVertex(
     pos *= 1.0 - resting * 0.035;
     if (p.position.w > 0.5) {
         // Eye particles stay face-locked and breathe only subtly.
-        float blink = pow(max(0.0, sin(t * 0.78 + 1.35)), 28.0);
+        float blink = max(pow(max(0.0, sin(t * 0.78 + 1.35)), 28.0), blinkingAction * pow(max(0.0, sin(t * 2.4)), 18.0));
+        pos.x += observing * sin(t * 0.62) * 0.018;
         float eyeY = 0.18 + (base.y - 0.18) * (1.0 - blink * 0.94);
         pos = float3(base.x, eyeY + sin(t * 1.2) * 0.003 * u.intensity, base.z);
     }
@@ -86,6 +92,8 @@ vertex VertexOut moriParticleVertex(
     float verticalTint = clamp((base.y + 1.1) / 2.2, 0.0, 1.0);
     float3 bodyColor = mix(float3(0.78, 0.88, 0.82), float3(0.30, 0.76, 0.72), verticalTint * 0.72 + depthGlow * 0.28);
     bodyColor += float3(0.06, 0.08, 0.07) * (thinking * 0.45 + responding * (0.25 + 0.15 * sin(t * 2.0)));
+    bodyColor += float3(0.07, 0.12, 0.11) * (thinking * exp(-dot(base, base) * 2.5));
+    bodyColor *= 1.0 - cancelled * 0.12;
     bodyColor = mix(bodyColor, float3(0.78, 0.60, 0.39), u.chat == 3 ? 0.42 : 0.0);
     out.color = p.position.w > 0.5 ? float4(0.025, 0.055, 0.065, 1.0) : float4(bodyColor, 0.82 * depthGlow);
     out.size = size;

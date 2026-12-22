@@ -15,6 +15,7 @@ struct FocusWidgetSnapshot: Codable {
     var updatedAt: Date
     var todayFocusSeconds: Int? = 0
     var isFocusSession: Bool? = true
+    var taskID: UUID? = nil
 
     static let idle = FocusWidgetSnapshot(
         modeRaw: "countdown",

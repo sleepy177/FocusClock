@@ -2,6 +2,26 @@ import XCTest
 @testable import FocusClock
 
 final class ReadinessSignalsTests: XCTestCase {
+    func testPersonalBaselineRequiresAtLeastThreeObservedDays() {
+        XCTAssertNil(BaselineMath.median([6.5, 7.0], minimumCount: 3))
+        XCTAssertEqual(BaselineMath.median([6.5, 7.0, 8.0], minimumCount: 3), 7.0)
+    }
+
+    func testDailyBaselineWeightsEachDayEqually() {
+        let base = Date(timeIntervalSince1970: 1_800_000_000)
+        let calendar = Calendar(identifier: .gregorian)
+        let day1 = calendar.startOfDay(for: base)
+        let day2 = calendar.date(byAdding: .day, value: 1, to: day1)!
+        let day3 = calendar.date(byAdding: .day, value: 2, to: day1)!
+        let dailySamples = [
+            day1: [50.0, 100.0, 110.0],
+            day2: [60.0],
+            day3: [70.0]
+        ]
+
+        XCTAssertEqual(BaselineMath.medianOfDailySamples(dailySamples), 70.0)
+    }
+
     func testSleepIntervalsMergeOverlappingSamplesFromMultipleSources() {
         let base = Date(timeIntervalSince1970: 1_800_000_000)
         let intervals = [

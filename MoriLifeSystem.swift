@@ -27,6 +27,29 @@ enum SleepIntervalMerger {
     }
 }
 
+/// Median helpers for confidence-gated, day-weighted personal baselines.
+enum BaselineMath {
+    static func median(_ values: [Double], minimumCount: Int = 1) -> Double? {
+        let sorted = values.filter { $0.isFinite && $0 >= 0 }.sorted()
+        guard sorted.count >= minimumCount else { return nil }
+        let middle = sorted.count / 2
+        if sorted.count.isMultiple(of: 2) {
+            return (sorted[middle - 1] + sorted[middle]) / 2
+        }
+        return sorted[middle]
+    }
+
+    /// Each calendar day contributes one value, regardless of how many
+    /// samples a device recorded on that day.
+    static func medianOfDailySamples(
+        _ dailySamples: [Date: [Double]],
+        minimumDays: Int = 3
+    ) -> Double? {
+        let dailyMedians = dailySamples.values.compactMap { median($0) }
+        return median(dailyMedians, minimumCount: minimumDays)
+    }
+}
+
 /// User-derived signals. HealthKit values are optional and remain local by default.
 struct MoriUserSignals: Codable, Equatable {
     enum FocusPhase: String, Codable {

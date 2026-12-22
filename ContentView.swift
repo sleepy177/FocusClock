@@ -1827,9 +1827,7 @@ final class HealthKitService: ObservableObject {
                 let vals = daily.values
                     .map { SleepIntervalMerger.totalDuration($0) / 3600 }
                     .filter { $0 > 0 }
-                    .sorted()
-                guard !vals.isEmpty else { continuation.resume(returning: nil); return }
-                continuation.resume(returning: vals[vals.count / 2])
+                continuation.resume(returning: BaselineMath.median(vals, minimumCount: 3))
             }
             store.execute(q)
         }
@@ -1854,8 +1852,14 @@ final class HealthKitService: ObservableObject {
         return await withCheckedContinuation { continuation in
             let q = HKSampleQuery(sampleType: type, predicate: predicate, limit: HKObjectQueryNoLimit, sortDescriptors: nil) { _, samples, _ in
                 guard let samples = samples as? [HKQuantitySample], !samples.isEmpty else { continuation.resume(returning: nil); return }
-                let vals = samples.map { $0.quantity.doubleValue(for: HKUnit.count().unitDivided(by: .minute())) }.sorted()
-                continuation.resume(returning: vals[vals.count / 2])
+                var daily: [Date: [Double]] = [:]
+                for sample in samples {
+                    let value = sample.quantity.doubleValue(for: HKUnit.count().unitDivided(by: .minute()))
+                    guard value > 0 else { continue }
+                    let day = Calendar.current.startOfDay(for: sample.startDate)
+                    daily[day, default: []].append(value)
+                }
+                continuation.resume(returning: BaselineMath.medianOfDailySamples(daily, minimumDays: 3))
             }
             store.execute(q)
         }
@@ -1880,8 +1884,14 @@ final class HealthKitService: ObservableObject {
         return await withCheckedContinuation { continuation in
             let q = HKSampleQuery(sampleType: type, predicate: predicate, limit: HKObjectQueryNoLimit, sortDescriptors: nil) { _, samples, _ in
                 guard let samples = samples as? [HKQuantitySample], !samples.isEmpty else { continuation.resume(returning: nil); return }
-                let vals = samples.map { $0.quantity.doubleValue(for: HKUnit.secondUnit(with: .milli)) }.sorted()
-                continuation.resume(returning: vals[vals.count / 2])
+                var daily: [Date: [Double]] = [:]
+                for sample in samples {
+                    let value = sample.quantity.doubleValue(for: HKUnit.secondUnit(with: .milli))
+                    guard value > 0 else { continue }
+                    let day = Calendar.current.startOfDay(for: sample.startDate)
+                    daily[day, default: []].append(value)
+                }
+                continuation.resume(returning: BaselineMath.medianOfDailySamples(daily, minimumDays: 3))
             }
             store.execute(q)
         }
@@ -1914,8 +1924,7 @@ final class HealthKitService: ObservableObject {
                 collection.enumerateStatistics(from: start, to: end) { stat, _ in
                     if let sum = stat.sumQuantity() { vals.append(sum.doubleValue(for: .kilocalorie())) }
                 }
-                guard !vals.isEmpty else { continuation.resume(returning: nil); return }
-                continuation.resume(returning: vals.sorted()[vals.count / 2])
+                continuation.resume(returning: BaselineMath.median(vals, minimumCount: 3))
             }
             store.execute(q)
         }

@@ -9,7 +9,7 @@ struct FocusLiveActivityWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: FocusActivityAttributes.self) { context in
             FocusLockScreenView(state: context.state)
-                .activityBackgroundTint(Color.clear)
+                .activityBackgroundTint(accentColor(for: context.state).opacity(0.18))
                 .activitySystemActionForegroundColor(accentColor(for: context.state))
         } dynamicIsland: { context in
             let state = context.state

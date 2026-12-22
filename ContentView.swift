@@ -3462,6 +3462,7 @@ struct ContentView: View {
                             prefersReducedCadence: false,
                             expansion: Double(moriParticleExpansion),
                             expansionAnchor: anchor,
+                            expansionTarget: CGPoint(x: 0.5, y: 0.20),
                             expansionBaseScale: Double(sourceFrame.height / max(1, fullHeight))
                         )
                         .opacity(1 - Double(moriParticleExpansion) * 0.94)

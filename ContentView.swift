@@ -3705,7 +3705,8 @@ struct ContentView: View {
                             isFocusActive: isRunning && !isBreakMode,
                             prefersReducedCadence: false,
                             expansion: Double(moriParticleExpansion),
-                            expansionAnchor: anchor
+                            expansionAnchor: anchor,
+                            expansionBaseScale: Double(moriSourceFrame.height / max(1, fullHeight))
                         )
                         .opacity(1 - Double(moriParticleExpansion) * 0.94)
                         .allowsHitTesting(false)

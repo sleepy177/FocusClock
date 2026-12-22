@@ -18,6 +18,7 @@ struct Uniforms {
     float baseScale;
     float targetX;
     float targetY;
+    float viewportScale;
     float padding;
 };
 struct VertexOut {
@@ -43,7 +44,7 @@ vertex VertexOut moriParticleVertex(
     bool isAccent = p.position.w > 1.5;
 
     float breathe = sin(t * (u.energy == 0 ? 0.42 : 0.72) + phase * 0.08);
-    float flow = sin(t * 0.83 + phase) * 0.025 + cos(t * 0.37 + phase * 1.7) * 0.018;
+    float flow = (sin(t * 0.83 + phase) * 0.052 + cos(t * 0.37 + phase * 1.7) * 0.034) * u.intensity;
     float thinking = u.chat == 1 ? 1.0 : 0.0;
     float responding = u.chat == 2 ? 1.0 : 0.0;
     float resting = u.action == 1.0 || u.energy == 0.0 ? 1.0 : 0.0;
@@ -56,7 +57,7 @@ vertex VertexOut moriParticleVertex(
     float active = u.energy == 2.0 ? 1.0 : 0.0;
 
     float3 pos = base;
-    pos += normalize(base + float3(0.001)) * (breathe * 0.025 * u.intensity);
+    pos += normalize(base + float3(0.001)) * (breathe * 0.055 * u.intensity);
     pos += float3(
         sin(t * 0.61 + phase) * flow,
         cos(t * 0.49 + phase * 0.7) * flow,
@@ -66,7 +67,7 @@ vertex VertexOut moriParticleVertex(
     // Identity accents have their own restrained motion while remaining
     // attached to the same living particle body.
     if (isAccent) {
-        float flutter = sin(t * (kind == 1.0 ? 0.92 : 0.58) + phase);
+        float flutter = sin(t * (kind == 1.0 ? 0.92 : 0.58) + phase) * u.intensity;
         if (kind == 1.0) {
             pos.x += flutter * 0.012 * u.intensity;
             pos.y += cos(t * 0.72 + phase) * 0.009 * u.intensity;
@@ -82,7 +83,7 @@ vertex VertexOut moriParticleVertex(
     }
 
     pos += float3(sin(t * 1.3 + phase * 2.0), cos(t * 1.1 + phase * 1.4), 0)
-        * (observing * 0.012 + touched * 0.035);
+        * (observing * 0.024 + touched * 0.055) * max(0.18, u.intensity);
     pos += float3(0, abs(sin(t * 1.1 + phase)) * stretching * 0.055, sin(t * 1.7 + phase) * capeAdjust * 0.04);
     float touchWave = sin(length(base) * 13.0 - t * 5.2);
     pos += normalize(base + float3(0.001)) * touchWave * touched * 0.045;
@@ -133,8 +134,8 @@ vertex VertexOut moriParticleVertex(
         float2(-1,1), float2(1,-1), float2(1,1)
     };
     float2 corner = corners[vertexID];
-    float size = isEye ? 0.024 : (isAccent ? (kind == 4.0 ? 0.013 : 0.0115) :
-        (0.010 + 0.003 * (0.5 + 0.5 * sin(t * 1.4 + phase))));
+    float size = isEye ? 0.0125 * u.viewportScale : (isAccent ? (kind == 4.0 ? 0.0095 : 0.0085) * u.viewportScale :
+        (0.0068 + 0.0015 * (0.5 + 0.5 * sin(t * 1.4 + phase))) * u.viewportScale);
     size *= 1.0 + active * 0.25 + thinking * 0.18;
     float2 clip = projected + corner * size * mix(u.baseScale, 0.72, transitionProgress);
 

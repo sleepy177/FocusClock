@@ -2077,6 +2077,7 @@ private struct FocusBuddyView: View {
         let wakeUp = scaledPulse(interactionAge, start: 0.0, peak: 0.82, end: 3.0, scale: motionScale)
         let seatedGreeting = scaledPulse(interactionAge, start: 0.0, peak: 0.70, end: 2.55, scale: motionScale)
         let variant = max(0, interactionCount - 1) % 3
+        let touchDirection: CGFloat = interactionCount.isMultiple(of: 2) ? 1 : -1
         let touchStretch = variant == 0
             ? scaledPulse(interactionAge, start: 0.10, peak: 0.78, end: 2.0, scale: motionScale) : 0
         let touchStep = variant == 1
@@ -2129,7 +2130,7 @@ private struct FocusBuddyView: View {
             scaleX: 1 + standingStretch * 0.006 - touchStretch * 0.008 + touchLand * 0.004,
             scaleY: 1 + breath * 0.002 + standingStretch * 0.024 + standingSway * 0.004 + touchStretch * 0.032 + touchHop * 0.018 - touchLand * 0.008,
             rotation: Double(standingShift * 0.85 + standingSway * 0.55 + touchStep * 1.5 - touchBow * 1.8),
-            offsetX: standingShift * 0.9 + standingSway * 0.9 + (interactionCount.isMultiple(of: 2) ? 1 : -1) * touchStep * 2.6,
+            offsetX: standingShift * 0.9 + standingSway * 0.9 + touchDirection * touchStep * 2.6,
             offsetY: -standingStretch * 1.8 - standingSway * 0.25 - touchStretch * 2.6 - touchHop * 3.0 + touchLand * 0.6 - touchBow * 1.2,
             headMotion: nil
         )

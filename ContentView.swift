@@ -2366,7 +2366,7 @@ private struct MoriDetailSpaceView: View {
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                            Button("重试") { retryLastMessage() }
+                            Button(localized(zh: "重试", en: "Retry", ko: "다시 시도", ja: "再試行", ru: "Повторить")) { retryLastMessage() }
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(accentColor)
                                 .disabled(isSendingMessage || !conversation.contains(where: { $0.role == "user" }))

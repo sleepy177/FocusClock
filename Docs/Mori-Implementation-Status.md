@@ -96,3 +96,11 @@ The runtime renderer is MoriParticleView.swift + MoriParticles.metal. A 3-D part
 - The swipe-to-delete action now uses the measured row-pill height for both its width and height, so the delete key is square and matches the pill's vertical dimension instead of appearing wider and shorter.
 - The full-screen particle expansion/reverse-collapse and the existing full-screen chat/health content remain implemented in SwiftUI; compile-time and physical-device validation are still pending.
 - Do not claim thermal/battery, real-device animation quality, HealthKit entitlement behavior under free Sideloadly signing, or widget command delivery as verified until tested on an actual device.
+
+
+## Commercial and signing dependencies not included in this test IPA
+
+- The current source has no account/authentication flow, cloud account sync, StoreKit subscription products, purchase restoration or paid-feature entitlement gate. Existing focus/task/behavior storage is local, with App Group sharing intended for widgets.
+- These cannot be made production-functional by inventing configuration. A real identity provider/backend, cloud data contract, App Store Connect product identifiers/subscription group and signing capabilities are required before commercial release.
+- The app target declares HealthKit and App Group entitlements, but an unsigned IPA does not prove the eventual Sideloadly provisioning profile will preserve them. Free Apple ID signing may not grant these capabilities; HealthKit reads and widget shared storage must be verified with the actual signed installation.
+- The build can be used to validate the implemented local app experience, but it must not be represented as App Store release-ready until those external integrations and signing checks are completed.

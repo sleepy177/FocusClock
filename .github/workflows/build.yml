@@ -9,11 +9,11 @@ on:
       - 'Docs/**'
       - 'Design/**'
 
-# Keep one active build per branch. A newer pending build replaces an older
-# queued build, while an already-running compiler job is allowed to finish.
+# Only the latest branch HEAD is relevant. Cancel stale queued/running builds
+# when a newer commit arrives so old builds cannot block final validation.
 concurrency:
   group: focusclock-v2-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build:

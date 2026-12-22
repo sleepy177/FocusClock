@@ -4018,8 +4018,9 @@ struct ContentView: View {
                         .onChange(of: healthKitEnabled) { enabled in
                             Task {
                                 if enabled {
-                                    if !healthKit.hasRequestedAuthorization { _ = await healthKit.requestAuthorization() }
-                                    await healthKit.refresh()
+                                    // Permission requests are only initiated by the explicit,
+                                    // fully explained control in Mori's Insights detail space.
+                                    if healthKit.hasRequestedAuthorization { await healthKit.refresh() }
                                 } else {
                                     healthKit.clear()
                                     readinessSnapshot = nil

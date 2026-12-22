@@ -11,13 +11,14 @@ on:
 
 # Serialize builds without cancelling a running compiler job when a follow-up commit lands.
 concurrency:
-  group: focusclock-${{ github.ref }}
+  group: focusclock-v2-${{ github.ref }}
   # Replace an older queued build for this branch so a stuck runner queue cannot block newer fixes.
   cancel-in-progress: false
 
 jobs:
   build:
     runs-on: macos-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 

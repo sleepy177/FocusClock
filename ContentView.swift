@@ -3718,6 +3718,11 @@ struct ContentView: View {
                             if newTotalMins > 720 { wheelHours = 12; wheelMinutes = 0 }
                             else if newTotalMins < 1 { wheelHours = 0; wheelMinutes = 1 }
                             totalSessionSeconds = clamped * 60; remainingSeconds = clamped * 60; focusMinutes = clamped
+                            if let selectedTaskID,
+                               let taskIndex = tasks.firstIndex(where: { $0.id == selectedTaskID }) {
+                                tasks[taskIndex].estimatedMinutes = clamped
+                                saveTasks()
+                            }
                             syncHomeWidget()
                         },
                         onDone: { hasConfiguredInitialDuration = true; isDraggingWheel = false; withAnimation(.spring(response: 0.42, dampingFraction: 0.82)) { showDurationWheel = false } }
@@ -4947,6 +4952,11 @@ struct ContentView: View {
 
     private func switchMode(to newMode: ClockMode) {
         guard !isRunning && !isPaused && newMode != mode else { return }
+        if let selectedTaskID,
+           let taskIndex = tasks.firstIndex(where: { $0.id == selectedTaskID }) {
+            tasks[taskIndex].mode = newMode
+            saveTasks()
+        }
         withAnimation(.compatSnappy(duration: 0.28)) {
             mode = newMode; showDurationWheel = false; isDraggingWheel = false
             confirmEndInline = false; confirmEndTask?.cancel()

@@ -42,7 +42,7 @@ targets:
     info:
       path: FocusClock-Info.plist
       properties:
-        CFBundleDisplayName: 自律钟
+        CFBundleDisplayName: 知序
         NSHealthShareUsageDescription: 知序仅在你启用健康数据后读取睡眠、静息心率、HRV 和活动能量，用于在设备上计算状态趋势；不会写入健康数据。
         NSSupportsLiveActivities: true
         UILaunchScreen: {}

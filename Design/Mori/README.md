@@ -6,7 +6,7 @@ The only approved Mori visual reference is the user's `IMG_7836.jpeg`, uploaded 
 
 Important clarification from the user: this image is a **composite assembled from two earlier images**. It is a visual reference, not a high-resolution production asset, not a clean sprite atlas, and not a transparent source that can simply be dropped into the app.
 
-The user-uploaded `mori_ios_assets_2048_png.zip` is committed at the repository root on `work/mori-life-system`. Its three approved PNGs are unpacked by CI before XcodeGen runs. The old root-level `FocusBuddyReference.png` is obsolete and must not be used as the design authority.
+The approved runtime PNGs are stored directly in the matching `Assets.xcassets` image sets. CI validates those files before XcodeGen; it no longer unpacks a root-level ZIP. The old root-level `FocusBuddyReference.png` is obsolete and must not be used as the design authority.
 
 ## Approved production assets
 
@@ -19,7 +19,7 @@ These approved files are the production assets. Preserve their identity and appe
 
 ## Runtime assets
 
-The user has personally reviewed and approved `mori_low_energy_2048.png`, `mori_balanced_2048.png`, and `mori_high_energy_2048.png` (each 2048 × 2048 RGBA PNG with alpha). The ZIP is committed at repository root; the build workflow unpacks it, `project.yml` registers the PNG resources, and `FocusBuddyArtwork` loads the PNG names. Runtime integration is implemented on `work/mori-life-system`; CI verification is pending.
+The user has personally reviewed and approved `mori_low_energy_2048.png`, `mori_balanced_2048.png`, and `mori_high_energy_2048.png` (each 2048 × 2048 RGBA PNG with alpha). The images live directly under `Assets.xcassets/MoriLowEnergy.imageset`, `MoriBalanced.imageset`, `MoriHighEnergy.imageset`, and `MoriThinking.imageset`. The build workflow validates these paths and `project.yml` registers the Asset Catalog. Runtime integration is implemented on `work/mori-life-system`; CI verification is pending.
 
 ## Animation architecture
 

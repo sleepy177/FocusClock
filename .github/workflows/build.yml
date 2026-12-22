@@ -3,16 +3,16 @@ name: Build Unsigned IPA
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches: [ main, 'work/**' ]
     paths-ignore:
       - '**/*.md'
       - 'Docs/**'
       - 'Design/**'
 
-# Serialize builds without cancelling a running compiler job when a follow-up commit lands.
+# Keep one active build per branch. A newer pending build replaces an older
+# queued build, while an already-running compiler job is allowed to finish.
 concurrency:
   group: focusclock-v2-${{ github.ref }}
-  # Replace an older queued build for this branch so a stuck runner queue cannot block newer fixes.
   cancel-in-progress: false
 
 jobs:
@@ -25,12 +25,19 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
 
-      - name: Validate native Mori particle renderer
+      - name: Validate native Mori particle renderer and project inputs
         run: |
           test -s MoriParticleView.swift
           test -s MoriParticles.metal
+          test -s FocusWidgetIntents.swift
+          test -s FocusWidgetSnapshot.swift
+          test -s Tests/MoriLifeSystemTests.swift
+          test -s Tests/MoriChatPhaseTests.swift
           grep -q "moriParticleVertex" MoriParticles.metal
           grep -q "moriParticleFragment" MoriParticles.metal
+          grep -q "expansionTarget" MoriParticleView.swift
+          grep -q "targetAnchor" MoriParticles.metal
+          grep -q "actionDimension" ContentView.swift
 
       - name: Generate Xcode Project
         run: xcodegen generate
@@ -48,12 +55,17 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             build
 
-      - name: Run Mori behavior unit tests
+      - name: Run unit tests
         run: |
+          SIMULATOR_ID="$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ { print $2; exit }')"
+          if [ -z "$SIMULATOR_ID" ]; then
+            echo "No available iPhone simulator was found on this runner."
+            exit 1
+          fi
           xcodebuild test \
             -project FocusClock.xcodeproj \
             -scheme FocusClock \
-            -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
             -derivedDataPath build-tests \
             CODE_SIGNING_ALLOWED=NO \
             -parallel-testing-enabled NO
@@ -63,9 +75,16 @@ jobs:
           mkdir -p Payload
           cp -r build/Build/Products/Release-iphoneos/FocusClock.app Payload/
           zip -r FocusClock.ipa Payload
+          printf 'commit=%s\nref=%s\nrun_id=%s\n' "$GITHUB_SHA" "$GITHUB_REF" "$GITHUB_RUN_ID" > Build-Info.txt
+          shasum -a 256 FocusClock.ipa > FocusClock.ipa.sha256
 
-      - name: Upload IPA
+      - name: Upload IPA and build provenance
         uses: actions/upload-artifact@v4
         with:
-          name: FocusClock-IPA
-          path: FocusClock.ipa
+          name: FocusClock-IPA-${{ github.sha }}
+          path: |
+            FocusClock.ipa
+            Build-Info.txt
+            FocusClock.ipa.sha256
+          if-no-files-found: error
+          retention-days: 14

@@ -25,11 +25,12 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
 
-      - name: Validate Mori artwork in Asset Catalog
+      - name: Validate native Mori particle renderer
         run: |
-          test -s Assets.xcassets/MoriLowEnergy.imageset/mori_low_energy_2048.png
-          test -s Assets.xcassets/MoriBalanced.imageset/mori_balanced_2048.png
-          test -s Assets.xcassets/MoriHighEnergy.imageset/mori_high_energy_2048.png
+          test -s MoriParticleView.swift
+          test -s MoriParticles.metal
+          grep -q "moriParticleVertex" MoriParticles.metal
+          grep -q "moriParticleFragment" MoriParticles.metal
 
       - name: Generate Xcode Project
         run: xcodegen generate

@@ -85,7 +85,8 @@ vertex VertexOut moriParticleVertex(
     size *= (1.0 + active * 0.25 + thinking * 0.18);
     float2 clip = projected + corner * size * float2(1.0, 1.0) * mix(u.baseScale, 0.72, clamp(u.expansion, 0.0, 1.0));
     VertexOut out;
-    out.position = float4(clip, 0.0, 1.0);
+    float clipDepth = clamp(0.5 - pos.z * 0.12, 0.0, 1.0);
+    out.position = float4(clip, clipDepth, 1.0);
     out.uv = corner;
     out.eye = p.position.w;
     float depthGlow = clamp((pos.z + 0.9) / 1.8, 0.25, 1.0);
@@ -106,8 +107,10 @@ fragment float4 moriParticleFragment(VertexOut in [[stage_in]]) {
     alpha *= in.color.a;
     if (in.eye > 0.5) {
         alpha = 1.0 - smoothstep(0.65, 1.0, r);
+        if (alpha < 0.01) discard_fragment();
         return float4(in.color.rgb, alpha);
     }
+    if (alpha < 0.01) discard_fragment();
     float glow = exp(-r * r * 3.5) * 0.22;
     return float4(in.color.rgb + glow * float3(0.18, 0.22, 0.20), alpha);
 }

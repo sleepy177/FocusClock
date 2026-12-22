@@ -561,6 +561,15 @@ struct ReadinessSignals: Codable, Equatable {
     var restingHeartRateBPM: Double? = nil
     var hrvMilliseconds: Double? = nil
     var yesterdayActiveEnergyKcal: Double? = nil
+
+    // HealthKit intentionally does not reveal read-permission status to apps.
+    // A non-nil sample is the only positive proof that this app can read data.
+    var hasReadableMetrics: Bool {
+        sleepHours != nil ||
+        restingHeartRateBPM != nil ||
+        hrvMilliseconds != nil ||
+        yesterdayActiveEnergyKcal != nil
+    }
 }
 
 struct ReadinessSnapshot: Codable, Equatable {
@@ -1535,7 +1544,7 @@ enum ReadinessEngine {
 final class HealthKitService: ObservableObject {
     @Published var snapshot: ReadinessSnapshot?
     @Published var latestSignals: ReadinessSignals?
-    @Published var isAuthorized: Bool = false
+    @Published var hasRequestedAuthorization: Bool = false
     @Published var isAvailable: Bool = false
     @Published var lastRefresh: Date?
 #if canImport(HealthKit)
@@ -1549,6 +1558,8 @@ final class HealthKitService: ObservableObject {
         return set
     }
 #endif
+    var hasReadableData: Bool { latestSignals?.hasReadableMetrics == true }
+
     init() {
 #if canImport(HealthKit)
         self.isAvailable = HKHealthStore.isHealthDataAvailable()
@@ -1561,16 +1572,20 @@ final class HealthKitService: ObservableObject {
         guard HKHealthStore.isHealthDataAvailable() else { return false }
         do {
             try await store.requestAuthorization(toShare: [], read: readTypes)
-            self.isAuthorized = true
+            // A successful request is not proof that HealthKit read access was granted.
+            self.hasRequestedAuthorization = true
             return true
-        } catch { return false }
+        } catch {
+            self.hasRequestedAuthorization = false
+            return false
+        }
 #else
         return false
 #endif
     }
     func refresh() async {
 #if canImport(HealthKit)
-        guard isAvailable, isAuthorized else { return }
+        guard isAvailable, hasRequestedAuthorization else { return }
         let hkStore = self.store
         async let sleepL = Self.querySleepLastNight(store: hkStore)
         async let sleepM = Self.querySleepMedian7Days(store: hkStore)
@@ -1592,10 +1607,22 @@ final class HealthKitService: ObservableObject {
             yesterdayActiveEnergyKcal: aY
         )
         self.latestSignals = signals
+        guard signals.hasReadableMetrics else {
+            self.snapshot = nil
+            self.lastRefresh = Date()
+            return
+        }
         let snap = ReadinessEngine.evaluate(signals)
         self.snapshot = snap
         self.lastRefresh = Date()
 #endif
+    }
+
+    func clear() {
+        latestSignals = nil
+        snapshot = nil
+        hasRequestedAuthorization = false
+        lastRefresh = nil
     }
 #if canImport(HealthKit)
     nonisolated private static func querySleepLastNight(store: HKHealthStore) async -> Double? {
@@ -2105,6 +2132,7 @@ private struct MoriDetailSpaceView: View {
     let sessionCount: Int
     let healthSignals: ReadinessSignals?
     let healthAccessEnabled: Bool
+    let healthAccessRequested: Bool
     let onRequestHealthAccess: () -> Void
     let aiEndpoint: String
     let heroNamespace: Namespace.ID
@@ -2363,31 +2391,31 @@ private struct MoriDetailSpaceView: View {
                             .font(.system(size: 22, weight: .semibold))
                             .foregroundStyle(accentColor)
                         Text(localized(
-                            zh: "需要授予 Apple 健康权限",
-                            en: "Apple Health permission required",
-                            ko: "Apple 건강 권한이 필요합니다",
-                            ja: "Apple ヘルスの許可が必要です",
-                            ru: "Требуется доступ к Apple Здоровью"
+                            zh: healthAccessRequested ? "暂未读取到健康记录" : "需要授予 Apple 健康权限",
+                            en: healthAccessRequested ? "No readable health records yet" : "Apple Health permission required",
+                            ko: healthAccessRequested ? "읽을 수 있는 건강 기록이 없습니다" : "Apple 건강 권한이 필요합니다",
+                            ja: healthAccessRequested ? "読み取れる健康記録がありません" : "Apple ヘルスの許可が必要です",
+                            ru: healthAccessRequested ? "Нет доступных записей здоровья" : "Требуется доступ к Apple Здоровью"
                         ))
                         .font(.subheadline.weight(.semibold))
                         .multilineTextAlignment(.center)
                         Text(localized(
-                            zh: "开启后，沐芽才能读取并展示你的健康数据。",
-                            en: "Allow access so Mori can read and show your health metrics.",
-                            ko: "권한을 허용하면 모리가 건강 데이터를 읽고 표시합니다.",
-                            ja: "許可すると、沐芽が健康データを読み取って表示します。",
-                            ru: "Разрешите доступ, чтобы Мори могла показывать показатели здоровья."
+                            zh: healthAccessRequested ? "HealthKit 不会向应用公开读取权限状态。若你已允许访问，请在健康 App 中检查知序的数据权限，或确认已有相关记录。" : "开启后，沐芽才能读取并展示你的健康数据。",
+                            en: healthAccessRequested ? "HealthKit does not expose read permission status. Check FocusClock's access in Apple Health, or confirm that relevant records exist." : "Allow access so Mori can read and show your health metrics.",
+                            ko: healthAccessRequested ? "HealthKit은 읽기 권한 상태를 앱에 공개하지 않습니다. Apple 건강에서 접근 권한과 관련 기록을 확인해 주세요." : "권한을 허용하면 모리가 건강 데이터를 읽고 표시합니다.",
+                            ja: healthAccessRequested ? "HealthKitは読み取り権限の状態をアプリに公開しません。ヘルスケアアプリで知序のアクセス権と記録を確認してください。" : "許可すると、沐芽が健康データを読み取って表示します。",
+                            ru: healthAccessRequested ? "HealthKit не раскрывает приложениям статус разрешения на чтение. Проверьте доступ и наличие записей в Apple Здоровье." : "Разрешите доступ, чтобы Мори могла показывать показатели здоровья."
                         ))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                         Button(action: onRequestHealthAccess) {
                             Text(localized(
-                                zh: "授予权限",
-                                en: "Grant access",
-                                ko: "권한 허용",
-                                ja: "アクセスを許可",
-                                ru: "Разрешить доступ"
+                                zh: healthAccessRequested ? "重新读取" : "授予权限",
+                                en: healthAccessRequested ? "Check again" : "Grant access",
+                                ko: healthAccessRequested ? "다시 확인" : "권한 허용",
+                                ja: healthAccessRequested ? "再確認" : "アクセスを許可",
+                                ru: healthAccessRequested ? "Проверить снова" : "Разрешить доступ"
                             ))
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(.white)
@@ -2982,9 +3010,10 @@ struct ContentView: View {
         let currentTaskID = activeSessionTaskID ?? selectedTaskID
         let currentTask = currentTaskID.flatMap { id in tasks.first { $0.id == id } }
         let readiness: MoriUserSignals.MoriReadiness? = {
-            let level = manualReadiness ?? readinessSnapshot?.level
+            let healthDerivedLevel = healthKitEnabled && healthKit.hasReadableData ? readinessSnapshot?.level : nil
+            let level = manualReadiness ?? healthDerivedLevel
             guard let level else { return nil }
-            let healthCoverage = healthKitEnabled ? (healthKit.latestSignals.map { signals in
+            let healthCoverage = healthKitEnabled && healthKit.hasReadableData ? (healthKit.latestSignals.map { signals in
                 (signals.sleepRatio == nil ? 0.0 : 0.45)
                 + (signals.rhrDelta == nil ? 0.0 : 0.25)
                 + (signals.hrvRatio == nil ? 0.0 : 0.15)
@@ -3168,8 +3197,8 @@ struct ContentView: View {
             }
             .task {
             if healthKitEnabled && healthKit.isAvailable {
-            if !healthKit.isAuthorized { _ = await healthKit.requestAuthorization() }
-            if healthKit.isAuthorized { await healthKit.refresh() }
+            if !healthKit.hasRequestedAuthorization { _ = await healthKit.requestAuthorization() }
+            await healthKit.refresh()
             }
             }
                 if moriWaveIsActive {
@@ -3194,14 +3223,15 @@ struct ContentView: View {
                             isActive: scenePhase == .active,
                             sessionCount: records.filter { $0.completedAt >= Date().addingTimeInterval(-7 * 24 * 60 * 60) }.count,
                             healthSignals: healthKitEnabled ? healthKit.latestSignals : nil,
-                            healthAccessEnabled: healthKitEnabled && healthKit.isAuthorized,
+                            healthAccessEnabled: healthKitEnabled && healthKit.hasReadableData,
+                            healthAccessRequested: healthKitEnabled && healthKit.hasRequestedAuthorization,
                             onRequestHealthAccess: {
                                 if !healthKitEnabled {
                                     healthKitEnabled = true
                                 } else {
                                     Task {
-                                        _ = await healthKit.requestAuthorization()
-                                        if healthKit.isAuthorized { await healthKit.refresh() }
+                                        if !healthKit.hasRequestedAuthorization { _ = await healthKit.requestAuthorization() }
+                                        await healthKit.refresh()
                                     }
                                 }
                             },
@@ -3651,7 +3681,7 @@ struct ContentView: View {
                 .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
 
                 ReadinessCard(
-                    snapshot: readinessSnapshot,
+                    snapshot: healthKitEnabled && healthKit.hasReadableData ? readinessSnapshot : nil,
                     manualLevel: manualReadiness,
                     useLiquidGlass: useLiquidGlass,
                     colorScheme: effectiveColorScheme,
@@ -3710,8 +3740,12 @@ struct ContentView: View {
                         .onChange(of: healthKitEnabled) { enabled in
                             Task {
                                 if enabled {
-                                    if !healthKit.isAuthorized { _ = await healthKit.requestAuthorization() }
-                                    if healthKit.isAuthorized { await healthKit.refresh() }
+                                    if !healthKit.hasRequestedAuthorization { _ = await healthKit.requestAuthorization() }
+                                    await healthKit.refresh()
+                                } else {
+                                    healthKit.clear()
+                                    readinessSnapshot = nil
+                                    readinessSnapshotJSON = ""
                                 }
                             }
                         }
@@ -4721,7 +4755,7 @@ struct ContentView: View {
         activeSessionTaskID = nil
 
         if !wasBreak && recordedSeconds >= 10 {
-            let stateRaw = manualReadiness?.rawValue ?? readinessSnapshot?.level.rawValue
+            let stateRaw = manualReadiness?.rawValue ?? (healthKitEnabled && healthKit.hasReadableData ? readinessSnapshot?.level.rawValue : nil)
             let rec = SessionRecord(
                 title: sessionTitle, mode: sessionMode, durationSeconds: recordedSeconds,
                 colorHex: sessionColorHex,
@@ -4757,7 +4791,7 @@ struct ContentView: View {
         }
 
         if completedNaturally {
-            let breakMins = readinessSnapshot?.recommendedBreakMinutes ?? 5
+            let breakMins = healthKitEnabled && healthKit.hasReadableData ? (readinessSnapshot?.recommendedBreakMinutes ?? 5) : 5
             postSessionKind = .rest(minutes: breakMins)
         } else if recordedSeconds < max(10, sessionTotal / 2) {
             postSessionKind = .recover

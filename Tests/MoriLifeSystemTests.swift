@@ -295,6 +295,27 @@ final class MoriLifeSystemTests: XCTestCase {
         XCTAssertEqual(recorded.lastActionAt, now)
     }
 
+    func testHealthSignalsRemainLockedWithoutAnyReadableMetric() {
+        let signals = ReadinessSignals(
+            sleepRatio: nil,
+            rhrDelta: nil,
+            hrvRatio: nil,
+            yesterdayLoad: nil
+        )
+        XCTAssertFalse(signals.hasReadableMetrics)
+    }
+
+    func testAnyReadableHealthMetricCanUnlockHealthDataPresentation() {
+        let signals = ReadinessSignals(
+            sleepRatio: nil,
+            rhrDelta: nil,
+            hrvRatio: nil,
+            yesterdayLoad: nil,
+            sleepHours: 7.5
+        )
+        XCTAssertTrue(signals.hasReadableMetrics)
+    }
+
     func testRecordedActionTimestampFeedsBackIntoCooldownDecision() {
         var initial = MoriIndividualState(activityTendency: 0.72, restTendency: 0.5)
         let emittedAt = now

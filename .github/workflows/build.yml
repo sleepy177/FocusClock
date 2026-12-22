@@ -9,10 +9,10 @@ on:
       - 'Docs/**'
       - 'Design/**'
 
-# Keep only the newest source revision building; superseded queued builds waste runners.
+# Serialize builds without cancelling a running compiler job when a follow-up commit lands.
 concurrency:
   group: focusclock-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:

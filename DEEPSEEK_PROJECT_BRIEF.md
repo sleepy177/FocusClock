@@ -82,12 +82,12 @@ The user has personally reviewed and approved the replacement package: `mori_low
 
 ## CI — latest known state
 
-Latest source/test commit: `6a39bc077b3ec99de8ee6e274735d2812138059b`.
-- Run #238 succeeded for an earlier source revision and produced `FocusClock-IPA`; it predates the approved PNG asset integration and interactive widget/UI repairs. Do not use it to validate those changes.
-- Run #256 (ID `50828108732`) successfully completed artwork extraction and XcodeGen, then was cancelled during Release compilation when the final Insights scroll-cadence commit arrived. It produced no build result or IPA.
-- Run #257 (ID `50828195508`) targets the latest source/test commit and is pending behind #256.
-- Earlier runs #242–#255 were superseded/cancelled by newer commits through the branch concurrency rule.
-- Documentation-only pushes are excluded from the build workflow. Do not claim build verification or provide a new test IPA until the latest run passes XcodeGen, Release build, unit tests, IPA packaging and artifact upload.
+Latest source/test commit: `a8ab9748b0f4831cce7e3b92813a13071152acef`.
+- Run #389 (ID `51126060598`) targets the latest source/test commit and is pending.
+- Run #386 (ID `51125235824`) targets an earlier source revision and remains queued; it does not contain the final sleep-interval merger or latest Live Activity glass treatment.
+- Runs #387–#388 were cancelled when newer source commits arrived. No current artifact has been confirmed.
+- Build concurrency was corrected to preserve a running build. Documentation-only pushes are excluded from the workflow.
+- Do not claim build verification or provide an IPA until the latest source run passes XcodeGen, Release compilation, unit tests, IPA packaging and artifact upload.
 
 ## Review checklist for DeepSeek
 

@@ -2,7 +2,6 @@ import SwiftUI
 import Combine
 import PhotosUI
 import WidgetKit
-import DistortionWavesKit
 
 #if canImport(UIKit)
 import UIKit
@@ -3106,6 +3105,7 @@ struct ContentView: View {
     @State private var activeChatTask: Task<Void, Never>? = nil
     @State private var moriSourceFrame: CGRect = .zero
     @State private var moriWaveIsActive: Bool = false
+    @State private var moriParticleExpansion: CGFloat = 0
     @State private var moriTransitionTask: Task<Void, Never>?
     @State private var postSessionKind: PostSessionKind? = nil
 
@@ -3399,10 +3399,6 @@ struct ContentView: View {
         persistMoriState()
     }
 
-    // Use the library's tuned center preset unchanged: its full anticipation,
-    // green wave front, rim, hairline and particle system remain intact.
-    private var moriWaveStyle: DistortionWaveStyle { .center }
-
     private func interactWithMori() {
         applyMoriEvent(.userInteraction)
         moriTouchUntil = Date().addingTimeInterval(1.4)
@@ -3565,43 +3561,36 @@ struct ContentView: View {
         moriTransitionTask?.cancel()
         moriSpaceContentVisible = false
         showMoriSpace = false
+        moriParticleExpansion = 0
         moriWaveIsActive = true
-        // Mount the wave while collapsed first; then reveal it in a separate
-        // transaction so the opening distortion has a real initial state.
         moriTransitionTask = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 170_000_000)
+            try? await Task.sleep(nanoseconds: 50_000_000)
             guard !Task.isCancelled else { return }
-            // Match the hero's matched-geometry travel to the library's own
-            // linear wave timeline so Mori moves as the wave leaves the source.
-            withAnimation(.linear(duration: moriWaveStyle.duration)) {
+            withAnimation(.timingCurve(0.18, 0.82, 0.22, 1.0, duration: 0.88)) {
+                moriParticleExpansion = 1
                 showMoriSpace = true
             }
-            // A missed shader completion callback must never strand the user
-            // on the transition shell without the interactive full-screen page.
-            try? await Task.sleep(nanoseconds: UInt64((moriWaveStyle.duration + 0.35) * 1_000_000_000))
+            try? await Task.sleep(nanoseconds: 880_000_000)
             guard !Task.isCancelled, showMoriSpace else { return }
-            if !moriSpaceContentVisible {
-                moriSpaceContentVisible = true
-            }
+            moriSpaceContentVisible = true
+            moriWaveIsActive = false
+            moriParticleExpansion = 0
         }
     }
 
     private func closeMoriSpace() {
         moriTransitionTask?.cancel()
         moriSpaceContentVisible = false
-        // Use the same return curve and duration as DistortionWaveKit so the
-        // hero morph and the full reverse wave collapse together.
-        withAnimation(.timingCurve(
-            0.22, 1.0, 0.36, 1.0,
-            duration: moriWaveStyle.duration / moriWaveStyle.returnSpeed
-        )) {
-            showMoriSpace = false
-        }
-        // Keep the overlay mounted until the library has had time to finish
-        // its complete reverse pass; onFinish normally releases it first.
+        moriWaveIsActive = true
+        moriParticleExpansion = 1
         moriTransitionTask = Task { @MainActor in
-            let fallback = moriWaveStyle.duration / moriWaveStyle.returnSpeed + 0.25
-            try? await Task.sleep(nanoseconds: UInt64(fallback * 1_000_000_000))
+            try? await Task.sleep(nanoseconds: 40_000_000)
+            guard !Task.isCancelled else { return }
+            withAnimation(.timingCurve(0.22, 1.0, 0.36, 1.0, duration: 0.82)) {
+                moriParticleExpansion = 0
+                showMoriSpace = false
+            }
+            try? await Task.sleep(nanoseconds: 820_000_000)
             guard !Task.isCancelled, !showMoriSpace else { return }
             moriWaveIsActive = false
         }
@@ -3743,35 +3732,34 @@ struct ContentView: View {
                 including: timelinePath.isEmpty ? .all : .none
             )
                 if moriWaveIsActive {
-                    DistortionWave(
-                        isRevealed: showMoriSpace,
-                        source: moriSourceFrame.offsetBy(
-                            dx: transitionGeometry.safeAreaInsets.leading,
-                            dy: transitionGeometry.safeAreaInsets.top
-                        ),
-                        style: moriWaveStyle,
-                        appearance: .automatic,
-                        onFinish: {
-                            if showMoriSpace {
-                                moriSpaceContentVisible = true
-                            } else {
-                                moriSpaceContentVisible = false
-                                moriWaveIsActive = false
-                            }
-                        }
-                    ) {
-                        Color.clear
-                    } revealed: {
-                        moriTransitionShell
-                    }
-                    .frame(
-                        width: transitionGeometry.size.width + transitionGeometry.safeAreaInsets.leading + transitionGeometry.safeAreaInsets.trailing,
-                        height: transitionGeometry.size.height + transitionGeometry.safeAreaInsets.top + transitionGeometry.safeAreaInsets.bottom
+                    let fullWidth = transitionGeometry.size.width + transitionGeometry.safeAreaInsets.leading + transitionGeometry.safeAreaInsets.trailing
+                    let fullHeight = transitionGeometry.size.height + transitionGeometry.safeAreaInsets.top + transitionGeometry.safeAreaInsets.bottom
+                    let anchor = CGPoint(
+                        x: min(1, max(0, (moriSourceFrame.midX + transitionGeometry.safeAreaInsets.leading) / max(1, fullWidth))),
+                        y: min(1, max(0, (moriSourceFrame.midY + transitionGeometry.safeAreaInsets.top) / max(1, fullHeight)))
                     )
+                    ZStack {
+                        Color(uiColor: .systemBackground)
+                            .opacity(moriParticleExpansion)
+                        MoriParticleView(
+                            action: moriBehaviorFrame.action,
+                            chatPhase: moriChatPhase,
+                            energyBand: MoriBehaviorEngine.energyBand(for: moriIndividualState),
+                            motionIntensity: moriBehaviorFrame.motionIntensity,
+                            isActive: scenePhase == .active,
+                            isFocusActive: isRunning && !isBreakMode,
+                            prefersReducedCadence: false,
+                            expansion: Double(moriParticleExpansion),
+                            expansionAnchor: anchor
+                        )
+                        .opacity(1 - Double(moriParticleExpansion) * 0.94)
+                        .allowsHitTesting(false)
+                    }
+                    .frame(width: fullWidth, height: fullHeight)
                     .offset(x: -transitionGeometry.safeAreaInsets.leading, y: -transitionGeometry.safeAreaInsets.top)
                     .ignoresSafeArea()
-                    .allowsHitTesting(true)
                     .zIndex(100)
+                    .accessibilityHidden(true)
                 }
                 if showMoriSpace && moriSpaceContentVisible {
                     moriDetailSpaceView

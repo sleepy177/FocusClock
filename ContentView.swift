@@ -4283,7 +4283,7 @@ struct ContentView: View {
                 )
 
                 taskInsightsCard(records: records)
-
+            }
             .padding(.top, isPushed ? 16 : headerContentClearance + 8)
             .padding(.horizontal, profile.horizontalMargin)
             .padding(.bottom, isPushed ? 28 : (useLiquidGlass ? 110 : 86))

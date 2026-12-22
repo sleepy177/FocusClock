@@ -10,7 +10,7 @@ struct FocusTodayWidget: Widget {
         }
         .configurationDisplayName("今日专注时长")
         .description("查看今天累计的专注时间，包含当前正在进行的专注。")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
 
@@ -69,14 +69,7 @@ private struct FocusTodayWidgetView: View {
                 HStack(alignment: .center, spacing: 14) {
                     valueBlock
                     Spacer(minLength: 0)
-                    VStack(alignment: .trailing, spacing: 5) {
-                        Text("今天")
-                            .font(.caption.weight(.medium))
-                            .foregroundStyle(.secondary)
-                        Image(systemName: "clock")
-                            .font(.system(size: 23, weight: .regular))
-                            .foregroundStyle(tint)
-                    }
+                    actionButton
                 }
             } else {
                 VStack(alignment: .leading, spacing: 8) {
@@ -85,6 +78,7 @@ private struct FocusTodayWidgetView: View {
                         .foregroundStyle(.secondary)
                     Spacer(minLength: 0)
                     valueBlock
+                    actionButton
                     Spacer(minLength: 0)
                     Text(snapshot.isRunning && (snapshot.isFocusSession ?? true) ? "正在累计" : "累计时长")
                         .font(.caption2)
@@ -100,6 +94,31 @@ private struct FocusTodayWidgetView: View {
                     RoundedRectangle(cornerRadius: 22, style: .continuous)
                         .strokeBorder(tint.opacity(0.16), lineWidth: 1)
                 }
+        }
+    }
+
+    @ViewBuilder
+    private var actionButton: some View {
+        if snapshot.isRunning || snapshot.isPaused {
+            Button(intent: ToggleFocusWidgetIntent()) {
+                Label(snapshot.isPaused ? "继续" : "暂停", systemImage: snapshot.isPaused ? "play.fill" : "pause.fill")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(tint)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(tint.opacity(0.13), in: Capsule())
+            }
+            .buttonStyle(.plain)
+        } else {
+            Button(intent: StartFocusWidgetIntent()) {
+                Label("开始专注", systemImage: "play.fill")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(tint, in: Capsule())
+            }
+            .buttonStyle(.plain)
         }
     }
 

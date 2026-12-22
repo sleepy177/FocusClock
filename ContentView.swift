@@ -1953,12 +1953,16 @@ private struct FocusBuddyView: View {
             )
             let thinkingProfile = MoriThinkingMotionProfile.forBand(energyBand)
             let reducedMotionScale = reduceMotion ? 0.0 : 1.0
-            let thinkingBreath = sin(currentTime * thinkingProfile.breathingFrequency)
-                * thinkingProfile.breathingAmplitude * reducedMotionScale
+            let thinkingBreath = CGFloat(
+                sin(currentTime * thinkingProfile.breathingFrequency)
+                    * thinkingProfile.breathingAmplitude * reducedMotionScale
+            )
             let thinkingTilt = sin(currentTime * thinkingProfile.tiltFrequency)
                 * thinkingProfile.tiltAmplitudeDegrees * reducedMotionScale
-            let thinkingFloat = sin(currentTime * thinkingProfile.breathingFrequency * 0.5)
-                * 1.1 * reducedMotionScale
+            let thinkingFloat = CGFloat(
+                sin(currentTime * thinkingProfile.breathingFrequency * 0.5)
+                    * 1.1 * reducedMotionScale
+            )
 
             ZStack {
                 Ellipse()

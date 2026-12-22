@@ -315,7 +315,6 @@ struct TaskBoardView: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(task.isCompleted)
-                .accessibilityHint(task.isCompleted ? l10n.taskCompleted : l10n.taskEmptyHint)
 
                 Button {
                     guard let index = tasks.firstIndex(where: { $0.id == task.id }) else { return }
@@ -333,7 +332,8 @@ struct TaskBoardView: View {
             }
             .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
-    }}
+    }
+}
 
 private struct TaskEditorSheet: View {
     @Environment(\.dismiss) private var dismiss

@@ -77,3 +77,10 @@ The renderer still uses conservative full-character SwiftUI/programmatic motion 
 - Seven-day baselines now require at least three observed days; RHR/HRV are reduced to per-day medians and overlapping sleep intervals are merged.
 - Latest source commit at the time of this document update is `19641852966af6dbbe98286c5ad62d9da1d9edf7`. Run #395 is pending after #394 in the new CI concurrency group; older run #386 compiled the app but remains in unit tests. No new IPA is available until the latest source run completes successfully.
 - Main remains unchanged; all work is isolated to `work/mori-life-system`.
+
+## Native particle renderer — initial integration
+
+- Added `MoriParticleView.swift` backed by `MTKView` and a native Metal pipeline; the old three-image SwiftUI pose renderer is no longer used by the Insights Mori view.
+- Added `MoriParticles.metal`: a continuously animated 3-D particle body with two face-locked eyes formed from dedicated dark particle clusters. Breathing, orbital flow, inward thinking motion, outward response pulses, and energy-dependent motion are shader-driven.
+- Particle cadence is reduced during active focus and the Metal view pauses when the host view is inactive. VoiceOver label, hint and touch action remain on the SwiftUI host.
+- This is the first renderer integration, not final visual QA. The full-screen particle expansion/reverse-collapse transition, particle-state polish, thermal/battery profiling, and real-device validation remain outstanding. Do not treat this commit as a release-ready IPA until CI and device checks pass.

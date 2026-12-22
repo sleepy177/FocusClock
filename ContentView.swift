@@ -1668,6 +1668,7 @@ final class HealthKitService: ObservableObject {
     var hasReadableData: Bool { latestSignals?.hasReadableMetrics == true }
 
     private let authorizationRequestedKey = "healthkit.read.authorization.requested.v1"
+    private var refreshGeneration: UInt64 = 0
 
     init() {
         self.hasRequestedAuthorization = UserDefaults.standard.bool(forKey: authorizationRequestedKey)
@@ -1698,6 +1699,7 @@ final class HealthKitService: ObservableObject {
     func refresh() async {
 #if canImport(HealthKit)
         guard isAvailable, hasRequestedAuthorization else { return }
+        let generation = refreshGeneration
         let hkStore = self.store
         async let sleepL = Self.querySleepLastNight(store: hkStore)
         async let sleepM = Self.querySleepMedian7Days(store: hkStore)
@@ -1708,6 +1710,7 @@ final class HealthKitService: ObservableObject {
         async let actY = Self.queryYesterdayActivity(store: hkStore)
         async let actM = Self.queryActivityMedian7Days(store: hkStore)
         let (sL, sM, rT, rM, hT, hM, aY, aM) = await (sleepL, sleepM, rhrT, rhrM, hrvT, hrvM, actY, actM)
+        guard generation == refreshGeneration else { return }
         let signals = ReadinessSignals(
             sleepRatio: (sL != nil && sM != nil && sM! > 0) ? sL! / sM! : nil,
             rhrDelta: (rT != nil && rM != nil) ? rT! - rM! : nil,
@@ -1731,9 +1734,12 @@ final class HealthKitService: ObservableObject {
     }
 
     func clear() {
+        // Invalidate in-flight HealthKit queries so they cannot repopulate cleared data.
+        refreshGeneration &+= 1
         latestSignals = nil
         snapshot = nil
         hasRequestedAuthorization = false
+        UserDefaults.standard.set(false, forKey: authorizationRequestedKey)
         lastRefresh = nil
     }
 #if canImport(HealthKit)
@@ -3429,13 +3435,12 @@ struct ContentView: View {
                             healthAccessEnabled: healthKitEnabled && healthKit.hasReadableData,
                             healthAccessRequested: healthKitEnabled && healthKit.hasRequestedAuthorization,
                             onRequestHealthAccess: {
-                                if !healthKitEnabled {
-                                    healthKitEnabled = true
-                                } else {
-                                    Task {
-                                        if !healthKit.hasRequestedAuthorization { _ = await healthKit.requestAuthorization() }
-                                        await healthKit.refresh()
+                                healthKitEnabled = true
+                                Task {
+                                    if !healthKit.hasRequestedAuthorization {
+                                        _ = await healthKit.requestAuthorization()
                                     }
+                                    await healthKit.refresh()
                                 }
                             },
                             aiEndpoint: moriAIEndpoint.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty

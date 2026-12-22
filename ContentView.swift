@@ -252,6 +252,8 @@ struct L10n {
     var rest: String { t(zh: "休息", en: "Break", ko: "휴식", ja: "休憩", ru: "Перерыв") }
     var resting: String { t(zh: "休息中", en: "On break", ko: "휴식 중", ja: "休憩中", ru: "Перерыв") }
     var readyFocus: String { t(zh: "准备专注", en: "Ready to focus", ko: "집중 준비", ja: "集中の準備", ru: "Готов к фокусу") }
+    var firstSessionPromptTitle: String { t(zh: "先设定专注时长", en: "Set your focus time", ko: "집중 시간을 먼저 설정하세요", ja: "集中時間を設定", ru: "Сначала задайте время фокуса") }
+    var firstSessionPromptHint: String { t(zh: "点击时间盘，选择本次专注时长", en: "Tap the dial to choose a session length", ko: "다이얼을 눌러 집중 시간을 선택하세요", ja: "ダイヤルをタップして時間を選択", ru: "Нажмите на циферблат, чтобы выбрать длительность") }
     var focusing: String { t(zh: "专注中", en: "Focusing", ko: "집중 중", ja: "集中中", ru: "В фокусе") }
     var paused: String { t(zh: "已暂停", en: "Paused", ko: "일시정지", ja: "一時停止", ru: "Пауза") }
     func readyCustom(_ name: String) -> String { t(zh: "准备\(name)", en: "Ready: \(name)", ko: "\(name) 준비", ja: "\(name)の準備", ru: "Готов: \(name)") }
@@ -2866,6 +2868,7 @@ struct ContentView: View {
     @AppStorage("focusclock.mori.individualState.v1") private var moriIndividualStateJSON: String = ""
     @AppStorage("focusclock.mori.quietMode.v1") private var moriQuietMode: Bool = false
     @AppStorage("focusclock.mori.autonomous.v1") private var moriAutonomousEnabled: Bool = true
+    @AppStorage("focusclock.timer.hasStartedSession.v1") private var hasStartedSessionBefore: Bool = false
 
     @StateObject private var healthKit = HealthKitService()
 
@@ -2988,7 +2991,11 @@ struct ContentView: View {
         return selectedTask?.title ?? l10n.focus
     }
     private var displayedSeconds: Int { mode == .countdown ? remainingSeconds : elapsedSeconds }
+    private var shouldShowFirstSessionPrompt: Bool {
+        !hasStartedSessionBefore && records.isEmpty && !isRunning && !isPaused && !isBreakMode
+    }
     private var ringProgress: Double {
+        if shouldShowFirstSessionPrompt { return 0 }
         if mode == .countdown {
             guard totalSessionSeconds > 0 else { return 0 }
             if !isRunning && !isPaused { return 1.0 }
@@ -3686,11 +3693,30 @@ struct ContentView: View {
                     .stroke(accentColor, style: StrokeStyle(lineWidth: 14, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                     .animation(.easeInOut(duration: 0.35), value: ringProgress)
-                VStack(spacing: 6) {
+                VStack(spacing: 8) {
                     Text(statusSubtitle).font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
-                    StandByClockDigits(text: formatClock(displayedSeconds), countsDown: mode == .countdown, isDraggingWheel: isDraggingWheel)
-                        .padding(.horizontal, 18)
+                    if shouldShowFirstSessionPrompt {
+                        VStack(spacing: 7) {
+                            Text(l10n.firstSessionPromptTitle)
+                                .font(.system(size: 19, weight: .semibold, design: .rounded))
+                                .foregroundStyle(.primary)
+                                .multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Text(l10n.firstSessionPromptHint)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .padding(.horizontal, 22)
+                        .transition(.opacity.combined(with: .scale(scale: 0.94)))
+                    } else {
+                        StandByClockDigits(text: formatClock(displayedSeconds), countsDown: mode == .countdown, isDraggingWheel: isDraggingWheel)
+                            .padding(.horizontal, 18)
+                            .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                    }
                 }
+                .animation(.spring(response: 0.42, dampingFraction: 0.82), value: shouldShowFirstSessionPrompt)
             }
             .frame(width: size, height: size).frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Circle())
@@ -4790,6 +4816,7 @@ struct ContentView: View {
         guard force || (!isRunning && !isPaused) else { return }
         let snapshot = FocusWidgetSharedStore.load()
         guard snapshot.isRunning || snapshot.isPaused else { return }
+        hasStartedSessionBefore = true
         mode = ClockMode(rawValue: snapshot.modeRaw) ?? .countdown
         totalSessionSeconds = max(1, snapshot.totalSeconds)
         activeSessionTaskTitle = snapshot.title
@@ -4862,6 +4889,7 @@ struct ContentView: View {
     }
 
     private func startSession() {
+        hasStartedSessionBefore = true
         confirmEndInline = false; confirmEndTask?.cancel()
         showDurationWheel = false; isDraggingWheel = false
         let now = Date()

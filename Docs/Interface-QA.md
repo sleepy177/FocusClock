@@ -1,41 +1,41 @@
 # Interface QA — Mori Life System Development Branch
 
-Date: 2026-12-21  
+Date: 2026-12-23  
 Branch: `work/mori-life-system`
 
-## Confirmed source-level findings and changes
+## Current source audit
 
-### Task board
-- Task rows previously displayed several secondary fields at once: category, priority label, duration, timer mode, cognitive load, due date, and a trailing `arrow.up.right` glyph. The trailing glyph had no clear action label and could be mistaken for an unrelated control.
-- Simplified the row to task title, a compact text priority indicator only when priority is non-normal, optional category, and estimated duration.
-- Removed the unexplained trailing navigation glyph.
-- Kept due date, timer mode, and cognitive-load values in the task editor and task model; they were not deleted from stored task data.
-- Completed tasks retain a clear completion mark and remain editable/reopenable through the context menu.
+- The task board no longer exposes long-press editing or a task context menu. Existing tasks are selected for focus or deleted; task creation is handled by a creation-only sheet.
+- Task and history rows share the same custom notification-style swipe-delete component, 24 pt minimum horizontal movement and 1.75 horizontal-intent ratio. The row follows the finger, reveals one compact delete action, supports confirmation, spring return and animated removal.
+- The custom swipe implementation is intentional: the user requires the iOS 26 Notification Center interaction rather than the standard `.swipeActions` presentation.
+- Mori's detail view uses a dedicated safe-area bottom inset for a floating Liquid Glass composer. The composer remains separate from the scroll content and should move above the keyboard.
+- Health metric cards are derived from non-nil HealthKit samples. Only metrics with readable values are rendered; the grid adapts its column count to available width. Unavailable metrics are not represented by placeholder dashes once access has been requested.
+- When HealthKit has not been requested, the health area remains visible with blurred example cards and a permission explanation. After authorization has been requested but no sample is readable, the view explains that HealthKit does not disclose read-permission status and shows no fabricated measurements.
+- Mori AI chat requires explicit first-use permission for the configured endpoint. The dialog explains that chat text and recent conversation context go to the configured Mori AI service and DeepSeek, while HealthKit, focus and device data are not included. Permission can be revoked in Settings; changing the endpoint requires new permission.
+- Primary-tab top and bottom content clearances are aligned. Pushed detail screens retain their own navigation-safe layout.
+- The AI endpoint field now uses the same adaptive Liquid Glass surface helper as other app inputs.
 
-### Swipe interaction
-- Increased the swipe recognizer's minimum movement threshold from 10 to 16 points.
-- Tightened horizontal intent recognition from 1.25 to 1.5 times vertical movement.
-- The purpose is to reduce accidental horizontal row movement while the user is vertically scrolling the task list. The swipe-to-delete confirmation and existing spring/morph animations remain in place.
+## Requirements intentionally preserved
 
-## Source inspection notes
+- Original Mori artwork and existing whole-character animation / wave transition are retained.
+- The dedicated Mori detail page, close button, left-edge return gesture, HealthKit permission disclosure, chat cancellation and retry behavior remain.
+- Task model fields, historical records, custom duration, timer modes, widget synchronization and Live Activity code are not removed.
+- Main remains unchanged; all changes are restricted to the development branch.
 
-- The TaskBoard row implementation did not contain an `alarm` or `alarm-clock` SF Symbol. The unclear trailing `arrow.up.right` was removed; the high-priority alert icon was replaced with a localized text badge.
-- The timer symbol in the historical day-detail record summary is a semantic session-count label, not a task-board control.
-- Task editor's duration wheel intentionally disables parent scrolling while the wheel itself is being dragged. This behavior still requires physical-device usability verification.
+## Required runtime QA before release
 
-## Required runtime QA before merge
+1. Verify Mori expansion and reverse-wave exit, including close button, left-edge return, interruption and reopening.
+2. Verify the floating composer is visibly detached from the scroll content, respects the Home Indicator, moves above the keyboard, and remains usable with long messages.
+3. Verify HealthKit states: not requested, request in progress, requested with no readable data, one available metric, two metrics, three metrics and all four metrics. Confirm only available metric cards appear.
+4. Verify small iPhone, large iPhone and iPad widths; light/dark mode; Liquid Glass and frosted fallback; large Dynamic Type; Reduce Motion.
+5. Verify task and history row swipe thresholds and animation feel are identical, vertical scrolling remains reliable, and deletion persists after relaunch.
+6. Verify all four primary tabs use consistent header/dock clearances and scroll to their final content without obstruction.
+7. Verify first-send AI consent, cancellation, endpoint-change re-consent, retry consent and Settings revocation. Confirm no HealthKit or focus records enter the AI request.
+8. Verify task creation, task selection, custom duration, completed-task behavior and no long-press editing.
+9. Verify day/week/month Insights, seven weekly bars, calendar day detail and history scrolling/deletion.
+10. Verify widget Start/Pause/Resume/End against App timer state and Live Activity, including cold launch, background/foreground and countdown completion.
+11. Run the full XcodeGen Release build and unit-test workflow. Physical-device checks remain separate from CI.
 
-The unsigned IPA build alone cannot verify touch feel or visual rendering. Test on an iPhone:
-1. Vertical scroll through a long task list; ensure it never opens swipe actions accidentally.
-2. Horizontal swipe on a task row; ensure the row opens smoothly and another open row closes.
-3. Confirm-delete timeout, cancel/close behavior, and deletion persistence after relaunch.
-4. Open task editor, scroll the sheet, drag duration wheels, dismiss keyboard, and save.
-5. Switch tabs repeatedly while a row is open; verify no stuck offset or stale swipe state.
-6. Test small and large iPhone layouts, light/dark appearance, Liquid Glass and frosted modes.
-7. Check Dock horizontal interaction and page transitions separately; do not alter them without reproducing a defect.
+## Verification boundary
 
-## Non-regression requirements
-
-- Preserve existing Liquid Glass materials, Dock behavior, timer controls, task persistence, and navigation.
-- Do not remove task model fields or historical records as part of visual simplification.
-- Keep all changes on the development branch until build and runtime verification pass.
+Source inspection and unit tests can establish code paths and model behavior. They cannot establish actual touch feel, visual placement, keyboard avoidance, Dynamic Island rendering or physical-device synchronization. Do not mark those as passed without device testing.

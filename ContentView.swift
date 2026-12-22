@@ -344,6 +344,15 @@ struct L10n {
     var moriChatTitle: String { t(zh: "和沐芽聊聊", en: "Talk with Mori", ko: "Mori와 대화하기", ja: "Moriと話す", ru: "Поговорить с Mori") }
     var moriChatPlaceholder: String { t(zh: "输入你想问沐芽的内容…", en: "Ask Mori something…", ko: "Mori에게 물어보세요…", ja: "Moriへの質問を入力…", ru: "Задайте вопрос Mori…") }
     var moriChatPreparing: String { t(zh: "由 DeepSeek 提供回复；你发送的聊天消息会交由配置的 AI 服务处理，健康数据不会随聊天发送。", en: "Replies are powered by DeepSeek. Your chat messages are sent to the configured AI service; Health data is not included.", ko: "DeepSeek가 답변을 생성합니다. 채팅 메시지는 설정된 AI 서비스로 전송되며 건강 데이터는 포함되지 않습니다.", ja: "DeepSeekが返信を生成します。チャットメッセージは設定済みのAIサービスに送信され、ヘルスケアデータは含まれません。", ru: "Ответы создаёт DeepSeek. Сообщения чата отправляются в настроенный ИИ-сервис; данные о здоровье не включаются.") }
+    var moriAIConsentTitle: String { t(zh: "Mori AI 对话授权", en: "Mori AI chat permission", ko: "Mori AI 대화 권한", ja: "Mori AI チャットの許可", ru: "Разрешение на чат Mori AI") }
+    var moriAIConsentGranted: String { t(zh: "已允许向当前 AI 服务发送聊天内容", en: "Chat content is allowed for the current AI service", ko: "현재 AI 서비스로 채팅 내용을 보내도록 허용됨", ja: "現在のAIサービスへのチャット送信を許可済み", ru: "Отправка сообщений в текущий ИИ-сервис разрешена") }
+    var moriAIConsentPending: String { t(zh: "首次发送前会请求授权", en: "Permission is requested before the first message", ko: "첫 메시지 전 권한을 요청합니다", ja: "初回送信前に許可を確認します", ru: "Разрешение будет запрошено перед первой отправкой") }
+    var moriAIConsentRevoke: String { t(zh: "撤销授权", en: "Revoke", ko: "권한 취소", ja: "許可を取り消す", ru: "Отозвать") }
+    var moriAIConsentHint: String { t(zh: "发送前会说明聊天内容的处理方式。健康数据和专注记录不会随聊天消息发送；更换服务地址后需要重新授权。", en: "You will be told how chat content is processed before sending. Health data and focus records are not included. Changing the service URL requires new permission.", ko: "전송 전에 채팅 내용의 처리 방식을 안내합니다. 건강 데이터와 집중 기록은 전송되지 않으며 서비스 주소를 바꾸면 다시 허용해야 합니다.", ja: "送信前にチャット内容の処理方法を説明します。健康データや集中記録は送信されません。サービスURLを変更すると再度許可が必要です。", ru: "Перед отправкой будет объяснена обработка сообщений. Данные о здоровье и фокус-сессиях не отправляются. При смене адреса сервиса потребуется новое разрешение.") }
+    var moriAIConsentDialogTitle: String { t(zh: "允许沐芽使用 AI 回复吗？", en: "Allow Mori to reply using AI?", ko: "Mori가 AI로 답변하도록 허용할까요?", ja: "MoriのAI返信を許可しますか？", ru: "Разрешить Mori отвечать с помощью ИИ?") }
+    var moriAIConsentDialogMessage: String { t(zh: "你发送的消息及最近的对话上下文会发送到设置中的 Mori AI 服务，并由该服务转交给 DeepSeek 生成回复。健康数据、专注记录和设备数据不会随消息发送。你可以随时在设置中撤销授权。", en: "Your message and recent conversation context will be sent to the Mori AI service configured in Settings, which forwards them to DeepSeek. Health data, focus records and device data are not sent. You can revoke permission in Settings at any time.", ko: "메시지와 최근 대화 내용은 설정된 Mori AI 서비스로 전송되고 DeepSeek로 전달되어 답변을 생성합니다. 건강 데이터, 집중 기록 및 기기 데이터는 전송되지 않습니다. 설정에서 언제든 권한을 취소할 수 있습니다.", ja: "メッセージと直近の会話内容は、設定したMori AIサービスに送信され、DeepSeekに転送されて返信が生成されます。健康データ、集中記録、端末データは送信されません。許可は設定からいつでも取り消せます。", ru: "Ваше сообщение и недавний контекст беседы будут отправлены в настроенный сервис Mori AI, который передаст их DeepSeek для ответа. Данные о здоровье, фокус-сессиях и устройстве не отправляются. Разрешение можно отозвать в настройках.") }
+    var moriAIConsentAgree: String { t(zh: "同意并发送", en: "Allow and send", ko: "허용하고 보내기", ja: "許可して送信", ru: "Разрешить и отправить") }
+    var moriAIConsentCancel: String { t(zh: "暂不发送", en: "Not now", ko: "지금은 안 함", ja: "今は送信しない", ru: "Не сейчас") }
     var moriAIEndpointTitle: String { t(zh: "沐芽 AI 服务地址", en: "Mori AI service URL", ko: "Mori AI 서비스 주소", ja: "Mori AI サービス URL", ru: "Адрес сервиса Mori AI") }
     var moriAIEndpointPlaceholder: String { t(zh: "https://你的 Worker 地址", en: "https://your-worker-url", ko: "https://worker-주소", ja: "https://workerのURL", ru: "https://адрес-worker") }
     var moriAIEndpointHint: String { t(zh: "填写已部署的安全代理地址，不要填写 API Key。", en: "Enter your deployed secure proxy URL. Never enter an API key here.", ko: "배포한 보안 프록시 URL을 입력하세요. API Key는 입력하지 마세요.", ja: "デプロイ済みの安全なプロキシURLを入力してください。API Keyは入力しないでください。", ru: "Укажите URL защищённого прокси. Не вводите сюда API-ключ.") }
@@ -568,11 +577,14 @@ struct ReadinessSignals: Codable, Equatable {
 
     // HealthKit intentionally does not reveal read-permission status to apps.
     // A non-nil sample is the only positive proof that this app can read data.
+    var availableMetricCount: Int {
+        [sleepHours, restingHeartRateBPM, hrvMilliseconds, yesterdayActiveEnergyKcal]
+            .compactMap { $0 }
+            .count
+    }
+
     var hasReadableMetrics: Bool {
-        sleepHours != nil ||
-        restingHeartRateBPM != nil ||
-        hrvMilliseconds != nil ||
-        yesterdayActiveEnergyKcal != nil
+        availableMetricCount > 0
     }
 
     // A readiness estimate requires at least two independent comparisons to
@@ -874,8 +886,8 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
         useLiquidGlass: Bool,
         colorScheme: ColorScheme,
         interactiveContent: Bool = false,
-        swipeMinimumDistance: CGFloat = 16,
-        horizontalIntentRatio: CGFloat = 1.5,
+        swipeMinimumDistance: CGFloat = 24,
+        horizontalIntentRatio: CGFloat = 1.75,
         l10n: L10n,
         activeSwipedKey: Binding<String?>,
         onTapCard: (() -> Void)?,
@@ -2290,6 +2302,13 @@ private struct MoriSourceFramePreferenceKey: PreferenceKey {
     }
 }
 
+private struct MoriHealthMetric: Identifiable {
+    let id: String
+    let title: String
+    let value: String
+    let detail: String
+}
+
 private struct MoriDetailSpaceView: View {
     let action: MoriAction
     let level: ReadinessLevel
@@ -2321,172 +2340,143 @@ private struct MoriDetailSpaceView: View {
     @State private var draftMessage: String = ""
     @FocusState private var chatInputFocused: Bool
     @AppStorage("mori.chat.conversation.v1") private var conversationJSON: String = "[]"
+    @AppStorage("focusclock.mori.ai.chatConsentEndpoint.v1") private var consentedAIEndpoint: String = ""
+    @State private var showAIConsent = false
+    @State private var pendingAIAction: PendingAIAction?
+
+    private enum PendingAIAction {
+        case send(String)
+        case retry
+    }
 
     var body: some View {
-        VStack(spacing: 0) {
-            ScrollView(.vertical, showsIndicators: false) {
-                VStack(spacing: 16) {
-                    HStack {
-                        Text(l10n.assistantLabel)
-                            .font(.headline.weight(.semibold))
-                        Spacer()
-                        Button { onClose() } label: {
-                            Image(systemName: "xmark")
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(.secondary)
-                                .frame(width: 44, height: 44)
-                                .background(Circle().fill(Color.primary.opacity(0.07)))
-                                .contentShape(Circle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(l10n.moriCloseLabel)
-                    }
-                    .padding(.top, 8)
-
-                    FocusBuddyView(
-                        level: level,
-                        accentColor: accentColor,
-                        l10n: l10n,
-                        action: action,
-                        motionIntensity: motionIntensity,
-                        isActive: isActive,
-                        chatPhase: chatPhase,
-                        energyBand: energyBand,
-                        onInteract: onInteract
-                    )
-                    .frame(width: 218, height: 190)
-                    .matchedGeometryEffect(id: "mori-hero", in: heroNamespace, isSource: false)
-                    .contentShape(Rectangle())
-
-                    Text(l10n.moriSpaceIntro)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-
-                    healthMetricsSection
-
-                    HStack(spacing: 12) {
-                        VStack(spacing: 4) {
-                            Text(l10n.statDurationLabel)
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                            Text(l10n.formatShortDuration(Int(recentFocusMinutes * 60)))
-                                .font(.subheadline.weight(.semibold).monospacedDigit())
-                        }
-                        .frame(maxWidth: .infinity)
-                        Divider().frame(height: 32)
-                        VStack(spacing: 4) {
-                            Text(l10n.statCountLabel)
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                            Text(l10n.taskSessionCount(sessionCount))
-                                .font(.subheadline.weight(.semibold))
-                        }
-                        .frame(maxWidth: .infinity)
-                    }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(accentColor.opacity(0.07)))
-
-                    if !conversation.isEmpty {
-                        VStack(spacing: 9) {
-                            ForEach(conversation) { message in
-                                HStack(alignment: .bottom) {
-                                    if message.role == "user" { Spacer(minLength: 36) }
-                                    Text(message.content)
-                                        .font(.subheadline)
-                                        .foregroundStyle(.primary)
-                                        .textSelection(.enabled)
-                                        .padding(.horizontal, 13)
-                                        .padding(.vertical, 10)
-                                        .background(
-                                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                                .fill(message.role == "user" ? accentColor.opacity(0.13) : Color.primary.opacity(0.065))
-                                        )
-                                    if message.role == "assistant" { Spacer(minLength: 36) }
-                                }
-                            }
-                        }
-                        .frame(maxWidth: .infinity)
-                    }
-                    if chatPhase == .thinking {
-                        HStack(spacing: 8) {
-                            ProgressView().controlSize(.small)
-                            Text(localized(zh: "沐芽正在思考…", en: "Mori is thinking…", ko: "모리가 생각하고 있어요…", ja: "沐芽が考えています…", ru: "Мори думает…"))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                            Spacer()
-                            Button(localized(zh: "取消", en: "Cancel", ko: "취소", ja: "キャンセル", ru: "Отмена")) {
-                                onCancelConversation()
-                            }
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(accentColor)
-                        }
-                    }
-                    if let chatError {
-                        HStack(alignment: .firstTextBaseline, spacing: 10) {
-                            Text(chatError)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            Button(localized(zh: "重试", en: "Retry", ko: "다시 시도", ja: "再試行", ru: "Повторить")) { retryLastMessage() }
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(accentColor)
-                                .disabled(chatPhase == .thinking || !conversation.contains(where: { $0.role == "user" }))
-                        }
-                    }
-                }
-                .padding(.horizontal, 22)
-                .padding(.top, 16)
-                .padding(.bottom, 14)
-                .frame(maxWidth: .infinity)
-            }
-            .scrollBounceBehavior(.basedOnSize, axes: .vertical)
-            .scrollDismissesKeyboard(.interactively)
-
-            VStack(alignment: .leading, spacing: 7) {
-                HStack(alignment: .center, spacing: 10) {
-                    TextField(l10n.moriChatPlaceholder, text: $draftMessage, axis: .vertical)
-                        .font(.subheadline)
-                        .lineLimit(1...3)
-                        .focused($chatInputFocused)
-                        .submitLabel(.send)
-                        .onSubmit(sendMessage)
-                        .textFieldStyle(.plain)
-                        .accessibilityLabel(l10n.moriChatPlaceholder)
-
-                    Button(action: sendMessage) {
-                        Image(systemName: "arrow.up")
-                            .font(.system(size: 14, weight: .bold))
-                            .foregroundStyle(.white)
-                            .frame(width: 34, height: 34)
-                            .background(Circle().fill(accentColor))
+        ScrollView(.vertical, showsIndicators: false) {
+            VStack(spacing: 16) {
+                HStack {
+                    Text(l10n.assistantLabel)
+                        .font(.headline.weight(.semibold))
+                    Spacer()
+                    Button { onClose() } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 44, height: 44)
+                            .background(Circle().fill(Color.primary.opacity(0.07)))
+                            .contentShape(Circle())
                     }
                     .buttonStyle(.plain)
-                    .disabled(chatPhase == .thinking || draftMessage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .opacity(chatPhase == .thinking || draftMessage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.45 : 1)
-                    .accessibilityLabel(l10n.moriSendLabel)
+                    .accessibilityLabel(l10n.moriCloseLabel)
                 }
-                .padding(.horizontal, 13)
-                .padding(.vertical, 8)
-                .contentShape(Capsule())
-                Text(l10n.moriChatPreparing)
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
-                    .padding(.horizontal, 12)
+                .padding(.top, 8)
+
+                FocusBuddyView(
+                    level: level,
+                    accentColor: accentColor,
+                    l10n: l10n,
+                    action: action,
+                    motionIntensity: motionIntensity,
+                    isActive: isActive,
+                    chatPhase: chatPhase,
+                    energyBand: energyBand,
+                    onInteract: onInteract
+                )
+                .frame(width: 218, height: 190)
+                .matchedGeometryEffect(id: "mori-hero", in: heroNamespace, isSource: false)
+                .contentShape(Rectangle())
+
+                Text(l10n.moriSpaceIntro)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                healthMetricsSection
+
+                HStack(spacing: 12) {
+                    VStack(spacing: 4) {
+                        Text(l10n.statDurationLabel)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                        Text(l10n.formatShortDuration(Int(recentFocusMinutes * 60)))
+                            .font(.subheadline.weight(.semibold).monospacedDigit())
+                    }
+                    .frame(maxWidth: .infinity)
+                    Divider().frame(height: 32)
+                    VStack(spacing: 4) {
+                        Text(l10n.statCountLabel)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                        Text(l10n.taskSessionCount(sessionCount))
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(accentColor.opacity(0.07)))
+
+                if !conversation.isEmpty {
+                    VStack(spacing: 9) {
+                        ForEach(conversation) { message in
+                            HStack(alignment: .bottom) {
+                                if message.role == "user" { Spacer(minLength: 36) }
+                                Text(message.content)
+                                    .font(.subheadline)
+                                    .foregroundStyle(.primary)
+                                    .textSelection(.enabled)
+                                    .padding(.horizontal, 13)
+                                    .padding(.vertical, 10)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                            .fill(message.role == "user" ? accentColor.opacity(0.13) : Color.primary.opacity(0.065))
+                                    )
+                                if message.role == "assistant" { Spacer(minLength: 36) }
+                            }
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+
+                if chatPhase == .thinking {
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.small)
+                        Text(localized(zh: "沐芽正在思考…", en: "Mori is thinking…", ko: "모리가 생각하고 있어요…", ja: "沐芽が考えています…", ru: "Мори думает…"))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Button(localized(zh: "取消", en: "Cancel", ko: "취소", ja: "キャンセル", ru: "Отмена")) {
+                            onCancelConversation()
+                        }
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(accentColor)
+                    }
+                }
+
+                if let chatError {
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Text(chatError)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Button(localized(zh: "重试", en: "Retry", ko: "다시 시도", ja: "再試行", ru: "Повторить")) {
+                            retryLastMessage()
+                        }
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(accentColor)
+                        .disabled(chatPhase == .thinking || !conversation.contains(where: { $0.role == "user" }))
+                    }
+                }
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 9)
-            .adaptiveRoundedSurface(
-                useLiquidGlass: useLiquidGlass,
-                colorScheme: colorScheme,
-                cornerRadius: 25,
-                interactive: true
-            )
-            .padding(.horizontal, 18)
-            .padding(.top, 8)
-            .padding(.bottom, 12)
+            .padding(.horizontal, 22)
+            .padding(.top, 16)
+            .padding(.bottom, 24)
+            .frame(maxWidth: 720)
+            .frame(maxWidth: .infinity)
+        }
+        .scrollBounceBehavior(.basedOnSize, axes: .vertical)
+        .scrollDismissesKeyboard(.interactively)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            chatComposer
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onAppear {
@@ -2502,6 +2492,75 @@ private struct MoriDetailSpaceView: View {
                 conversationJSON = json
             }
         }
+        .confirmationDialog(
+            l10n.moriAIConsentDialogTitle,
+            isPresented: $showAIConsent,
+            titleVisibility: .visible
+        ) {
+            Button(l10n.moriAIConsentAgree) {
+                grantAIConsentAndContinue()
+            }
+            Button(l10n.moriAIConsentCancel, role: .cancel) {
+                pendingAIAction = nil
+            }
+        } message: {
+            Text(l10n.moriAIConsentDialogMessage)
+        }
+    }
+
+    private var chatComposer: some View {
+        VStack(spacing: 7) {
+            Text(l10n.moriChatPreparing)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 12)
+
+            HStack(alignment: .center, spacing: 10) {
+                TextField(l10n.moriChatPlaceholder, text: $draftMessage, axis: .vertical)
+                    .font(.subheadline)
+                    .lineLimit(1...3)
+                    .focused($chatInputFocused)
+                    .submitLabel(.send)
+                    .onSubmit(sendMessage)
+                    .textFieldStyle(.plain)
+                    .layoutPriority(1)
+                    .accessibilityLabel(l10n.moriChatPlaceholder)
+
+                Button(action: sendMessage) {
+                    Image(systemName: "arrow.up")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 36, height: 36)
+                        .background(Circle().fill(accentColor))
+                }
+                .buttonStyle(.plain)
+                .disabled(chatPhase == .thinking || draftMessage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .opacity(chatPhase == .thinking || draftMessage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.45 : 1)
+                .accessibilityLabel(l10n.moriSendLabel)
+            }
+            .padding(.horizontal, 15)
+            .padding(.vertical, 8)
+            .adaptiveCapsuleSurface(
+                useLiquidGlass: useLiquidGlass,
+                colorScheme: colorScheme,
+                interactive: true
+            )
+            .overlay {
+                Capsule().strokeBorder(
+                    Color.white.opacity(colorScheme == .dark ? 0.16 : 0.38),
+                    lineWidth: 0.7
+                )
+                .allowsHitTesting(false)
+            }
+            .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.20 : 0.08), radius: 14, y: 5)
+        }
+        .padding(.horizontal, 18)
+        .padding(.top, 9)
+        .padding(.bottom, 8)
+        .frame(maxWidth: 756)
+        .frame(maxWidth: .infinity)
     }
 
     private var healthMetricsSection: some View {
@@ -2541,52 +2600,29 @@ private struct MoriDetailSpaceView: View {
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
 
-            if healthAccessEnabled, let signals = healthSignals,
-               signals.sleepHours != nil ||
-               signals.restingHeartRateBPM != nil ||
-               signals.hrvMilliseconds != nil ||
-               signals.yesterdayActiveEnergyKcal != nil {
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                    healthMetricTile(
-                        title: localized(zh: "昨夜睡眠", en: "Sleep", ko: "수면", ja: "睡眠", ru: "Сон"),
-                        value: signals.sleepHours.map { String(format: "%.1f h", $0) } ?? "—",
-                        detail: signals.sleepRatio.map {
-                            localized(zh: "近 7 日中位数的", en: "of 7-day median", ko: "최근 7일 중앙값 대비", ja: "7日中央値比", ru: "от медианы за 7 дней") + " \(Int(($0 * 100).rounded()))%"
-                        } ?? localized(zh: "暂无对比数据", en: "No comparison yet", ko: "비교 데이터 없음", ja: "比較データなし", ru: "Нет данных для сравнения")
-                    )
-                    healthMetricTile(
-                        title: localized(zh: "静息心率", en: "Resting heart rate", ko: "안정 시 심박수", ja: "安静時心拍数", ru: "Пульс в покое"),
-                        value: signals.restingHeartRateBPM.map { String(format: "%.0f bpm", $0) } ?? "—",
-                        detail: signals.rhrDelta.map {
-                            localized(zh: "较近 7 日中位数", en: "vs 7-day median", ko: "최근 7일 중앙값 대비", ja: "7日中央値との差", ru: "к медиане за 7 дней") + " \(String(format: "%+.0f bpm", $0))"
-                        } ?? localized(zh: "暂无对比数据", en: "No comparison yet", ko: "비교 데이터 없음", ja: "比較データなし", ru: "Нет данных для сравнения")
-                    )
-                    healthMetricTile(
-                        title: "HRV",
-                        value: signals.hrvMilliseconds.map { String(format: "%.0f ms", $0) } ?? "—",
-                        detail: signals.hrvRatio.map {
-                            localized(zh: "近 7 日中位数的", en: "of 7-day median", ko: "최근 7일 중앙값 대비", ja: "7日中央値比", ru: "от медианы за 7 дней") + " \(Int(($0 * 100).rounded()))%"
-                        } ?? localized(zh: "暂无对比数据", en: "No comparison yet", ko: "비교 데이터 없음", ja: "比較データなし", ru: "Нет данных для сравнения")
-                    )
-                    healthMetricTile(
-                        title: localized(zh: "昨日活动能量", en: "Active energy", ko: "활동 에너지", ja: "アクティブエネルギー", ru: "Активная энергия"),
-                        value: signals.yesterdayActiveEnergyKcal.map { String(format: "%.0f kcal", $0) } ?? "—",
-                        detail: signals.yesterdayLoad.map {
-                            localized(zh: "近 7 日中位数的", en: "of 7-day median", ko: "최근 7일 중앙값 대비", ja: "7日中央値比", ru: "от медианы за 7 дней") + " \(Int(($0 * 100).rounded()))%"
-                        } ?? localized(zh: "暂无对比数据", en: "No comparison yet", ko: "비교 데이터 없음", ja: "比較データなし", ru: "Нет данных для сравнения")
-                    )
+            if healthAccessEnabled {
+                if !availableHealthMetrics.isEmpty {
+                    LazyVGrid(
+                        columns: [GridItem(.adaptive(minimum: 132, maximum: 220), spacing: 10)],
+                        spacing: 10
+                    ) {
+                        ForEach(availableHealthMetrics) { metric in
+                            healthMetricTile(title: metric.title, value: metric.value, detail: metric.detail)
+                        }
+                    }
+                    .animation(.spring(response: 0.36, dampingFraction: 0.84), value: availableHealthMetrics.map(\.id))
+                } else {
+                    Text(localized(
+                        zh: "目前没有可读取的相关健康记录。HealthKit 不会向应用公开读取权限状态；如果你已经允许读取，请在 Apple 健康中检查知序对应类别的权限，并确认设备上存在相关记录。出现可读取数据后，对应卡片会自动显示。",
+                        en: "No matching health records are currently readable. HealthKit does not expose read permission status to apps. If you have allowed access, check FocusClock's categories in Apple Health and confirm that records exist. Cards appear automatically when readable data is available.",
+                        ko: "현재 읽을 수 있는 건강 기록이 없습니다. HealthKit은 읽기 권한 상태를 앱에 공개하지 않습니다. 접근을 허용했다면 Apple 건강에서 권한과 기록을 확인해 주세요. 읽을 수 있는 데이터가 생기면 해당 카드가 자동으로 표시됩니다.",
+                        ja: "現在読み取れる健康記録がありません。HealthKitは読み取り権限の状態をアプリに公開しません。許可済みの場合はAppleヘルスで知序のアクセス項目と記録を確認してください。読み取り可能なデータがあればカードが自動表示されます。",
+                        ru: "Сейчас нет доступных для чтения записей. HealthKit не раскрывает приложениям статус разрешений. Если доступ разрешён, проверьте категории FocusClock и наличие записей в Apple Health. Карточки появятся автоматически, когда данные станут доступны."
+                    ))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 }
-            } else if healthAccessEnabled {
-                Text(localized(
-                    zh: "暂时没有可显示的健康记录。完成 Apple 健康授权并产生相关记录后，数据会显示在这里。",
-                    en: "No health records are available yet. Metrics will appear when Apple Health has authorized data to read.",
-                    ko: "아직 표시할 건강 기록이 없습니다. Apple 건강 데이터에 접근할 수 있게 되면 여기에 표시됩니다.",
-                    ja: "表示できる健康記録がまだありません。Apple ヘルスのデータを読み取れるようになると、ここに表示されます。",
-                    ru: "Пока нет доступных записей. Показатели появятся, когда данные Apple Здоровье станут доступны."
-                ))
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
             } else {
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                     healthMetricTile(title: localized(zh: "昨夜睡眠", en: "Sleep", ko: "수면", ja: "睡眠", ru: "Сон"), value: "—.— h", detail: "••••••••")
@@ -2671,7 +2707,58 @@ private struct MoriDetailSpaceView: View {
         .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, cornerRadius: 18)
     }
 
-    private func healthMetricTile(title: String, value: String, detail: String) -> some View {
+    private func healthMetricTile(title: String, value: String, detail: String) -> some View {    private var availableHealthMetrics: [MoriHealthMetric] {
+        guard let signals = healthSignals else { return [] }
+        var metrics: [MoriHealthMetric] = []
+
+        if let value = signals.sleepHours, value > 0 {
+            let detail = signals.sleepRatio.map {
+                localized(zh: "近 7 日中位数的", en: "of 7-day median", ko: "최근 7일 중앙값 대비", ja: "7日中央値比", ru: "от медианы за 7 дней") + " \(Int(($0 * 100).rounded()))%"
+            } ?? localized(zh: "暂无个人基线", en: "Personal baseline unavailable", ko: "개인 기준선 없음", ja: "個人基準値なし", ru: "Нет личной базовой линии")
+            metrics.append(MoriHealthMetric(
+                id: "sleep",
+                title: localized(zh: "昨夜睡眠", en: "Sleep", ko: "수면", ja: "睡眠", ru: "Сон"),
+                value: String(format: "%.1f h", value),
+                detail: detail
+            ))
+        }
+        if let value = signals.restingHeartRateBPM, value > 0 {
+            let detail = signals.rhrDelta.map {
+                localized(zh: "较近 7 日中位数", en: "vs 7-day median", ko: "최근 7일 중앙값 대비", ja: "7日中央値との差", ru: "к медиане за 7 дней") + " \(String(format: "%+.0f bpm", $0))"
+            } ?? localized(zh: "暂无个人基线", en: "Personal baseline unavailable", ko: "개인 기준선 없음", ja: "個人基準値なし", ru: "Нет личной базовой линии")
+            metrics.append(MoriHealthMetric(
+                id: "resting-heart-rate",
+                title: localized(zh: "静息心率", en: "Resting heart rate", ko: "안정 시 심박수", ja: "安静時心拍数", ru: "Пульс в покое"),
+                value: String(format: "%.0f bpm", value),
+                detail: detail
+            ))
+        }
+        if let value = signals.hrvMilliseconds, value > 0 {
+            let detail = signals.hrvRatio.map {
+                localized(zh: "近 7 日中位数的", en: "of 7-day median", ko: "최근 7일 중앙값 대비", ja: "7日中央値比", ru: "от медианы за 7 дней") + " \(Int(($0 * 100).rounded()))%"
+            } ?? localized(zh: "暂无个人基线", en: "Personal baseline unavailable", ko: "개인 기준선 없음", ja: "個人基準値なし", ru: "Нет личной базовой линии")
+            metrics.append(MoriHealthMetric(
+                id: "hrv",
+                title: "HRV",
+                value: String(format: "%.0f ms", value),
+                detail: detail
+            ))
+        }
+        if let value = signals.yesterdayActiveEnergyKcal, value >= 0 {
+            let detail = signals.yesterdayLoad.map {
+                localized(zh: "近 7 日中位数的", en: "of 7-day median", ko: "최근 7일 중앙값 대비", ja: "7日中央値比", ru: "от медианы за 7 дней") + " \(Int(($0 * 100).rounded()))%"
+            } ?? localized(zh: "暂无个人基线", en: "Personal baseline unavailable", ko: "개인 기준선 없음", ja: "個人基準値なし", ru: "Нет личной базовой линии")
+            metrics.append(MoriHealthMetric(
+                id: "active-energy",
+                title: localized(zh: "昨日活动能量", en: "Active energy", ko: "활동 에너지", ja: "アクティブエネルギー", ru: "Активная энергия"),
+                value: String(format: "%.0f kcal", value),
+                detail: detail
+            ))
+        }
+        return metrics
+    }
+
+
         VStack(alignment: .leading, spacing: 5) {
             Text(title)
                 .font(.caption.weight(.medium))
@@ -2707,17 +2794,44 @@ private struct MoriDetailSpaceView: View {
     private func sendMessage() {
         let message = draftMessage.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !message.isEmpty, chatPhase != .thinking else { return }
+        guard consentedAIEndpoint == aiEndpoint else {
+            pendingAIAction = .send(message)
+            showAIConsent = true
+            return
+        }
+        performSend(message)
+    }
+
+    private func retryLastMessage() {
+        guard chatPhase != .thinking,
+              conversation.last?.role == "user" else { return }
+        guard consentedAIEndpoint == aiEndpoint else {
+            pendingAIAction = .retry
+            showAIConsent = true
+            return
+        }
+        onSubmitConversation()
+    }
+
+    private func grantAIConsentAndContinue() {
+        consentedAIEndpoint = aiEndpoint
+        guard let action = pendingAIAction else { return }
+        pendingAIAction = nil
+        switch action {
+        case .send(let message):
+            performSend(message)
+        case .retry:
+            onSubmitConversation()
+        }
+    }
+
+    private func performSend(_ message: String) {
         conversation.append(MoriChatMessage(role: "user", content: message))
         draftMessage = ""
         onSendMessage(message)
         onSubmitConversation()
     }
 
-    private func retryLastMessage() {
-        guard chatPhase != .thinking,
-              conversation.last?.role == "user" else { return }
-        onSubmitConversation()
-    }
 }
 
 private struct ReadinessCard: View {
@@ -2944,6 +3058,7 @@ struct ContentView: View {
     @AppStorage("focusclock.tasks.v1") private var tasksJSON: String = "[]"
     @AppStorage("zilvzhong.v7.healthKitEnabled") private var healthKitEnabled: Bool = false
     @AppStorage("focusclock.mori.aiEndpoint.v1") private var moriAIEndpoint: String = ""
+    @AppStorage("focusclock.mori.ai.chatConsentEndpoint.v1") private var moriAIConsentedEndpoint: String = ""
     @AppStorage("zilvzhong.v7.manualReadiness") private var manualReadinessRaw: String = ""
     @AppStorage("zilvzhong.v7.readinessSnapshotJSON") private var readinessSnapshotJSON: String = ""
     @AppStorage("focusclock.mori.individualState.v1") private var moriIndividualStateJSON: String = ""
@@ -3376,7 +3491,7 @@ struct ContentView: View {
             isActive: scenePhase == .active,
             sessionCount: records.filter { $0.completedAt >= Date().addingTimeInterval(-7 * 24 * 60 * 60) }.count,
             healthSignals: healthKitEnabled ? healthKit.latestSignals : nil,
-            healthAccessEnabled: healthKitEnabled && healthKit.hasReadableData,
+            healthAccessEnabled: healthKitEnabled && healthKit.hasRequestedAuthorization,
             healthAccessRequested: healthKitEnabled && healthKit.hasRequestedAuthorization,
             onRequestHealthAccess: {
                 healthKitEnabled = true
@@ -3733,7 +3848,7 @@ struct ContentView: View {
                     activeSwipedKey: $activeSwipedKey
                 )
                 .padding(.top, headerContentClearance + 8)
-                .padding(.bottom, useLiquidGlass ? 72 : 64)
+                .padding(.bottom, useLiquidGlass ? 110 : 86)
             )
         case .readiness:
             content = AnyView(readinessTabView(profile: profile))
@@ -3923,7 +4038,7 @@ struct ContentView: View {
                 }
 
             }
-            .padding(.top, headerContentClearance)
+            .padding(.top, headerContentClearance + 8)
             .padding(.horizontal, profile.horizontalMargin)
             .padding(.bottom, useLiquidGlass ? 110 : 86)
             .frame(maxWidth: .infinity)
@@ -4633,8 +4748,8 @@ struct ContentView: View {
                     rowKey: "rec_\(rec.id.uuidString)",
                     useLiquidGlass: useLiquidGlass,
                     colorScheme: effectiveColorScheme,
-                    swipeMinimumDistance: 28,
-                    horizontalIntentRatio: 1.85,
+                    swipeMinimumDistance: 24,
+                    horizontalIntentRatio: 1.75,
                     l10n: l10n,
                     activeSwipedKey: $activeSwipedKey,
                     onTapCard: nil,
@@ -4880,13 +4995,43 @@ struct ContentView: View {
                 .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
 
                 VStack(alignment: .leading, spacing: 9) {
+                    Text(l10n.moriAIConsentTitle).font(.subheadline.weight(.semibold))
+                    HStack(spacing: 10) {
+                        Text(moriAIConsentedEndpoint == (moriAIEndpoint.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "https://zhixu-mori-ai.zhixu-mori.workers.dev" : moriAIEndpoint.trimmingCharacters(in: .whitespacesAndNewlines))
+                             ? l10n.moriAIConsentGranted
+                             : l10n.moriAIConsentPending)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 4)
+                        if !moriAIConsentedEndpoint.isEmpty {
+                            Button(l10n.moriAIConsentRevoke) {
+                                moriAIConsentedEndpoint = ""
+                            }
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.red)
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    Text(l10n.moriAIConsentHint)
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(16)
+                .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
+
+                VStack(alignment: .leading, spacing: 9) {
                     Text(l10n.moriAIEndpointTitle).font(.subheadline.weight(.semibold))
                     TextField(l10n.moriAIEndpointPlaceholder, text: $moriAIEndpoint)
                         .font(.subheadline)
                         .keyboardType(.URL)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                        .textFieldStyle(.roundedBorder)
+                        .textFieldStyle(.plain)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 11)
+                        .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.inner, interactive: true)
                     Text(l10n.moriAIEndpointHint)
                         .font(.caption)
                         .foregroundStyle(.secondary)

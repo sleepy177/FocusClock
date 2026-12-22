@@ -264,8 +264,6 @@ struct TaskBoardView: View {
             colorScheme: colorScheme,
             interactiveContent: !task.isCompleted,
             wrapsGlassContainer: false,
-            swipeMinimumDistance: 10,
-            horizontalIntentRatio: 1.3,
             l10n: l10n,
             activeSwipedKey: $activeSwipedKey,
             secondaryActionTitle: l10n.swipeEdit,

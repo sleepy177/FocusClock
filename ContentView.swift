@@ -3369,7 +3369,9 @@ struct ContentView: View {
                         }
                         guard !moriWaveIsActive, !isDraggingWheel, activeSwipedKey == nil,
                               selectedTab != .readiness, timelinePath.isEmpty else { return }
-                        let beganAtEdge = value.startLocation.x < 28 || value.startLocation.x > transitionGeometry.size.width - 28
+                        // Keep horizontal scroll controls (which start at the 16pt content margin) outside the page-switch gesture zone.
+                        let edgeSwipeInset: CGFloat = 16
+                        let beganAtEdge = value.startLocation.x < edgeSwipeInset || value.startLocation.x > transitionGeometry.size.width - edgeSwipeInset
                         guard beganAtEdge, abs(dx) > 72, abs(dx) > abs(dy) * 1.35 else { return }
                         let tabs = DockTab.primaryTabs
                         guard let index = tabs.firstIndex(of: selectedTab) else { return }

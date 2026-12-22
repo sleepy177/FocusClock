@@ -916,8 +916,11 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
 
     // Compact notification-style delete surface; the card itself tracks the
     // finger continuously while this single action is progressively revealed.
-    private let actionHeight: CGFloat = 52
-    private let actionWidth: CGFloat = 84
+    // The revealed delete key is a true peer of the row pill: it uses the
+    // measured pill height for both dimensions instead of a wider, shorter button.
+    private var actionDimension: CGFloat { max(52, measuredRowHeight) }
+    private var actionHeight: CGFloat { actionDimension }
+    private var actionWidth: CGFloat { actionDimension }
     private let actionGap: CGFloat = 8
     private var actionStripWidth: CGFloat { actionWidth }
     private var openPull: CGFloat { actionStripWidth + actionGap }

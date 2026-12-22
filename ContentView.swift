@@ -1984,7 +1984,7 @@ private struct FocusBuddyView: View {
                         .scaleEffect(1 + thinkingBreath)
                         .rotationEffect(.degrees(thinkingTilt))
                         .offset(y: thinkingFloat)
-                        .opacity(min(1, max(0, (currentTime - thinkingStartedAt) / 0.28)))
+                        .opacity(reduceMotion ? 1 : min(1, max(0, (currentTime - thinkingStartedAt) / 0.28)))
                         .transition(.opacity)
                         .accessibilityHidden(true)
                 }

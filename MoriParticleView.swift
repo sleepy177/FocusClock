@@ -2,6 +2,12 @@ import SwiftUI
 import MetalKit
 import QuartzCore
 
+/// Shared epoch keeps the source card and full-screen transition renderer on
+/// the same particle phase, avoiding a visible reset when the overlay appears.
+private enum MoriParticleClock {
+    static let epoch = CACurrentMediaTime()
+}
+
 /// Native Metal particle organism. SwiftUI owns layout and accessibility;
 /// Metal owns the continuously evolving particle field.
 struct MoriParticleView: UIViewRepresentable {
@@ -80,7 +86,7 @@ struct MoriParticleView: UIViewRepresentable {
         private var depthState: MTLDepthStencilState?
         private var particles: MTLBuffer?
         private var particleCount = 0
-        private var start = CACurrentMediaTime()
+        private var start = MoriParticleClock.epoch
         var action: MoriAction?
         var chatPhase: MoriChatPhase = .idle
         var energyBand: MoriEnergyBand = .balanced

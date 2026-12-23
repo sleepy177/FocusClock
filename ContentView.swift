@@ -2062,7 +2062,8 @@ private struct MoriDetailSpaceView: View {
     }
 
     private var isConversationMode: Bool {
-        !conversation.isEmpty || chatPhase != .idle || chatError != nil
+        !isStackingHealthCards && !isAbsorbingHealthCards &&
+            (!conversation.isEmpty || chatPhase != .idle || chatError != nil)
     }
 
     var body: some View {
@@ -2121,41 +2122,45 @@ private struct MoriDetailSpaceView: View {
     }
 
     private var expandedStage: some View {
-        VStack(spacing: 0) {
-            Spacer(minLength: 8)
-            ZStack {
-                FocusBuddyView(
-                    l10n: l10n,
-                    action: action,
-                    motionIntensity: motionIntensity,
-                    isActive: isActive,
-                    isFocusActive: isFocusActive,
-                    chatPhase: isAbsorbingHealthCards ? .thinking : .idle,
-                    energyBand: energyBand,
-                    onInteract: onInteract
-                )
-                .frame(width: 176, height: 176)
-                .contentShape(Circle())
-                .scaleEffect(isAbsorbingHealthCards ? 1.035 : 1)
-                .animation(.spring(response: 0.42, dampingFraction: 0.72), value: isAbsorbingHealthCards)
+        ScrollView(.vertical, showsIndicators: false) {
+            VStack(spacing: 18) {
+                ZStack {
+                    FocusBuddyView(
+                        l10n: l10n,
+                        action: action,
+                        motionIntensity: motionIntensity,
+                        isActive: isActive,
+                        isFocusActive: isFocusActive,
+                        chatPhase: isAbsorbingHealthCards ? .thinking : .idle,
+                        energyBand: energyBand,
+                        onInteract: onInteract
+                    )
+                    .frame(width: 156, height: 156)
+                    .contentShape(Circle())
+                    .scaleEffect(isAbsorbingHealthCards ? 1.035 : 1)
+                    .animation(.spring(response: 0.42, dampingFraction: 0.72), value: isAbsorbingHealthCards)
 
-                if isAbsorbingHealthCards {
-                    MoriBlackHoleEffect()
-                        .frame(width: 142, height: 142)
-                        .transition(.opacity.combined(with: .scale(scale: 0.25)))
-                        .allowsHitTesting(false)
-                        .zIndex(2)
+                    if isAbsorbingHealthCards {
+                        MoriBlackHoleEffect()
+                            .frame(width: 142, height: 142)
+                            .transition(.opacity.combined(with: .scale(scale: 0.25)))
+                            .allowsHitTesting(false)
+                            .zIndex(2)
+                    }
                 }
+                .frame(maxWidth: .infinity)
+                .frame(height: 164)
+                .padding(.top, 8)
+
+                healthMetricsSection
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 22)
             }
-            .frame(width: 176, height: 176)
-
-            healthMetricsSection
-                .padding(.horizontal, 22)
-                .padding(.top, 28)
-
-            Spacer(minLength: 20)
+            .frame(maxWidth: 560)
+            .frame(maxWidth: .infinity)
         }
-        .frame(maxWidth: 560)
+        .scrollBounceBehavior(.basedOnSize)
+        .scrollDismissesKeyboard(.interactively)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .animation(.spring(response: 0.52, dampingFraction: 0.78), value: isAbsorbingHealthCards)
     }
@@ -2395,8 +2400,7 @@ private struct MoriDetailSpaceView: View {
                 }
                 .padding(.vertical, 5)
                 .frame(maxWidth: .infinity)
-                .background(Color(uiColor: .secondarySystemBackground).opacity(0.72), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.primary.opacity(0.06)))
+                .background(Color.clear)
             } else {
                 HStack {
                     Text(localized(zh: "数据仅在本机用于状态趋势", en: "Health data stays on this device", ko: "건강 데이터는 기기에만 저장", ja: "健康データは端末内で処理", ru: "Данные остаются на устройстве"))
@@ -2487,10 +2491,8 @@ private struct MoriDetailSpaceView: View {
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .frame(maxWidth: .infinity, minHeight: 76, alignment: .leading)
-        .frame(maxWidth: .infinity, minHeight: 96, alignment: .leading)
-        .padding(11)
-        .background(Color.primary.opacity(0.025), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+        .frame(maxWidth: .infinity, minHeight: 88, alignment: .leading)
+        .padding(8)
         .phaseAnimator([false, true]) { content, phase in
             content
                 .offset(y: phase ? -1.8 : 1.8)
@@ -3367,6 +3369,8 @@ struct ContentView: View {
         GeometryReader { transitionGeometry in
             ZStack {
             mainContent
+            .opacity(showMoriSpace ? 0 : 1)
+            .allowsHitTesting(!showMoriSpace)
             .preferredColorScheme(effectivePreferredColorScheme)
             .tint(accentColor)
             .environment(\.locale, currentLocale)

@@ -2018,15 +2018,34 @@ private struct MoriOrbView: View {
     var isActive: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private let gazeTargets: [(Double, Double)] = [
+        (0.35, -0.35), (0.60, -0.50), (-0.50, -0.30),
+        (-0.20, 0.30), (0.10, 0.05), (0.70, 0.10)
+    ]
+    private let scaleTargets: [Double] = [1.0, 1.012, 0.997, 1.006]
+
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !isActive || reduceMotion)) { timeline in
             let time = timeline.date.timeIntervalSinceReferenceDate
-            let breathX = CGFloat(1.0 + sin(time * 0.46) * 0.006)
-            let breathY = CGFloat(1.0 + sin(time * 0.72 + 0.4) * 0.010)
+            let gazeInterval = 3.2
+            let gazeIndex = Int(time / gazeInterval)
+            let gazeElapsed = time - Double(gazeIndex) * gazeInterval
+            let previousGaze = gazeTargets[(gazeIndex - 1 + gazeTargets.count) % gazeTargets.count]
+            let currentGaze = gazeTargets[gazeIndex % gazeTargets.count]
+            let gazeX = CGFloat(springValue(from: previousGaze.0, to: currentGaze.0, elapsed: gazeElapsed) * 2.6)
+            let gazeY = CGFloat(springValue(from: previousGaze.1, to: currentGaze.1, elapsed: gazeElapsed) * 2.1)
+
+            let scaleInterval = 4.2
+            let scaleIndex = Int(time / scaleInterval)
+            let scaleElapsed = time - Double(scaleIndex) * scaleInterval
+            let previousScale = scaleTargets[(scaleIndex - 1 + scaleTargets.count) % scaleTargets.count]
+            let currentScale = scaleTargets[scaleIndex % scaleTargets.count]
+            let springScale = springValue(from: previousScale, to: currentScale, elapsed: scaleElapsed)
+            let breathX = CGFloat(1.0 + (springScale - 1.0) * 0.75 + sin(time * 0.46) * 0.003)
+            let breathY = CGFloat(springScale + sin(time * 0.72 + 0.4) * 0.003)
             let drift = CGFloat(sin(time * 0.42) * 1.2)
-            let gazeX = CGFloat(sin(time * 0.23) * 1.8)
-            let gazeY = CGFloat(cos(time * 0.19) * 1.2)
             let blink = CGFloat(pow(max(0.0, sin(time * 0.78 + 1.35)), 28.0))
+
             Circle()
                 .fill(Color.black)
                 .overlay {
@@ -2041,7 +2060,7 @@ private struct MoriOrbView: View {
                             .rotationEffect(.degrees(-20))
                     }
                     // Grok Bot's paired eyes sit slightly above and to the right
-                    // of the orb's center; gaze remains subtle and face-locked.
+                    // of the orb's center; gaze follows a damped spring response.
                     .offset(x: 7 + gazeX, y: -9 + gazeY)
                 }
                 .frame(width: 112, height: 112)
@@ -2051,6 +2070,20 @@ private struct MoriOrbView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .accessibilityHidden(true)
+    }
+
+    /// Damped spring response using the reference Grok Bot constants (k=170, d=18).
+    /// Targets change on a fixed cadence; no random action scheduler is used.
+    private func springValue(from: Double, to: Double, elapsed: Double) -> Double {
+        let stiffness = 170.0
+        let damping = 18.0
+        let omega = sqrt(stiffness)
+        let dampingRatio = damping / (2.0 * omega)
+        let dampedOmega = omega * sqrt(1.0 - dampingRatio * dampingRatio)
+        let decay = exp(-dampingRatio * omega * elapsed)
+        let response = cos(dampedOmega * elapsed)
+            + (dampingRatio * omega / dampedOmega) * sin(dampedOmega * elapsed)
+        return to + (from - to) * decay * response
     }
 }
 

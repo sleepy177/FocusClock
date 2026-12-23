@@ -431,8 +431,6 @@ struct L10n {
         case .high: return t(zh: "状态不错，45 分钟，中间别切窗口", en: "Good state, 45 min, don't switch windows", ko: "좋은 상태, 45분, 창 전환 금지", ja: "好調、45分、画面切替なし", ru: "Хорошо, 45 мин, не переключаться")
         }
     }
-        t(zh: "建议休息 \(minutes) 分钟", en: "Suggest \(minutes) min break", ko: "\(minutes)분 휴식 추천", ja: "\(minutes)分の休憩を提案", ru: "Отдых \(minutes) мин")
-    }
     var cognitiveLoadLabel: String { t(zh: "认知负荷", en: "Cognitive Load", ko: "인지 부하", ja: "認知負荷", ru: "Нагрузка") }
     func cognitiveLoadName(_ load: CognitiveLoad) -> String {
         switch load {

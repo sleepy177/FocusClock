@@ -176,15 +176,15 @@ enum FocusWidgetSharedStore {
     static func enqueuePendingCompletion(_ completion: FocusWidgetPendingCompletion) {
         guard let defaults = UserDefaults(suiteName: suiteName) else { return }
         var pending: [FocusWidgetPendingCompletion] = []
-        if let data = defaults.data(forKey: pendingCompletionsKey),
-           let decoded = try? JSONDecoder().decode([FocusWidgetPendingCompletion].self, from: data) {
+        if let data = defaults.data(forKey: pendingCompletionsKey) {
+            // Never overwrite an unreadable queue with a fresh one: that would
+            // silently discard earlier finish events.
+            guard let decoded = try? JSONDecoder().decode([FocusWidgetPendingCompletion].self, from: data) else {
+                return
+            }
             pending = decoded
         }
         pending.append(completion)
-        // Bound storage while preserving the newest unprocessed session events.
-        if pending.count > 100 {
-            pending.removeFirst(pending.count - 100)
-        }
         guard let data = try? JSONEncoder().encode(pending) else { return }
         defaults.set(data, forKey: pendingCompletionsKey)
     }
@@ -205,7 +205,10 @@ enum FocusWidgetSharedStore {
     static func acknowledgePendingCompletions(_ ids: Set<UUID>) {
         guard !ids.isEmpty,
               let defaults = UserDefaults(suiteName: suiteName) else { return }
-        let pending = loadPendingCompletions()
+        guard let storedData = defaults.data(forKey: pendingCompletionsKey),
+              let pending = try? JSONDecoder().decode([FocusWidgetPendingCompletion].self, from: storedData) else {
+            return
+        }
         let remaining = pending.filter { !ids.contains($0.id) }
         if remaining.isEmpty {
             defaults.removeObject(forKey: pendingCompletionsKey)

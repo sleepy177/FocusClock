@@ -145,7 +145,7 @@ struct MoriParticleView: UIViewRepresentable {
             // Particle-built Grok Bot-inspired blob identity: one continuous,
             // softly asymmetric body and two expressive white pill eyes.
             // The previous leaf/cape/star mascot geometry is intentionally absent.
-            let count = 2600
+            let count = 5200
             let golden = Float.pi * (3 - sqrt(Float(5)))
             var values: [Particle] = []
             values.reserveCapacity(count + 140)

@@ -53,6 +53,13 @@ jobs:
           echo "$PREFIX/bin" >> "$GITHUB_PATH"
           "$PREFIX/bin/xcodegen" --version
 
+      - name: Install and verify Metal Toolchain
+        timeout-minutes: 15
+        run: |
+          xcodebuild -downloadComponent metalToolchain
+          xcrun --find metal
+          xcrun metal -v
+
       - name: Validate native Mori particle renderer and project inputs
         run: |
           test -s MoriParticleView.swift

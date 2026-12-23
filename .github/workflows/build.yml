@@ -122,11 +122,11 @@ jobs:
           if ".onLongPressGesture" in tasks:
               raise SystemExit("Task editor must not return to long-press interaction.")
 
-          expired_start = re.search(r"if expiredCountdown\s*\{([^}]*)\\}", widget_intents, re.S)
+          expired_start = re.search(r"if expiredCountdown\s*\{([^}]*)\}", widget_intents, re.S)
           if not expired_start or "await finish()" not in expired_start.group(1):
               raise SystemExit("An expired widget countdown must finish and sync before it can restart.")
           for name, source in (("Home", home_widget), ("Today", today_widget)):
-              expired_button = re.search(r"if countdownExpired\s*\{([^}]*)\\}", source, re.S)
+              expired_button = re.search(r"if countdownExpired\s*\{([^}]*)\}", source, re.S)
               if not expired_button or "EndFocusWidgetIntent()" not in expired_button.group(1):
                   raise SystemExit(f"{name} widget must reconcile an expired countdown before restart.")
 
@@ -302,11 +302,11 @@ jobs:
           if ".onLongPressGesture" in tasks:
               raise SystemExit("Task editor must not return to long-press interaction.")
 
-          expired_start = re.search(r"if expiredCountdown\s*\{([^}]*)\\}", widget_intents, re.S)
+          expired_start = re.search(r"if expiredCountdown\s*\{([^}]*)\}", widget_intents, re.S)
           if not expired_start or "await finish()" not in expired_start.group(1):
               raise SystemExit("An expired widget countdown must finish and sync before it can restart.")
           for name, source in (("Home", home_widget), ("Today", today_widget)):
-              expired_button = re.search(r"if countdownExpired\s*\{([^}]*)\\}", source, re.S)
+              expired_button = re.search(r"if countdownExpired\s*\{([^}]*)\}", source, re.S)
               if not expired_button or "EndFocusWidgetIntent()" not in expired_button.group(1):
                   raise SystemExit(f"{name} widget must reconcile an expired countdown before restart.")
 

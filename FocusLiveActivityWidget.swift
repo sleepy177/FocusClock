@@ -9,7 +9,10 @@ struct FocusLiveActivityWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: FocusActivityAttributes.self) { context in
             FocusLockScreenView(state: context.state)
-                .activityBackgroundTint(accentColor(for: context.state).opacity(0.10))
+                // Keep the system activity container transparent; the view below
+                // supplies the native Liquid Glass surface on iOS 26 and a
+                // material fallback on earlier supported versions.
+                .activityBackgroundTint(.clear)
                 .activitySystemActionForegroundColor(accentColor(for: context.state))
         } dynamicIsland: { context in
             let state = context.state

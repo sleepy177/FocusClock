@@ -9,22 +9,31 @@ on:
       - 'Docs/**'
       - 'Design/**'
 
-# Keep one active validation run per branch. New commits do not cancel the
-# active build, but replace older pending builds because the newest branch head
-# already contains the preceding commits.
+# Keep one active validation run per branch. A newer commit may replace a
+# pending run, but must never cancel a build that has already acquired a runner.
 concurrency:
   group: focusclock-v4-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
     # Intermediate source commits do not package an IPA.
     # Build only on a deliberate final marker or manual dispatch.
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build-ipa]')
-    runs-on: macos-latest
+    # Use the Intel pool while GitHub's hosted macOS ARM64 acquisition is unstable.
+    runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+
+      - name: Verify hosted runner and Xcode toolchain
+        run: |
+          echo "Runner architecture: $(uname -m)"
+          sw_vers
+          xcodebuild -version
+          test "$(uname -m)" = "x86_64"
+          xcrun --sdk iphoneos --show-sdk-version
+          xcrun simctl list devices available | grep -m 1 'iPhone'
 
       - name: Install XcodeGen
         run: brew install xcodegen

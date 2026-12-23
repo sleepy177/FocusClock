@@ -183,3 +183,10 @@ The older visual-reference and animation paragraphs in this document are histori
 
 - The response bounce is now driven by the decaying response spring rather than a persistent radial offset. Particles return to the exact base sphere before the idle orb transition.
 - The final build uses a fresh concurrency lane; only the current source commit is the delivery candidate.
+
+
+## Single-renderer continuous morph update
+
+The current implementation keeps one Metal renderer for the compact avatar, fullscreen bloom, and expanded assistant avatar. The previous SwiftUI sphere / Metal particle opacity swap has been removed. Chat state is represented as a continuous pose tuple (particle separation, curl, eye height/width, gaze, and body pulse). When the phase changes, the coordinator samples the currently interpolated pose and retargets from that exact pose, so thinking, responding, failure, cancellation, and idle transitions are interruptible without resetting to a canned frame. Eyes ride the same vortex drift as the body instead of remaining visually pasted in place.
+
+Fullscreen expansion is a continuous source-to-field-to-target trajectory: particles peel from the source orb, move through a screen-wide quasi-random gravitational swirl with radial ripples, then reassemble at the measured hero position. The Metal renderer uses 18,000 shell particles. This is source implementation only; compilation and physical-device visual acceptance remain required.

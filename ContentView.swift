@@ -303,11 +303,11 @@ struct L10n {
     var healthPermissionIntroLater: String { t(zh: "暂不", en: "Not now", ko: "나중에", ja: "今はしない", ru: "Не сейчас") }
     var healthPermissionIntroMessage: String {
         t(
-            zh: "知序希望读取 Apple 健康中的睡眠、静息心率、心率变异性（HRV）和活动能量，并可能读取过去 7 天的相关记录以建立个人基线。数据只在本机用于状态趋势与休息建议，不会写入 Apple 健康，也不会发送给沐芽 AI。你可以选择暂不授权，计时和任务功能仍可正常使用；之后也可在沐芽页面主动开启。",
-            en: "Zhixu can read sleep, resting heart rate, heart-rate variability (HRV), and active energy from Apple Health, including relevant records from the previous 7 days for a personal baseline. Data stays on this device for readiness trends and break suggestions; it is not written to Apple Health or sent to Mori AI. You can decline and continue using timers and tasks, or enable access later from Mori.",
-            ko: "知序는 Apple 건강에서 수면, 안정 시 심박수, 심박변이도(HRV), 활동 에너지 및 개인 기준선을 위한 최근 7일 관련 기록을 읽을 수 있습니다. 데이터는 상태 추세와 휴식 제안을 위해 이 기기에서만 사용되며 Apple 건강에 기록되거나 Mori AI로 전송되지 않습니다. 지금 거절해도 타이머와 작업 기능은 계속 사용할 수 있으며 나중에 Mori 화면에서 켤 수 있습니다.",
-            ja: "知序は Apple ヘルスから睡眠、安静時心拍数、心拍変動（HRV）、アクティブエネルギー、および個人基準値用の過去7日間の関連記録を読み取ります。データは状態の傾向と休憩提案のため端末内だけで使用し、Apple ヘルスへの書き込みや Mori AI への送信は行いません。今は許可しなくてもタイマーとタスクは利用でき、後から Mori 画面で有効にできます。",
-            ru: "知序 может читать данные Apple Health: сон, пульс в покое, вариабельность сердечного ритма (HRV), активную энергию и соответствующие записи за последние 7 дней для личной базовой линии. Данные остаются на устройстве и используются для анализа состояния и рекомендаций по отдыху; они не записываются в Apple Health и не отправляются Mori AI. Отказ не ограничит таймеры и задачи; доступ можно включить позже на экране Mori."
+            zh: "知序希望读取 Apple 健康中的睡眠、静息心率、心率变异性（HRV）和活动能量，并可能读取过去 7 天的相关记录以建立个人基线。授权后，应用启动或从后台返回前台时会读取这些项目；你也可在沐芽健康卡片中手动重新读取。数据只在本机用于状态趋势与休息建议，不会写入 Apple 健康，也不会发送给沐芽 AI。不授权时，沐芽不会显示健康指标或基于健康数据的趋势与休息建议，但专注计时、任务和记录仍可使用。你可以选择暂不授权，之后再开启。",
+            en: "Zhixu can read sleep, resting heart rate, heart-rate variability (HRV), and active energy from Apple Health, including relevant records from the previous 7 days for a personal baseline. After access is enabled, it reads these categories when the app opens or returns to the foreground; you can also refresh them manually from Mori's health cards. Data stays on this device for readiness trends and break suggestions; it is not written to Apple Health or sent to Mori AI. Without access, Mori won't show Health metrics or health-based trends and break suggestions, but timers, tasks and records remain available. You can decline now and enable access later from Mori.",
+            ko: "知序는 Apple 건강에서 수면, 안정 시 심박수, 심박변이도(HRV), 활동 에너지 및 개인 기준선을 위한 최근 7일 관련 기록을 읽을 수 있습니다. 권한을 허용하면 앱을 열거나 백그라운드에서 다시 돌아올 때 해당 항목을 읽으며, Mori의 건강 카드에서 수동으로 다시 읽을 수도 있습니다. 데이터는 상태 추세와 휴식 제안을 위해 이 기기에서만 사용되며 Apple 건강에 기록되거나 Mori AI로 전송되지 않습니다. 권한이 없으면 건강 지표와 건강 데이터 기반 추세/휴식 제안은 표시되지 않지만 타이머, 작업, 기록은 계속 사용할 수 있습니다. 지금 거절해도 나중에 Mori에서 켤 수 있습니다.",
+            ja: "知序は Apple ヘルスから睡眠、安静時心拍数、心拍変動（HRV）、アクティブエネルギー、および個人基準値用の過去7日間の関連記録を読み取ります。アクセスを許可すると、アプリの起動時またはバックグラウンドから戻ったときに読み取り、Moriの健康カードから手動で再読み込みできます。データは状態の傾向と休憩提案のため端末内だけで使用し、Apple ヘルスへの書き込みや Mori AI への送信は行いません。許可しない場合、健康指標や健康データに基づく傾向・休憩提案は表示されませんが、タイマー、タスク、記録は引き続き利用できます。後から Mori で有効にできます。",
+            ru: "知序 может читать данные Apple Health: сон, пульс в покое, вариабельность сердечного ритма (HRV), активную энергию и соответствующие записи за последние 7 дней для личной базовой линии. После предоставления доступа приложение считывает эти категории при запуске или возвращении на передний план; их также можно обновить вручную в карточках здоровья Mori. Данные остаются на устройстве и используются для анализа состояния и рекомендаций по отдыху; они не записываются в Apple Health и не отправляются Mori AI. Без доступа Mori не показывает показатели здоровья и основанные на них тенденции/советы об отдыхе, но таймеры, задачи и записи остаются доступны. Доступ можно включить позже."
         )
     }
     var materialSection: String { t(zh: "界面材质", en: "Appearance", ko: "화면 재질", ja: "外観スタイル", ru: "Стиль") }
@@ -1730,6 +1730,7 @@ final class HealthKitService: ObservableObject {
 
     private let authorizationRequestedKey = "healthkit.read.authorization.requested.v1"
     private var refreshGeneration: UInt64 = 0
+    private var activeRefreshID: UUID?
 
     init() {
         self.hasRequestedAuthorization = UserDefaults.standard.bool(forKey: authorizationRequestedKey)
@@ -1763,7 +1764,12 @@ final class HealthKitService: ObservableObject {
     }
     func refresh() async {
 #if canImport(HealthKit)
-        guard isAvailable, hasRequestedAuthorization else { return }
+        guard isAvailable, hasRequestedAuthorization, activeRefreshID == nil else { return }
+        let refreshID = UUID()
+        activeRefreshID = refreshID
+        defer {
+            if activeRefreshID == refreshID { activeRefreshID = nil }
+        }
         let generation = refreshGeneration
         let hkStore = self.store
         async let sleepL = Self.querySleepLastNight(store: hkStore)
@@ -1775,7 +1781,7 @@ final class HealthKitService: ObservableObject {
         async let actY = Self.queryYesterdayActivity(store: hkStore)
         async let actM = Self.queryActivityMedian7Days(store: hkStore)
         let (sL, sM, rT, rM, hT, hM, aY, aM) = await (sleepL, sleepM, rhrT, rhrM, hrvT, hrvM, actY, actM)
-        guard generation == refreshGeneration else { return }
+        guard generation == refreshGeneration, activeRefreshID == refreshID else { return }
         let signals = ReadinessSignals(
             sleepRatio: (sL != nil && sM != nil && sM! > 0) ? sL! / sM! : nil,
             rhrDelta: (rT != nil && rM != nil) ? rT! - rM! : nil,
@@ -1806,6 +1812,7 @@ final class HealthKitService: ObservableObject {
     func clear() {
         // Invalidate in-flight HealthKit queries so they cannot repopulate cleared data.
         refreshGeneration &+= 1
+        activeRefreshID = nil
         latestSignals = nil
         snapshot = nil
         hasRequestedAuthorization = false

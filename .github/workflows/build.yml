@@ -98,6 +98,8 @@ jobs:
           widget_intents = pathlib.Path("FocusWidgetIntents.swift").read_text()
           home_widget = pathlib.Path("FocusHomeWidget.swift").read_text()
           today_widget = pathlib.Path("FocusTodayWidget.swift").read_text()
+          behavior = pathlib.Path("MoriLifeSystem.swift").read_text()
+          mori_tests = pathlib.Path("Tests/MoriLifeSystemTests.swift").read_text()
 
           # Guard user-visible interaction contracts that have regressed before.
           interaction_contracts = {
@@ -115,6 +117,10 @@ jobs:
               "closing Mori cancels an active AI request": "cancelMoriConversation()\n        withAnimation(.easeIn(duration: 0.18))" in app,
               "Mori removes an unsent message when suction is cancelled": "conversation.removeLast()" in app,
               "cancelled Mori conversations expose Retry": 'chatPhase == .cancelled && conversation.last?.role == "user"' in app,
+              "Mori ambient rhythm only overrides observing": "if individual.activity == .observing {" in behavior,
+              "Mori acknowledges touch with Curious pose geometry": "eyeAngle: 0.105, eyeSpacing: 0.975" in swift,
+              "Mori touch-to-Curious cooldown is continuous": "case .acknowledgeTouch: previousCooldown = 1.4" in behavior and "minimumSettleInterval = 1.4" in behavior,
+              "Mori touch-to-Curious behavior has a regression test": "testTouchAcknowledgementFlowsIntoCuriousLookAfterGestureSettles" in mori_tests,
           }
           for contract, passed in interaction_contracts.items():
               if not passed:
@@ -278,6 +284,8 @@ jobs:
           widget_intents = pathlib.Path("FocusWidgetIntents.swift").read_text()
           home_widget = pathlib.Path("FocusHomeWidget.swift").read_text()
           today_widget = pathlib.Path("FocusTodayWidget.swift").read_text()
+          behavior = pathlib.Path("MoriLifeSystem.swift").read_text()
+          mori_tests = pathlib.Path("Tests/MoriLifeSystemTests.swift").read_text()
 
           # Guard user-visible interaction contracts that have regressed before.
           interaction_contracts = {
@@ -295,6 +303,10 @@ jobs:
               "closing Mori cancels an active AI request": "cancelMoriConversation()\n        withAnimation(.easeIn(duration: 0.18))" in app,
               "Mori removes an unsent message when suction is cancelled": "conversation.removeLast()" in app,
               "cancelled Mori conversations expose Retry": 'chatPhase == .cancelled && conversation.last?.role == "user"' in app,
+              "Mori ambient rhythm only overrides observing": "if individual.activity == .observing {" in behavior,
+              "Mori acknowledges touch with Curious pose geometry": "eyeAngle: 0.105, eyeSpacing: 0.975" in swift,
+              "Mori touch-to-Curious cooldown is continuous": "case .acknowledgeTouch: previousCooldown = 1.4" in behavior and "minimumSettleInterval = 1.4" in behavior,
+              "Mori touch-to-Curious behavior has a regression test": "testTouchAcknowledgementFlowsIntoCuriousLookAfterGestureSettles" in mori_tests,
           }
           for contract, passed in interaction_contracts.items():
               if not passed:

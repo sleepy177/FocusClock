@@ -1178,7 +1178,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                     colorScheme: colorScheme,
                     cornerRadius: AppRadius.listRow,
                     tint: isDestructive ? Color.red : tint,
-                    tintOpacity: isDestructive ? 0.34 : 0.16,
+                    tintOpacity: isDestructive ? 0.54 : 0.16,
                     interactive: interactiveContent
                 )
         }

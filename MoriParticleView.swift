@@ -8,7 +8,7 @@ private enum MoriParticleClock {
     static let epoch = CACurrentMediaTime()
 }
 
-/// Native Metal particle robot. SwiftUI owns layout and accessibility;
+/// Native Metal particle avatar. SwiftUI owns layout and accessibility;
 /// Metal owns the continuously evolving particle field.
 struct MoriParticleView: UIViewRepresentable {
     var action: MoriAction?
@@ -126,13 +126,13 @@ struct MoriParticleView: UIViewRepresentable {
             depthDescriptor.isDepthWriteEnabled = false
             depthState = device.makeDepthStencilState(descriptor: depthDescriptor)
 
-            // Particle-built compact robot: rounded-square head, connected torso,
-            // side audio/optical pods, antenna, expressive eyes and a small core.
-            // No legacy character artwork or leaf-shaped identity geometry is used.
-            let count = 1900
+            // Particle-built Grok Bot-inspired blob identity: one continuous,
+            // softly asymmetric body and two expressive white pill eyes.
+            // The previous leaf/cape/star mascot geometry is intentionally absent.
+            let count = 2600
             let golden = Float.pi * (3 - sqrt(Float(5)))
             var values: [Particle] = []
-            values.reserveCapacity(3000)
+            values.reserveCapacity(count + 140)
 
             func appendParticle(_ x: Float, _ y: Float, _ z: Float, marker: Float, kind: Float = 0) {
                 let phase = Float(values.count) * 0.137
@@ -142,104 +142,43 @@ struct MoriParticleView: UIViewRepresentable {
                 ))
             }
 
+            // A single soft, slightly asymmetric spheroid. The controlled
+            // super-ellipsoid contour reads as a living blob, not a mechanical robot.
             func signedPower(_ value: Float, _ power: Float) -> Float {
                 (value < 0 ? -1 : 1) * pow(abs(value), power)
             }
-
-            // Large rounded-square robot head. A super-ellipsoid gives it a
-            // friendly mechanical silhouette without referring to the former mascot.
             for i in 0..<count {
                 let y = 1 - (Float(i) / Float(count - 1)) * 2
                 let radius = sqrt(max(0, 1 - y * y))
                 let theta = golden * Float(i)
                 let sx = cos(theta) * radius
                 let sz = sin(theta) * radius
-                let x = signedPower(sx, 0.78) * 0.78
-                let yy = 0.24 + signedPower(y, 0.78) * 0.68
-                let z = signedPower(sz, 0.86) * 0.61
+                let organic = 0.955 + 0.028 * sin(Float(i) * 0.31) + 0.017 * cos(Float(i) * 0.073)
+                let x = signedPower(sx, 0.88) * 0.84 * organic
+                let yy = signedPower(y, 0.88) * 0.78 * organic + 0.015
+                let z = signedPower(sz, 0.90) * 0.70 * organic
                 appendParticle(x, yy, z, marker: 0)
             }
 
-            // Compact lower chassis, partially tucked under the head.
-            for i in 0..<560 {
-                let y = 1 - (Float(i) / 559) * 2
-                let radius = sqrt(max(0, 1 - y * y))
-                let theta = golden * Float(i + count)
-                let x = cos(theta) * radius * 0.43
-                let yy = -0.78 + y * 0.48
-                let z = sin(theta) * radius * 0.36
-                appendParticle(x, yy, z, marker: 0)
-            }
-
-            // Short articulated shoulders/arms connect the silhouette.
-            for side in [-1 as Float, 1] {
-                for i in 0..<110 {
-                    let t = Float(i) / 109
-                    let angle = t * .pi * 2
-                    let x = side * (0.39 + t * 0.27)
-                    let y = -0.53 + cos(angle) * 0.12
-                    let z = sin(angle) * 0.15
-                    appendParticle(x, y, z, marker: 0)
-                }
-            }
-
-            // Rounded side pods, like small robot audio/optical modules.
-            for side in [-1 as Float, 1] {
-                for i in 0..<88 {
-                    let y = 1 - (Float(i) / 87) * 2
-                    let radius = sqrt(max(0, 1 - y * y))
-                    let theta = golden * Float(i + 2100)
-                    let x = side * (0.83 + cos(theta) * radius * 0.13)
-                    let yy = 0.24 + y * 0.19
-                    let z = sin(theta) * radius * 0.17
-                    appendParticle(x, yy, z, marker: 2, kind: 2)
-                }
-            }
-
-            // A short antenna with a luminous terminal bead.
-            for i in 0..<34 {
-                let t = Float(i) / 33
-                appendParticle(sin(t * .pi * 0.35) * 0.035, 0.88 + t * 0.22, 0.015, marker: 2, kind: 1)
-            }
-            for i in 0..<42 {
-                let y = 1 - (Float(i) / 41) * 2
-                let radius = sqrt(max(0, 1 - y * y))
-                let theta = golden * Float(i + 2300)
-                appendParticle(cos(theta) * radius * 0.075, 1.12 + y * 0.075, sin(theta) * radius * 0.075, marker: 2, kind: 5)
-            }
-
-            // Face: two clearly separated dark eye clusters with cyan inner pixels.
-            for eyeX in [-0.275 as Float, 0.275] {
-                for row in -3...3 {
-                    for col in -3...3 where row * row + col * col <= 8 {
-                        let x = eyeX + Float(col) * 0.018
-                        let y = 0.29 + Float(row) * 0.018
-                        appendParticle(x, y, 0.565, marker: 1)
+            // Two white vertical pill eyes, tilted slightly inward at the top.
+            // They sit above the visual center and remain face-locked while blinking.
+            let eyeTilt: Float = 0.34
+            for eyeX in [-0.19 as Float, 0.19] {
+                for row in -6...6 {
+                    for col in -3...3 {
+                        let u = Float(col) / 3
+                        let v = Float(row) / 6
+                        guard u * u + v * v <= 1 else { continue }
+                        let localX = u * 0.046
+                        let localY = v * 0.105
+                        let rotatedX = localX * cos(eyeTilt) - localY * sin(eyeTilt)
+                        let rotatedY = localX * sin(eyeTilt) + localY * cos(eyeTilt)
+                        let x = eyeX + rotatedX
+                        let y = 0.17 + rotatedY
+                        let z = 0.70 * sqrt(max(0.08, 1 - (x * x) / (0.84 * 0.84) - (y * y) / (0.78 * 0.78)))
+                        appendParticle(x, y, z + 0.012, marker: 1)
                     }
                 }
-                for row in -1...1 {
-                    for col in -1...1 where row * row + col * col <= 2 {
-                        appendParticle(eyeX + Float(col) * 0.010, 0.29 + Float(row) * 0.010, 0.582, marker: 2, kind: 5)
-                    }
-                }
-            }
-
-            // A restrained curved mouth/status slit beneath the eyes.
-            for i in 0..<38 {
-                let t = Float(i) / 37
-                let x = (t - 0.5) * 0.24
-                let y = 0.055 - sin(t * .pi) * 0.025
-                appendParticle(x, y, 0.585, marker: 2, kind: 4)
-            }
-
-            // Small illuminated chest reactor, not a decorative emblem.
-            for i in 0..<54 {
-                let angle = Float(i) / 54 * .pi * 2
-                appendParticle(cos(angle) * 0.105, -0.76 + sin(angle) * 0.105, 0.355, marker: 2, kind: 3)
-            }
-            for i in 0..<14 {
-                let t = Float(i) / 13
-                appendParticle(0, -0.76 + (t - 0.5) * 0.12, 0.37, marker: 2, kind: 5)
             }
 
             // Back-to-front painter ordering preserves soft volumetric depth while depth writes stay disabled.

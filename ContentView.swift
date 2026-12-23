@@ -2600,7 +2600,7 @@ private struct MoriStackSuctionEffect: ViewModifier {
             .scaleEffect(stacking ? 0.72 : (absorbing ? 0.035 : 1), anchor: .center)
             .offset(
                 x: stacking ? (x > 0 ? 58 : -58) : (absorbing ? x : 0),
-                y: stacking ? (y < -200 ? 38 : -38) : (absorbing ? y : 0)
+                y: stacking ? (y < -200 ? -38 : 38) : (absorbing ? y : 0)
             )
             .blur(radius: stacking ? 1.5 : (absorbing ? 13 : 0))
             .opacity(absorbing ? 0 : 1)

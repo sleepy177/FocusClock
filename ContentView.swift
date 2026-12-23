@@ -2037,7 +2037,7 @@ private struct MoriOrbView: View {
             .frame(width: 112, height: 112)
             .scaleEffect(breathing ? 1.025 : 0.985)
             .offset(y: drift ? -2.5 : 2.5)
-            .shadow(color: Color(red: 0.20, green: 0.57, blue: 0.88).opacity(0.24), radius: 18, x: 0, y: 9)
+            .shadow(color: Color.black.opacity(0.22), radius: 16, x: 0, y: 8)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .onAppear { updateMotion(isActive) }
             .onChange(of: isActive) { _, active in updateMotion(active) }

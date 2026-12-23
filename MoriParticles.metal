@@ -57,12 +57,24 @@ vertex VertexOut moriParticleVertex(
     float active = u.energy == 2.0 ? 1.0 : 0.0;
 
     float3 pos = base;
-    pos += normalize(base + float3(0.001)) * (breathe * 0.055 * u.intensity);
+    // Soft-body deformation: low-frequency breathing, lateral sway and a
+    // subtle travelling surface wave keep the single black orb alive at rest.
+    float bodyBreath = breathe * 0.038 * u.intensity;
+    float thinkingPulse = thinking * (0.018 + 0.012 * sin(t * 2.0));
+    float responsePulseBody = responding * (0.026 + 0.018 * sin(t * 2.8));
+    pos += normalize(base + float3(0.001)) * (bodyBreath + thinkingPulse + responsePulseBody);
+    float surfaceWave = sin(base.y * 5.2 + t * 1.15 + phase * 0.18);
+    float lateralSway = sin(t * 0.52) * 0.018 * u.intensity;
     pos += float3(
-        sin(t * 0.61 + phase) * flow,
-        cos(t * 0.49 + phase * 0.7) * flow,
+        sin(t * 0.61 + phase) * flow + lateralSway * (0.5 + base.y),
+        cos(t * 0.49 + phase * 0.7) * flow + surfaceWave * 0.009 * u.intensity,
         sin(t * 0.73 + phase * 1.3) * flow
     );
+    // A small, smooth squash/stretch follows high energy and touch states.
+    float squash = 1.0 + active * 0.022 * sin(t * 1.8)
+        + touched * 0.035 * sin(t * 4.2);
+    pos.x *= squash;
+    pos.y /= sqrt(max(0.92, squash));
 
     // Robot hardware details retain their own restrained motion while remaining
     // attached to the same coherent particle form.
@@ -97,15 +109,35 @@ vertex VertexOut moriParticleVertex(
     pos *= 1.0 - resting * 0.035;
 
     if (isEye) {
-        // The eyes stay face-locked and remain individually traceable through
-        // the expansion/collapse; only gaze and blink subtly change.
-        float blink = max(
+        // Expression rig inspired by the open-source GrokBot eye painter:
+        // preserve two individually-shaped eyes, but morph their geometry
+        // continuously for gaze, blink, curiosity, thinking and response.
+        float blinkWave = max(
             pow(max(0.0, sin(t * 0.78 + 1.35)), 28.0),
             blinkingAction * pow(max(0.0, sin(t * 2.4)), 18.0)
         );
-        float eyeX = base.x + observing * sin(t * 0.62) * 0.018;
-        float eyeY = 0.18 + (base.y - 0.18) * (1.0 - blink * 0.94);
-        pos = float3(eyeX, eyeY + sin(t * 1.2) * 0.003 * u.intensity, base.z);
+        float eyeSide = base.x < 0.0 ? -1.0 : 1.0;
+        float gazeX = observing * sin(t * 0.62) * 0.026
+            + thinking * sin(t * 1.7) * 0.010
+            + responding * sin(t * 2.1) * 0.008;
+        float gazeY = observing * cos(t * 0.62) * 0.012
+            + thinking * sin(t * 1.1 + eyeSide * 0.5) * 0.009;
+        float curious = observing * (0.5 + 0.5 * sin(t * 0.9));
+        float responsePulse = responding * (0.5 + 0.5 * sin(t * 2.4));
+        float eyeCenterY = 0.18 + gazeY;
+        float localX = (base.x - eyeSide * 0.19);
+        float localY = base.y - 0.18;
+        float eyeWidth = 1.0 + curious * 0.13 + responsePulse * 0.10;
+        float eyeHeight = 1.0 - blinkWave * 0.985
+            + thinking * 0.12 + responsePulse * 0.16;
+        // Curiosity raises one eye slightly; thinking gently narrows both.
+        float browLift = curious * (eyeSide < 0.0 ? 0.018 : -0.008);
+        float thinkingSquint = 1.0 - thinking * 0.12;
+        pos = float3(
+            eyeSide * 0.19 + localX * eyeWidth + gazeX,
+            eyeCenterY + localY * eyeHeight * thinkingSquint + browLift,
+            base.z + 0.006
+        );
     }
 
     float3 camera = float3(0, 0, 3.4);

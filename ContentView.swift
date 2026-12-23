@@ -3428,7 +3428,9 @@ struct ContentView: View {
             l10n: l10n,
             recentFocusMinutes: moriUserSignals.recentFocusMinutes ?? 0,
             motionIntensity: moriBehaviorFrame.motionIntensity,
-            isActive: scenePhase == .active,
+            // The measured destination stays paused behind the bloom overlay;
+            // it starts rendering only when the particle field hands off to it.
+            isActive: scenePhase == .active && moriSpaceContentVisible,
             isFocusActive: isRunning && !isBreakMode,
             sessionCount: records.filter { $0.completedAt >= Date().addingTimeInterval(-7 * 24 * 60 * 60) }.count,
             healthSignals: healthKitEnabled ? healthKit.latestSignals : nil,
@@ -3536,10 +3538,11 @@ struct ContentView: View {
         moriParticleOpacity = 1
         moriParticleExpansion = 1
         moriWaveIsActive = true
+        // Remove the detail page immediately after its content has begun fading.
+        // Its onDisappear cancels any in-flight health-card suction task, so a
+        // close gesture cannot submit a delayed Mori AI request in the gap.
+        showMoriSpace = false
         moriTransitionTask = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 190_000_000)
-            guard !Task.isCancelled else { return }
-            showMoriSpace = false
             try? await Task.sleep(nanoseconds: 40_000_000)
             guard !Task.isCancelled else { return }
             withAnimation(.timingCurve(0.22, 1.0, 0.36, 1.0, duration: 0.86)) {
@@ -3612,25 +3615,6 @@ struct ContentView: View {
             loadDataIfNeeded()
             handleWidgetCommand()
             syncHomeWidget()
-            }
-            .alert(
-                Text(l10n.healthPermissionIntroTitle),
-                isPresented: $showHealthPermissionIntro
-            ) {
-                Button(l10n.healthPermissionIntroContinue) {
-                    healthPermissionIntroSeen = true
-                    healthKitEnabled = true
-                    Task {
-                        if await healthKit.requestAuthorization() {
-                            await healthKit.refresh()
-                        }
-                    }
-                }
-                Button(l10n.healthPermissionIntroLater, role: .cancel) {
-                    healthPermissionIntroSeen = true
-                }
-            } message: {
-                Text(l10n.healthPermissionIntroMessage)
             }
             .onReceive(ticker) { _ in
             handleWidgetCommand()
@@ -3740,6 +3724,28 @@ struct ContentView: View {
         }
         .onPreferenceChange(MoriHeroFramePreferenceKey.self) { frame in
             if frame != .zero { moriTargetFrame = frame }
+        }
+        // Present permission disclosure above the full-screen Mori layer as well
+        // as the main tab content; attaching it to the hidden main view caused
+        // the dialog to be obscured when the user tapped a Mori health card.
+        .alert(
+            Text(l10n.healthPermissionIntroTitle),
+            isPresented: $showHealthPermissionIntro
+        ) {
+            Button(l10n.healthPermissionIntroContinue) {
+                healthPermissionIntroSeen = true
+                healthKitEnabled = true
+                Task {
+                    if await healthKit.requestAuthorization() {
+                        await healthKit.refresh()
+                    }
+                }
+            }
+            Button(l10n.healthPermissionIntroLater, role: .cancel) {
+                healthPermissionIntroSeen = true
+            }
+        } message: {
+            Text(l10n.healthPermissionIntroMessage)
         }
     }
 

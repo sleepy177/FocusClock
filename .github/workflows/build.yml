@@ -96,6 +96,7 @@ jobs:
           app = pathlib.Path("ContentView.swift").read_text()
           tasks = pathlib.Path("FocusTask.swift").read_text()
           widget_intents = pathlib.Path("FocusWidgetIntents.swift").read_text()
+          widget_snapshot = pathlib.Path("FocusWidgetSnapshot.swift").read_text()
           home_widget = pathlib.Path("FocusHomeWidget.swift").read_text()
           today_widget = pathlib.Path("FocusTodayWidget.swift").read_text()
           behavior = pathlib.Path("MoriLifeSystem.swift").read_text()
@@ -115,7 +116,7 @@ jobs:
               "analytic spring uses explicit Float math": "let omega: Float = sqrt(Float(170.0))" in swift,
               "widget timer intent uses shared snapshot": "FocusWidgetSharedStore.save(snapshot)" in widget_intents,
               "widget timer updates Live Activity": "FocusWidgetActivityBridge.publish(snapshot" in widget_intents,
-              "widget completion events use independent persistent keys": "pendingCompletionKeyPrefix" in widget_intents and "loadPendingCompletions()" in app,
+              "widget completion events use independent persistent keys": "pendingCompletionKeyPrefix" in widget_snapshot and "loadPendingCompletions()" in app,
               "widget completion queue is acknowledged after persistence": "acknowledgePendingCompletions(" in app,
               "widget completion replay uses a stable record ID": "id: completion.id" in app,
               "app records queued widget completion history": "recordWidgetCompletion(_ completion: FocusWidgetPendingCompletion)" in app,
@@ -288,6 +289,7 @@ jobs:
           app = pathlib.Path("ContentView.swift").read_text()
           tasks = pathlib.Path("FocusTask.swift").read_text()
           widget_intents = pathlib.Path("FocusWidgetIntents.swift").read_text()
+          widget_snapshot = pathlib.Path("FocusWidgetSnapshot.swift").read_text()
           home_widget = pathlib.Path("FocusHomeWidget.swift").read_text()
           today_widget = pathlib.Path("FocusTodayWidget.swift").read_text()
           behavior = pathlib.Path("MoriLifeSystem.swift").read_text()
@@ -307,7 +309,7 @@ jobs:
               "analytic spring uses explicit Float math": "let omega: Float = sqrt(Float(170.0))" in swift,
               "widget timer intent uses shared snapshot": "FocusWidgetSharedStore.save(snapshot)" in widget_intents,
               "widget timer updates Live Activity": "FocusWidgetActivityBridge.publish(snapshot" in widget_intents,
-              "widget completion events use independent persistent keys": "pendingCompletionKeyPrefix" in widget_intents and "loadPendingCompletions()" in app,
+              "widget completion events use independent persistent keys": "pendingCompletionKeyPrefix" in widget_snapshot and "loadPendingCompletions()" in app,
               "widget completion queue is acknowledged after persistence": "acknowledgePendingCompletions(" in app,
               "widget completion replay uses a stable record ID": "id: completion.id" in app,
               "app records queued widget completion history": "recordWidgetCompletion(_ completion: FocusWidgetPendingCompletion)" in app,

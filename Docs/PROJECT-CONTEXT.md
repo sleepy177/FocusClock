@@ -190,3 +190,11 @@ This update supersedes stale implementation notes above wherever they conflict w
 - CI: #487 is the last successful package run for an older commit. #498 (`6355617`) and #501 (`96f31aa`) are pending; #499/#500 were cancelled by subsequent pushes. No IPA for current code exists.
 - Build concurrency is branch-scoped, but two pending runs remain in the current runner queue; do not assume every old pending run is automatically coalesced.
 - Stable `main` remains unchanged. Light/dark device visual QA remains outstanding.
+
+
+## Build queue recovery — 2026-12-23
+
+- Workflow commit: `c58404f853889a3f5c5105ce66e7eca547128396`; concurrency group moved from `focusclock-v2` to a fresh branch-scoped `focusclock-v3` lane to bypass stale pending v2 runs.
+- Latest build #502 (`51339194793`) is queued on `macos-latest` for the current branch head. It includes code through `96f31aa` plus the workflow-only lane change.
+- Old v2 runs #498 and #501 remain pending; they have no jobs and are not the delivery candidate. Latest run #502 is the candidate to validate and package.
+- No IPA for the current source exists until #502 completes Build, Unit Tests, Package IPA, and artifact upload successfully.

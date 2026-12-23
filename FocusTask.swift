@@ -276,7 +276,7 @@ struct TaskBoardView: View {
                 editorRoute = TaskEditorRoute(task: task)
             },
             completeTitle: task.isCompleted ? l10n.taskReopen : l10n.taskMarkComplete,
-            editTitle: l10n.taskEdit,
+            editTitle: l10n.taskEditAction,
             onConfirmDelete: {
                 tasks.removeAll { $0.id == task.id }
             }
@@ -549,12 +549,12 @@ private struct TaskEditorSheet: View {
                                         .fill(color)
                                         .frame(width: 30, height: 30)
                                         .overlay(Circle().strokeBorder(Color.primary.opacity(0.25), lineWidth: 0.7))
-                                        .overlay {
-                                            if selected {
-                                                Circle().strokeBorder(Color.primary.opacity(0.78), lineWidth: 2.3)
-                                                    .padding(-4)
-                                            }
-                                        }
+                                        .overlay(
+                                            Circle().strokeBorder(
+                                                selected ? Color.primary.opacity(0.78) : Color.clear,
+                                                lineWidth: selected ? 2.3 : 0
+                                            ).padding(-4)
+                                        )
                                         .frame(maxWidth: .infinity)
                                         .contentShape(Rectangle())
                                 }

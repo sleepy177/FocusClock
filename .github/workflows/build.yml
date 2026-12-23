@@ -12,7 +12,7 @@ on:
 # Keep one active validation run per branch. A newer commit may replace a
 # pending run, but must never cancel a build that has already acquired a runner.
 concurrency:
-  group: focusclock-v9-${{ github.ref }}
+  group: focusclock-v10-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -107,6 +107,7 @@ jobs:
               "active task completion swipe action": "onComplete: task.isCompleted ? nil : {" in tasks,
               "visible destructive swipe tint": "tintOpacity: isDestructive ? 0.54 : 0.16" in app,
               "task edit swipe action": "onEdit: {" in tasks,
+              "analytic spring uses explicit Float math": "let omega: Float = sqrt(Float(170.0))" in swift,
               "widget timer intent uses shared snapshot": "FocusWidgetSharedStore.save(snapshot)" in widget_intents,
               "widget timer updates Live Activity": "FocusWidgetActivityBridge.publish(snapshot" in widget_intents,
           }
@@ -273,6 +274,7 @@ jobs:
               "active task completion swipe action": "onComplete: task.isCompleted ? nil : {" in tasks,
               "visible destructive swipe tint": "tintOpacity: isDestructive ? 0.54 : 0.16" in app,
               "task edit swipe action": "onEdit: {" in tasks,
+              "analytic spring uses explicit Float math": "let omega: Float = sqrt(Float(170.0))" in swift,
               "widget timer intent uses shared snapshot": "FocusWidgetSharedStore.save(snapshot)" in widget_intents,
               "widget timer updates Live Activity": "FocusWidgetActivityBridge.publish(snapshot" in widget_intents,
           }

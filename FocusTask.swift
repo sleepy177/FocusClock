@@ -340,6 +340,42 @@ struct TaskBoardView: View {
     }
 }
 
+private struct TaskColorSwatch: View {
+    let hex: String
+    let isSelected: Bool
+    let accentColor: Color
+    let accessibilityLabel: String
+    let onSelect: () -> Void
+
+    private var swatchColor: Color {
+        Color(hex: hex) ?? accentColor
+    }
+
+    var body: some View {
+        Button(action: onSelect) {
+            Circle()
+                .fill(swatchColor)
+                .frame(width: 30, height: 30)
+                .overlay {
+                    Circle().strokeBorder(Color.primary.opacity(0.25), lineWidth: 0.7)
+                }
+                .overlay {
+                    Circle()
+                        .strokeBorder(
+                            isSelected ? Color.primary.opacity(0.78) : Color.clear,
+                            lineWidth: isSelected ? 2.3 : 0
+                        )
+                        .padding(-4)
+                }
+                .frame(maxWidth: .infinity)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(SpringCapsuleStyle(shape: Circle(), pressedScale: 0.92))
+        .accessibilityLabel(accessibilityLabel)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
 private struct TaskEditorSheet: View {
     @Environment(\.dismiss) private var dismiss
     @FocusState private var titleFocused: Bool
@@ -540,27 +576,14 @@ private struct TaskEditorSheet: View {
                             .foregroundStyle(.primary)
                         HStack(spacing: 0) {
                             ForEach(colorOptions, id: \.self) { hex in
-                                let color = Color(hex: hex) ?? accentColor
-                                let selected = selectedHex.uppercased() == hex.uppercased()
-                                Button {
+                                TaskColorSwatch(
+                                    hex: hex,
+                                    isSelected: selectedHex.uppercased() == hex.uppercased(),
+                                    accentColor: accentColor,
+                                    accessibilityLabel: l10n.taskChooseColor
+                                ) {
                                     selectedHex = hex
-                                } label: {
-                                    Circle()
-                                        .fill(color)
-                                        .frame(width: 30, height: 30)
-                                        .overlay(Circle().strokeBorder(Color.primary.opacity(0.25), lineWidth: 0.7))
-                                        .overlay(
-                                            Circle().strokeBorder(
-                                                selected ? Color.primary.opacity(0.78) : Color.clear,
-                                                lineWidth: selected ? 2.3 : 0
-                                            ).padding(-4)
-                                        )
-                                        .frame(maxWidth: .infinity)
-                                        .contentShape(Rectangle())
                                 }
-                                .buttonStyle(SpringCapsuleStyle(shape: Circle(), pressedScale: 0.92))
-                                .accessibilityLabel(l10n.taskChooseColor)
-                                .accessibilityAddTraits(selected ? .isSelected : [])
                             }
                         }
                     }

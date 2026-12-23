@@ -231,8 +231,10 @@ jobs:
 
   unit_tests:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build-ipa]')
-    # Keep XCTest on ARM64; macos-26-intel can hang while attaching the test host.
-    runs-on: macos-26
+    # Keep XCTest and simulator capture on ARM64; the macos-26 queue repeatedly
+    # cancelled before assigning a runner. Xcode 27 is the supported ARM64 image
+    # with the iOS 27 simulator SDK and suits the intended product target.
+    runs-on: xcode-27
     timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4

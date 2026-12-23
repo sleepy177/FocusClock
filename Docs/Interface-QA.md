@@ -180,7 +180,7 @@ Source inspection and unit tests can establish code paths and model behavior. Th
 
 ## Final cross-feature regression pass — 2026-12-23
 
-- Mori expression: verify Curious changes eye angle, spacing, raise, asymmetry and gaze while the same spring also changes whole-orb lean/roll. Thinking/response/failure/cancel transitions must retarget from the currently rendered pose rather than swap a static face.
+- Mori expression: after a tap, the acknowledgement pose must flow into the Curious look instead of falling back to idle breathing; the Curious state must not be overridden by the ambient observing rhythm. Verify eye angle, spacing, raise, asymmetry and gaze change while the same spring also changes whole-orb lean/roll. Thinking/response/failure/cancel transitions must retarget from the currently rendered pose rather than swap a static face.
 - Mori close lifecycle: closing during health-card stacking/suction cancels the delayed request and removes the user bubble that was never submitted. Closing during an active network request cancels the request; reopening exposes Retry for the retained unanswered message.
 - Widget expiry: when a countdown expires while the app is closed, both widgets must reconcile completion through the End intent before offering a new session. The expired shared snapshot must never be overwritten by a direct Restart action. Reopening the app must record the naturally completed session exactly once.
 - Timer and Live Activity: test countdown and stopwatch, pause/resume, early end, natural completion, widget-originated start/end, app foreground reconciliation and duplicate Live Activity cleanup.

@@ -138,3 +138,14 @@ This update supersedes stale implementation notes above wherever they conflict w
 - `Design/Mori/README.md` and `Docs/Mori-Life-System.md` have been rewritten to make the single pure-black sphere/two-white-eyes direction authoritative and mark former illustrated assets as historical only.
 - CI: #485 and #486 succeeded; #486's artifact is an intermediate build for `c4bf767`. #487 is testing the cancellable chat sequence. #488, #489 and #490 are queued for particle-eye, spring-gaze and HealthKit UI changes. No artifact for `d0fc6d7` exists yet.
 - Stable `main` remains unchanged.
+
+
+## Final implementation batch — 2026-12-23
+
+- Latest code commit: `3f160595a9ae94f28c03e0601a52687a3b5b04c8`.
+- Task swipe reveal is delete-only; destructive Liquid Glass tint is now stronger on iOS 26 (0.34 opacity versus 0.16 for ordinary tinted surfaces). Delete key remains a square matching the measured row-pill height and is absent until swipe reveal.
+- Mori: single pure-black sphere/two white eyes; resting gaze uses the Grok Bot damped spring constants k=170/d=18; particle renderer has matching eye placement and no unused accent particle branch.
+- Mori chat: card stack/suction sequence is single-flight and cancellable on dismissal; AI submission happens after suction completes.
+- HealthKit: permission copy explains data scope, refresh triggers, local-only handling and the features unavailable without access. No-data state does not claim "Connected"; HealthKit read-denial ambiguity is explained. Reads are single-flight and invalidated on clear.
+- Build queue: #487 (`51332546354`) succeeded. #488–#492 were queued under the old per-commit concurrency groups. #493 (`51334846385`) is the latest code build and is pending. The workflow now uses a branch-level concurrency group: active validation is preserved, newer pending builds replace older pending builds.
+- No IPA for `3f16059` has been produced yet. Stable `main` remains unchanged.

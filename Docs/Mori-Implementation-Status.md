@@ -144,3 +144,12 @@ The older visual-reference and animation paragraphs in this document are histori
 - A successful `requestAuthorization` call is not proof that HealthKit read access was granted. The current UI no longer equates `hasRequestedAuthorization` with "Connected".
 - Four cards remain visible. With no readable samples, the UI shows unavailable values and explains that HealthKit intentionally does not expose read-denial status to apps. The "Check again" action refreshes queries; it does not falsely promise another system permission prompt.
 - Source commit: `d0fc6d7ecc42c33854ab235a28eff1396d66c353`; CI run #490 is queued.
+
+
+## Latest runtime and build update — 2026-12-23
+
+- The resting orb now uses deterministic damped spring gaze and subtle scale breathing; the Metal thinking/transition renderer remains a single body plus two eyes.
+- The card absorption sequence is cancellable and prevents duplicate sends.
+- HealthKit read permission is not inferred from a successful authorization request. No-readable-data state is explicitly described and remains usable without HealthKit.
+- The iOS 26 destructive delete tint has been increased while preserving the measured square delete surface.
+- Current code commit `3f160595a9ae94f28c03e0601a52687a3b5b04c8`; latest CI run #493 is pending. Physical-device QA is still required.

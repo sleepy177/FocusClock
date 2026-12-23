@@ -83,3 +83,13 @@ Source inspection and unit tests can establish code paths and model behavior. Th
 - "Check again" refreshes HealthKit queries without implying that iOS will show the authorization sheet again.
 - Verify the focus app remains fully usable without HealthKit.
 - Source commit `d0fc6d7ecc42c33854ab235a28eff1396d66c353`; CI run #490 is queued.
+
+
+## Latest acceptance checks — 2026-12-23
+
+- Verify task swipe exposes only one delete action; the delete surface is exactly the measured row height and width, remains hidden before reveal, and has a clearly visible red tint on iOS 26.
+- Verify the task row cannot activate its nested focus-selection button during a recognized horizontal swipe; vertical scrolling over pills remains available.
+- Verify Mori remains one pure-black sphere with two white eyes; spring gaze, blink and particle transitions preserve the same eye placement.
+- Verify Mori card stacking/suction is single-flight, closes safely, and does not submit a delayed request after dismissal.
+- Verify HealthKit denial/no-sample states never claim "Connected", explain Apple's read-authorization privacy behavior, and preserve the rest of the app.
+- Latest code commit `3f160595a9ae94f28c03e0601a52687a3b5b04c8`; CI #493 pending. Device QA not yet performed.

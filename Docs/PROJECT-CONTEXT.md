@@ -98,3 +98,16 @@
 - 更新本文件中的 HEAD、run ID、构建结果、实际修改内容和未完成事项。
 - 只把有日志/测试/真机证据的事项标记为通过。
 - 保留历史失败原因，直到有后续成功构建明确覆盖。
+
+
+## Continuation update — 2026-12-23 20:30 local
+
+This update supersedes stale implementation notes above wherever they conflict with the latest source and the user's current visual requirements.
+
+- Current branch HEAD at this update: `c4bf7671a5372d46d390e323d0e0a8ebd77e7f02`. Stable `main` remains untouched.
+- Build run #485 (`51329966185`, commit `d0f056ed91bdb70208a1b75171dcffe4a2256b6c`) has passed checkout, XcodeGen installation, input validation and project generation; the Release iPhoneOS compile is in progress. Run #486 (`51331946312`, commit `c4bf7671a5372d46d390e323d0e0a8ebd77e7f02`) is queued. No IPA is available yet.
+- Latest task-row change: task swipe reveal now exposes only the delete action; the previous complete/edit actions were removed. Horizontal intent ratio is aligned to 1.75, matching the history row. Commit: `c4bf7671a5372d46d390e323d0e0a8ebd77e7f02`.
+- Mori current runtime is a single pure-black ball with two white pill eyes. `MoriOrbView` is the resting/idle ball. `MoriParticleView` is the native Metal renderer used for thinking and for the full-screen open/close particle transition. Do not reintroduce leaf, cape, star, secondary objects, blue/teal body tint, or the old PNG mascot.
+- Important implementation gap: the current Metal particle positions use procedural sinusoidal deformation and state-dependent swirl. They are not yet a port of the spring-driven SDF/outline animation model in the MIT-licensed reference `ThePeeps191/grok-bot-characters`. The reference is a behavior/design study; do not embed its web/SVG runtime in the native iOS app.
+- Mori detail source currently contains four 2×2 health cards, a permission explanation when access has not been granted, and a bottom safe-area-inset composer with a 1–3 line TextField. The four cards are stacked and then sucked into the central black-hole effect before `onSubmitConversation` starts the AI request. Keyboard placement, visual hierarchy, card timing and full-screen transitions still require physical-device QA.
+- `Mori-Implementation-Status.md` and older QA prose contain historical descriptions of the former leaf/cape/star character; those descriptions are not current specifications.

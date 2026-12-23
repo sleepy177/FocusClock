@@ -605,6 +605,7 @@ private struct TaskEditorSheet: View {
             .compatHapticSelection(cognitiveLoad)
             .compatHapticSelection(selectedHex)
         }
+        .tint(accentColor)
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
     }

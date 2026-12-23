@@ -3492,10 +3492,10 @@ struct ContentView: View {
                         .background(Color(uiColor: .systemBackground).ignoresSafeArea())
                         .frame(
                             width: transitionGeometry.size.width + transitionGeometry.safeAreaInsets.leading + transitionGeometry.safeAreaInsets.trailing,
-                            height: transitionGeometry.size.height + transitionGeometry.safeAreaInsets.top
+                            height: transitionGeometry.size.height + transitionGeometry.safeAreaInsets.top + transitionGeometry.safeAreaInsets.bottom
                         )
                         .offset(x: -transitionGeometry.safeAreaInsets.leading, y: -transitionGeometry.safeAreaInsets.top)
-                        .ignoresSafeArea(.container, edges: .top)
+                        .ignoresSafeArea(.container, edges: .all)
                         .zIndex(101)
                 }
             }

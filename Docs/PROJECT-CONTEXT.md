@@ -3,6 +3,8 @@
 > 本文件是跨聊天接续工作的入口。每次开始工作先核对 GitHub 当前分支与 commit，再读取本文件；若本文件与代码冲突，以代码和最新用户明确要求为准，并立即修订本文件。不要仅凭聊天摘要推断代码现状。
 
 最后核对：2026-12-23  
+档案创建提交：`e39747130c82322a7ad95bfae041cdd82bd0a869`（仅文档变更）  
+档案创建后当前分支 HEAD：`e39747130c82322a7ad95bfae041cdd82bd0a869`  
 仓库：`sleepy177/FocusClock`  
 工作分支：`work/mori-life-system`  
 核对时分支 HEAD：`df8d6dda400b74c58783c372c4e8a6261f4a3643`  
@@ -45,6 +47,7 @@
 - 因 #483 编译失败，当前提交没有对应 IPA；不得把旧 run 的 IPA 当作当前版本。
 - #482 run `51324958242`（commit `ca82085348cb6555daae939f9fe905e691692be2`）当时为 queued；后续每次接续都要重新查状态，不能沿用旧状态。
 - #483 的链接：https://github.com/sleepy177/FocusClock/actions/runs/51325273521
+- 档案提交只修改 `Docs/PROJECT-CONTEXT.md`；workflow 对 Markdown / Docs 路径设置了 `paths-ignore`，因此该文档提交不会自动触发 IPA 构建。
 
 ### 最近实现变更（源码层面；尚不能等同于已验收）
 

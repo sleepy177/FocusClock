@@ -22,6 +22,20 @@ struct Uniforms {
     float targetScale;
     float chatElapsed;
     float actionElapsed;
+    float chatScatterFrom;
+    float chatScatterTo;
+    float chatCurlFrom;
+    float chatCurlTo;
+    float chatEyeHeightFrom;
+    float chatEyeHeightTo;
+    float chatEyeWidthFrom;
+    float chatEyeWidthTo;
+    float chatGazeXFrom;
+    float chatGazeXTo;
+    float chatGazeYFrom;
+    float chatGazeYTo;
+    float chatBodyPulseFrom;
+    float chatBodyPulseTo;
     float padding;
 };
 struct VertexOut {
@@ -61,39 +75,36 @@ vertex VertexOut moriParticleVertex(
 
     float breathe = sin(t * (u.energy == 0 ? 0.42 : 0.72) + phase * 0.08);
     float flow = (sin(t * 0.83 + phase) * 0.052 + cos(t * 0.37 + phase * 1.7) * 0.034) * u.intensity;
-    float thinking = u.chat == 1 ? 1.0 : 0.0;
-    float responding = u.chat == 2 ? 1.0 : 0.0;
     float resting = u.action == 1.0 || u.energy == 0.0 ? 1.0 : 0.0;
     float observing = u.action == 2.0 || u.action == 8.0 ? 1.0 : 0.0;
     float stretching = u.action == 3.0 ? 1.0 : 0.0;
     float touched = u.action == 4.0 ? 1.0 : 0.0;
     float settlePulse = u.action == 7.0 ? 1.0 : 0.0;
     float blinkingAction = u.action == 6.0 ? 1.0 : 0.0;
-    float cancelled = u.chat == 4.0 ? 1.0 : 0.0;
     float active = u.energy == 2.0 ? 1.0 : 0.0;
     float chatAge = max(0.0, u.chatElapsed);
     float actionAge = max(0.0, u.actionElapsed);
-    float springProgress = clamp(moriDampedSpring(chatAge), 0.0, 1.0);
-    float thinkingBlend = thinking * springProgress;
-    float reassemblyBlend = responding * (1.0 - springProgress);
-    float particleMode = clamp(thinkingBlend + reassemblyBlend, 0.0, 1.0);
-    float thinkingKick = exp(-4.4 * chatAge) * sin(chatAge * 13.0);
-    float responseKick = exp(-4.2 * chatAge) * sin(chatAge * 12.0);
+    float chatProgress = clamp(moriDampedSpring(chatAge), 0.0, 1.0);
+    float scatter = mix(u.chatScatterFrom, u.chatScatterTo, chatProgress);
+    float curlStrength = mix(u.chatCurlFrom, u.chatCurlTo, chatProgress);
+    float eyeHeightPose = mix(u.chatEyeHeightFrom, u.chatEyeHeightTo, chatProgress);
+    float eyeWidthPose = mix(u.chatEyeWidthFrom, u.chatEyeWidthTo, chatProgress);
+    float gazeXPose = mix(u.chatGazeXFrom, u.chatGazeXTo, chatProgress);
+    float gazeYPose = mix(u.chatGazeYFrom, u.chatGazeYTo, chatProgress);
+    float bodyPulsePose = mix(u.chatBodyPulseFrom, u.chatBodyPulseTo, chatProgress);
+    float particleMode = clamp(scatter, 0.0, 1.0);
     float actionKick = exp(-4.8 * actionAge) * sin(actionAge * 13.0);
 
     float3 pos = base;
     // Soft-body deformation: low-frequency breathing, lateral sway and a
     // subtle travelling surface wave keep the single black orb alive at rest.
     float bodyBreath = breathe * 0.038 * u.intensity;
-    float thinkingPulse = thinking * (0.014 + 0.010 * sin(t * 2.0)
-        + 0.018 * thinkingKick);
-    float responsePulseBody = responding * (0.024 + 0.016 * sin(t * 2.8)
-        + 0.052 * max(0.0, responseKick));
+    float chatBodyPulse = bodyPulsePose * (0.84 + 0.16 * sin(t * 2.35 + phase * 0.12));
     float actionPulse = actionKick * (
         stretching * 0.028 + touched * 0.048 + settlePulse * 0.020 + observing * 0.014
     );
     pos += normalize(base + float3(0.001)) *
-        (bodyBreath + thinkingPulse + responsePulseBody + actionPulse);
+        (bodyBreath + chatBodyPulse + actionPulse);
     float surfaceWave = sin(base.y * 5.2 + t * 1.15 + phase * 0.18);
     float lateralSway = sin(t * 0.52) * 0.018 * u.intensity;
     pos += float3(
@@ -105,7 +116,7 @@ vertex VertexOut moriParticleVertex(
     float squash = 1.0 + active * 0.022 * sin(t * 1.8)
         + touched * (0.030 * sin(t * 4.2) + max(0.0, actionKick) * 0.028)
         + stretching * (0.020 + actionKick * 0.014)
-        + responding * max(0.0, responseKick) * 0.032;
+        + bodyPulsePose * 0.34;
     pos.x *= squash;
     pos.y /= sqrt(max(0.92, squash));
 
@@ -116,8 +127,9 @@ vertex VertexOut moriParticleVertex(
     pos += normalize(base + float3(0.001)) * touchWave * touched * 0.045;
     pos *= 1.0 - cancelled * 0.018 * (0.5 + 0.5 * sin(t * 2.0));
 
-    // Thinking separates the single sphere into a visible field of particles.
-    // The two eyes stay face-locked; only the body shell diffuses and flows.
+    // One continuous field morphs the whole sphere: its body particles peel
+    // away on the same interpolated pose that changes the eyes. Retargeting
+    // uses the currently rendered pose, so thinking -> answer -> idle cannot pop.
     float3 shellNormal = normalize(base + float3(0.001));
     float3 tangent = normalize(cross(shellNormal, float3(0.0, 0.0, 1.0))
         + float3(0.0001, 0.0, 0.0));
@@ -126,23 +138,20 @@ vertex VertexOut moriParticleVertex(
     float orbitPhase = t * 1.12 + phase * 1.37 + base.y * 2.1;
     float orbitA = sin(orbitPhase);
     float orbitB = cos(orbitPhase * 0.73 + phase * 0.21);
-    float radialScatter = 0.105 + 0.115 * (0.5 + 0.5 * sin(t * 1.55 + phase * 1.73));
+    float radialScatter = 0.14 + 0.18 * (0.5 + 0.5 * sin(t * 1.55 + phase * 1.73));
     float3 particleSeparation =
         shellNormal * radialScatter
-        + tangent * (0.095 * orbitA + 0.035 * sin(t * 0.68 + phase))
-        + bitangent * (0.082 * orbitB);
-    pos += particleSeparation * particleMode;
+        + tangent * (0.12 * orbitA + 0.045 * sin(t * 0.68 + phase))
+        + bitangent * (0.105 * orbitB);
+    pos += particleSeparation * scatter;
 
-    // A slower curl gives the field continuous motion instead of a static
-    // exploded sphere. The same damped spring pulls particles home on response.
-    float curl = thinkingBlend * (0.075 + 0.035 * sin(t * 1.72 + phase));
+    // A seeded vortex keeps the dispersed state visibly moving rather than
+    // becoming a stationary cloud of dots.
+    float curl = curlStrength * (0.76 + 0.24 * sin(t * 1.72 + phase));
     pos += tangent * curl * orbitB + bitangent * curl * orbitA;
     float thoughtWave = sin(length(base) * 9.0 - t * 4.4 + phase * 0.25);
-    pos += shellNormal * thoughtWave * thinkingBlend * 0.028;
-    // Let the response bounce decay to zero with the same spring, so the
-    // particle body reaches the exact resting silhouette before handoff.
-    float responseBounce = responding * responseKick * 0.055;
-    float outward = responseBounce + active * 0.018 * sin(t + phase);
+    pos += shellNormal * thoughtWave * scatter * 0.050;
+    float outward = active * 0.018 * sin(t + phase);
     pos += shellNormal * outward;
     pos *= 1.0 - resting * 0.035;
 
@@ -156,25 +165,28 @@ vertex VertexOut moriParticleVertex(
         );
         float eyeSide = p.seed.y;
         float eyeCenterX = eyeSide < 0.0 ? -0.06 : 0.30;
-        float gazeX = observing * sin(t * 0.62) * 0.026
-            + thinking * sin(t * 1.7) * 0.010
-            + responding * sin(t * 2.1) * 0.008;
-        float gazeY = observing * cos(t * 0.62) * 0.012
-            + thinking * sin(t * 1.1 + eyeSide * 0.5) * 0.009;
+        float expansionProgress = clamp(u.expansion, 0.0, 1.0);
+        float expansionExpression = sin(expansionProgress * 3.14159265);
+        float gazeDriftX = sin(t * 0.54 + eyeSide * 0.18) * 0.010;
+        float gazeDriftY = cos(t * 0.72 + eyeSide * 0.24) * 0.007;
+        float gazeX = gazeXPose + gazeDriftX
+            + observing * sin(t * 0.62) * 0.026;
+        float gazeY = gazeYPose + gazeDriftY
+            + observing * cos(t * 0.62) * 0.012;
         float curious = observing * (0.5 + 0.5 * sin(t * 0.9));
-        float responsePulse = responding * (0.5 + 0.5 * sin(t * 2.4));
         float eyeCenterY = 0.18 + gazeY;
         float localX = base.x - eyeCenterX;
         float localY = base.y - 0.18;
-        float eyeWidth = 1.0 + curious * 0.13 + responsePulse * 0.10;
-        float eyeHeight = 1.0 - blinkWave * 0.985
-            + thinking * 0.12 + responsePulse * 0.16;
-        // Curiosity raises one eye slightly; thinking gently narrows both.
+        // Eye geometry morphs on the very same spring as the particle body.
+        // The viewport bloom adds a small, temporary expression while the orb
+        // is dissolving, then naturally returns it to its resting eye shape.
+        float eyeWidth = eyeWidthPose * (1.0 + curious * 0.13 + expansionExpression * 0.10);
+        float eyeHeight = eyeHeightPose * (1.0 - blinkWave * 0.985);
+        eyeHeight *= 1.0 - expansionExpression * 0.12;
         float browLift = curious * (eyeSide < 0.0 ? 0.018 : -0.008);
-        float thinkingSquint = 1.0 - thinking * 0.12;
         pos = float3(
             eyeCenterX + localX * eyeWidth + gazeX,
-            eyeCenterY + localY * eyeHeight * thinkingSquint + browLift,
+            eyeCenterY + localY * eyeHeight + browLift,
             base.z + 0.006
         );
     }
@@ -201,24 +213,29 @@ vertex VertexOut moriParticleVertex(
         sin(twist) * projected.x + cos(twist) * projected.y
     );
 
-    // A deterministic, evenly distributed destination field lets the same
-    // particles cover the complete viewport before they converge at the hero.
+    // Quasi-random destinations cover the full viewport, but the travel path
+    // is a moving gravitational spiral rather than a linear fade into a cloud.
     float2 field = float2(
         fract(phase * 0.6180339),
         fract(phase * 0.7548777)
     ) * 1.92 - 0.96;
-    float fieldRadius = length(field);
-    float2 fieldDirection = field / max(fieldRadius, 0.001);
-    float ripple = sin(fieldRadius * 31.0 - t * 5.4 + phase * 2.2)
-        * 0.028 * bloom;
-    float fieldTwist = bloom * (0.72 + 0.24 * sin(t * 0.62 + phase));
-    float2 fieldTangent = float2(-field.y, field.x);
-    float2 rippledField = field + fieldDirection * ripple
-        + fieldTangent * (0.018 * bloom * sin(t * 1.1 + phase));
+    float2 fieldOffset = field - anchor;
+    float fieldRadius = length(fieldOffset);
+    float2 fieldDirection = fieldOffset / max(fieldRadius, 0.001);
+    float2 fieldTangent = float2(-fieldDirection.y, fieldDirection.x);
+    float gravity = 1.0 / (fieldRadius + 0.22);
+    float ripple = sin(fieldRadius * 38.0 - t * 6.1 + phase * 2.2)
+        * (0.022 + 0.020 * bloom) * bloom;
+    float tangentialWave = cos(fieldRadius * 17.0 - t * 3.7 + phase * 1.6)
+        * 0.026 * bloom;
+    float fieldTwist = bloom * (0.52 + min(0.82, gravity * 0.22)
+        + 0.16 * sin(t * 0.62 + phase));
+    float2 rippledField = fieldOffset + fieldDirection * ripple
+        + fieldTangent * tangentialWave;
     float2 swirledField = float2(
         cos(fieldTwist) * rippledField.x - sin(fieldTwist) * rippledField.y,
         sin(fieldTwist) * rippledField.x + cos(fieldTwist) * rippledField.y
-    );
+    ) + anchor;
 
     const float orbProjectionScale = 1.94;
     float2 orbPosition = anchor + rotated * u.baseScale * orbProjectionScale;
@@ -233,14 +250,21 @@ vertex VertexOut moriParticleVertex(
     float2 corner = corners[vertexID];
     float size = isEye ? 0.0125 * u.viewportScale :
         (0.0074 + 0.0018 * (0.5 + 0.5 * sin(t * 1.4 + phase))) * u.viewportScale;
-    size *= 1.0 + active * 0.25 + thinking * 0.18;
+    size *= 1.0 + active * 0.25 + particleMode * 0.18;
     size *= mix(1.0, 1.24, bloom);
     size *= mix(1.0, 0.84, particleMode);
     float dotBaseScale = u.baseScale > 0.9 ? 1.0 : max(u.baseScale * 2.7, 0.35);
     float dotTargetScale = u.targetScale > 0.9 ? 1.0 : max(u.targetScale * 2.7, 0.35);
     float detailScale = mix(dotBaseScale, 0.72, bloom);
     detailScale = mix(detailScale, dotTargetScale, reassembly);
-    float2 clip = projected + corner * size * detailScale;
+    float trailStretch = 1.0 + 0.72 * bloom;
+    float trailAngle = atan2(fieldTangent.y, fieldTangent.x);
+    float2 trailCorner = float2(corner.x * trailStretch, corner.y * (1.0 - 0.12 * bloom));
+    float2 rotatedCorner = float2(
+        cos(trailAngle) * trailCorner.x - sin(trailAngle) * trailCorner.y,
+        sin(trailAngle) * trailCorner.x + cos(trailAngle) * trailCorner.y
+    );
+    float2 clip = projected + rotatedCorner * size * detailScale;
 
     VertexOut out;
     float clipDepth = clamp(0.5 - pos.z * 0.12, 0.0, 1.0);

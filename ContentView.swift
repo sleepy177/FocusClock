@@ -1990,35 +1990,31 @@ private struct FocusBuddyView: View {
     var captureTransitionTarget: Bool = false
     private let buddyWidth: CGFloat = 142
     private let buddyHeight: CGFloat = 126
-    // Keep the particle renderer alive for the brief response phase so its
-    // spring field gathers into the single resting orb before the handoff.
-    private var isParticlePhase: Bool {
-        chatPhase == .thinking || chatPhase == .responding
-    }
 
     var body: some View {
-        ZStack {
-            // Keep both renderers mounted and geometrically aligned. The Metal
-            // field starts at the same orb silhouette, separates under its spring,
-            // and gathers before the solid orb is revealed again.
-            MoriOrbView(
-                isActive: isActive,
-                action: action,
-                chatPhase: chatPhase,
-                motionIntensity: motionIntensity,
-                energyBand: energyBand,
-                captureTransitionTarget: captureTransitionTarget
-            )
-            .opacity(isParticlePhase ? 0 : 1)
-
-            MoriParticleView(
-                action: action, chatPhase: chatPhase, energyBand: energyBand,
-                motionIntensity: motionIntensity, isActive: isActive,
-                isFocusActive: isFocusActive, prefersReducedCadence: false
-            )
-            .opacity(isParticlePhase ? 1 : 0)
+        // There is deliberately one renderer in every phase. The sphere never
+        // swaps from a SwiftUI Circle to a second particle view: its surface,
+        // eyes, and particle motion morph together in the same Metal timeline.
+        MoriParticleView(
+            action: action,
+            chatPhase: chatPhase,
+            energyBand: energyBand,
+            motionIntensity: motionIntensity,
+            isActive: isActive,
+            isFocusActive: isFocusActive,
+            prefersReducedCadence: prefersReducedCadence
+        )
+        .frame(width: 112, height: 112)
+        .background {
+            GeometryReader { proxy in
+                Color.clear.preference(
+                    key: MoriHeroFramePreferenceKey.self,
+                    value: captureTransitionTarget
+                        ? proxy.frame(in: .named("focusclock-mori-wave"))
+                        : .zero
+                )
+            }
         }
-        .animation(.easeInOut(duration: 0.68), value: isParticlePhase)
         .frame(width: buddyWidth, height: buddyHeight)
         .contentShape(Circle())
         .onTapGesture(perform: interact)
@@ -2032,155 +2028,6 @@ private struct FocusBuddyView: View {
     private func interact() {
         onInteract(1)
         HapticCompat.light()
-    }
-}
-
-/// Mori's calm default form: a single continuous sphere.
-/// The Metal particle body is reserved for entrance and active thinking.
-private struct MoriOrbView: View {
-    var isActive: Bool
-    var action: MoriAction?
-    var chatPhase: MoriChatPhase
-    var motionIntensity: Double
-    var energyBand: MoriEnergyBand
-    var captureTransitionTarget: Bool = false
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var actionEpoch: Double = 0
-    @State private var phaseEpoch: Double = 0
-
-    private let gazeTargets: [(Double, Double)] = [
-        (0.35, -0.35), (0.60, -0.50), (-0.50, -0.30),
-        (-0.20, 0.30), (0.10, 0.05), (0.70, 0.10)
-    ]
-    private let scaleTargets: [Double] = [1.0, 1.012, 0.997, 1.006]
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: !isActive || reduceMotion)) { timeline in
-            let time = timeline.date.timeIntervalSinceReferenceDate
-            let actionElapsed = max(0, time - actionEpoch)
-            let phaseElapsed = max(0, time - phaseEpoch)
-            let actionSpring = exp(-4.8 * actionElapsed) * sin(actionElapsed * 13.0)
-            let responseSpring = exp(-4.2 * phaseElapsed) * sin(phaseElapsed * 12.0)
-            let energyMotion = energyBand == .high ? 1.18 : (energyBand == .low ? 0.72 : 1.0)
-            let intensity = max(0.18, min(1.0, motionIntensity)) * energyMotion
-
-            let gazeInterval = 3.2
-            let gazeIndex = Int(time / gazeInterval)
-            let gazeElapsed = time - Double(gazeIndex) * gazeInterval
-            let previousGaze = gazeTargets[(gazeIndex - 1 + gazeTargets.count) % gazeTargets.count]
-            let currentGaze = gazeTargets[gazeIndex % gazeTargets.count]
-            let isObserving = action == .observe || action == .curiousLook
-            let gazeX = CGFloat(
-                springValue(from: previousGaze.0, to: currentGaze.0, elapsed: gazeElapsed) * 2.6
-                + (isObserving ? 0.22 : 0)
-                + (chatPhase == .thinking ? 0.08 : 0)
-            )
-            let gazeY = CGFloat(
-                springValue(from: previousGaze.1, to: currentGaze.1, elapsed: gazeElapsed) * 2.1
-                - (isObserving ? 0.16 : 0)
-                + (chatPhase == .failed ? 0.10 : 0)
-            )
-
-            let scaleInterval = 4.2
-            let scaleIndex = Int(time / scaleInterval)
-            let scaleElapsed = time - Double(scaleIndex) * scaleInterval
-            let previousScale = scaleTargets[(scaleIndex - 1 + scaleTargets.count) % scaleTargets.count]
-            let currentScale = scaleTargets[scaleIndex % scaleTargets.count]
-            let springScale = springValue(from: previousScale, to: currentScale, elapsed: scaleElapsed)
-            let breathing = sin(time * (energyBand == .low ? 0.38 : 0.62)) * 0.0035 * intensity
-            let stretch = action == .stretch ? 1.0 : 0.0
-            let touch = action == .acknowledgeTouch ? 1.0 : 0.0
-            let rest = action == .rest ? 1.0 : 0.0
-            let response = chatPhase == .responding ? 1.0 : 0.0
-            let failure = chatPhase == .failed ? 1.0 : 0.0
-
-            let bodyScaleXBase: Double = 1.0 + (springScale - 1.0) * 0.75 + breathing
-            let bodyScaleXAction: Double = actionSpring * 0.022 * intensity
-            let bodyScaleXStretch: Double = stretch * (0.025 + actionSpring * 0.018)
-            let bodyScaleXTouch: Double = touch * (0.045 + actionSpring * 0.025)
-            let bodyScaleXResponse: Double = response * max(0.0, responseSpring) * 0.035
-            let bodyScaleXValue: Double = bodyScaleXBase - bodyScaleXAction
-                + bodyScaleXStretch + bodyScaleXTouch + bodyScaleXResponse
-            let bodyScaleX = CGFloat(bodyScaleXValue)
-
-            let responseExpansion: Double = max(0.0, responseSpring)
-            let bodyScaleYSpring: Double = springScale + breathing * 0.8
-            let bodyScaleYAction: Double = actionSpring * 0.018 * intensity
-            let bodyScaleYStretch: Double = stretch * (0.040 - actionSpring * 0.025)
-            let bodyScaleYResponse: Double = response * responseExpansion * 0.045
-            let bodyScaleYFailure: Double = failure * responseExpansion * 0.012
-            let bodyScaleYValue: Double = bodyScaleYSpring + bodyScaleYAction
-                + bodyScaleYStretch - touch * 0.022 - rest * 0.012
-                + bodyScaleYResponse - bodyScaleYFailure
-            let bodyScaleY = CGFloat(bodyScaleYValue)
-            let drift = CGFloat(sin(time * 0.42) * 1.2 * intensity)
-            let rotation = actionSpring * 1.8 * intensity
-                + (isObserving ? sin(time * 0.72) * 1.2 : 0)
-
-            let automaticBlink = pow(max(0.0, sin(time * 0.78 + 1.35)), 28.0)
-            let actionBlink = action == .blink
-                ? exp(-10.0 * actionElapsed) * max(0, sin(actionElapsed * 18.0))
-                : 0
-            let blink = CGFloat(max(automaticBlink, actionBlink))
-
-            Circle()
-                .fill(Color.black)
-                .overlay {
-                    HStack(spacing: 12) {
-                        Capsule().fill(Color.white)
-                            .frame(width: 7, height: 21)
-                            .scaleEffect(x: 1, y: max(0.045, 1.0 - blink * 0.985))
-                            .rotationEffect(.degrees(-20))
-                        Capsule().fill(Color.white)
-                            .frame(width: 7, height: 21)
-                            .scaleEffect(x: 1, y: max(0.045, 1.0 - blink * 0.985))
-                            .rotationEffect(.degrees(-20))
-                    }
-                    .offset(x: 7 + gazeX, y: -9 + gazeY)
-                }
-                .frame(width: 112, height: 112)
-                .background {
-                    GeometryReader { proxy in
-                        Color.clear.preference(
-                            key: MoriHeroFramePreferenceKey.self,
-                            value: captureTransitionTarget
-                                ? proxy.frame(in: .named("focusclock-mori-wave"))
-                                : .zero
-                        )
-                    }
-                }
-                .scaleEffect(x: max(0.92, bodyScaleX), y: max(0.92, bodyScaleY))
-                .offset(y: drift + CGFloat(actionSpring * 1.8 * intensity))
-                .rotationEffect(.degrees(rotation))
-                .shadow(color: Color.black.opacity(0.18), radius: 14, x: 0, y: 7)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-        .onAppear {
-            let now = Date().timeIntervalSinceReferenceDate
-            actionEpoch = now
-            phaseEpoch = now
-        }
-        .onChange(of: action) { _, _ in
-            actionEpoch = Date().timeIntervalSinceReferenceDate
-        }
-        .onChange(of: chatPhase) { _, _ in
-            phaseEpoch = Date().timeIntervalSinceReferenceDate
-        }
-        .accessibilityHidden(true)
-    }
-
-    /// Damped spring response using the reference Grok Bot constants (k=170, d=18).
-    private func springValue(from: Double, to: Double, elapsed: Double) -> Double {
-        let stiffness = 170.0
-        let damping = 18.0
-        let omega = sqrt(stiffness)
-        let dampingRatio = damping / (2.0 * omega)
-        let dampedOmega = omega * sqrt(1.0 - dampingRatio * dampingRatio)
-        let decay = exp(-dampingRatio * omega * elapsed)
-        let response = cos(dampedOmega * elapsed)
-            + (dampingRatio * omega / dampedOmega) * sin(dampedOmega * elapsed)
-        return to + (from - to) * decay * response
     }
 }
 
@@ -2327,7 +2174,7 @@ private struct MoriDetailSpaceView: View {
                         motionIntensity: motionIntensity,
                         isActive: isActive,
                         isFocusActive: isFocusActive,
-                        chatPhase: isAbsorbingHealthCards ? .thinking : .idle,
+                        chatPhase: chatPhase,
                         energyBand: energyBand,
                         onInteract: onInteract,
                         captureTransitionTarget: true
@@ -3842,8 +3689,6 @@ struct ContentView: View {
                     let sourceScale = Double(sourceFrame.height * (112.0 / 134.0) / max(1, fullHeight))
                     let destinationScale = Double(destinationFrame.height / max(1, fullHeight))
                     ZStack {
-                        Color(uiColor: .systemBackground)
-                            .opacity(moriParticleExpansion)
                         MoriParticleView(
                             action: moriBehaviorFrame.action,
                             chatPhase: moriChatPhase,
@@ -4454,6 +4299,8 @@ struct ContentView: View {
             isActive: scenePhase == .active && selectedTab == .timeline && !showMoriSpace && !moriWaveIsActive,
             isFocusActive: isRunning && !isBreakMode,
             prefersReducedCadence: true,
+            chatPhase: moriChatPhase,
+            energyBand: MoriBehaviorEngine.energyBand(for: moriIndividualState),
             onInteract: { _ in
                 interactWithMori()
                 openMoriSpace()

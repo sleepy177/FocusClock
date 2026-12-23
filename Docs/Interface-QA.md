@@ -140,3 +140,12 @@ Source inspection and unit tests can establish code paths and model behavior. Th
 - In monthly history, open a day and drag vertically while the finger begins on a history pill. The day-record scroll view must continue to scroll.
 - Horizontal drags must still reveal the correct swipe rail; task selection must not fire; the capsule must clamp at the rail width and never cover its buttons.
 - Source commit `cd703cd6e04a5318a2e2a5ab36a5658a119a47d6`; CI #503 pending.
+
+
+## History/task tab gesture QA — 2026-12-23
+
+- In Tasks and Timeline/History, horizontal row swipes must never trigger root tab navigation.
+- In both lists, vertical swipes starting on a pill must scroll the parent list.
+- The task row must reveal complete/edit/delete for active tasks and edit/delete for completed tasks; history remains delete-only.
+- The card must clamp at the exact action-rail width and never cover the buttons during over-drag.
+- Latest code commit `6a1ba2a70e1f48bd21599e6dc8fcbcd2f18fbdf7`; CI #504 pending.

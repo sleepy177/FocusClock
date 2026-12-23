@@ -206,3 +206,11 @@ This update supersedes stale implementation notes above wherever they conflict w
 - `LiquidSwipeDeleteRow` now attaches its horizontal drag recognizer with `.simultaneousGesture`, so vertical drags remain available to the parent `ScrollView`, including when a finger starts on a task/history pill.
 - Horizontal swipe still uses task-row intent ratio 1.35 and the exact-width clamp that prevents the capsule from covering the action rail.
 - CI #502 (`51339194793`) is queued; #503 (`51339540678`) is pending in the v3 branch lane and includes this latest gesture change. No IPA for the current code yet.
+
+
+## Latest history gesture arbitration — 2026-12-23
+
+- Latest code commit: `6a1ba2a70e1f48bd21599e6dc8fcbcd2f18fbdf7`.
+- The root-level horizontal tab-switch gesture is now disabled on both Tasks and Timeline/History, in addition to Readiness. This prevents row swipe-to-delete gestures from falling through into tab navigation.
+- The row drag is simultaneous with the parent scroll view; horizontal intent reveals the row action rail, vertical intent remains available to the scroll view.
+- CI #502 (`51339194793`) remains queued; #504 (`51340520951`) is the latest pending run and includes the tab-gesture exclusion. #503 was replaced. No IPA for the current code yet.

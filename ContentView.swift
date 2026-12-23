@@ -2433,6 +2433,10 @@ private struct MoriDetailSpaceView: View {
 
     private var healthMetricsSection: some View {
         let metrics = availableHealthMetrics
+        let hasReadableHealthData = !metrics.isEmpty
+        let healthAvailabilityTitle = metrics.count == 4
+            ? localized(zh: "数据可用", en: "Data available", ko: "데이터 사용 가능", ja: "データ利用可能", ru: "Данные доступны")
+            : localized(zh: "部分数据可用", en: "Some data available", ko: "일부 데이터 사용 가능", ja: "一部データ利用可能", ru: "Доступны некоторые данные")
         func value(_ id: String, fallback: String) -> String {
             metrics.first(where: { $0.id == id })?.value ?? fallback
         }
@@ -2449,8 +2453,12 @@ private struct MoriDetailSpaceView: View {
             ) {
                 healthMetricTile(
                     title: localized(zh: "健康状态", en: "Health", ko: "건강", ja: "健康", ru: "Здоровье"),
-                    value: healthAccessRequested ? localized(zh: "已连接", en: "Connected", ko: "연결됨", ja: "接続済み", ru: "Подключено") : "••••",
-                    detail: healthAccessRequested ? localized(zh: "设备数据", en: "Device data", ko: "기기 데이터", ja: "デバイスデータ", ru: "Данные устройства") : localized(zh: "授权后查看", en: "Unlock with access", ko: "권한 필요", ja: "許可が必要", ru: "Нужен доступ")
+                    value: !healthAccessRequested ? "••••" : (hasReadableHealthData ? healthAvailabilityTitle : localized(zh: "暂无数据", en: "No data yet", ko: "데이터 없음", ja: "データなし", ru: "Нет данных")),
+                    detail: !healthAccessRequested
+                        ? localized(zh: "授权后查看", en: "Unlock with access", ko: "권한 필요", ja: "許可が必要", ru: "Нужен доступ")
+                        : (hasReadableHealthData
+                            ? localized(zh: "当前可读取的设备数据", en: "Readable device data", ko: "읽을 수 있는 기기 데이터", ja: "読み取り可能なデータ", ru: "Доступные данные устройства")
+                            : localized(zh: "尚无可读取样本", en: "No readable samples yet", ko: "읽을 수 있는 샘플 없음", ja: "読み取り可能なサンプルなし", ru: "Нет доступных образцов"))
                 )
                 .modifier(MoriStackSuctionEffect(stacking: isStackingHealthCards, absorbing: isAbsorbingHealthCards, x: 74, y: -158, delay: 0.00))
                 healthMetricTile(
@@ -2500,7 +2508,42 @@ private struct MoriDetailSpaceView: View {
                 .padding(.vertical, 5)
                 .frame(maxWidth: .infinity)
                 .background(Color.clear)
-            } else {
+            } else if metrics.isEmpty {
+                VStack(spacing: 8) {
+                    Image(systemName: "heart.text.square")
+                        .font(.system(size: 19, weight: .semibold))
+                        .foregroundStyle(accentColor)
+                    Text(localized(
+                        zh: "暂时没有可读取的健康数据",
+                        en: "No readable health data yet",
+                        ko: "읽을 수 있는 건강 데이터가 없습니다",
+                        ja: "読み取れる健康データがありません",
+                        ru: "Нет доступных данных о здоровье"
+                    ))
+                    .font(.caption.weight(.semibold))
+                    Text(localized(
+                        zh: "Apple 健康不会向应用透露你是否拒绝了读取权限。请检查系统设置中的健康数据访问权限；没有健康数据也不影响专注功能。",
+                        en: "Apple Health does not tell apps whether read access was denied. Check Zhixu's Health permissions in Settings. Focus features continue to work without health data.",
+                        ko: "Apple 건강은 읽기 권한 거부 여부를 앱에 알려주지 않습니다. 설정에서 건강 데이터 접근 권한을 확인하세요. 건강 데이터 없이도 집중 기능은 계속 사용할 수 있습니다.",
+                        ja: "Apple ヘルスは読み取りを拒否したかどうかをアプリに知らせません。設定で健康データへのアクセスを確認してください。健康データがなくても集中機能は利用できます。",
+                        ru: "Apple Health не сообщает приложениям, был ли отказ в доступе на чтение. Проверьте разрешения в настройках. Функции фокусировки работают и без данных о здоровье."
+                    ))
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    Button(action: onRequestHealthAccess) {
+                        Text(localized(zh: "重新读取", en: "Check again", ko: "다시 확인", ja: "再確認", ru: "Проверить снова"))
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(accentColor)
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.vertical, 7)
+                .frame(maxWidth: .infinity)
+                .background(Color.clear)
+            }
+
+            if healthAccessRequested {
                 HStack {
                     Text(localized(zh: "数据仅在本机用于状态趋势", en: "Health data stays on this device", ko: "건강 데이터는 기기에만 저장", ja: "健康データは端末内で処理", ru: "Данные остаются на устройстве"))
                         .font(.caption2)

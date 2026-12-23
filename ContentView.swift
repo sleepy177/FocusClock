@@ -3821,7 +3821,7 @@ struct ContentView: View {
                         : moriTargetFrame.offsetBy(dx: transitionGeometry.safeAreaInsets.leading, dy: transitionGeometry.safeAreaInsets.top)
                     let sourceAnchor = CGPoint(
                         x: min(1, max(0, sourceFrame.midX / max(1, fullWidth))),
-                        y: min(1, max(0, sourceFrame.midY / max(1, fullHeight))
+                        y: min(1, max(0, sourceFrame.midY / max(1, fullHeight)))
                     )
                     let destinationAnchor = CGPoint(
                         x: min(1, max(0, destinationFrame.midX / max(1, fullWidth))),

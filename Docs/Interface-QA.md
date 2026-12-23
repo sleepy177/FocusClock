@@ -100,7 +100,7 @@ Source inspection and unit tests can establish code paths and model behavior. Th
 - Active task rows expose complete, edit and delete actions through the swipe rail. Completed task rows expose edit and delete. Do not restore long-press editing.
 - History rows remain delete-only.
 - Task rows use horizontal intent ratio 1.35 to better claim diagonal swipes before the nested task-selection button can interpret the gesture as a tap. Vertical-dominant drags must still scroll.
-- Delete action dimensions remain exactly the measured row-pill height and width. On iOS 26, destructive glass tint opacity is 0.34.
+- Delete action dimensions remain exactly the measured row-pill height and width. On iOS 26, destructive glass tint opacity is 0.54.
 - Verify the action rail remains interruptible, uncut, and aligned while opening/closing; no focus navigation may occur during a horizontal task swipe.
 - Latest source HEAD `750323fa353f70ea94dc02d990c00884ea0e8a76`; CI #496 pending.
 
@@ -163,7 +163,7 @@ Source inspection and unit tests can establish code paths and model behavior. Th
 
 - Idle: exactly one flat black sphere and two white angled pill eyes; no secondary character objects or accent parts.
 - Thinking entry: body particles separate with a soft spring response (k=170, d=18), remain continuously in motion, and retain the two face-locked eyes.
-- Response: particles gather into the single sphere before the SwiftUI orb handoff; verify no pop, reset, or eye-position jump.
+- Response: particles gather into the same Metal-rendered single sphere; verify no SwiftUI-circle handoff, pop, reset, or eye-position jump.
 - Full-screen entry/exit: particle field diffuses from the source card across the viewport, converges at the measured hero target, and reverses on exit without disappearing or leaving a stale overlay.
 - Message send: four health cards converge into one compact stack, then enter the single black-hole center in a staggered sequence. The AI request starts only after suction completes. Dismissal during the sequence cancels it.
 - iPhone/iPad keyboard: the floating capsule rises above the keyboard, the draft remains visible and grows to three lines, and the privacy note returns when the field loses focus.
@@ -177,3 +177,14 @@ Source inspection and unit tests can establish code paths and model behavior. Th
 - Mori chat: verify the floating composer remains above the keyboard, expands to three lines, retains the draft, and scrolls the conversation to the latest message. Closing during the card-suction sequence must cancel the delayed request.
 - Widgets and Live Activity: start, pause, resume, and end from the widget; reopen the app and confirm timer state and focus history reconcile using the shared absolute dates.
 - CI preflight must validate Swift/Metal uniform layout and required source contracts before build and XCTest. A successful CI build/test does not replace this physical-device checklist.
+
+## Final cross-feature regression pass — 2026-12-23
+
+- Mori expression: verify Curious changes eye angle, spacing, raise, asymmetry and gaze while the same spring also changes whole-orb lean/roll. Thinking/response/failure/cancel transitions must retarget from the currently rendered pose rather than swap a static face.
+- Mori close lifecycle: closing during health-card stacking/suction cancels the delayed request and removes the user bubble that was never submitted. Closing during an active network request cancels the request; reopening exposes Retry for the retained unanswered message.
+- Widget expiry: when a countdown expires while the app is closed, both widgets must reconcile completion through the End intent before offering a new session. The expired shared snapshot must never be overwritten by a direct Restart action. Reopening the app must record the naturally completed session exactly once.
+- Timer and Live Activity: test countdown and stopwatch, pause/resume, early end, natural completion, widget-originated start/end, app foreground reconciliation and duplicate Live Activity cleanup.
+- Permissions: launch with no Health authorization and verify no system permission sheet appears until the user presses the Health access action. Declining must leave timer/tasks/history functional. Never show sample/demo health values.
+- Task and history gestures: active task = complete/edit/delete; completed task = edit/delete; history = delete only. No long-press editor. Horizontal swipe must not activate root tab navigation; vertical dragging from the pill must scroll.
+- Keyboard: focus Mori's floating composer and verify the capsule stays above the keyboard, draft expands up to three lines, and the latest conversation remains visible.
+- CI gates: check Swift/Metal Uniform field order, cancelled-state shader variable, expression parameter parity, swipe/chat/permission/widget contracts, then run the unsigned IPA build and XCTest. Physical-device visuals, keyboard behavior and gesture feel remain separate acceptance items.

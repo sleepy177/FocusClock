@@ -5091,8 +5091,23 @@ struct ContentView: View {
     }
 
     private func handleWidgetCommand() {
-        guard didLoadData, scenePhase == .active,
-              let command = FocusWidgetSharedStore.consumeCommand() else { return }
+        guard didLoadData, scenePhase == .active else { return }
+
+        // Completion events are durable and ordered separately from the latest
+        // timer snapshot. A new widget Start may replace that snapshot before
+        // the app is foregrounded; the completion queue must still be drained.
+        let pendingCompletions = FocusWidgetSharedStore.consumePendingCompletions()
+        if !pendingCompletions.isEmpty {
+            for completion in pendingCompletions {
+                recordWidgetCompletion(completion)
+            }
+            _ = FocusWidgetSharedStore.consumeCommand()
+            restoreTimerFromWidgetSnapshotIfNeeded(force: true, allowInactive: true)
+            syncHomeWidget()
+            return
+        }
+
+        guard let command = FocusWidgetSharedStore.consumeCommand() else { return }
         switch command {
         case "sync":
             restoreTimerFromWidgetSnapshotIfNeeded(force: true)
@@ -5107,6 +5122,44 @@ struct ContentView: View {
         }
     }
 
+    private func recordWidgetCompletion(_ completion: FocusWidgetPendingCompletion) {
+        let snapshot = completion.snapshot
+        let mode = ClockMode(rawValue: snapshot.modeRaw) ?? .countdown
+        let recordedSeconds: Int
+        if mode == .countdown {
+            recordedSeconds = completion.completedNaturally
+                ? max(0, snapshot.totalSeconds)
+                : max(0, snapshot.totalSeconds - snapshot.frozenSeconds)
+        } else {
+            recordedSeconds = max(0, snapshot.frozenSeconds)
+        }
+
+        let wasBreak = !(snapshot.isFocusSession ?? true)
+        guard !wasBreak else { return }
+
+        let minutes = Double(recordedSeconds) / 60.0
+        applyMoriEvent(
+            completion.completedNaturally
+                ? .focusCompleted(minutes: minutes)
+                : .focusInterrupted(minutes: minutes)
+        )
+
+        guard recordedSeconds >= 10 else { return }
+        let record = SessionRecord(
+            title: snapshot.title,
+            mode: mode,
+            durationSeconds: recordedSeconds,
+            colorHex: snapshot.colorHex,
+            plannedSeconds: snapshot.totalSeconds,
+            wasInterrupted: !completion.completedNaturally,
+            stateRaw: nil,
+            taskID: snapshot.taskID,
+            taskTitleSnapshot: snapshot.taskID == nil ? nil : snapshot.title
+        )
+        records.append(record)
+        saveRecords()
+    }
+
     private func restoreTimerFromWidgetSnapshotIfNeeded(force: Bool = false, allowInactive: Bool = false) {
         guard force || (!isRunning && !isPaused) else { return }
         let snapshot = FocusWidgetSharedStore.load()
@@ -5114,9 +5167,9 @@ struct ContentView: View {
         hasStartedSessionBefore = true
         mode = ClockMode(rawValue: snapshot.modeRaw) ?? .countdown
         totalSessionSeconds = max(1, snapshot.totalSeconds)
-        activeSessionTaskTitle = snapshot.title
+        activeSessionTaskTitle = (snapshot.isRunning || snapshot.isPaused) ? snapshot.title : ""
         activeSessionColorHex = snapshot.colorHex
-        activeSessionTaskID = snapshot.taskID
+        activeSessionTaskID = (snapshot.isRunning || snapshot.isPaused) ? snapshot.taskID : nil
         isBreakMode = !(snapshot.isFocusSession ?? true)
         isPaused = snapshot.isPaused
         isRunning = snapshot.isRunning

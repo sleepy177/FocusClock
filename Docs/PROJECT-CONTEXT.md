@@ -222,3 +222,12 @@ This update supersedes stale implementation notes above wherever they conflict w
 - The remaining fixed red foregrounds were removed from AI-consent revocation and both widget End icons; they now use the shared contrast-aware foreground helpers.
 - Static review across the app/widget Swift sources found no direct fixed white, black, or red foreground declarations, and no unprocessed accent/tint foregrounds in the reviewed surfaces.
 - Latest build #505 (`51341065406`) is pending; #502 (`51339194793`) is queued ahead of it in the v3 branch lane. No IPA for this code commit yet.
+
+
+## Mori effect source completion pass — 2026-12-23
+
+- Idle remains the flat black sphere. Thinking now separates native Metal body particles on a damped spring, drives continuous orbital flow, and keeps both eyes face-locked; the response phase reverses the spring and gathers the field before returning to the sphere.
+- Full-screen particle expansion uses a wider per-particle diffusion/curl path. The fragment shader preserves the near-black silhouette edge color so the particle shell remains visible on dark surfaces.
+- The floating chat composer remains pinned through a bottom safe-area inset. Its data-handling note hides only while the keyboard is active so the user's multiline draft has more room.
+- The four health cards retain their staggered stack → black-hole suction sequence, and the AI request starts after absorption. No IPA has been packaged for this source pass yet. Builds are gated by the final [build-ipa] marker or manual dispatch.
+- main remains untouched.

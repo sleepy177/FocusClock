@@ -32,6 +32,21 @@ struct VertexOut {
     float eye;
 };
 
+// Analytic form of the damped spring (k=170, d=18). It keeps the particle
+// response frame-rate independent without a CPU-side particle scheduler.
+float moriDampedSpring(float age) {
+    const float stiffness = 170.0;
+    const float damping = 18.0;
+    float omega = sqrt(stiffness);
+    float ratio = damping / (2.0 * omega);
+    float dampedOmega = omega * sqrt(max(0.0001, 1.0 - ratio * ratio));
+    float decay = exp(-ratio * omega * max(0.0, age));
+    return 1.0 - decay * (
+        cos(dampedOmega * age)
+        + (ratio * omega / dampedOmega) * sin(dampedOmega * age)
+    );
+}
+
 vertex VertexOut moriParticleVertex(
     uint vertexID [[vertex_id]],
     uint instanceID [[instance_id]],
@@ -58,6 +73,10 @@ vertex VertexOut moriParticleVertex(
     float active = u.energy == 2.0 ? 1.0 : 0.0;
     float chatAge = max(0.0, u.chatElapsed);
     float actionAge = max(0.0, u.actionElapsed);
+    float springProgress = clamp(moriDampedSpring(chatAge), 0.0, 1.0);
+    float thinkingBlend = thinking * springProgress;
+    float reassemblyBlend = responding * (1.0 - springProgress);
+    float particleMode = clamp(thinkingBlend + reassemblyBlend, 0.0, 1.0);
     float thinkingKick = exp(-4.4 * chatAge) * sin(chatAge * 13.0);
     float responseKick = exp(-4.2 * chatAge) * sin(chatAge * 12.0);
     float actionKick = exp(-4.8 * actionAge) * sin(actionAge * 13.0);
@@ -97,18 +116,31 @@ vertex VertexOut moriParticleVertex(
     pos += normalize(base + float3(0.001)) * touchWave * touched * 0.045;
     pos *= 1.0 - cancelled * 0.018 * (0.5 + 0.5 * sin(t * 2.0));
 
-    // Thinking is a coherent, phase-shifted flow over one body, not a second
-    // orbiting object. The surface wave and vortex continuously deform the shell.
+    // Thinking separates the single sphere into a visible field of particles.
+    // The two eyes stay face-locked; only the body shell diffuses and flows.
+    float3 shellNormal = normalize(base + float3(0.001));
+    float3 tangent = normalize(cross(shellNormal, float3(0.0, 0.0, 1.0))
+        + float3(0.0001, 0.0, 0.0));
+    float3 bitangent = normalize(cross(shellNormal, tangent)
+        + float3(0.0, 0.0001, 0.0));
+    float orbitPhase = t * 1.12 + phase * 1.37 + base.y * 2.1;
+    float orbitA = sin(orbitPhase);
+    float orbitB = cos(orbitPhase * 0.73 + phase * 0.21);
+    float radialScatter = 0.105 + 0.115 * (0.5 + 0.5 * sin(t * 1.55 + phase * 1.73));
+    float3 particleSeparation =
+        shellNormal * radialScatter
+        + tangent * (0.095 * orbitA + 0.035 * sin(t * 0.68 + phase))
+        + bitangent * (0.082 * orbitB);
+    pos += particleSeparation * particleMode;
+
+    // A slower curl gives the field continuous motion instead of a static
+    // exploded sphere. The same damped spring pulls particles home on response.
+    float curl = thinkingBlend * (0.075 + 0.035 * sin(t * 1.72 + phase));
+    pos += tangent * curl * orbitB + bitangent * curl * orbitA;
     float thoughtWave = sin(length(base) * 9.0 - t * 4.4 + phase * 0.25);
-    pos += normalize(base + float3(0.001)) * thoughtWave * thinking * 0.024;
-    float swirl = thinking * (0.064 + 0.028 * sin(t * 1.8 + phase));
-    float angle = t * (0.42 + thinking * 1.8 + responding * 0.8)
-        + phase * 0.72 + base.y * 2.3;
-    pos.xy += float2(cos(angle), sin(angle)) * swirl *
-        (1.0 - abs(base.y) * 0.25);
-    pos.z += thinking * sin(angle * 0.72 + phase) * 0.030;
+    pos += shellNormal * thoughtWave * thinkingBlend * 0.028;
     float outward = responding * (0.035 + 0.02 * sin(t * 2.1 + phase)) + active * 0.018 * sin(t + phase);
-    pos += normalize(base + float3(0.001)) * outward;
+    pos += shellNormal * outward;
     pos *= 1.0 - resting * 0.035;
 
     if (isEye) {
@@ -160,16 +192,22 @@ vertex VertexOut moriParticleVertex(
     float2 targetAnchor = float2(u.targetX * 2.0 - 1.0, 1.0 - u.targetY * 2.0);
     float anchorProgress = smoothstep(0.16, 0.84, progress);
     float2 anchor = mix(sourceAnchor, targetAnchor, anchorProgress);
-    float targetSpread = mix(4.4, u.targetScale, reassembly);
+    float targetSpread = mix(4.9, u.targetScale, reassembly);
     float spread = mix(u.baseScale, targetSpread, bloom);
     spread = mix(spread, u.targetScale, reassembly);
-    float twist = bloom * (0.18 + 0.08 * sin(phase));
+    float twist = bloom * (0.24 + 0.12 * sin(phase));
     float2 rotated = float2(
         cos(twist) * projected.x - sin(twist) * projected.y,
         sin(twist) * projected.x + cos(twist) * projected.y
     );
+    float particleAngle = fract(phase * 0.6180339) * 6.2831853 + t * 0.12;
+    float2 radialDrift = float2(cos(particleAngle), sin(particleAngle));
+    float2 tangentDrift = float2(-radialDrift.y, radialDrift.x);
+    float diffusion = bloom * (0.045 + 0.115 * fract(phase * 0.7548777));
     const float orbProjectionScale = 1.94;
-    projected = anchor + rotated * spread * orbProjectionScale;
+    projected = anchor + rotated * spread * orbProjectionScale
+        + radialDrift * diffusion
+        + tangentDrift * diffusion * 0.32 * sin(t * 0.7 + phase);
 
     float2 corners[6] = {
         float2(-1,-1), float2(1,-1), float2(-1,1),
@@ -179,6 +217,7 @@ vertex VertexOut moriParticleVertex(
     float size = isEye ? 0.0125 * u.viewportScale :
         (0.0068 + 0.0015 * (0.5 + 0.5 * sin(t * 1.4 + phase))) * u.viewportScale;
     size *= 1.0 + active * 0.25 + thinking * 0.18;
+    size *= mix(1.0, 0.84, particleMode);
     float dotBaseScale = u.baseScale > 0.9 ? 1.0 : max(u.baseScale * 2.7, 0.35);
     float dotTargetScale = u.targetScale > 0.9 ? 1.0 : max(u.targetScale * 2.7, 0.35);
     float detailScale = mix(dotBaseScale, 0.72, bloom);
@@ -195,8 +234,9 @@ vertex VertexOut moriParticleVertex(
     // against dark system surfaces without introducing a second character shape.
     float silhouetteRim = 1.0 - smoothstep(0.02, 0.16, max(0.0, base.z));
     float3 bodyColor = float3(0.035, 0.035, 0.035) * silhouetteRim;
+    float bodyAlpha = mix(0.88, 0.70, particleMode);
     out.color = isEye ? float4(1.0, 1.0, 1.0, 1.0) :
-        float4(bodyColor, 0.88);
+        float4(bodyColor, bodyAlpha);
     out.size = size;
     return out;
 }
@@ -211,7 +251,7 @@ fragment float4 moriParticleFragment(VertexOut in [[stage_in]]) {
         return float4(in.color.rgb, alpha);
     }
     if (alpha < 0.01) discard_fragment();
-    return float4(float3(0.0, 0.0, 0.0), alpha);
+    return float4(in.color.rgb, alpha);
 }
 
 

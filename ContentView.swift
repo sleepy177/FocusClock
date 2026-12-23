@@ -1990,11 +1990,15 @@ private struct FocusBuddyView: View {
     var captureTransitionTarget: Bool = false
     private let buddyWidth: CGFloat = 142
     private let buddyHeight: CGFloat = 126
-    private var isThinking: Bool { chatPhase == .thinking }
+    // Keep the particle renderer alive for the brief response phase so its
+    // spring field gathers into the single resting orb before the handoff.
+    private var isParticlePhase: Bool {
+        chatPhase == .thinking || chatPhase == .responding
+    }
 
     var body: some View {
         Group {
-            if isThinking {
+            if isParticlePhase {
                 MoriParticleView(
                     action: action, chatPhase: chatPhase, energyBand: energyBand,
                     motionIntensity: motionIntensity, isActive: isActive,
@@ -2013,7 +2017,7 @@ private struct FocusBuddyView: View {
                     .transition(.opacity.combined(with: .scale(scale: 1.12)))
             }
         }
-        .animation(.spring(response: 0.48, dampingFraction: 0.78), value: isThinking)
+        .animation(.spring(response: 0.48, dampingFraction: 0.78), value: isParticlePhase)
         .frame(width: buddyWidth, height: buddyHeight)
         .contentShape(Circle())
         .onTapGesture(perform: interact)
@@ -2467,14 +2471,19 @@ private struct MoriDetailSpaceView: View {
 
     private var chatComposer: some View {
         VStack(spacing: 7) {
-            Text(l10n.moriChatPreparing)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.78)
-                .truncationMode(.tail)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 12)
+            // Keep the data-handling note visible at rest, but give the user's
+            // draft more room while the keyboard is presented.
+            if !chatInputFocused {
+                Text(l10n.moriChatPreparing)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.78)
+                    .truncationMode(.tail)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 12)
+                    .transition(.opacity)
+            }
 
             HStack(alignment: .center, spacing: 10) {
                 TextField(

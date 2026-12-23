@@ -157,3 +157,14 @@ Source inspection and unit tests can establish code paths and model behavior. Th
 - Confirm destructive red surfaces use readable black/white foregrounds; the icon/text must remain legible in both light and dark glass treatments.
 - Static scan found no remaining fixed white, black, or red foreground declarations in reviewed app/widget Swift files.
 - Latest source commit `2b7e4adefb94312a5ae32c3d4295a334c0a80e63`; CI #505 pending.
+
+
+## Mori particle-state and keyboard acceptance — 2026-12-23
+
+- Idle: exactly one flat black sphere and two white angled pill eyes; no secondary character objects or accent parts.
+- Thinking entry: body particles separate with a soft spring response (k=170, d=18), remain continuously in motion, and retain the two face-locked eyes.
+- Response: particles gather into the single sphere before the SwiftUI orb handoff; verify no pop, reset, or eye-position jump.
+- Full-screen entry/exit: particle field diffuses from the source card across the viewport, converges at the measured hero target, and reverses on exit without disappearing or leaving a stale overlay.
+- Message send: four health cards converge into one compact stack, then enter the single black-hole center in a staggered sequence. The AI request starts only after suction completes. Dismissal during the sequence cancels it.
+- iPhone/iPad keyboard: the floating capsule rises above the keyboard, the draft remains visible and grows to three lines, and the privacy note returns when the field loses focus.
+- Verify light/dark appearance and Reduce Motion. Device visual QA is still required after final IPA installation.

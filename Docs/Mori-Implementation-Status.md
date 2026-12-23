@@ -167,3 +167,13 @@ The older visual-reference and animation paragraphs in this document are histori
 - The resting pure-black orb has a hairline outline only in dark appearance. Metal particle rendering adds a very narrow near-black silhouette rim so the body remains visible against dark backgrounds while preserving a black center.
 - Same single-body/two-eye identity; no additional character parts.
 - Source commit `a05e4f70a3a0b27a1cbe87b4fb1630a6e7bc5e16`; CI #497 pending. Dark-mode and particle-state appearance still require physical-device visual confirmation.
+
+
+## Mori particle and transition source completion — 2026-12-23
+
+- The native Metal renderer now uses an analytic damped spring (k=170, d=18) to separate particles when thinking begins and gather them back during the response phase. The body remains one sphere; the two white eyes remain face-locked.
+- Thinking particles gain visible spacing, tangent/bitangent orbital flow, and continuous motion rather than remaining a dense black ball. The response phase reverses the same spring before the SwiftUI orb handoff.
+- The full-screen entry/exit bloom uses a wider per-particle curl path. The Metal fragment shader now preserves the near-black silhouette edge color instead of discarding it.
+- While the composer is focused, the privacy/data-handling note collapses so the multiline draft has more of the keyboard-safe floating bar height. The note remains visible at rest.
+- The four-card stack/suction sequence, black-hole center, native full-screen view, and safe-area inset composer remain in place. No old Mori illustration or web renderer is used.
+- IPA packaging is gated behind the final [build-ipa] commit marker or manual workflow dispatch. Real-device visual and keyboard QA still require installation of that final IPA.

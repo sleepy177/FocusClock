@@ -14,10 +14,13 @@ on:
 # already contains the preceding commits.
 concurrency:
   group: focusclock-v3-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build:
+    # Intermediate source commits do not package an IPA.
+    # Build only on a deliberate final marker or manual dispatch.
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build-ipa]')
     runs-on: macos-latest
     timeout-minutes: 45
     steps:

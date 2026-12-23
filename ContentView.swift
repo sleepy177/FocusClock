@@ -941,7 +941,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                     notificationAction(
                     title: isConfirmingDelete ? l10n.confirmDelete : l10n.swipeClear,
                     tint: isConfirmingDelete
-                        ? Color.red.opacity(colorScheme == .dark ? 0.30 : 0.17)
+                        ? Color(red: 0.82, green: 0.08, blue: 0.12).opacity(0.92)
                         : Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.045)
                     ) {
                         handleClearTap()
@@ -1104,7 +1104,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
         Button(action: action) {
             Text(title)
                 .font(.system(size: 14, weight: .medium))
-                .foregroundStyle(colorScheme == .dark ? Color.white : Color.primary)
+                .foregroundStyle(isConfirmingDelete ? Color.white : (colorScheme == .dark ? Color.white : Color.primary))
                 .lineLimit(1)
                 .minimumScaleFactor(0.76)
                 .allowsTightening(true)
@@ -1113,7 +1113,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                     useLiquidGlass: useLiquidGlass,
                     colorScheme: colorScheme,
                     cornerRadius: AppRadius.listRow,
-                    tint: isConfirmingDelete ? Color.red.opacity(colorScheme == .dark ? 0.30 : 0.17) : nil,
+                    tint: isConfirmingDelete ? Color(red: 0.82, green: 0.08, blue: 0.12).opacity(0.92) : nil,
                     interactive: interactiveContent
                 )
         }

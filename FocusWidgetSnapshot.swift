@@ -171,54 +171,68 @@ enum FocusWidgetSharedStore {
     static let suiteName = "group.com.focusclock.user.app"
     static let snapshotKey = "focusclock.widget.snapshot.v1"
     static let commandKey = "focusclock.widget.command.v1"
+    // One key per finish event avoids cross-process read/modify/write races.
+    // Keep the old array key solely to migrate any queue written by an
+    // intermediate build before this per-event format was introduced.
     static let pendingCompletionsKey = "focusclock.widget.pending-completions.v1"
+    static let pendingCompletionKeyPrefix = "focusclock.widget.pending-completion.v2."
 
     static func enqueuePendingCompletion(_ completion: FocusWidgetPendingCompletion) {
-        guard let defaults = UserDefaults(suiteName: suiteName) else { return }
-        var pending: [FocusWidgetPendingCompletion] = []
-        if let data = defaults.data(forKey: pendingCompletionsKey) {
-            // Never overwrite an unreadable queue with a fresh one: that would
-            // silently discard earlier finish events.
-            guard let decoded = try? JSONDecoder().decode([FocusWidgetPendingCompletion].self, from: data) else {
-                return
-            }
-            pending = decoded
-        }
-        pending.append(completion)
-        guard let data = try? JSONEncoder().encode(pending) else { return }
-        defaults.set(data, forKey: pendingCompletionsKey)
-    }
-
-    /// Read without removing. The app acknowledges events only after their
-    /// corresponding history records have been persisted.
-    static func loadPendingCompletions() -> [FocusWidgetPendingCompletion] {
         guard let defaults = UserDefaults(suiteName: suiteName),
-              let data = defaults.data(forKey: pendingCompletionsKey),
-              let pending = try? JSONDecoder().decode([FocusWidgetPendingCompletion].self, from: data) else {
-            return []
-        }
-        return pending
+              let data = try? JSONEncoder().encode(completion) else { return }
+        defaults.set(data, forKey: pendingCompletionKeyPrefix + completion.id.uuidString)
     }
 
-    /// Remove only the event IDs that were just persisted. A concurrent enqueue
-    /// is preserved, and an app crash before acknowledgement leaves events intact.
+    private static func migrateLegacyPendingCompletions(in defaults: UserDefaults) {
+        guard let legacyData = defaults.data(forKey: pendingCompletionsKey),
+              let legacy = try? JSONDecoder().decode([FocusWidgetPendingCompletion].self, from: legacyData) else {
+            return
+        }
+        for completion in legacy {
+            let key = pendingCompletionKeyPrefix + completion.id.uuidString
+            if defaults.data(forKey: key) == nil,
+               let data = try? JSONEncoder().encode(completion) {
+                defaults.set(data, forKey: key)
+            }
+        }
+        defaults.removeObject(forKey: pendingCompletionsKey)
+    }
+
+    /// Read without removing. Each event has its own key, so a simultaneous
+    /// widget finish cannot be overwritten by another event's acknowledgement.
+    static func loadPendingCompletions() -> [FocusWidgetPendingCompletion] {
+        guard let defaults = UserDefaults(suiteName: suiteName) else { return [] }
+        migrateLegacyPendingCompletions(in: defaults)
+        return defaults.dictionaryRepresentation().keys
+            .filter { $0.hasPrefix(pendingCompletionKeyPrefix) }
+            .compactMap { key -> FocusWidgetPendingCompletion? in
+                guard let data = defaults.data(forKey: key) else { return nil }
+                return try? JSONDecoder().decode(FocusWidgetPendingCompletion.self, from: data)
+            }
+            .sorted {
+                if $0.snapshot.updatedAt != $1.snapshot.updatedAt {
+                    return $0.snapshot.updatedAt < $1.snapshot.updatedAt
+                }
+                return $0.id.uuidString < $1.id.uuidString
+            }
+    }
+
+    /// Remove only individually keyed events that have already been persisted.
+    /// New events use different keys and cannot be lost during acknowledgement.
     static func acknowledgePendingCompletions(_ ids: Set<UUID>) {
         guard !ids.isEmpty,
               let defaults = UserDefaults(suiteName: suiteName) else { return }
-        guard let storedData = defaults.data(forKey: pendingCompletionsKey),
-              let pending = try? JSONDecoder().decode([FocusWidgetPendingCompletion].self, from: storedData) else {
-            return
-        }
-        let remaining = pending.filter { !ids.contains($0.id) }
-        if remaining.isEmpty {
-            defaults.removeObject(forKey: pendingCompletionsKey)
-        } else if let data = try? JSONEncoder().encode(remaining) {
-            defaults.set(data, forKey: pendingCompletionsKey)
+        for id in ids {
+            defaults.removeObject(forKey: pendingCompletionKeyPrefix + id.uuidString)
         }
     }
 
     static func clearPendingCompletions() {
-        UserDefaults(suiteName: suiteName)?.removeObject(forKey: pendingCompletionsKey)
+        guard let defaults = UserDefaults(suiteName: suiteName) else { return }
+        defaults.removeObject(forKey: pendingCompletionsKey)
+        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix(pendingCompletionKeyPrefix) {
+            defaults.removeObject(forKey: key)
+        }
     }
 
     static func postCommand(_ action: String) {

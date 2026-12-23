@@ -1,41 +1,30 @@
-# Mori — Canonical Visual Reference
+# Mori — Current Runtime Design
 
-## Single source of truth
+## Current source of truth — 2026-12-23
 
-The only approved Mori visual reference is the user's `IMG_7836.jpeg`, uploaded on 2026-12-21 (1444 × 1536).
+Mori is now a **single pure-black sphere with two clear white eyes**, following the minimal Grok Bot visual direction. This supersedes every earlier illustrated mascot reference.
 
-Important clarification from the user: this image is a **composite assembled from two earlier images**. It is a visual reference, not a high-resolution production asset, not a clean sprite atlas, and not a transparent source that can simply be dropped into the app.
+### Non-negotiable appearance
+- One sphere only. No leaves, sprout, cape, scarf, chest star, ears, limbs, tail, extra character objects, colored body tint, or decorative attachments.
+- Body color is flat pure black. Eyes are white, rounded vertical pills, slightly tilted and placed above/right of the visual center.
+- Keep the face recognizable at every size and during every transition.
+- Resting state remains a clean sphere. Do not turn the idle character into a cloud of separate objects.
+- Thinking and page entry/exit may use the native Metal particle representation of that same single sphere and its two eyes.
 
-The approved runtime PNGs are stored directly in the matching `Assets.xcassets` image sets. CI validates those files before XcodeGen; it no longer unpacks a root-level ZIP. The old root-level `FocusBuddyReference.png` is obsolete and must not be used as the design authority.
+### Native implementation
+- `ContentView.swift` owns the resting SwiftUI orb, screen composition, four health cards, card stacking/absorption sequence and keyboard-safe floating chat composer.
+- `MoriParticleView.swift` owns the native MTKView lifecycle, particle geometry and frame cadence.
+- `MoriParticles.metal` owns the one-body/two-eye particle renderer, face-locked gaze, blink, body motion, thinking vortex and transition expansion.
+- The resting orb uses deterministic damped spring gaze response (reference constants k=170, d=18), subtle scale breathing and blinking. No random autonomous animation scheduler is used for this visual loop.
+- Thinking and full-screen entry/exit use the same particle identity; the transition expands from the source-card position and reverses on close. It must feel like one living body extending into space, not an explosive burst.
+- Health context, focus state, behavior continuity and AI conversation remain separate data systems. Health data is not sent through the rendering layer.
+- Four health cards remain visible even before permission is granted. If no readable samples are available after a request, the UI must not claim that access is connected; explain that HealthKit does not disclose whether read access was denied.
+- The four cards stack and are sucked into the central black-hole effect before the AI request begins.
+- The floating composer must rise with the keyboard and keep the user's draft visible. Its text field expands vertically.
+- Reduce Motion must reduce or pause continuous motion and bypass spatial expansion where appropriate. The renderer pauses when inactive.
 
-## Approved production assets
+## Historical assets — archived, not authoritative
 
-The user has personally inspected and approved three separate 2048 × 2048 transparent PNG poses:
-- Low energy: curled/lying down, eyes closed.
-- Balanced: calm seated posture.
-- High energy: upright standing posture.
+The former illustrated character references, including `IMG_7836.jpeg` and the old 2048 × 2048 pose PNGs, are retained only as historical records of the previous design. They are **not** current visual references, must not be rendered at runtime, and must not guide new Mori design or animation work.
 
-These approved files are the production assets. Preserve their identity and appearance exactly. Do not regenerate, redraw, restyle, crop into alternate poses, or add facial features, blush, extra leaves, ornaments or a redesigned green hood. The canonical reference remains `IMG_7836.jpeg`; the approved PNG package is the implementation source.
-
-## Runtime assets
-
-The three approved 2048 × 2048 RGBA PNGs remain under `Assets.xcassets` as archived source-of-truth references for the former illustrated character. They are no longer rendered at runtime. The runtime renderer is the native Metal particle organism described below.
-
-## Animation architecture
-
-The previous illustrated energy-pose architecture is retired from runtime. Energy bands now modulate particle density, scale, breathing and movement intensity; instantaneous behavior and AI chat phases independently drive particle flow, gaze, blinking, touch ripples, thinking vortices and response pulses.
-
-
-## Runtime design decision — 2026-12-23
-
-The runtime Mori character has been superseded by the user's newer direction: a fully dynamic particle organism inspired by the fluid particle-AI visual language discussed on 2026-12-23. The former three approved 2048px character PNGs remain archived in the Asset Catalog; they are no longer rendered as the character.
-
-The runtime is native SwiftUI + Metal:
-- MoriParticleView.swift owns the MTKView lifecycle, accessibility and cadence.
-- MoriParticles.metal owns the continuously moving 3-D particle body, face-locked eyes, depth, color and behavior-specific motion.
-- Two clear eyes are mandatory and remain identifiable during the particle expansion.
-- The full-screen transition expands from the source-card position and reverses on close. It must feel like a living body extending into space, not an explosive burst.
-- HealthKit, focus context, Mori behavior continuity and AI conversation remain separate data/behavior systems; they drive the renderer but are not transmitted through the rendering layer.
-- Reduce Motion bypasses the spatial expansion; active focus uses reduced frame cadence and the renderer pauses when inactive.
-
-The older illustration reference still documents Mori's former identity and palette, but does not override the new particle-based runtime direction.
+The MIT-licensed repository `ThePeeps191/grok-bot-characters` may be consulted for motion behavior and eye-expression principles only. Do not embed its web/SVG runtime in the native iOS app.

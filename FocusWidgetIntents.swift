@@ -43,8 +43,14 @@ private enum FocusWidgetIntentController {
         let expiredCountdown = snapshot.isRunning &&
             snapshot.modeRaw == "countdown" &&
             (snapshot.endDate.map { $0 <= now } ?? false)
-        guard (!snapshot.isRunning && !snapshot.isPaused) || expiredCountdown else { return }
-
+        if expiredCountdown {
+            // Reconcile a naturally expired countdown before allowing a restart.
+            // Otherwise the widget could overwrite the finished session snapshot
+            // before the app has a chance to persist its completion record.
+            await finish()
+            return
+        }
+        guard !snapshot.isRunning && !snapshot.isPaused else { return }
 
         snapshot.start(at: now)
 

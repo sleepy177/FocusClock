@@ -80,6 +80,11 @@ private enum FocusWidgetIntentController {
         var snapshot = FocusWidgetSharedStore.load()
         guard snapshot.isRunning || snapshot.isPaused else { return }
         let completedNaturally = snapshot.finish(at: Date())
+        // Preserve this finished session even if a subsequent widget Start
+        // replaces the current snapshot/command before the app is reopened.
+        FocusWidgetSharedStore.enqueuePendingCompletion(
+            FocusWidgetPendingCompletion(snapshot: snapshot, completedNaturally: completedNaturally)
+        )
         FocusWidgetSharedStore.save(snapshot)
         FocusWidgetSharedStore.postCommand(completedNaturally ? "finishCompleted" : "finish")
         WidgetCenter.shared.reloadAllTimelines()

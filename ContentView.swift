@@ -959,7 +959,10 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                             symbol: "checkmark",
                             tint: Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.045),
                             accessibilityTitle: completeTitle ?? l10n.done,
-                            action: onComplete
+                            action: {
+                                closeRow()
+                                onComplete()
+                            }
                         )
                     }
                     if let onEdit {
@@ -968,7 +971,10 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                             symbol: "pencil",
                             tint: Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.045),
                             accessibilityTitle: editTitle ?? l10n.taskEditAction,
-                            action: onEdit
+                            action: {
+                                closeRow()
+                                onEdit()
+                            }
                         )
                     }
                     notificationAction(

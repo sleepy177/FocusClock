@@ -2022,30 +2022,17 @@ private struct MoriOrbView: View {
 
     var body: some View {
         Circle()
-            .fill(
-                RadialGradient(
-                    stops: [
-                        .init(color: Color(red: 0.86, green: 0.96, blue: 1.0), location: 0),
-                        .init(color: Color(red: 0.49, green: 0.79, blue: 0.96), location: 0.48),
-                        .init(color: Color(red: 0.20, green: 0.55, blue: 0.83), location: 0.82),
-                        .init(color: Color(red: 0.10, green: 0.34, blue: 0.62), location: 1)
-                    ],
-                    center: UnitPoint(x: 0.34, y: 0.24),
-                    startRadius: 2, endRadius: 74
-                )
-            )
-            .overlay(Circle().strokeBorder(.white.opacity(0.48), lineWidth: 1))
-            .overlay(alignment: .topLeading) {
-                Ellipse().fill(.white.opacity(0.46))
-                    .frame(width: 34, height: 14).blur(radius: 7)
-                    .offset(x: 21, y: 16)
-            }
+            .fill(Color.black)
             .overlay {
                 HStack(spacing: 19) {
-                    Capsule().fill(.white).frame(width: 7, height: 21)
-                    Capsule().fill(.white).frame(width: 7, height: 21)
+                    Capsule().fill(Color.white)
+                        .frame(width: 7, height: 21)
+                        .rotationEffect(.degrees(-18))
+                    Capsule().fill(Color.white)
+                        .frame(width: 7, height: 21)
+                        .rotationEffect(.degrees(-18))
                 }
-                .offset(y: 1)
+                .offset(x: 1, y: -1)
             }
             .frame(width: 112, height: 112)
             .scaleEffect(breathing ? 1.025 : 0.985)
@@ -2327,6 +2314,13 @@ private struct MoriDetailSpaceView: View {
                     withAnimation(.easeOut(duration: 0.22)) {
                         proxy.scrollTo("mori-chat-bottom", anchor: .bottom)
                     }
+                }
+            }
+            .onChange(of: draftMessage) { _, _ in
+                // Keep the composer and the newest conversation content visible
+                // while a multiline draft grows above the keyboard.
+                withAnimation(.easeOut(duration: 0.16)) {
+                    proxy.scrollTo("mori-chat-bottom", anchor: .bottom)
                 }
             }
         }
@@ -2626,13 +2620,16 @@ private struct MoriDetailSpaceView: View {
                 isStackingHealthCards = false
                 isAbsorbingHealthCards = true
             }
+            // Start the network request as soon as the message is committed to
+            // the shared conversation state. The suction animation continues
+            // independently; it must never hold the user's message hostage.
+            onSubmitConversation()
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.34) {
             withAnimation(.easeInOut(duration: 0.24)) {
                 isAbsorbingHealthCards = false
                 isStackingHealthCards = false
             }
-            onSubmitConversation()
         }
     }
 
@@ -3598,7 +3595,9 @@ struct ContentView: View {
                             height: transitionGeometry.size.height + transitionGeometry.safeAreaInsets.top + transitionGeometry.safeAreaInsets.bottom
                         )
                         .offset(x: -transitionGeometry.safeAreaInsets.leading, y: -transitionGeometry.safeAreaInsets.top)
-                        .ignoresSafeArea(.container, edges: .all)
+                        // Keep the bottom keyboard safe area active so the chat composer
+                        // and its scroll viewport move with the software keyboard.
+                        .ignoresSafeArea(.container, edges: [.top, .horizontal])
                         .zIndex(101)
                 }
             }

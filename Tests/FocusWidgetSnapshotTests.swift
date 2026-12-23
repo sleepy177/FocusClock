@@ -244,6 +244,30 @@ final class FocusWidgetSnapshotTests: XCTestCase {
         XCTAssertTrue(FocusWidgetSharedStore.loadPendingCompletions().isEmpty)
     }
 
+    func testLegacyWidgetCompletionArrayMigratesToIndependentKeys() throws {
+        FocusWidgetSharedStore.clearPendingCompletions()
+        defer { FocusWidgetSharedStore.clearPendingCompletions() }
+
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: FocusWidgetSharedStore.suiteName))
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        var snapshot = FocusWidgetSnapshot.idle
+        snapshot.title = "Legacy queue"
+        snapshot.totalSeconds = 60
+        snapshot.start(at: start)
+        let completed = snapshot.finish(at: start.addingTimeInterval(61))
+        let event = FocusWidgetPendingCompletion(snapshot: snapshot, completedNaturally: completed)
+        let data = try JSONEncoder().encode([event])
+        defaults.set(data, forKey: FocusWidgetSharedStore.pendingCompletionsKey)
+
+        let migrated = FocusWidgetSharedStore.loadPendingCompletions()
+        XCTAssertEqual(migrated.map(\.id), [event.id])
+        XCTAssertNil(defaults.data(forKey: FocusWidgetSharedStore.pendingCompletionsKey))
+        XCTAssertNotNil(defaults.data(forKey: FocusWidgetSharedStore.pendingCompletionKeyPrefix + event.id.uuidString))
+
+        FocusWidgetSharedStore.acknowledgePendingCompletions([event.id])
+        XCTAssertTrue(FocusWidgetSharedStore.loadPendingCompletions().isEmpty)
+    }
+
     func testWidgetFinishFreezesInterruptedCountdown() {
         let start = Date(timeIntervalSince1970: 1_800_000_000)
         var snapshot = FocusWidgetSnapshot.idle

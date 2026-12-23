@@ -1005,11 +1005,13 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                         onTapCard?()
                     }
                 }
+                // Once a horizontal swipe is recognized, prevent the task's
+                // nested Button from treating the same drag as a tap.
+                .allowsHitTesting(!isDragging && pullAmount <= 4)
                 .zIndex(1)
         }
         .adaptiveGlassContainer(useLiquidGlass: useLiquidGlass, spacing: 14)
         .frame(minHeight: 64)
-        .clipShape(shape)
         .compatHapticLight(lightTrigger)
         .compatHapticMedium(mediumTrigger)
         .allowsHitTesting(!isDeleting)

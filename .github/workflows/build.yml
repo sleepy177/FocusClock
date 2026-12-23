@@ -444,7 +444,7 @@ jobs:
           mkdir -p visual-qa
           defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool NO
           xcrun simctl bootstatus "$SIMULATOR_ID" -b
-          xcrun simctl status_bar "$SIMULATOR_ID" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState unplugged --batteryLevel 100
+          xcrun simctl status_bar "$SIMULATOR_ID" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100 || echo 'Status bar customization unavailable; continuing actual UI test.'
           xcodebuild build-for-testing \
             -project FocusClock.xcodeproj \
             -scheme FocusClockVisualQA \

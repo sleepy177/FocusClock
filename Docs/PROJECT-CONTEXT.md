@@ -272,3 +272,7 @@ Changes: vendor actual MIT Libraries.dev DistortionWavesKit (native SwiftUI and 
 
 ## Overnight alternate simulator runner — 2026-12-24 (Asia/Shanghai)
 - #592 (`f3bf220`) Release build and IPA succeeded; downloaded and verified Build-Info, archive integrity and matching SHA-256. Its two macos-26 ARM simulator attempts were cancelled after queueing for approximately 15 minutes with no runner ID assigned and no steps started. This is a scheduler problem, not a reproduced source or XCTest failure. Use the official standard Apple Silicon `xcode-27` runner image for the unit/UI test and recording job; preserve the existing proven Intel Release compiler. This also checks UI behavior under the user's intended iOS 27 simulator. Reference: https://github.blog/changelog/2026-10-15-xcode-27-runner-image-generally-available/ . Do not represent this as real-device verification or claim the new runner succeeded until logs confirm it.
+
+
+## Xcode 27 verification and recording command correction
+- #593 compiled the unsigned app and passed all 84 XCTest cases on the official Xcode 27 ARM simulator. Recording failed before UI tests ran because simctl status_bar batteryState accepts `discharging`, not `unplugged`. Correct the option and make cosmetic status bar setup optional so it can never block actual UI verification. No app feature code was changed by this correction.

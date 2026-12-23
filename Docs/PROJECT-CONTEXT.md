@@ -276,3 +276,8 @@ Changes: vendor actual MIT Libraries.dev DistortionWavesKit (native SwiftUI and 
 
 ## Xcode 27 verification and recording command correction
 - #593 compiled the unsigned app and passed all 84 XCTest cases on the official Xcode 27 ARM simulator. Recording failed before UI tests ran because simctl status_bar batteryState accepts `discharging`, not `unplugged`. Correct the option and make cosmetic status bar setup optional so it can never block actual UI verification. No app feature code was changed by this correction.
+
+### 2026-12-24 07:00 CST — actual simulator review (#594)
+- #594 (`1f36322`) release build succeeded; 84 unit tests and the actual Mori UI test passed on iOS 27. Recorded app video confirms particle opening and returning, software keyboard-safe composer, synthetic AI consent/send/reply.
+- Frame inspection found duplicate orbs at opening handoff, gray oversized suction-card mesh and literal Markdown markers in assistant response. Next revision makes the Metal overlay own the orb immediately, uses stable native frosted material on shader-sampled tiles, clamps inverse pinch sampling and renders inline assistant Markdown with preserved whitespace. These are actual video-based fixes, not yet visually validated until CI passes.
+- Physical iPhone signing, widget/Live Activity and visual smoothness still need on-device confirmation.

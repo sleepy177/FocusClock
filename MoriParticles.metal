@@ -402,11 +402,14 @@ fragment float4 moriParticleFragment(VertexOut in [[stage_in]]) {
         sine * delta.x + cosine * delta.y
     );
 
-    // Pull the warped surface inward with a small traveling gravitational ripple.
-    float collapse = eased * (0.78 + 0.18 * radialFalloff);
+    // Distortion effects use inverse sampling: sample OUTWARD to pinch the
+    // rendered card inward. Sampling toward the centre instead magnifies
+    // the card into a large solid polygon as the progress increases.
+    float pinch = 1.0 + eased * (0.80 + 0.40 * radialFalloff);
     float ripple = sin(normalizedDistance * 34.0 - eased * 22.0 + phase) *
-        7.0 * eased * radialFalloff;
+        5.0 * eased * radialFalloff;
     float2 direction = delta / max(distanceToCenter, 0.001);
-    float2 warped = center + spiral * (1.0 - collapse) + direction * ripple;
-    return mix(position, warped, eased);
+    float2 warped = center + spiral * pinch + direction * ripple;
+    float2 displacement = clamp(warped - position, float2(-160.0), float2(160.0));
+    return position + displacement * eased;
 }

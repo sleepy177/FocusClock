@@ -2502,12 +2502,10 @@ private struct MoriDetailSpaceView: View {
         }
         .frame(maxWidth: .infinity, minHeight: 66, alignment: .leading)
         .padding(12)
-        if isStackingHealthCards || isAbsorbingHealthCards {
-            tile.background(RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(Color(uiColor: .secondarySystemBackground)))
-        } else {
-            tile.adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, cornerRadius: 18)
-        }
+        // These cards are sampled by a distortion shader and move across
+        // the screen. A stable frosted surface is compositable throughout
+        // the animation, unlike a live glass mesh under a distortion effect.
+        tile.adaptiveRoundedSurface(useLiquidGlass: false, colorScheme: colorScheme, cornerRadius: 18)
     }
 
     private func localized(zh: String, en: String, ko: String, ja: String, ru: String) -> String {
@@ -2597,6 +2595,13 @@ private struct MoriChatBubble: View {
     let message: MoriChatMessage
     let accentColor: Color
     private var isUser: Bool { message.role == "user" }
+    private var formattedContent: AttributedString {
+        guard !isUser else { return AttributedString(message.content) }
+        return (try? AttributedString(
+            markdown: message.content,
+            options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)
+        )) ?? AttributedString(message.content)
+    }
     private var backgroundColor: Color { isUser ? accentColor.opacity(0.13) : Color.primary.opacity(0.065) }
     private var insertion: AnyTransition {
         .move(edge: isUser ? .trailing : .leading).combined(with: .opacity).combined(with: .scale(scale: 0.94))
@@ -2604,7 +2609,7 @@ private struct MoriChatBubble: View {
     var body: some View {
         HStack(alignment: .bottom) {
             if isUser { Spacer(minLength: 52) }
-            Text(message.content)
+            Text(formattedContent)
                 .font(.body)
                 .foregroundStyle(Color.primary)
                 .textSelection(.enabled)
@@ -2643,11 +2648,9 @@ private struct MoriStackSuctionEffect: ViewModifier {
                         }
                 }
             }
+            .compositingGroup()
             .modifier(MoriCardWarp(progress: absorbing && !reduceMotion ? 1 : 0, delay: delay))
-            .rotation3DEffect(
-                .degrees(reduceMotion ? 0 : (stacking ? (x > 0 ? -18 : 18) : (absorbing ? (x > 0 ? 48 : -48) : 0))),
-                axis: (x: 0.15, y: 1, z: 0)
-            )
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
             .rotationEffect(.degrees(reduceMotion ? 0 : (stacking ? (x > 0 ? -7 : 7) : (absorbing ? (x > 0 ? 24 : -24) : 0))))
             .scaleEffect(reduceMotion ? 1 : (stacking ? 0.72 : (absorbing ? 0.035 : 1)), anchor: .center)
             .offset(
@@ -3452,12 +3455,13 @@ struct ContentView: View {
             moriSpaceContentVisible = true
             return
         }
-        // The transition MTKView is already mounted when Insights is visible.
+        // Transfer ownership to the already-mounted Metal transition in
+        // the same transaction so two opaque orbs never appear together.
+        moriSourceHidden = true
         moriWaveIsActive = true
         moriTransitionTask = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(65))
             guard !Task.isCancelled, showMoriSpace else { return }
-            moriSourceHidden = true
             moriParticleExpansion = 1
             withAnimation(.linear(duration: MoriWaveDesign.duration)) { moriRevealProgress = 1 }
             try? await Task.sleep(for: .seconds(MoriWaveDesign.duration + 0.06))

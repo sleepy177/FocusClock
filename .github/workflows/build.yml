@@ -13,7 +13,9 @@ on:
 # valid validation runs from being cancelled during rapid development pushes.
 # GitHub will queue runs sharing this group rather than cancelling the active run.
 concurrency:
-  group: focusclock-v2-${{ github.ref }}
+  # Keep each commit's validation run distinct. GitHub replaces an older pending
+  # run in the same concurrency group when another pending run arrives.
+  group: focusclock-v2-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
@@ -39,6 +41,8 @@ jobs:
           grep -q "FocusWidgetPrivacyInfo.xcprivacy" project.yml
           grep -q "moriParticleVertex" MoriParticles.metal
           grep -q "moriParticleFragment" MoriParticles.metal
+          grep -q "moriCardSuction" MoriParticles.metal
+          grep -q "moriCardSuction" ContentView.swift
           grep -q "expansionTarget" MoriParticleView.swift
           grep -q "targetAnchor" MoriParticles.metal
           grep -q "actionDimension" ContentView.swift

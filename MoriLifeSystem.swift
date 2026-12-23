@@ -182,10 +182,30 @@ enum MoriAction: String, Codable, CaseIterable {
     case observe
     case curiousLook
     case stretch
-    case adjustCape
+    case settle
     case acknowledgeTouch
     case supportivePresence
     case rest
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        let value = try container.decode(String.self)
+        if value == "adjustCape" {
+            self = .settle
+        } else if let action = MoriAction(rawValue: value) {
+            self = action
+        } else {
+            throw DecodingError.dataCorruptedError(
+                in: container,
+                debugDescription: "Unknown MoriAction value: \(value)"
+            )
+        }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(rawValue)
+    }
 }
 
 struct MoriBehaviorFrame: Equatable {
@@ -420,7 +440,7 @@ enum MoriBehaviorEngine {
             case .observe: previousCooldown = 18
             case .curiousLook: previousCooldown = 34
             case .stretch: previousCooldown = 20
-            case .adjustCape: previousCooldown = 24
+            case .settle: previousCooldown = 24
             case .acknowledgeTouch: previousCooldown = 4
             case .supportivePresence: previousCooldown = 18
             case .rest: previousCooldown = 26
@@ -442,7 +462,7 @@ enum MoriBehaviorEngine {
            interruptionRate >= 0.5,
            (user.recentFocusMinutes ?? 0) < 90,
            individual.restTendency >= 0.48 {
-            return autonomousFrame(.adjustCape, intensity: 0.22, cooldown: 24,
+            return autonomousFrame(.settle, intensity: 0.22, cooldown: 24,
                          proactive: false, influence: userInfluence,
                          explanation: "Recent interrupted sessions gently bias Mori toward a calmer settling action.")
         }
@@ -527,7 +547,7 @@ enum MoriBehaviorEngine {
                          proactive: false, influence: userInfluence,
                          explanation: "Mori is following its own activity rhythm.")
         case .settling:
-            return autonomousFrame(.adjustCape, intensity: 0.28, cooldown: 20,
+            return autonomousFrame(.settle, intensity: 0.28, cooldown: 20,
                          proactive: false, influence: userInfluence,
                          explanation: "Mori is settling into a comfortable posture.")
         }

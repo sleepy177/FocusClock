@@ -205,7 +205,7 @@ struct MoriParticleView: UIViewRepresentable {
             case .some(.acknowledgeTouch): actionValue = 4
             case .some(.breathe), .some(.supportivePresence): actionValue = 5
             case .some(.blink): actionValue = 6
-            case .some(.adjustCape): actionValue = 7
+            case .some(.settle): actionValue = 7
             case .some(.curiousLook): actionValue = 8
             case .some(.quietIdle), .none: actionValue = 0
             }

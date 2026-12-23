@@ -49,7 +49,7 @@ vertex VertexOut moriParticleVertex(
     float observing = u.action == 2.0 || u.action == 8.0 ? 1.0 : 0.0;
     float stretching = u.action == 3.0 ? 1.0 : 0.0;
     float touched = u.action == 4.0 ? 1.0 : 0.0;
-    float detailPulse = u.action == 7.0 ? 1.0 : 0.0;
+    float settlePulse = u.action == 7.0 ? 1.0 : 0.0;
     float blinkingAction = u.action == 6.0 ? 1.0 : 0.0;
     float cancelled = u.chat == 4.0 ? 1.0 : 0.0;
     float active = u.energy == 2.0 ? 1.0 : 0.0;
@@ -76,7 +76,7 @@ vertex VertexOut moriParticleVertex(
 
     pos += float3(sin(t * 1.3 + phase * 2.0), cos(t * 1.1 + phase * 1.4), 0)
         * (observing * 0.024 + touched * 0.055) * max(0.18, u.intensity);
-    pos += float3(0, abs(sin(t * 1.1 + phase)) * stretching * 0.055, sin(t * 1.7 + phase) * detailPulse * 0.04);
+    pos += float3(0, abs(sin(t * 1.1 + phase)) * stretching * 0.055, sin(t * 1.7 + phase) * settlePulse * 0.04);
     float touchWave = sin(length(base) * 13.0 - t * 5.2);
     pos += normalize(base + float3(0.001)) * touchWave * touched * 0.045;
     pos *= 1.0 - cancelled * 0.018 * (0.5 + 0.5 * sin(t * 2.0));

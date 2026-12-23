@@ -4,6 +4,14 @@ import XCTest
 final class MoriLifeSystemTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
 
+    func testLegacyCapeActionMigratesToSettlingAction() throws {
+        let legacy = Data("\"adjustCape\"".utf8)
+        XCTAssertEqual(try JSONDecoder().decode(MoriAction.self, from: legacy), .settle)
+
+        let encoded = try JSONEncoder().encode(MoriAction.settle)
+        XCTAssertEqual(String(data: encoded, encoding: .utf8), "\"settle\"")
+    }
+
     func testFocusStartUpdatesMorisIndependentState() {
         let initial = MoriIndividualState()
         let updated = MoriBehaviorEngine.applying(.focusStarted, to: initial, at: now)

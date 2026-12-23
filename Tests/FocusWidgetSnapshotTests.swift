@@ -173,6 +173,7 @@ final class FocusWidgetSnapshotTests: XCTestCase {
         var snapshot = FocusWidgetSnapshot.idle
         snapshot.modeRaw = "stopwatch"
         snapshot.todayFocusSeconds = 300
+        snapshot.updatedAt = start
         snapshot.start(at: start)
 
         XCTAssertEqual(snapshot.todayFocusDuration(at: start.addingTimeInterval(300)), 600)
@@ -182,6 +183,7 @@ final class FocusWidgetSnapshotTests: XCTestCase {
     func testBreakSessionIsNotAddedToTodayFocusTotal() {
         var snapshot = FocusWidgetSnapshot.idle
         snapshot.todayFocusSeconds = 900
+        snapshot.updatedAt = Date(timeIntervalSince1970: 1_800_000_000)
         snapshot.isRunning = true
         snapshot.isFocusSession = false
         snapshot.modeRaw = "stopwatch"
@@ -357,5 +359,29 @@ final class FocusWidgetSnapshotTests: XCTestCase {
         XCTAssertFalse(decoded.isRunning)
         XCTAssertEqual(decoded.modeRaw, "stopwatch")
         XCTAssertEqual(decoded.frozenSeconds, 937)
+    }
+    func testWidgetFinishUpdatesTodayTotalBeforeTheAppOpens() {
+        let start = Calendar.current.startOfDay(for: Date()).addingTimeInterval(12 * 3600)
+        var snapshot = FocusWidgetSnapshot.idle
+        snapshot.updatedAt = start
+        snapshot.todayFocusSeconds = 300
+        snapshot.modeRaw = "stopwatch"
+        snapshot.start(at: start)
+        XCTAssertFalse(snapshot.finish(at: start.addingTimeInterval(120)))
+        XCTAssertEqual(snapshot.todayFocusDuration(at: start.addingTimeInterval(120)), 420)
+        snapshot.start(at: start.addingTimeInterval(180))
+        XCTAssertEqual(snapshot.todayFocusDuration(at: start.addingTimeInterval(240)), 480)
+    }
+
+    func testWidgetTodayTotalDoesNotCarryYesterdayIntoNewSession() {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let yesterday = today.addingTimeInterval(-60)
+        var snapshot = FocusWidgetSnapshot.idle
+        snapshot.updatedAt = yesterday
+        snapshot.todayFocusSeconds = 900
+        XCTAssertEqual(snapshot.todayFocusDuration(at: today), 0)
+        snapshot.start(at: today)
+        XCTAssertEqual(snapshot.todayFocusDuration(at: today.addingTimeInterval(60)), 60)
     }
 }

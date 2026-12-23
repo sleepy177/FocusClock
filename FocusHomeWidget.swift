@@ -6,7 +6,7 @@ struct FocusHomeWidget: Widget {
 
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: Self.kind, provider: FocusStartTimelineProvider()) { entry in
-            FocusStartWidgetView(snapshot: entry.snapshot)
+            FocusStartWidgetView(snapshot: entry.snapshot, date: entry.date)
         }
         .configurationDisplayName("开始计时")
         .description("无需打开 App，直接从桌面开始或暂停专注。")
@@ -29,8 +29,14 @@ private struct FocusStartTimelineProvider: TimelineProvider {
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<FocusStartEntry>) -> Void) {
-        let entry = FocusStartEntry(date: Date(), snapshot: FocusWidgetSharedStore.load())
-        completion(Timeline(entries: [entry], policy: .after(Date().addingTimeInterval(15 * 60))))
+        let now = Date()
+        let snapshot = FocusWidgetSharedStore.load()
+        var entries = [FocusStartEntry(date: now, snapshot: snapshot)]
+        if snapshot.isRunning, snapshot.modeRaw == "countdown",
+           let end = snapshot.endDate, end > now {
+            entries.append(FocusStartEntry(date: end, snapshot: snapshot))
+        }
+        completion(Timeline(entries: entries, policy: .after(now.addingTimeInterval(15 * 60))))
     }
 }
 
@@ -38,11 +44,12 @@ private struct FocusStartWidgetView: View {
     @Environment(\.widgetFamily) private var family
     @Environment(\.colorScheme) private var colorScheme
     let snapshot: FocusWidgetSnapshot
+    let date: Date
 
     private var tint: Color { Color(hex: snapshot.colorHex) ?? .blue }
     private var active: Bool { snapshot.isRunning || snapshot.isPaused }
     private var countdownExpired: Bool {
-        snapshot.isRunning && snapshot.modeRaw == "countdown" && (snapshot.endDate.map { $0 <= Date() } ?? false)
+        snapshot.isRunning && snapshot.modeRaw == "countdown" && (snapshot.endDate.map { $0 <= max(date, Date()) } ?? false)
     }
 
     var body: some View {
@@ -157,7 +164,8 @@ private struct FocusStartWidgetView: View {
         } else if snapshot.isRunning, snapshot.modeRaw == "stopwatch", let start = snapshot.startDate {
             Text(start, style: .timer).monospacedDigit()
         } else {
-            Text(formatClock(snapshot.frozenSeconds)).monospacedDigit()
+            let seconds = snapshot.isPaused ? snapshot.frozenSeconds : (snapshot.modeRaw == "countdown" ? snapshot.totalSeconds : 0)
+            Text(formatClock(seconds)).monospacedDigit()
         }
     }
 

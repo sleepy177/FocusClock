@@ -44,7 +44,7 @@ struct FocusWidgetSnapshot: Codable {
 
     /// Computes today's focus total against the same absolute clock used by the app and Live Activity.
     func todayFocusDuration(at now: Date) -> Int {
-        let completed = max(0, todayFocusSeconds ?? 0)
+        let completed = completedFocusSeconds(at: now)
         guard (isFocusSession ?? true), isRunning || isPaused else { return completed }
         let active: Int
         if modeRaw == "countdown" {
@@ -55,8 +55,13 @@ struct FocusWidgetSnapshot: Codable {
         return completed + active
     }
 
+    private func completedFocusSeconds(at now: Date) -> Int {
+        Calendar.current.isDate(updatedAt, inSameDayAs: now) ? max(0, todayFocusSeconds ?? 0) : 0
+    }
+
     /// Starts a widget-originated session using absolute dates, not a view animation.
     mutating func start(at now: Date) {
+        todayFocusSeconds = completedFocusSeconds(at: now)
         let isCountdown = modeRaw != "stopwatch"
         modeRaw = isCountdown ? "countdown" : "stopwatch"
         if isCountdown {
@@ -107,6 +112,7 @@ struct FocusWidgetSnapshot: Codable {
             start(at: now)
             return true
         }
+        todayFocusSeconds = completedFocusSeconds(at: now)
         updatedAt = now
         return true
     }
@@ -116,6 +122,7 @@ struct FocusWidgetSnapshot: Codable {
     @discardableResult
     mutating func finish(at now: Date) -> Bool {
         guard isRunning || isPaused else { return false }
+        let previouslyCompleted = completedFocusSeconds(at: now)
         let completedNaturally: Bool
         if modeRaw == "countdown" {
             let remaining = remainingSeconds(at: now)
@@ -125,6 +132,10 @@ struct FocusWidgetSnapshot: Codable {
             completedNaturally = false
             frozenSeconds = elapsedSeconds(at: now)
         }
+        let recordedSeconds = modeRaw == "countdown"
+            ? max(0, totalSeconds - frozenSeconds)
+            : max(0, frozenSeconds)
+        todayFocusSeconds = previouslyCompleted + ((isFocusSession ?? true) && recordedSeconds >= 10 ? recordedSeconds : 0)
         isRunning = false
         isPaused = false
         endDate = nil

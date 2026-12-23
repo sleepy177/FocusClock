@@ -148,8 +148,10 @@ private struct FocusTodayWidgetView: View {
         let minutes = max(0, seconds) / 60
         let hours = minutes / 60
         let remainder = minutes % 60
-        if hours > 0 { return "\(hours)小时\(remainder)分" }
-        return "\(minutes)分钟"
+        if hours > 0 {
+            return snapshot.localized("\(hours)小时\(remainder)分", "\(hours)h \(remainder)m", "\(hours)시간 \(remainder)분", "\(hours)時間\(remainder)分", "\(hours) ч \(remainder) мин")
+        }
+        return snapshot.localized("\(minutes)分钟", "\(minutes) min", "\(minutes)분", "\(minutes)分", "\(minutes) мин")
     }
 }
 

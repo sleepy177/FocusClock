@@ -78,24 +78,20 @@ extension View {
 @MainActor
 private enum FocusLiveActivityManager {
 #if canImport(ActivityKit)
-    private static var currentActivity: Any?
-    @available(iOS 16.2, *)
-    private static var typedActivity: Activity<FocusActivityAttributes>? {
-        get {
-            if let existing = currentActivity as? Activity<FocusActivityAttributes> { return existing }
-            return Activity<FocusActivityAttributes>.activities.first
-        }
-        set { currentActivity = newValue }
-    }
+    private static var activityRevision = 0
 #endif
     static func start(mode: ClockMode, title: String, colorHex: String, totalSeconds: Int, endDate: Date?, startDate: Date?, langRaw: String) {
 #if canImport(ActivityKit)
         guard #available(iOS 16.2, *) else { return }
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        activityRevision += 1
+        let revision = activityRevision
         Task {
+            guard revision == activityRevision else { return }
             for activity in Activity<FocusActivityAttributes>.activities {
                 await activity.end(nil, dismissalPolicy: .immediate)
             }
+            guard revision == activityRevision else { return }
             let state = FocusActivityAttributes.ContentState(
                 modeRaw: mode.rawValue, title: title, colorHex: colorHex,
                 isPaused: false, isCompleted: false, totalSeconds: totalSeconds,
@@ -106,16 +102,16 @@ private enum FocusLiveActivityManager {
             let attributes = FocusActivityAttributes(sessionID: UUID().uuidString)
             let content = ActivityContent(state: state, staleDate: endDate)
             do {
-                let activity = try Activity.request(attributes: attributes, content: content, pushType: nil)
-                typedActivity = activity
+                _ = try Activity.request(attributes: attributes, content: content, pushType: nil)
             } catch {}
         }
 #endif
     }
     static func update(mode: ClockMode, title: String, colorHex: String, totalSeconds: Int, isPaused: Bool, endDate: Date?, startDate: Date?, frozenSeconds: Int, langRaw: String) {
 #if canImport(ActivityKit)
-        guard #available(iOS 16.2, *) else { return }
-        guard let activity = typedActivity else { return }
+        guard #available(iOS 16.2, *), ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        activityRevision += 1
+        let revision = activityRevision
         let state = FocusActivityAttributes.ContentState(
             modeRaw: mode.rawValue, title: title, colorHex: colorHex,
             isPaused: isPaused, isCompleted: false, totalSeconds: totalSeconds,
@@ -124,14 +120,25 @@ private enum FocusLiveActivityManager {
             langRaw: langRaw
         )
         let content = ActivityContent(state: state, staleDate: isPaused ? nil : endDate)
-        Task { await activity.update(content) }
+        Task {
+            guard revision == activityRevision else { return }
+            // A widget may have ended/replaced the old Activity while the
+            // app was suspended. Always resolve an existing Activity afresh.
+            if let activity = Activity<FocusActivityAttributes>.activities.first {
+                await activity.update(content)
+            } else {
+                let attributes = FocusActivityAttributes(sessionID: UUID().uuidString)
+                _ = try? Activity.request(attributes: attributes, content: content, pushType: nil)
+            }
+        }
 #endif
     }
     static func end(completedNaturally: Bool, mode: ClockMode, title: String, colorHex: String, totalSeconds: Int, recordedSeconds: Int, langRaw: String) {
 #if canImport(ActivityKit)
         guard #available(iOS 16.2, *) else { return }
+        activityRevision += 1
         let activities = Activity<FocusActivityAttributes>.activities
-        guard !activities.isEmpty else { typedActivity = nil; return }
+        guard !activities.isEmpty else { return }
         let finalState = FocusActivityAttributes.ContentState(
             modeRaw: mode.rawValue, title: title, colorHex: colorHex,
             isPaused: false, isCompleted: completedNaturally, totalSeconds: totalSeconds,
@@ -142,7 +149,6 @@ private enum FocusLiveActivityManager {
         let policy: ActivityUIDismissalPolicy = completedNaturally ? .after(Date().addingTimeInterval(4)) : .immediate
         Task {
             for activity in activities { await activity.end(finalContent, dismissalPolicy: policy) }
-            typedActivity = nil
         }
 #endif
     }
@@ -2737,11 +2743,12 @@ private struct MoriCardWarp: AnimatableModifier {
     }
 
     func body(content: Content) -> some View {
-        content.visualEffect { effect, _ in
+        content.visualEffect { effect, geometry in
             effect.distortionEffect(
                 ShaderLibrary.default.moriCardSuction(
                     .float(Float(progress)),
-                    .float(Float(delay))
+                    .float(Float(delay)),
+                    .float2(CGPoint(x: geometry.size.width, y: geometry.size.height))
                 ),
                 maxSampleOffset: CGSize(width: 180, height: 180)
             )
@@ -5060,6 +5067,12 @@ struct ContentView: View {
             )
             _ = FocusWidgetSharedStore.consumeCommand()
             restoreTimerFromWidgetSnapshotIfNeeded(force: true, allowInactive: true)
+            if !isRunning && !isPaused {
+                isBreakMode = false
+                remainingSeconds = totalSessionSeconds
+                elapsedSeconds = 0
+                accumulatedElapsedSeconds = 0
+            }
             syncHomeWidget()
             return
         }
@@ -5227,6 +5240,11 @@ struct ContentView: View {
         confirmEndInline = false; confirmEndTask?.cancel()
         hapticMediumTrigger += 1
         let now = Date()
+        if isRunning, mode == .countdown, let end = targetEndDate, end <= now {
+            remainingSeconds = 0
+            finishSession(completedNaturally: true)
+            return
+        }
         applyMoriEvent(isPaused ? .focusResumed : .focusPaused)
         withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
             if isPaused {

@@ -108,6 +108,9 @@ jobs:
           # Guard user-visible interaction contracts that have regressed before.
           interaction_contracts = {
               "Metal bloom advances on frame clock": "expansionMotion.value(at: frameTime)" in swift and "testMetalExpansionAdvancesAcrossTimeAndReturnsWithoutJumping" in chat_tests,
+              "suction binds Metal card-size argument": ".float2(CGPoint(x: geometry.size.width, y: geometry.size.height))" in app,
+              "widget finish immediately updates today's duration": "testWidgetFinishUpdatesTodayTotalBeforeTheAppOpens" in widget_tests,
+              "Live Activity never reuses a cached ended instance": "activityRevision" in app and "private static var currentActivity" not in app,
               "suction uses measured geometry and animatable shader": "mori-suction-space" in app and "MoriCardWarp: AnimatableModifier" in app,
               "Mori hero persists across chat stages": "private var moriHero: some View" in app and "private var expandedStage" not in app,
               "daily insight has no pie chart": "CustomTodayPieChart" not in app,
@@ -308,6 +311,9 @@ jobs:
           # Guard user-visible interaction contracts that have regressed before.
           interaction_contracts = {
               "Metal bloom advances on frame clock": "expansionMotion.value(at: frameTime)" in swift and "testMetalExpansionAdvancesAcrossTimeAndReturnsWithoutJumping" in chat_tests,
+              "suction binds Metal card-size argument": ".float2(CGPoint(x: geometry.size.width, y: geometry.size.height))" in app,
+              "widget finish immediately updates today's duration": "testWidgetFinishUpdatesTodayTotalBeforeTheAppOpens" in widget_tests,
+              "Live Activity never reuses a cached ended instance": "activityRevision" in app and "private static var currentActivity" not in app,
               "suction uses measured geometry and animatable shader": "mori-suction-space" in app and "MoriCardWarp: AnimatableModifier" in app,
               "Mori hero persists across chat stages": "private var moriHero: some View" in app and "private var expandedStage" not in app,
               "daily insight has no pie chart": "CustomTodayPieChart" not in app,

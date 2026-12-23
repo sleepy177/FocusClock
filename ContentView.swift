@@ -2131,7 +2131,16 @@ private struct MoriDetailSpaceView: View {
                             if message.role == "assistant" { Spacer(minLength: 52) }
                         }
                         .frame(maxWidth: .infinity)
+                        .transition(
+                            .asymmetric(
+                                insertion: .move(edge: message.role == "user" ? .trailing : .leading)
+                                    .combined(with: .opacity)
+                                    .combined(with: .scale(scale: 0.94)),
+                                removal: .opacity
+                            )
+                        )
                     }
+                    .animation(.spring(response: 0.46, dampingFraction: 0.82), value: conversation.count)
 
                     if chatPhase == .thinking {
                         HStack(spacing: 9) {
@@ -2233,6 +2242,8 @@ private struct MoriDetailSpaceView: View {
             }
             .padding(.horizontal, 15)
             .padding(.vertical, 8)
+            .scaleEffect(chatInputFocused ? 1.012 : 1)
+            .animation(.spring(response: 0.32, dampingFraction: 0.78), value: chatInputFocused)
             .adaptiveCapsuleSurface(
                 useLiquidGlass: useLiquidGlass,
                 colorScheme: colorScheme,
@@ -2486,7 +2497,7 @@ private struct MoriSuctionEffect: ViewModifier {
     let x: CGFloat
     let y: CGFloat
     let delay: Double
-    @Environment(\\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         content
@@ -2523,7 +2534,7 @@ private struct MoriBlackHoleEffect: View {
                 .frame(width: 118, height: 118)
                 .scaleEffect(pulsing ? 1.08 : 0.82)
 
-            ForEach(0..<3, id: \\.self) { index in
+            ForEach(0..<3, id: \.self) { index in
                 Circle()
                     .trim(from: 0.08 + Double(index) * 0.12, to: 0.88 - Double(index) * 0.08)
                     .stroke(

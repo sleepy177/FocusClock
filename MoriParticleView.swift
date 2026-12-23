@@ -8,8 +8,8 @@ private enum MoriParticleClock {
     static let epoch = CACurrentMediaTime()
 }
 
-/// Native Metal particle avatar. SwiftUI owns layout and accessibility;
-/// Metal owns the continuously evolving particle field.
+/// Native Metal morph engine: one continuously rendered particle surface
+/// owns idle, thinking, response, and fullscreen entrance/return motion.
 struct MoriParticleView: UIViewRepresentable {
     var action: MoriAction?
     var chatPhase: MoriChatPhase

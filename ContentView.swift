@@ -2099,6 +2099,7 @@ private struct MoriDetailSpaceView: View {
 
     @State private var draftMessage: String = ""
     @FocusState private var chatInputFocused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("mori.chat.conversation.v1") private var conversationJSON: String = "[]"
     @AppStorage("focusclock.mori.ai.chatConsentEndpoint.v1") private var consentedAIEndpoint: String = ""
     @State private var showAIConsent = false
@@ -2475,8 +2476,7 @@ private struct MoriDetailSpaceView: View {
                 }
             }
         }
-        .padding(13)
-        .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, cornerRadius: 20)
+        .padding(.horizontal, 2)
     }
 
     private var availableHealthMetrics: [MoriHealthMetric] {
@@ -2531,13 +2531,13 @@ private struct MoriDetailSpaceView: View {
     }
 
     private func healthMetricTile(title: String, value: String, detail: String) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: 6) {
             Text(title)
                 .font(.caption.weight(.medium))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
             Text(value)
-                .font(.system(size: 18, weight: .bold, design: .rounded))
+                .font(.system(size: 19, weight: .bold, design: .rounded))
                 .monospacedDigit()
                 .contentTransition(.numericText())
                 .animation(.snappy(duration: 0.38), value: value)
@@ -2550,8 +2550,13 @@ private struct MoriDetailSpaceView: View {
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .frame(maxWidth: .infinity, minHeight: 88, alignment: .leading)
-        .padding(8)
+        .frame(maxWidth: .infinity, minHeight: 92, alignment: .leading)
+        .padding(12)
+        .adaptiveRoundedSurface(
+            useLiquidGlass: useLiquidGlass,
+            colorScheme: colorScheme,
+            cornerRadius: 18
+        )
         .phaseAnimator([false, true]) { content, phase in
             content
                 .offset(y: phase ? -1.8 : 1.8)
@@ -2615,21 +2620,21 @@ private struct MoriDetailSpaceView: View {
         withAnimation(.spring(response: 0.42, dampingFraction: 0.74)) {
             isStackingHealthCards = true
         }
+        let absorptionDuration = reduceMotion ? 0.80 : 1.60
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.46) {
             withAnimation(.spring(response: 0.52, dampingFraction: 0.72)) {
                 isStackingHealthCards = false
                 isAbsorbingHealthCards = true
             }
-            // Start the network request as soon as the message is committed to
-            // the shared conversation state. The suction animation continues
-            // independently; it must never hold the user's message hostage.
-            onSubmitConversation()
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.34) {
+        // The AI request starts only after the staggered card suction has
+        // completed, so Mori does not enter its thinking state prematurely.
+        DispatchQueue.main.asyncAfter(deadline: .now() + absorptionDuration) {
             withAnimation(.easeInOut(duration: 0.24)) {
                 isAbsorbingHealthCards = false
                 isStackingHealthCards = false
             }
+            onSubmitConversation()
         }
     }
 

@@ -399,14 +399,20 @@ struct MoriParticleView: UIViewRepresentable {
         }
 
         private func interpolatedChatPose(at time: CFTimeInterval) -> ChatPose {
-            let age = Float(max(0, time - chatPhaseChangedAt))
-            let omega = sqrt(170.0)
-            let dampingRatio = 18.0 / (2.0 * omega)
-            let dampedOmega = omega * sqrt(max(0.0001, 1.0 - dampingRatio * dampingRatio))
-            let decay = exp(-dampingRatio * omega * age)
-            let response = cos(dampedOmega * age)
-                + (dampingRatio * omega / dampedOmega) * sin(dampedOmega * age)
-            let progress = min(1, max(0, 1 - decay * response))
+            // Keep the entire analytic spring in Float, matching the Metal uniforms.
+            // Explicit constants prevent Swift from mixing Double/Float overloads.
+            let age: Float = Float(max(0.0, time - chatPhaseChangedAt))
+            let omega: Float = sqrt(Float(170.0))
+            let dampingRatio: Float = Float(18.0) / (Float(2.0) * omega)
+            let dampedOmega: Float = omega * sqrt(
+                max(Float(0.0001), Float(1.0) - dampingRatio * dampingRatio)
+            )
+            let decay: Float = exp(-dampingRatio * omega * age)
+            let cosineTerm: Float = cos(dampedOmega * age)
+            let sineTerm: Float = sin(dampedOmega * age)
+            let response: Float = cosineTerm
+                + (dampingRatio * omega / dampedOmega) * sineTerm
+            let progress: Float = min(Float(1.0), max(Float(0.0), Float(1.0) - decay * response))
             return chatFromPose.interpolated(to: chatTargetPose, progress: progress)
         }
 

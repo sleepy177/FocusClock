@@ -9,11 +9,12 @@ on:
       - 'Docs/**'
       - 'Design/**'
 
-# Only the latest branch HEAD is relevant. Cancel stale queued/running builds
-# when a newer commit arrives so old builds cannot block final validation.
+# Keep a branch's active build alive when newer commits arrive. This prevents
+# valid validation runs from being cancelled during rapid development pushes.
+# GitHub will queue runs sharing this group rather than cancelling the active run.
 concurrency:
   group: focusclock-v2-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:

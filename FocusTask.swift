@@ -612,7 +612,7 @@ private struct TaskEditorSheet: View {
             .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .navigationTitle(existingTask == nil ? l10n.taskCreateTitle : l10n.taskEdit)
+            .navigationTitle(existingTask == nil ? l10n.taskCreateTitle : l10n.taskEditAction)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

@@ -354,7 +354,7 @@ struct L10n {
     var moriSpaceIntro: String { t(zh: "沐芽会结合你的专注记录、精力与状态变化，逐步理解你的个人节奏。它不会催促或评判你：专注时安静陪伴，你需要时可以向它表达或提问。", en: "Mori uses your focus history and the changes in your energy and readiness to understand your personal rhythm over time. It does not rush or judge you: it stays quiet while you focus and is here when you want to reflect or ask a question.", ko: "Mori는 집중 기록과 에너지 및 컨디션의 변화를 바탕으로 당신만의 리듬을 조금씩 이해합니다. 재촉하거나 평가하지 않으며, 집중할 때는 조용히 곁에 있고 필요할 때 이야기를 나눌 수 있습니다.", ja: "Moriは集中記録やエネルギー、コンディションの変化から、あなた自身のリズムを少しずつ理解します。急かしたり評価したりせず、集中中は静かに寄り添い、必要なときに気持ちや質問を伝えられます。", ru: "Mori постепенно изучает ваш ритм по истории фокус-сессий, уровню энергии и изменениям самочувствия. Он не торопит и не оценивает: спокойно рядом во время фокуса и готов выслушать, когда это нужно.") }
     var moriChatTitle: String { t(zh: "和沐芽聊聊", en: "Talk with Mori", ko: "Mori와 대화하기", ja: "Moriと話す", ru: "Поговорить с Mori") }
     var moriChatPlaceholder: String { t(zh: "输入你想问沐芽的内容…", en: "Ask Mori something…", ko: "Mori에게 물어보세요…", ja: "Moriへの質問を入力…", ru: "Задайте вопрос Mori…") }
-    var moriChatPreparing: String { t(zh: "由 DeepSeek 提供回复；你发送的聊天消息会交由配置的 AI 服务处理，健康数据不会随聊天发送。", en: "Replies are powered by DeepSeek. Your chat messages are sent to the configured AI service; Health data is not included.", ko: "DeepSeek가 답변을 생성합니다. 채팅 메시지는 설정된 AI 서비스로 전송되며 건강 데이터는 포함되지 않습니다.", ja: "DeepSeekが返信を生成します。チャットメッセージは設定済みのAIサービスに送信され、ヘルスケアデータは含まれません。", ru: "Ответы создаёт DeepSeek. Сообщения чата отправляются в настроенный ИИ-сервис; данные о здоровье не включаются.") }
+    var moriChatPreparing: String { t(zh: "聊天消息发送至 AI 服务；健康数据不会发送。", en: "Chat messages go to the AI service; Health data is not sent.", ko: "채팅 메시지만 AI 서비스로 전송되며 건강 데이터는 전송되지 않습니다.", ja: "チャットメッセージのみAIサービスに送信され、健康データは送信されません。", ru: "В ИИ-сервис отправляются только сообщения чата; данные о здоровье не передаются.") }
     var moriAIConsentTitle: String { t(zh: "Mori AI 对话授权", en: "Mori AI chat permission", ko: "Mori AI 대화 권한", ja: "Mori AI チャットの許可", ru: "Разрешение на чат Mori AI") }
     var moriAIConsentGranted: String { t(zh: "已允许向当前 AI 服务发送聊天内容", en: "Chat content is allowed for the current AI service", ko: "현재 AI 서비스로 채팅 내용을 보내도록 허용됨", ja: "現在のAIサービスへのチャット送信を許可済み", ru: "Отправка сообщений в текущий ИИ-сервис разрешена") }
     var moriAIConsentPending: String { t(zh: "首次发送前会请求授权", en: "Permission is requested before the first message", ko: "첫 메시지 전 권한을 요청합니다", ja: "初回送信前に許可を確認します", ru: "Разрешение будет запрошено перед первой отправкой") }
@@ -2274,8 +2274,10 @@ private struct MoriDetailSpaceView: View {
             Text(l10n.moriChatPreparing)
                 .font(.caption2)
                 .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.78)
+                .truncationMode(.tail)
                 .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 12)
 
             HStack(alignment: .center, spacing: 10) {
@@ -4145,21 +4147,6 @@ struct ContentView: View {
         return ScrollView(.vertical, showsIndicators: false) {
             VStack(spacing: 16) {
                 insightsBuddyEntryCard()
-                // Card 2: Today Focus
-                VStack(alignment: .leading, spacing: 14) {
-                    Text(l10n.todayStatsTitle)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.primary)
-                    HStack(spacing: 8) {
-                        statMetricColumn(label: l10n.statCountLabel, value: "\(todayRecords.count)")
-                        Divider().frame(height: 30).opacity(0.4)
-                        statMetricColumn(label: l10n.statDurationLabel, value: l10n.formatShortDuration(todayTotalSeconds))
-                        Divider().frame(height: 30).opacity(0.4)
-                    }
-                }
-                .padding(16)
-                .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
-
                 // Card 3: Focus Duration Distribution with Day / Week / Month
                 VStack(spacing: 14) {
                     HStack(spacing: 8) {

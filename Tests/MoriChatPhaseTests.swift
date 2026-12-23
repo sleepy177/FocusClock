@@ -77,6 +77,21 @@ final class MoriChatPhaseTests: XCTestCase {
         XCTAssertEqual(motion.value(at: 12), 0, accuracy: 0.0001)
     }
 
+    func testMetalExpansionUsesTheAuthoredWaveDurationInBothDirections() {
+        let duration = MoriWaveDesign.duration
+        let returnDuration = duration / MoriWaveDesign.style.returnSpeed
+        var motion = MoriExpansionMotion(initial: 0, now: 10)
+        motion.retarget(1, at: 10, transitionDuration: duration)
+        XCTAssertEqual(motion.value(at: 10 + duration * 0.5), 0.5, accuracy: 0.0001)
+        XCTAssertLessThan(motion.value(at: 10 + duration * 0.75), 1)
+        XCTAssertEqual(motion.value(at: 10 + duration), 1, accuracy: 0.0001)
+
+        let closeStart = 10 + duration
+        motion.retarget(0, at: closeStart, transitionDuration: returnDuration)
+        XCTAssertEqual(motion.value(at: closeStart + returnDuration * 0.5), 0.5, accuracy: 0.0001)
+        XCTAssertEqual(motion.value(at: closeStart + returnDuration), 0, accuracy: 0.0001)
+    }
+
     func testMetalExpansionHonorsReducedMotion() {
         var motion = MoriExpansionMotion()
         motion.retarget(1, at: 1, reduceMotion: true)

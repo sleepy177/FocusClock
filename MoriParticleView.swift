@@ -28,13 +28,13 @@ struct MoriExpansionMotion {
         return origin + (target - origin) * eased
     }
 
-    mutating func retarget(_ next: Float, at now: CFTimeInterval, reduceMotion: Bool = false) {
+    mutating func retarget(_ next: Float, at now: CFTimeInterval, reduceMotion: Bool = false, transitionDuration: CFTimeInterval? = nil) {
         let next = min(Float(1), max(Float(0), next))
         guard next != target else { return }
         origin = value(at: now)
         target = next
         beganAt = now
-        duration = reduceMotion ? 0 : (next > origin ? 0.92 : 0.86)
+        duration = reduceMotion ? 0 : max(0, transitionDuration ?? (next > origin ? 0.92 : 0.86))
     }
 }
 
@@ -53,6 +53,8 @@ struct MoriParticleView: UIViewRepresentable {
     var expansionTarget: CGPoint = CGPoint(x: 0.5, y: 0.20)
     var expansionBaseScale: Double = 1
     var expansionTargetScale: Double = 1
+    /// The fullscreen overlay shares the authored wave's travel duration.
+    var expansionTransitionDuration: CFTimeInterval? = nil
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
@@ -91,7 +93,8 @@ struct MoriParticleView: UIViewRepresentable {
         // UIViewRepresentable receives the target value, not guaranteed
         // per-frame animation values. Advance the bloom in the Metal draw loop.
         context.coordinator.expansionMotion.retarget(
-            Float(expansion), at: CACurrentMediaTime(), reduceMotion: reduceMotion
+            Float(expansion), at: CACurrentMediaTime(), reduceMotion: reduceMotion,
+            transitionDuration: expansionTransitionDuration
         )
         context.coordinator.darkBackground = colorScheme == .dark
         context.coordinator.expansionAnchor = SIMD2<Float>(Float(expansionAnchor.x), Float(expansionAnchor.y))

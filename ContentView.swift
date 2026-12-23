@@ -3637,7 +3637,10 @@ struct ContentView: View {
                                 expansionAnchor: sourceAnchor,
                                 expansionTarget: targetAnchor,
                                 expansionBaseScale: Double(sourceFrame.height / h),
-                                expansionTargetScale: Double(destinationFrame.height / h)
+                                expansionTargetScale: Double(destinationFrame.height / h),
+                                expansionTransitionDuration: moriParticleExpansion > 0
+                                    ? MoriWaveDesign.duration
+                                    : MoriWaveDesign.duration / MoriWaveDesign.style.returnSpeed
                             )
                             .opacity(moriWaveIsActive ? 1 : 0)
                         }

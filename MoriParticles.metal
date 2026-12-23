@@ -36,6 +36,20 @@ struct Uniforms {
     float chatGazeYTo;
     float chatBodyPulseFrom;
     float chatBodyPulseTo;
+    float chatEyeAngleFrom;
+    float chatEyeAngleTo;
+    float chatEyeSpacingFrom;
+    float chatEyeSpacingTo;
+    float chatEyeRaiseFrom;
+    float chatEyeRaiseTo;
+    float chatEyeAsymmetryFrom;
+    float chatEyeAsymmetryTo;
+    float chatBodyLeanXFrom;
+    float chatBodyLeanXTo;
+    float chatBodyLeanYFrom;
+    float chatBodyLeanYTo;
+    float chatBodyRollFrom;
+    float chatBodyRollTo;
     float padding;
 };
 struct VertexOut {
@@ -92,6 +106,13 @@ vertex VertexOut moriParticleVertex(
     float gazeXPose = mix(u.chatGazeXFrom, u.chatGazeXTo, chatProgress);
     float gazeYPose = mix(u.chatGazeYFrom, u.chatGazeYTo, chatProgress);
     float bodyPulsePose = mix(u.chatBodyPulseFrom, u.chatBodyPulseTo, chatProgress);
+    float eyeAnglePose = mix(u.chatEyeAngleFrom, u.chatEyeAngleTo, chatProgress);
+    float eyeSpacingPose = mix(u.chatEyeSpacingFrom, u.chatEyeSpacingTo, chatProgress);
+    float eyeRaisePose = mix(u.chatEyeRaiseFrom, u.chatEyeRaiseTo, chatProgress);
+    float eyeAsymmetryPose = mix(u.chatEyeAsymmetryFrom, u.chatEyeAsymmetryTo, chatProgress);
+    float bodyLeanXPose = mix(u.chatBodyLeanXFrom, u.chatBodyLeanXTo, chatProgress);
+    float bodyLeanYPose = mix(u.chatBodyLeanYFrom, u.chatBodyLeanYTo, chatProgress);
+    float bodyRollPose = mix(u.chatBodyRollFrom, u.chatBodyRollTo, chatProgress);
     float particleMode = clamp(scatter, 0.0, 1.0);
     // Cancellation eases the orb back into a quiet, compact pose.
     float cancelled = u.chat == 4.0 ? 1.0 : 0.0;
@@ -166,7 +187,10 @@ vertex VertexOut moriParticleVertex(
             blinkingAction * pow(max(0.0, sin(t * 2.4)), 18.0)
         );
         float eyeSide = p.seed.y;
-        float eyeCenterX = eyeSide < 0.0 ? -0.06 : 0.30;
+        float eyeCenterXBase = eyeSide < 0.0 ? -0.06 : 0.30;
+        // Change spacing around the face's own centre instead of moving both
+        // eyes in the same direction. This preserves the paired-eye identity.
+        float eyeCenterX = 0.12 + (eyeCenterXBase - 0.12) * eyeSpacingPose;
         float expansionProgress = clamp(u.expansion, 0.0, 1.0);
         float expansionExpression = sin(expansionProgress * 3.14159265);
         float gazeDriftX = sin(t * 0.54 + eyeSide * 0.18) * 0.010;
@@ -183,21 +207,40 @@ vertex VertexOut moriParticleVertex(
         ) + curlStrength * 0.018 * sin(facePhase * 0.72);
         float faceDriftY = faceFlow * cos(facePhase * 0.82) * 0.012
             + curlStrength * 0.014 * sin(facePhase * 0.58);
-        float eyeCenterY = 0.18 + gazeY + faceDriftY;
-        float localX = base.x - eyeCenterX;
+        float eyeCenterY = 0.18 + eyeRaisePose + gazeY + faceDriftY;
+        float localX = base.x - eyeCenterXBase;
         float localY = base.y - 0.18;
-        // Eye geometry and eye drift follow the identical body pose spring:
-        // the face subtly rides the vortex instead of being pasted on top.
+        // The original eye capsules are rotated by the mood delta, not
+        // replaced by separate expression sprites.
+        float eyeRotation = eyeAnglePose + eyeSide * eyeAsymmetryPose * 0.32;
+        float rotatedEyeX = localX * cos(eyeRotation) - localY * sin(eyeRotation);
+        float rotatedEyeY = localX * sin(eyeRotation) + localY * cos(eyeRotation);
         float eyeWidth = eyeWidthPose * (1.0 + curious * 0.13 + expansionExpression * 0.10);
-        float eyeHeight = eyeHeightPose * (1.0 - blinkWave * 0.985);
+        float eyeHeight = eyeHeightPose
+            * (1.0 + eyeSide * eyeAsymmetryPose * 0.42)
+            * (1.0 - blinkWave * 0.985);
         eyeHeight *= 1.0 - expansionExpression * 0.12;
-        float browLift = curious * (eyeSide < 0.0 ? 0.018 : -0.008);
+        float browLift = curious * (eyeSide < 0.0 ? 0.018 : -0.008)
+            + eyeSide * eyeAsymmetryPose * 0.035;
         pos = float3(
-            eyeCenterX + localX * eyeWidth + gazeX + faceDriftX,
-            eyeCenterY + localY * eyeHeight + browLift,
+            eyeCenterX + rotatedEyeX * eyeWidth + gazeX + faceDriftX,
+            eyeCenterY + rotatedEyeY * eyeHeight + browLift,
             base.z + 0.006
         );
     }
+
+    // A curious lean belongs to the same orb surface as the eyes. The shared
+    // rotation/translation is applied after eye shaping so body and face never
+    // drift apart as the pose spring moves between moods.
+    float bodyRoll = bodyRollPose + sin(t * 0.43 + phase * 0.3) * 0.008 * u.intensity;
+    float bodyCos = cos(bodyRoll);
+    float bodySin = sin(bodyRoll);
+    float2 posedBody = float2(
+        pos.x * bodyCos - pos.y * bodySin,
+        pos.x * bodySin + pos.y * bodyCos
+    );
+    pos.x = posedBody.x + bodyLeanXPose;
+    pos.y = posedBody.y + bodyLeanYPose;
 
     float3 camera = float3(0, 0, 3.4);
     float depth = max(1.2, camera.z - pos.z);

@@ -55,3 +55,11 @@ Source inspection and unit tests can establish code paths and model behavior. Th
 - The card stack/absorption sequence is present in source; `onSubmitConversation` is invoked after the absorption delay. Timing, visual suction quality, and whether the UI remains responsive must be checked on device.
 - Task-row swipe now reveals only delete; its horizontal intent ratio is 1.75. The history row remains delete-only. Swipe interruption, scroll coexistence, reveal clipping and deletion persistence still require device QA.
 - CI #485 is compiling the previous commit; #486 validates the delete-only task-row change. Neither has produced an IPA at this update.
+
+
+## Latest QA additions — 2026-12-23
+
+- Verify that sending one Mori message disables further sends during card stacking and suction.
+- Close Mori during the stacking phase and during suction; confirm the animation task is cancelled, transient card state resets, and no AI request is submitted after dismissal.
+- Confirm the AI request starts only after all four cards complete the absorption sequence.
+- These checks correspond to code commit `1a4322ec2033bf1078b881b9770f41c822f11aff`; CI verification is pending.

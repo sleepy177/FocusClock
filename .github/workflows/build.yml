@@ -12,7 +12,7 @@ on:
 # Keep one active validation run per branch. A newer commit may replace a
 # pending run, but must never cancel a build that has already acquired a runner.
 concurrency:
-  group: focusclock-v7-${{ github.ref }}
+  group: focusclock-v8-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -21,7 +21,7 @@ jobs:
     # Build only on a deliberate final marker or manual dispatch.
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build-ipa]')
     # Use ARM64 for XCTest: macos-26-intel has a documented IconServices/Metal test-attach hang. This is the final IPA validation path.
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -31,7 +31,7 @@ jobs:
         run: |
           echo "Runner architecture: $(uname -m)"
           sw_vers
-          test "$(uname -m)" = "arm64"
+          test "$(uname -m)" = "x86_64"
           python3 - <<'PY'
           import subprocess
 
@@ -121,6 +121,84 @@ jobs:
             FocusClock.ipa.sha256
           if-no-files-found: error
           retention-days: 14
+
+
+  unit_tests:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build-ipa]')
+    # Keep XCTest on ARM64; macos-26-intel can hang while attaching the test host.
+    runs-on: macos-26
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify hosted runner and Xcode toolchain
+        timeout-minutes: 3
+        run: |
+          echo "Runner architecture: $(uname -m)"
+          sw_vers
+          test "$(uname -m)" = "arm64"
+          python3 - <<'PY'
+          import subprocess
+
+          commands = [
+              ["xcodebuild", "-version"],
+              ["xcrun", "--sdk", "iphoneos", "--show-sdk-version"],
+          ]
+          for command in commands:
+              print("+", " ".join(command), flush=True)
+              subprocess.run(command, check=True, timeout=30)
+          PY
+
+      - name: Install XcodeGen from verified upstream release
+        env:
+          XCODEGEN_VERSION: 2.49.1
+          XCODEGEN_SHA256: 85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b
+        run: |
+          ZIP="$RUNNER_TEMP/xcodegen-$XCODEGEN_VERSION.zip"
+          INSTALL_ROOT="$RUNNER_TEMP/xcodegen-unpack"
+          PREFIX="$RUNNER_TEMP/xcodegen-prefix"
+          curl --fail --location --retry 3 --retry-all-errors --connect-timeout 15 --max-time 120 \
+            "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip" \
+            --output "$ZIP"
+          echo "$XCODEGEN_SHA256  $ZIP" | shasum -a 256 -c -
+          mkdir -p "$INSTALL_ROOT" "$PREFIX"
+          unzip -q "$ZIP" -d "$INSTALL_ROOT"
+          PREFIX="$PREFIX" bash "$INSTALL_ROOT/xcodegen/install.sh" "$PREFIX"
+          echo "$PREFIX/bin" >> "$GITHUB_PATH"
+          "$PREFIX/bin/xcodegen" --version
+
+
+      - name: Install and verify Metal Toolchain
+        timeout-minutes: 15
+        run: |
+          xcodebuild -downloadComponent metalToolchain
+          xcrun --find metal
+          xcrun metal -v
+
+
+      - name: Validate native Mori particle renderer and project inputs
+        run: |
+          test -s MoriParticleView.swift
+          test -s MoriParticles.metal
+          test -s FocusWidgetIntents.swift
+          test -s FocusWidgetSnapshot.swift
+          test -s Tests/MoriLifeSystemTests.swift
+          test -s Tests/MoriChatPhaseTests.swift
+          test -s PrivacyInfo.xcprivacy
+          test -s FocusWidgetPrivacyInfo.xcprivacy
+          grep -q "FocusWidgetPrivacyInfo.xcprivacy" project.yml
+          grep -q "moriParticleVertex" MoriParticles.metal
+          grep -q "moriParticleFragment" MoriParticles.metal
+          grep -q "moriCardSuction" MoriParticles.metal
+          grep -q "moriCardSuction" ContentView.swift
+          grep -q "expansionTarget" MoriParticleView.swift
+          grep -q "targetAnchor" MoriParticles.metal
+          grep -q "actionDimension" ContentView.swift
+
+
+      - name: Generate Xcode Project
+        run: xcodegen generate
+
 
       - name: Run unit tests
         timeout-minutes: 20

@@ -128,6 +128,8 @@ struct FocusTask: Identifiable, Codable, Equatable {
 
 private struct TaskEditorRoute: Identifiable {
     let id = UUID()
+    let task: FocusTask?
+    init(task: FocusTask? = nil) { self.task = task }
 }
 
 struct TaskFocusSummary: Identifiable {
@@ -154,7 +156,7 @@ struct TaskBoardView: View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 14) {
                 Button {
-                    editorRoute = TaskEditorRoute()
+                    editorRoute = TaskEditorRoute(task: nil)
                 } label: {
                     HStack(spacing: 12) {
                         Image(systemName: "plus")
@@ -219,14 +221,19 @@ struct TaskBoardView: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .sheet(item: $editorRoute) { _ in
+        .sheet(item: $editorRoute) { route in
             TaskEditorSheet(
                 l10n: l10n,
                 accentColor: accentColor,
                 useLiquidGlass: useLiquidGlass,
-                colorScheme: colorScheme
+                colorScheme: colorScheme,
+                task: route.task
             ) { saved in
-                tasks.insert(saved, at: 0)
+                if let index = tasks.firstIndex(where: { $0.id == saved.id }) {
+                    tasks[index] = saved
+                } else {
+                    tasks.insert(saved, at: 0)
+                }
             }
         }
     }
@@ -259,6 +266,15 @@ struct TaskBoardView: View {
             l10n: l10n,
             activeSwipedKey: $activeSwipedKey,
             onTapCard: nil,
+            onComplete: {
+                guard let index = tasks.firstIndex(where: { $0.id == task.id }) else { return }
+                withAnimation(.spring(response: 0.36, dampingFraction: 0.84)) {
+                    tasks[index].isCompleted.toggle()
+                }
+            },
+            onEdit: {
+                editorRoute = TaskEditorRoute(task: task)
+            },
             onConfirmDelete: {
                 tasks.removeAll { $0.id == task.id }
             }
@@ -316,21 +332,6 @@ struct TaskBoardView: View {
                 .buttonStyle(.plain)
                 .disabled(task.isCompleted)
 
-                Button {
-                    guard let index = tasks.firstIndex(where: { $0.id == task.id }) else { return }
-                    withAnimation(.spring(response: 0.36, dampingFraction: 0.84)) {
-                        tasks[index].isCompleted.toggle()
-                    }
-                } label: {
-                    Image(systemName: task.isCompleted ? "checkmark.circle.fill" : "circle")
-                        .font(.system(size: 21, weight: .medium))
-                        .foregroundStyle(task.isCompleted ? Color.green : Color.secondary.opacity(0.7))
-                        .frame(width: 42, height: 42)
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(task.isCompleted ? l10n.taskReopen : l10n.taskMarkComplete)
-                .padding(.trailing, 8)
             }
             .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
@@ -346,6 +347,7 @@ private struct TaskEditorSheet: View {
     let useLiquidGlass: Bool
     let colorScheme: ColorScheme
     let onSave: (FocusTask) -> Void
+    private let existingTask: FocusTask?
 
     @State private var title: String
     @State private var category: String
@@ -368,6 +370,7 @@ private struct TaskEditorSheet: View {
         accentColor: Color,
         useLiquidGlass: Bool,
         colorScheme: ColorScheme,
+        task: FocusTask? = nil,
         onSave: @escaping (FocusTask) -> Void
     ) {
         self.l10n = l10n
@@ -375,18 +378,19 @@ private struct TaskEditorSheet: View {
         self.useLiquidGlass = useLiquidGlass
         self.colorScheme = colorScheme
         self.onSave = onSave
+        self.existingTask = task
 
-        let minutes = 25
-        _title = State(initialValue: "")
-        _category = State(initialValue: "")
-        _priority = State(initialValue: .normal)
-        _mode = State(initialValue: .countdown)
+        let minutes = task?.estimatedMinutes ?? 25
+        _title = State(initialValue: task?.title ?? "")
+        _category = State(initialValue: task?.category ?? "")
+        _priority = State(initialValue: task?.priority ?? .normal)
+        _mode = State(initialValue: task?.mode ?? .countdown)
         _wheelHours = State(initialValue: minutes / 60)
         _wheelMinutes = State(initialValue: minutes % 60)
-        _cognitiveLoad = State(initialValue: .medium)
-        _selectedHex = State(initialValue: "#0A84FF")
-        _hasDueDate = State(initialValue: false)
-        _dueDate = State(initialValue: Date())
+        _cognitiveLoad = State(initialValue: task?.cognitiveLoad ?? .medium)
+        _selectedHex = State(initialValue: task?.colorHex ?? "#0A84FF")
+        _hasDueDate = State(initialValue: task?.dueDate != nil)
+        _dueDate = State(initialValue: task?.dueDate ?? Date())
     }
 
     var body: some View {
@@ -615,11 +619,14 @@ private struct TaskEditorSheet: View {
         guard !cleanedTitle.isEmpty else { return }
         let cleanedCategory = category.trimmingCharacters(in: .whitespacesAndNewlines)
         let saved = FocusTask(
+            id: existingTask?.id ?? UUID(),
             title: cleanedTitle,
             category: cleanedCategory,
             priority: priority,
             estimatedMinutes: durationMinutes,
             dueDate: hasDueDate ? dueDate : nil,
+            isCompleted: existingTask?.isCompleted ?? false,
+            createdAt: existingTask?.createdAt ?? Date(),
             mode: mode,
             cognitiveLoad: cognitiveLoad,
             colorHex: selectedHex

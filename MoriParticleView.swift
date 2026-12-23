@@ -233,14 +233,17 @@ struct MoriParticleView: UIViewRepresentable {
                             bodyLeanX: 0, bodyLeanY: 0.018, bodyRoll: 0.010
                         )
                     case .acknowledgeTouch:
+                        // A tap is the start of curiosity, not a separate
+                        // static "pressed" face. Its pose leads smoothly into
+                        // the longer curious-look action after the touch settles.
                         return ChatPose(
-                            scatter: 0.035, curl: 0.055,
-                            eyeHeight: 1.12, eyeWidth: 1.04,
-                            gazeX: 0, gazeY: 0.012,
+                            scatter: 0.030, curl: 0.075,
+                            eyeHeight: 1.08, eyeWidth: 1.02,
+                            gazeX: 0.034, gazeY: 0.018,
                             bodyPulse: 0.042,
-                            eyeAngle: 0.025, eyeSpacing: 1.025,
-                            eyeRaise: 0.018, eyeAsymmetry: 0.015,
-                            bodyLeanX: 0, bodyLeanY: 0.012, bodyRoll: 0
+                            eyeAngle: 0.105, eyeSpacing: 0.975,
+                            eyeRaise: 0.024, eyeAsymmetry: 0.085,
+                            bodyLeanX: 0.018, bodyLeanY: 0.012, bodyRoll: 0.055
                         )
                     default:
                         return ChatPose(

@@ -1,0 +1,97 @@
+# FocusClock / 知序 — 项目接续档案
+
+> 本文件是跨聊天接续工作的入口。每次开始工作先核对 GitHub 当前分支与 commit，再读取本文件；若本文件与代码冲突，以代码和最新用户明确要求为准，并立即修订本文件。不要仅凭聊天摘要推断代码现状。
+
+最后核对：2026-12-23  
+仓库：`sleepy177/FocusClock`  
+工作分支：`work/mori-life-system`  
+核对时分支 HEAD：`df8d6dda400b74c58783c372c4e8a6261f4a3643`  
+稳定分支：`main`（禁止擅自修改、合并或重置）
+
+## 1. 最高优先级规则
+
+- 所有开发、修复和文档更新只允许提交到 `work/mori-life-system`。
+- 不修改 `main`，不擅自合并，不强推，不删除分支。
+- 用户不写代码；需要主动检查实际源码、编译日志和 Actions 状态，不把工作转嫁给用户。
+- 严格区分：源码已修改 / 已提交 / CI 编译成功 / 单元测试通过 / IPA 已打包 / 真机已验证。没有证据不得标记完成。
+- 保留现有功能、液态玻璃材质、转场和交互；修复局部问题时避免重写无关模块。
+- 不伪造 IPA、构建状态、真机截图、性能结果或下载路径。
+- 每次代码提交后核对对应 Actions run；失败时先读完整错误日志、定位并修复，再构建。
+- 真实设备体验（触控、键盘、动态岛、HealthKit授权、Widget跨进程同步、动画观感）不能由 CI 代替。
+
+## 2. 产品与视觉约束
+
+- 产品为 FocusClock / 知序，目标是专注计时、任务管理、效率洞察和 Mori AI 伴侣。
+- 主导航为四个 Dock 标签，包含设置；避免重复入口。
+- 全局视觉采用克制、清晰的 Apple 风格 Liquid Glass；转场强调共享元素连续性和“从哪里来、回哪里去”。
+- Mori 当前最新明确方向：**一个纯黑球体、白色眼睛、Grok Bot 式粒子机器人**。持续自然运动；思考时粒子化/形成思考状态；进入 Mori 页面也使用流畅粒子共享元素转场。
+- 不要重新引入旧版奶油白叶片小精灵、旧 PNG 角色、多肢体、多球体或复杂装饰。较早文档中关于叶片、披叶、胸前星形和旧插画运行时的描述已过时，除非用户重新明确要求。
+- 用户要求的 Mori 页面草图布局：顶部居中粒子球；中部独立的 2×2 健康卡片（健康状态、心率、睡眠时长、HRV）；底部悬浮输入栏与发送按钮。对话中 Mori 留在上方，用户消息靠右、Mori 回复靠左。思考态需清晰，并可取消。
+- 用户要求发送问题前，四张健康卡片依次被 Mori 中心黑洞吸入；吸入完成后才进入 AI 思考。不是简单缩小淡出，而是要有明显的拉扯、弯曲、压缩、旋转和粒子卷入效果。
+- Mori 纯黑球体，不要蓝色/青色外发光；如有黑洞吸积环，视觉以黑、白、灰为主。
+- 用户不接受用演示图冒充真实 App 截图。
+
+## 3. 当前代码与构建基线
+
+### 已核实的 GitHub 状态
+
+- 分支 HEAD 在核对时为 `df8d6dda400b74c58783c372c4e8a6261f4a3643`。
+- 对应 Actions Build Unsigned IPA #483，run ID `51325273521`。
+- #483 状态：`completed / failure`。不是 queued。
+- job ID：`158558438270`。
+- 步骤：检出、安装 XcodeGen、输入校验、生成 Xcode 项目均成功；`Build Unsigned App` 失败；单元测试、IPA打包、Artifact上传均 skipped。
+- 日志中的首个明确编译错误：`FocusTask.swift:548:37`，Swift 编译器无法在合理时间内完成该表达式的类型检查（“unable to type-check this expression in reasonable time”）。
+- `MoriParticles.metal` 第180、181行有未使用变量 `depthGlow`、`verticalTint` 警告；不是当前导致失败的首个错误。
+- 因 #483 编译失败，当前提交没有对应 IPA；不得把旧 run 的 IPA 当作当前版本。
+- #482 run `51324958242`（commit `ca82085348cb6555daae939f9fe905e691692be2`）当时为 queued；后续每次接续都要重新查状态，不能沿用旧状态。
+- #483 的链接：https://github.com/sleepy177/FocusClock/actions/runs/51325273521
+
+### 最近实现变更（源码层面；尚不能等同于已验收）
+
+- Mori 粒子球：纯黑外观、眼睛与连续粒子运动；有眨眼、视线、思考/响应状态和形变等行为。
+- Mori 对话输入：已调整底部 safe area、悬浮 composer、输入变化后的滚动定位；真机键盘上移和多行输入体验仍需验收。
+- Mori AI 请求：`MoriAIService.swift` 对配置 endpoint 发起 HTTPS `/chat` 请求；当前是否能在实际安装版本正常发消息，仍需真机验证。
+- 健康卡片：源码中有独立卡片和 2×2 布局改动，但完整草图页面布局尚未完成/验收；之前文档中的“按可用指标自适应列数”等旧描述可能与最新草图要求冲突，以用户最新要求为准。
+- 健康卡片吸入：最近提交加入黑色中心、灰白吸积环及 Canvas 粒子向中心螺旋汇聚；卡片错峰移动、旋转、3D扭曲、压缩、模糊和消失。该版本因其他 Swift 文件编译错误未能完成 CI，动画效果尚未通过编译或真机验收。
+- 任务行左滑：已有自定义跟手滑动、拉丝高光、完成/编辑/删除等方向的修改；需要核对当前源码实现是否完整，随后做手势冲突、删除尺寸、红色对比度和动画验收。
+- 小组件、Live Activity、HealthKit、Insights、任务编辑和历史记录均有大量实现；不能因代码存在就视为跨进程同步或真机功能已验证。
+
+## 4. 立即待办（按顺序）
+
+1. **修复当前 CI 编译失败**：打开 `FocusTask.swift` 第548行附近的完整表达式，拆分局部变量/子表达式，避免仅凭猜测修改。确认编译器报错消失。
+2. 检查同一提交的完整构建日志；重新触发最新工作分支构建，确认 Build、单元测试、IPA 打包和 Artifact 上传逐项成功。
+3. 完成 Mori 草图页面结构：顶部单球、中部四张独立卡片、底部 composer；对话态布局不能丢失卡片或让 Mori 消失。
+4. 验证卡片黑洞吸入动画：四卡片依次吸入、明显空间扭曲与粒子卷入、完成后才发起 AI 请求；确保球体/黑洞层级和卡片中心坐标正确。
+5. 验证 Mori 对话链路：真实请求、成功回复、失败提示、重试、取消、键盘避让、滚动到底部。
+6. 复核任务页面：左滑不会误触导航/进入专注页；按钮尺寸与胶囊高度匹配；删除红色清晰；拉丝边缘连续；编辑更新原任务而非重复创建。
+7. 逐项检查 Widgets / Live Activity 与 App 内计时是否真正同步；特别验证冷启动、后台/前台、暂停/继续/结束。
+8. 完成 CI 后再由用户在 iPhone 安装 IPA，进行真机验收；收集实际截图/反馈，修复后再次构建。
+
+## 5. 关键源码入口
+
+- `ContentView.swift`：主界面、Insights、Mori页面及大量视图逻辑（文件较大，修改前先定位具体结构）。
+- `MoriParticleView.swift`：Mori 原生粒子视图。
+- `MoriParticles.metal`：Metal 粒子渲染与 shader。
+- `MoriAIService.swift`：Mori AI 网络请求。
+- `MoriLifeSystem.swift`：Mori状态/行为逻辑。
+- `FocusTask.swift`：任务界面与编辑组件；当前编译错误位于约第548行。
+- `FocusWidgetIntents.swift`、`FocusWidgetSnapshot.swift`、`FocusHomeWidget.swift`、`FocusTodayWidget.swift`：Widget命令与快照。
+- `FocusLiveActivityWidget.swift`、`FocusActivityAttributes.swift`：Live Activity。
+- `worker/`：Mori AI Worker。
+- `Tests/`：单元测试。
+- `.github/workflows/build.yml`：CI 构建流程。
+- `Docs/Interface-QA.md`、`Docs/Mori-Implementation-Status.md`、`Docs/Mori-Life-System.md`：已有专题文档；部分内容较早，可能与最新纯黑球方向冲突。接续时应同步修正过时描述，不能盲目照搬。
+
+## 6. 新聊天接续指令
+
+开始时：
+1. 读取本文件。
+2. 查询 `work/mori-life-system` 当前 HEAD 和最近 Actions runs。
+3. 读取失败 run 的 job 日志（如果有失败）。
+4. 对照源码确认本文件记录仍准确。
+5. 先处理“立即待办”中的最高优先级事项。
+
+完成工作后：
+- 更新本文件中的 HEAD、run ID、构建结果、实际修改内容和未完成事项。
+- 只把有日志/测试/真机证据的事项标记为通过。
+- 保留历史失败原因，直到有后续成功构建明确覆盖。

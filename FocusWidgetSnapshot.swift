@@ -19,6 +19,8 @@ struct FocusWidgetSnapshot: Codable {
     var languageRaw: String? = nil
     /// Actual end of the finished session; independent from snapshot write time.
     var sessionCompletedAt: Date? = nil
+    /// Stable logical timer identity, shared by the app and widget intents.
+    var sessionID: UUID? = nil
 
     func localized(_ zh: String, _ en: String, _ ko: String, _ ja: String, _ ru: String) -> String {
         switch languageRaw ?? "zh-Hans" {
@@ -70,6 +72,7 @@ struct FocusWidgetSnapshot: Codable {
     /// Starts a widget-originated session using absolute dates, not a view animation.
     mutating func start(at now: Date) {
         sessionCompletedAt = nil
+        sessionID = UUID()
         todayFocusSeconds = completedFocusSeconds(at: now)
         let isCountdown = modeRaw != "stopwatch"
         modeRaw = isCountdown ? "countdown" : "stopwatch"
@@ -121,6 +124,7 @@ struct FocusWidgetSnapshot: Codable {
             start(at: now)
             return true
         }
+        if sessionID == nil { sessionID = UUID() }
         todayFocusSeconds = completedFocusSeconds(at: now)
         updatedAt = now
         return true
@@ -182,11 +186,11 @@ struct FocusWidgetPendingCompletion: Codable, Identifiable {
     var completedNaturally: Bool
 
     init(
-        id: UUID = UUID(),
+        id: UUID? = nil,
         snapshot: FocusWidgetSnapshot,
         completedNaturally: Bool
     ) {
-        self.id = id
+        self.id = id ?? snapshot.sessionID ?? UUID()
         self.snapshot = snapshot
         self.completedNaturally = completedNaturally
     }

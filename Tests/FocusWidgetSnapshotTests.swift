@@ -355,6 +355,34 @@ final class FocusWidgetSnapshotTests: XCTestCase {
         XCTAssertEqual(snapshot.todayFocusDuration(at: nextStart), 0)
     }
 
+    func testLogicalSessionIdentitySurvivesPauseResumeAndDuplicateFinish() throws {
+        FocusWidgetSharedStore.clearPendingCompletions()
+        defer { FocusWidgetSharedStore.clearPendingCompletions() }
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        var snapshot = FocusWidgetSnapshot.idle
+        snapshot.totalSeconds = 120
+        snapshot.start(at: start)
+        let id = try XCTUnwrap(snapshot.sessionID)
+        XCTAssertTrue(snapshot.toggle(at: start.addingTimeInterval(10)))
+        XCTAssertTrue(snapshot.toggle(at: start.addingTimeInterval(20)))
+        XCTAssertEqual(snapshot.sessionID, id)
+        var anotherSurface = try JSONDecoder().decode(
+            FocusWidgetSnapshot.self, from: JSONEncoder().encode(snapshot)
+        )
+        let natural = snapshot.finish(at: start.addingTimeInterval(140))
+        let duplicateNatural = anotherSurface.finish(at: start.addingTimeInterval(141))
+        let first = FocusWidgetPendingCompletion(snapshot: snapshot, completedNaturally: natural)
+        let duplicate = FocusWidgetPendingCompletion(snapshot: anotherSurface, completedNaturally: duplicateNatural)
+        XCTAssertEqual(first.id, id)
+        XCTAssertEqual(duplicate.id, id)
+        FocusWidgetSharedStore.enqueuePendingCompletion(first)
+        FocusWidgetSharedStore.enqueuePendingCompletion(duplicate)
+        XCTAssertEqual(FocusWidgetSharedStore.loadPendingCompletions().map(\.id), [id])
+
+        snapshot.start(at: start.addingTimeInterval(150))
+        XCTAssertNotEqual(snapshot.sessionID, id)
+    }
+
     func testWidgetFinishFreezesStopwatchElapsedTime() {
         let start = Date(timeIntervalSince1970: 1_800_000_000)
         var snapshot = FocusWidgetSnapshot.idle

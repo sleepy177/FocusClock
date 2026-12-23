@@ -2974,6 +2974,7 @@ struct ContentView: View {
     @State private var tasks: [FocusTask] = []
     @State private var selectedTaskID: UUID? = nil
     @State private var activeSessionTaskID: UUID? = nil
+    @State private var activeSessionIdentity: UUID? = nil
     private enum StatsRange: String, CaseIterable, Identifiable {
         case day, week, month
         var id: String { rawValue }
@@ -5059,6 +5060,7 @@ struct ContentView: View {
         let snapshot = FocusWidgetSharedStore.load()
         guard snapshot.isRunning || snapshot.isPaused || allowInactive else { return }
         hasStartedSessionBefore = true
+        activeSessionIdentity = snapshot.sessionID ?? ((snapshot.isRunning || snapshot.isPaused) ? UUID() : nil)
         mode = ClockMode(rawValue: snapshot.modeRaw) ?? .countdown
         totalSessionSeconds = max(1, snapshot.totalSeconds)
         activeSessionTaskTitle = (snapshot.isRunning || snapshot.isPaused) ? snapshot.title : ""
@@ -5095,7 +5097,8 @@ struct ContentView: View {
             todayFocusSeconds: records.filter { Calendar.current.isDate($0.completedAt, inSameDayAs: Date()) }.reduce(0) { $0 + $1.durationSeconds },
             isFocusSession: !isBreakMode,
             taskID: (isRunning || isPaused) ? activeSessionTaskID : selectedTask?.id,
-            languageRaw: appLanguage.rawValue
+            languageRaw: appLanguage.rawValue,
+            sessionID: (isRunning || isPaused) ? activeSessionIdentity : nil
         )
         FocusWidgetSharedStore.save(snapshot)
         WidgetCenter.shared.reloadAllTimelines()
@@ -5129,6 +5132,7 @@ struct ContentView: View {
     }
 
     private func startSession() {
+        activeSessionIdentity = UUID()
         hasStartedSessionBefore = true
         confirmEndInline = false; confirmEndTask?.cancel()
         showDurationWheel = false; isDraggingWheel = false
@@ -5190,19 +5194,25 @@ struct ContentView: View {
         let sessionMode = mode
         let sessionTotal = totalSessionSeconds
         let wasBreak = isBreakMode
-        if !wasBreak {
+        let recordID = activeSessionIdentity ?? UUID()
+        let alreadyRecorded = records.contains { $0.id == recordID }
+        let completedAt = completedNaturally && sessionMode == .countdown ? (targetEndDate ?? Date()) : Date()
+        if !wasBreak && !alreadyRecorded {
             let minutes = Double(recordedSeconds) / 60.0
             applyMoriEvent(completedNaturally ? .focusCompleted(minutes: minutes) : .focusInterrupted(minutes: minutes))
         }
         let sessionTaskID = activeSessionTaskID
         let sessionTaskTitle = sessionTaskID == nil ? nil : activeSessionTaskTitle
         activeSessionTaskID = nil
+        activeSessionIdentity = nil
 
-        if !wasBreak && recordedSeconds >= 10 {
+        if !wasBreak && !alreadyRecorded && recordedSeconds >= 10 {
             let stateRaw = manualReadiness?.rawValue ?? (healthKitEnabled && healthKit.hasReadableData ? readinessSnapshot?.level.rawValue : nil)
             let rec = SessionRecord(
+                id: recordID,
                 title: sessionTitle, mode: sessionMode, durationSeconds: recordedSeconds,
                 colorHex: sessionColorHex,
+                completedAt: completedAt,
                 plannedSeconds: sessionTotal,
                 wasInterrupted: !completedNaturally,
                 stateRaw: stateRaw,

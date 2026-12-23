@@ -2502,10 +2502,21 @@ private struct MoriDetailSpaceView: View {
         }
         .frame(maxWidth: .infinity, minHeight: 66, alignment: .leading)
         .padding(12)
-        // These cards are sampled by a distortion shader and move across
-        // the screen. A stable frosted surface is compositable throughout
-        // the animation, unlike a live glass mesh under a distortion effect.
-        tile.adaptiveRoundedSurface(useLiquidGlass: false, colorScheme: colorScheme, cornerRadius: 18)
+        // A live backdrop material becomes dark inside the masked Metal
+        // transition/compositing group. Use a resolved, adaptive glass-like
+        // surface for these shader-sampled cards, preserving text contrast.
+        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        tile.background {
+            shape
+                .fill(colorScheme == .dark ? Color(white: 0.15) : Color(white: 0.96))
+                .overlay {
+                    shape.fill(LinearGradient(
+                        colors: [.white.opacity(colorScheme == .dark ? 0.07 : 0.78), .clear],
+                        startPoint: .topLeading, endPoint: .bottomTrailing
+                    ))
+                }
+                .overlay(shape.strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.75))
+        }
     }
 
     private func localized(zh: String, en: String, ko: String, ja: String, ru: String) -> String {

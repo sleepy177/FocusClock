@@ -296,6 +296,20 @@ vertex VertexOut moriParticleVertex(
     projected = mix(orbPosition, destinationPosition, bloom);
     projected = mix(projected, anchor + rotated * u.targetScale * orbProjectionScale, reassembly);
 
+    // On the 112pt local renderer, the thinking cloud must have a feathered
+    // circular envelope, not be hard-clipped at the square MTKView edges.
+    // Leave the full-screen entrance/exit field entirely unrestricted.
+    if (u.baseScale > 0.9 && u.targetScale > 0.9 && particleMode > 0.001) {
+        float2 physicalPosition = (projected - anchor) * float2(max(0.2, u.aspect), 1.0);
+        float distance = length(physicalPosition);
+        if (distance > 0.70) {
+            float compressed = 0.70 + 0.22 * (1.0 - exp(-(distance - 0.70) / 0.22));
+            float compression = mix(1.0, compressed / max(distance, 0.001),
+                smoothstep(0.0, 0.25, particleMode));
+            projected = anchor + (projected - anchor) * compression;
+        }
+    }
+
     float2 corners[6] = {
         float2(-1,-1), float2(1,-1), float2(-1,1),
         float2(-1,1), float2(1,-1), float2(1,1)

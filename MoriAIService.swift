@@ -67,7 +67,7 @@ enum MoriAIServiceError: LocalizedError {
         case .timeout:
             return "沐芽这次思考超时了，网络或模型服务响应较慢。请重试。"
         case .network(let message):
-            return "暂时无法连接沐芽 AI 服务：\\(message)"
+            return "暂时无法连接沐芽 AI 服务：\(message)"
         }
     }
 }
@@ -125,7 +125,7 @@ enum MoriAIService {
             throw MoriAIServiceError.invalidResponse
         }
 
-        var request = URLRequest(url: url, timeoutInterval: 55)
+        var request = URLRequest(url: url, timeoutInterval: 40)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("application/json", forHTTPHeaderField: "Accept")

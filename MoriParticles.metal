@@ -176,18 +176,24 @@ vertex VertexOut moriParticleVertex(
         float gazeY = gazeYPose + gazeDriftY
             + observing * cos(t * 0.62) * 0.012;
         float curious = observing * (0.5 + 0.5 * sin(t * 0.9));
-        float eyeCenterY = 0.18 + gazeY;
+        float facePhase = t * 1.08 + eyeSide * 0.62;
+        float faceFlow = 0.28 + scatter * 0.72;
+        float faceDriftX = faceFlow * (
+            sin(facePhase) * 0.015 + cos(facePhase * 0.67) * 0.009
+        ) + curlStrength * 0.018 * sin(facePhase * 0.72);
+        float faceDriftY = faceFlow * cos(facePhase * 0.82) * 0.012
+            + curlStrength * 0.014 * sin(facePhase * 0.58);
+        float eyeCenterY = 0.18 + gazeY + faceDriftY;
         float localX = base.x - eyeCenterX;
         float localY = base.y - 0.18;
-        // Eye geometry morphs on the very same spring as the particle body.
-        // The viewport bloom adds a small, temporary expression while the orb
-        // is dissolving, then naturally returns it to its resting eye shape.
+        // Eye geometry and eye drift follow the identical body pose spring:
+        // the face subtly rides the vortex instead of being pasted on top.
         float eyeWidth = eyeWidthPose * (1.0 + curious * 0.13 + expansionExpression * 0.10);
         float eyeHeight = eyeHeightPose * (1.0 - blinkWave * 0.985);
         eyeHeight *= 1.0 - expansionExpression * 0.12;
         float browLift = curious * (eyeSide < 0.0 ? 0.018 : -0.008);
         pos = float3(
-            eyeCenterX + localX * eyeWidth + gazeX,
+            eyeCenterX + localX * eyeWidth + gazeX + faceDriftX,
             eyeCenterY + localY * eyeHeight + browLift,
             base.z + 0.006
         );

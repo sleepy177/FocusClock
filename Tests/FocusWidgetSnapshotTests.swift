@@ -234,7 +234,12 @@ final class FocusWidgetSnapshotTests: XCTestCase {
 
         // Reading alone must not consume events. Add another event after the
         // first read to simulate a later widget action before acknowledgement.
-        let later = FocusWidgetPendingCompletion(snapshot: FocusWidgetSnapshot.idle, completedNaturally: false)
+        var laterSnapshot = FocusWidgetSnapshot.idle
+        laterSnapshot.title = "Later focus"
+        laterSnapshot.totalSeconds = 1_500
+        laterSnapshot.start(at: start.addingTimeInterval(600))
+        let laterNatural = laterSnapshot.finish(at: start.addingTimeInterval(720))
+        let later = FocusWidgetPendingCompletion(snapshot: laterSnapshot, completedNaturally: laterNatural)
         FocusWidgetSharedStore.enqueuePendingCompletion(later)
         XCTAssertEqual(FocusWidgetSharedStore.loadPendingCompletions().map(\.id), [first.id, second.id, later.id])
 

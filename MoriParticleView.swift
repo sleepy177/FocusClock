@@ -8,6 +8,36 @@ private enum MoriParticleClock {
     static let epoch = CACurrentMediaTime()
 }
 
+/// Frame-clock transition shared by the fullscreen Metal bloom and return.
+struct MoriExpansionMotion {
+    private(set) var target: Float
+    private var origin: Float
+    private var beganAt: CFTimeInterval
+    private var duration: CFTimeInterval = 0
+
+    init(initial: Float = 0, now: CFTimeInterval = 0) {
+        target = initial
+        origin = initial
+        beganAt = now
+    }
+
+    func value(at now: CFTimeInterval) -> Float {
+        guard duration > 0 else { return target }
+        let progress = Float(min(1, max(0, (now - beganAt) / duration)))
+        let eased = progress * progress * (3 - 2 * progress)
+        return origin + (target - origin) * eased
+    }
+
+    mutating func retarget(_ next: Float, at now: CFTimeInterval, reduceMotion: Bool = false) {
+        let next = min(Float(1), max(Float(0), next))
+        guard next != target else { return }
+        origin = value(at: now)
+        target = next
+        beganAt = now
+        duration = reduceMotion ? 0 : (next > origin ? 0.92 : 0.86)
+    }
+}
+
 /// Native Metal morph engine: one continuously rendered particle surface
 /// owns idle, thinking, response, and fullscreen entrance/return motion.
 struct MoriParticleView: UIViewRepresentable {
@@ -25,6 +55,7 @@ struct MoriParticleView: UIViewRepresentable {
     var expansionTargetScale: Double = 1
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -40,6 +71,7 @@ struct MoriParticleView: UIViewRepresentable {
         view.colorPixelFormat = .bgra8Unorm
         view.depthStencilPixelFormat = .depth32Float
         view.delegate = context.coordinator
+        context.coordinator.expansionMotion = MoriExpansionMotion(initial: Float(expansion), now: CACurrentMediaTime())
         context.coordinator.configure(view: view)
         return view
     }
@@ -52,13 +84,20 @@ struct MoriParticleView: UIViewRepresentable {
         context.coordinator.isFocusActive = isFocusActive
         context.coordinator.reduceMotion = reduceMotion
         context.coordinator.prefersReducedCadence = prefersReducedCadence
-        context.coordinator.expansion = Float(max(0, min(1, expansion)))
+        // UIViewRepresentable receives the target value, not guaranteed
+        // per-frame animation values. Advance the bloom in the Metal draw loop.
+        context.coordinator.expansionMotion.retarget(
+            Float(expansion), at: CACurrentMediaTime(), reduceMotion: reduceMotion
+        )
+        context.coordinator.darkBackground = colorScheme == .dark
         context.coordinator.expansionAnchor = SIMD2<Float>(Float(expansionAnchor.x), Float(expansionAnchor.y))
         context.coordinator.expansionTarget = SIMD2<Float>(Float(expansionTarget.x), Float(expansionTarget.y))
         context.coordinator.expansionBaseScale = Float(max(0.01, min(1, expansionBaseScale)))
         context.coordinator.expansionTargetScale = Float(max(0.01, min(1, expansionTargetScale)))
         view.isPaused = !isActive
-        view.preferredFramesPerSecond = (isFocusActive || prefersReducedCadence) ? 30 : 60
+        let isFullScreenTransition = expansionBaseScale < 0.9 || expansionTargetScale < 0.9
+        view.preferredFramesPerSecond = isFullScreenTransition && !reduceMotion
+            ? 60 : ((isFocusActive || prefersReducedCadence || reduceMotion) ? 30 : 60)
     }
 
     final class Coordinator: NSObject, MTKViewDelegate {
@@ -111,6 +150,7 @@ struct MoriParticleView: UIViewRepresentable {
             var chatBodyLeanYTo: Float
             var chatBodyRollFrom: Float
             var chatBodyRollTo: Float
+            var darkBackground: Float
             var padding: Float = 0
         }
 
@@ -307,7 +347,8 @@ struct MoriParticleView: UIViewRepresentable {
         var isFocusActive = false
         var reduceMotion = false
         var prefersReducedCadence = false
-        var expansion: Float = 0
+        var expansionMotion = MoriExpansionMotion()
+        var darkBackground = false
         var expansionAnchor = SIMD2<Float>(0.5, 0.5)
         var expansionTarget = SIMD2<Float>(0.5, 0.20)
         var expansionBaseScale: Float = 1
@@ -457,7 +498,7 @@ struct MoriParticleView: UIViewRepresentable {
                 chat: chatValue,
                 energy: energy,
                 aspect: Float(view.drawableSize.width / max(1, view.drawableSize.height)),
-                expansion: expansion,
+                expansion: expansionMotion.value(at: frameTime),
                 anchorX: expansionAnchor.x,
                 anchorY: expansionAnchor.y,
                 baseScale: expansionBaseScale,
@@ -494,7 +535,8 @@ struct MoriParticleView: UIViewRepresentable {
                 chatBodyLeanYFrom: chatFromPose.bodyLeanY,
                 chatBodyLeanYTo: chatTargetPose.bodyLeanY,
                 chatBodyRollFrom: chatFromPose.bodyRoll,
-                chatBodyRollTo: chatTargetPose.bodyRoll
+                chatBodyRollTo: chatTargetPose.bodyRoll,
+                darkBackground: darkBackground ? 1 : 0
             )
             encoder.setRenderPipelineState(pipeline)
             if let depthState { encoder.setDepthStencilState(depthState) }

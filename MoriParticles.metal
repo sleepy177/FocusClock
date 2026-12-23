@@ -50,6 +50,7 @@ struct Uniforms {
     float chatBodyLeanYTo;
     float chatBodyRollFrom;
     float chatBodyRollTo;
+    float darkBackground;
     float padding;
 };
 struct VertexOut {
@@ -269,7 +270,7 @@ vertex VertexOut moriParticleVertex(
     float2 field = float2(
         fract(phase * 0.6180339),
         fract(phase * 0.7548777)
-    ) * 1.92 - 0.96;
+    ) * 2.20 - 1.10;
     float2 fieldOffset = field - anchor;
     float fieldRadius = length(fieldOffset);
     float2 fieldDirection = fieldOffset / max(fieldRadius, 0.001);
@@ -326,7 +327,12 @@ vertex VertexOut moriParticleVertex(
     // Keep the body black; a near-black silhouette rim preserves its outline
     // against dark system surfaces without introducing a second character shape.
     float silhouetteRim = 1.0 - smoothstep(0.02, 0.16, max(0.0, base.z));
-    float3 bodyColor = float3(0.035, 0.035, 0.035) * silhouetteRim;
+    // Black body on both appearances. In dark mode only the outer rim
+    // and dispersed particles receive a restrained neutral silver highlight.
+    float rimLight = u.darkBackground * 0.30 * silhouetteRim;
+    float particleLight = u.darkBackground * max(bloom, particleMode)
+        * (0.10 + 0.22 * fract(phase * 0.6180339));
+    float3 bodyColor = float3(max(0.035 * silhouetteRim, max(rimLight, particleLight)));
     float bodyAlpha = mix(0.88, 0.70, particleMode);
     out.color = isEye ? float4(1.0, 1.0, 1.0, 1.0) :
         float4(bodyColor, bodyAlpha);

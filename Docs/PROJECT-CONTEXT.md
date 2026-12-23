@@ -237,3 +237,11 @@ This update supersedes stale implementation notes above wherever they conflict w
 
 - The response pulse now decays to zero with the same damped spring as the particle reassembly, so the Metal field reaches the resting sphere silhouette before the SwiftUI handoff.
 - The final IPA run uses a fresh concurrency lane to avoid waiting behind stale queued validation runs from earlier source commits. Older runs are not delivery candidates.
+
+
+## Regression pass — 2026-12-24 (Asia/Shanghai)
+
+- Keep the latest user requirements authoritative: four Dock tabs; no daily pie chart or redundant daily-session summary; task row swipe exposes icon-only complete/edit/delete (completed rows omit complete), history delete-only, no long-press edit, high-contrast red delete and visible second confirmation; vertical scrolling and horizontal row actions must not trigger tab navigation.
+- Mori remains one native Metal black orb with two white eyes. The full-screen transition interpolates in the MTKView frame clock, not just SwiftUI target values; reopening and closing track measured orb positions. The detail uses one mounted hero above a single scroll viewport with four permission-aware health cards and a bottom safe-area composer. Sends dismiss the keyboard, scroll back to cards, animate stack and staggered shader suction to measured orb center, then request AI. Health metrics remain local and are not included in the AI request. Long historical AI messages are bounded to the Worker's UTF-16 and encoded byte limits without altering the new user draft.
+- The widget queue changes already present on the branch were preserved; history deletion refreshes the shared snapshot. Free signing may not grant App Group / HealthKit entitlements; physical-device verification is required.
+- Added regression tests for Metal transition progression and interruption, Worker payload length/emoji/byte limits, and source preflight guards preventing these regressions. The local Linux source-preflight checks pass (46 matching Swift/Metal uniforms). This is not an Xcode compilation or real-device test; the build marker triggers the final Release IPA and separate XCTest jobs. Verify the exact corresponding commit and artifact before delivery. Stable main unchanged.

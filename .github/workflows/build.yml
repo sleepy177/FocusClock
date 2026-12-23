@@ -20,7 +20,7 @@ jobs:
     # Intermediate source commits do not package an IPA.
     # Build only on a deliberate final marker or manual dispatch.
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build-ipa]')
-    # Use ARM64 for XCTest: macos-26-intel has a documented IconServices/Metal test-attach hang. This is the final IPA validation path.
+    # Compile and package on Intel; simulator XCTest runs on ARM64 below.
     runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
@@ -100,11 +100,18 @@ jobs:
           home_widget = pathlib.Path("FocusHomeWidget.swift").read_text()
           today_widget = pathlib.Path("FocusTodayWidget.swift").read_text()
           behavior = pathlib.Path("MoriLifeSystem.swift").read_text()
+          ai_service = pathlib.Path("MoriAIService.swift").read_text()
+          chat_tests = pathlib.Path("Tests/MoriChatPhaseTests.swift").read_text()
           mori_tests = pathlib.Path("Tests/MoriLifeSystemTests.swift").read_text()
           widget_tests = pathlib.Path("Tests/FocusWidgetSnapshotTests.swift").read_text()
 
           # Guard user-visible interaction contracts that have regressed before.
           interaction_contracts = {
+              "Metal bloom advances on frame clock": "expansionMotion.value(at: frameTime)" in swift and "testMetalExpansionAdvancesAcrossTimeAndReturnsWithoutJumping" in chat_tests,
+              "suction uses measured geometry and animatable shader": "mori-suction-space" in app and "MoriCardWarp: AnimatableModifier" in app,
+              "Mori hero persists across chat stages": "private var moriHero: some View" in app and "private var expandedStage" not in app,
+              "daily insight has no pie chart": "CustomTodayPieChart" not in app,
+              "chat payload enforces Worker limits": "data.count <= 20_000" in ai_service and "testChineseHistoryRespectsWorkerByteLimit" in chat_tests,
               "floating composer safe-area inset": ".safeAreaInset(edge: .bottom" in app,
               "three-line chat draft": ".lineLimit(1...3)" in app,
               "Mori permission alert on root layer": "Text(l10n.healthPermissionIntroTitle)" in app,
@@ -293,11 +300,18 @@ jobs:
           home_widget = pathlib.Path("FocusHomeWidget.swift").read_text()
           today_widget = pathlib.Path("FocusTodayWidget.swift").read_text()
           behavior = pathlib.Path("MoriLifeSystem.swift").read_text()
+          ai_service = pathlib.Path("MoriAIService.swift").read_text()
+          chat_tests = pathlib.Path("Tests/MoriChatPhaseTests.swift").read_text()
           mori_tests = pathlib.Path("Tests/MoriLifeSystemTests.swift").read_text()
           widget_tests = pathlib.Path("Tests/FocusWidgetSnapshotTests.swift").read_text()
 
           # Guard user-visible interaction contracts that have regressed before.
           interaction_contracts = {
+              "Metal bloom advances on frame clock": "expansionMotion.value(at: frameTime)" in swift and "testMetalExpansionAdvancesAcrossTimeAndReturnsWithoutJumping" in chat_tests,
+              "suction uses measured geometry and animatable shader": "mori-suction-space" in app and "MoriCardWarp: AnimatableModifier" in app,
+              "Mori hero persists across chat stages": "private var moriHero: some View" in app and "private var expandedStage" not in app,
+              "daily insight has no pie chart": "CustomTodayPieChart" not in app,
+              "chat payload enforces Worker limits": "data.count <= 20_000" in ai_service and "testChineseHistoryRespectsWorkerByteLimit" in chat_tests,
               "floating composer safe-area inset": ".safeAreaInset(edge: .bottom" in app,
               "three-line chat draft": ".lineLimit(1...3)" in app,
               "Mori permission alert on root layer": "Text(l10n.healthPermissionIntroTitle)" in app,

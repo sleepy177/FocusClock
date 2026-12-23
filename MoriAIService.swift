@@ -51,6 +51,7 @@ enum MoriAIServiceError: LocalizedError {
     case invalidResponse
     case server(String)
     case emptyReply
+    case messageTooLong
     case timeout
     case network(String)
 
@@ -62,6 +63,8 @@ enum MoriAIServiceError: LocalizedError {
             return "Mori AI 服务暂时无法处理请求，请稍后重试。"
         case .server(let message):
             return message
+        case .messageTooLong:
+            return "单条消息过长，请缩短后重试。"
         case .emptyReply:
             return "沐芽暂时没有生成回复，请再试一次。"
         case .timeout:
@@ -90,6 +93,49 @@ enum MoriAIService {
         let error: String?
     }
 
+    // Match the Worker's JavaScript UTF-16 limits and UTF-8 body limit.
+    // A previous long model reply must never poison every subsequent request.
+    static let maximumMessageUnits = 2_000
+    static func canSend(_ message: String) -> Bool {
+        let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !trimmed.isEmpty && trimmed.utf16.count <= maximumMessageUnits
+    }
+
+    static func makeRequestBody(messages: [MoriChatMessage]) throws -> Data {
+        guard let latest = messages.last, latest.role == "user",
+              !latest.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw MoriAIServiceError.invalidResponse
+        }
+        guard canSend(latest.content) else { throw MoriAIServiceError.messageTooLong }
+
+        // Preserve the new user message verbatim. Older history is optional;
+        // skip invalid entries and shorten overlong historical text by whole
+        // characters so emoji and composed characters remain valid.
+        var recentMessages: [MoriChatMessage] = messages.dropLast().suffix(19).compactMap { message in
+            guard ["user", "assistant"].contains(message.role),
+                  !message.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+            var units = 0
+            let prefix = message.content.prefix { character in
+                let next = units + String(character).utf16.count
+                guard next <= maximumMessageUnits else { return false }
+                units = next
+                return true
+            }
+            let content = String(prefix)
+            guard !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+            return MoriChatMessage(role: message.role, content: content)
+        }
+        recentMessages.append(latest)
+        let encoder = JSONEncoder()
+        while true {
+            let data = try encoder.encode(RequestBody(messages: recentMessages))
+            let totalUnits = recentMessages.reduce(0) { $0 + $1.content.utf16.count }
+            if totalUnits <= 10_000, data.count <= 20_000 { return data }
+            guard recentMessages.count > 1 else { throw MoriAIServiceError.messageTooLong }
+            recentMessages.removeFirst()
+        }
+    }
+
     static func reply(endpoint: String, messages: [MoriChatMessage]) async throws -> String {
         let trimmed = endpoint.trimmingCharacters(in: .whitespacesAndNewlines)
         guard var components = URLComponents(string: trimmed),
@@ -108,29 +154,14 @@ enum MoriAIService {
         components.fragment = nil
         guard let url = components.url else { throw MoriAIServiceError.invalidEndpoint }
 
-        var recentMessages = Array(messages.suffix(20))
-        guard !recentMessages.isEmpty,
-              recentMessages.allSatisfy({ ["user", "assistant"].contains($0.role) && !$0.content.isEmpty && $0.content.count <= 2_000 }),
-              recentMessages.last?.role == "user" else {
-            throw MoriAIServiceError.invalidResponse
-        }
-
-        // The Worker enforces a 10,000-character total request limit. Trim
-        // the oldest context before sending so a long conversation still works.
-        while recentMessages.count > 1 &&
-              recentMessages.reduce(0, { $0 + $1.content.count }) > 10_000 {
-            recentMessages.removeFirst()
-        }
-        guard recentMessages.reduce(0, { $0 + $1.content.count }) <= 10_000 else {
-            throw MoriAIServiceError.invalidResponse
-        }
+        let body = try makeRequestBody(messages: messages)
 
         var request = URLRequest(url: url, timeoutInterval: 40)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.cachePolicy = .reloadIgnoringLocalCacheData
-        request.httpBody = try JSONEncoder().encode(RequestBody(messages: recentMessages))
+        request.httpBody = body
 
         let data: Data
         let response: URLResponse

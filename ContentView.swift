@@ -919,6 +919,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
     @State private var pullAmount: CGFloat = 0
     @State private var basePull: CGFloat = 0
     @State private var gestureOriginPull: CGFloat?
+    @State private var swipeIntent: Bool?
     @State private var measuredRowHeight: CGFloat = 64
     @State private var measuredRowWidth: CGFloat = 320
     @State private var isConfirmingDelete = false
@@ -927,6 +928,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
     @State private var lightTrigger: Int = 0
     @State private var mediumTrigger: Int = 0
     @GestureState private var isDragging: Bool = false
+    @GestureState private var gestureInProgress: Bool = false
     @Namespace private var swipeMorphNS
 
     // Compact notification-style delete surface; the card itself tracks the
@@ -979,7 +981,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                     }
                     notificationAction(
                         title: isConfirmingDelete ? l10n.confirmDelete : l10n.swipeClear,
-                        symbol: "trash.fill",
+                        symbol: isConfirmingDelete ? "checkmark.circle.fill" : "trash.fill",
                         tint: Color.red,
                         accessibilityTitle: isConfirmingDelete ? l10n.confirmDelete : l10n.swipeClear,
                         isDestructive: true
@@ -989,7 +991,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                 }
                 .frame(width: actionStripWidth, height: actionHeight)
                 .opacity(Double(revealProgress) * (isDeleting ? 0 : 1))
-                .allowsHitTesting(pullAmount > actionGap + 12 || isOpen)
+                .allowsHitTesting(isOpen && !isDragging && pullAmount >= openPull - 1)
                 .accessibilityHidden(revealProgress == 0 && !isOpen)
                 .zIndex(0)
             }
@@ -1067,9 +1069,12 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                         onTapCard?()
                     }
                 }
-                // Once a horizontal swipe is recognized, prevent the task's
-                // nested Button from treating the same drag as a tap.
-                .allowsHitTesting(!isDragging && pullAmount <= 4)
+                .allowsHitTesting(!isDragging)
+                .accessibilityAddTraits(onTapCard == nil ? [] : .isButton)
+                .accessibilityAction {
+                    if isOpen || pullAmount > 4 { closeRow() }
+                    else { onTapCard?() }
+                }
                 .zIndex(1)
         }
         .adaptiveGlassContainer(useLiquidGlass: useLiquidGlass, spacing: 14)
@@ -1081,17 +1086,20 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
         // parent ScrollView, including when the finger starts on the task pill.
         .simultaneousGesture(
             DragGesture(minimumDistance: swipeMinimumDistance, coordinateSpace: .local)
+                .updating($gestureInProgress) { _, state, _ in state = true }
                 .updating($isDragging) { value, state, _ in
                     let dx = value.translation.width
                     let dy = value.translation.height
-                    state = abs(dx) > abs(dy) * horizontalIntentRatio && abs(dx) > 8
+                    state = swipeIntent ?? (abs(dx) > abs(dy) * horizontalIntentRatio && abs(dx) > 8)
                 }
                 .onChanged { value in
                     guard !isDeleting else { return }
                     let dx = value.translation.width
                     let dy = value.translation.height
-                    guard abs(dx) > abs(dy) * horizontalIntentRatio,
-                          abs(dx) > 8 || basePull > 0 else { return }
+                    if swipeIntent == nil {
+                        swipeIntent = abs(dx) > abs(dy) * horizontalIntentRatio && abs(dx) > 8
+                    }
+                    guard swipeIntent == true else { return }
 
                     // Claim horizontal drags immediately. The same key is
                     // observed by the app-level edge-swipe recognizer, so a
@@ -1110,16 +1118,9 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                 }
                 .onEnded { value in
                     guard !isDeleting else { return }
-                    let dx = value.translation.width
-                    let dy = value.translation.height
-                    guard abs(dx) > abs(dy) * horizontalIntentRatio,
-                          abs(dx) > 12 else {
-                        gestureOriginPull = nil
-                        if activeSwipedKey == rowKey && pullAmount < 4 { closeRow() }
-                        return
-                    }
-
-                    let origin = gestureOriginPull ?? basePull
+                    let wasHorizontal = swipeIntent == true
+                    swipeIntent = nil
+                    guard wasHorizontal, let origin = gestureOriginPull else { return }
                     let projected = origin - value.predictedEndTranslation.width
                     gestureOriginPull = nil
                     let threshold = origin > 0 ? 0.75 : 0.56
@@ -1134,15 +1135,23 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                     }
                 }
         )
-        .onChange(of: isDragging) { _, dragging in
-            guard !isDeleting else { return }
-            if !dragging {
-                let target = isOpen ? openPull : 0
-                if abs(pullAmount - target) > 0.5 || abs(basePull - target) > 0.5 {
-                    withAnimation(.interactiveSpring(response: 0.28, dampingFraction: 0.84, blendDuration: 0.12)) {
-                        pullAmount = target
-                        basePull = target
+        .onChange(of: gestureInProgress) { _, active in
+            guard !active, !isDeleting else { return }
+            // A parent scroll can cancel the drag. Recover only if onEnded
+            // did not already settle the row.
+            Task { @MainActor in
+                await Task.yield()
+                guard !gestureInProgress else { return }
+                swipeIntent = nil
+                guard let origin = gestureOriginPull else { return }
+                gestureOriginPull = nil
+                if origin >= openPull * 0.5 {
+                    withAnimation(.interactiveSpring(response: 0.28, dampingFraction: 0.84)) {
+                        pullAmount = openPull
+                        basePull = openPull
                     }
+                } else {
+                    closeRow()
                 }
             }
         }
@@ -1230,6 +1239,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
     private func closeRow() {
         confirmationResetTask?.cancel()
         gestureOriginPull = nil
+        swipeIntent = nil
         withAnimation(.interactiveSpring(response: 0.30, dampingFraction: 0.86, blendDuration: 0.12)) {
             if activeSwipedKey == rowKey {
                 activeSwipedKey = nil
@@ -1569,7 +1579,7 @@ private struct FrostedEdgeDock: View {
                             Image(systemName: isSelected ? tab.selectedIcon : tab.icon).font(.system(size: 20, weight: isSelected ? .semibold : .regular)).frame(height: 24)
                             Text(l10n.tabTitle(tab)).font(.system(size: 10, weight: isSelected ? .semibold : .medium)).lineLimit(1)
                         }
-                        .foregroundStyle(isSelected ? accentColor : Color.secondary)
+                        .foregroundStyle(isSelected ? focusReadableAccent(for: accentColor, colorScheme: colorScheme) : Color.secondary)
                         .frame(maxWidth: .infinity).padding(.top, 7).padding(.bottom, 5)
                         .contentShape(Rectangle())
                     }
@@ -1583,64 +1593,6 @@ private struct FrostedEdgeDock: View {
                 .overlay((colorScheme == .dark ? Color.black : Color.white).opacity(0.32))
                 .ignoresSafeArea(edges: .bottom)
         }
-    }
-}
-
-// MARK: - Custom Pie Chart (Clean Gap & Single-Slice Fix)
-
-private struct CustomTodayPieChart: View {
-    @Environment(\.colorScheme) private var colorScheme
-    let records: [SessionRecord]
-    let accentColor: Color
-    let l10n: L10n
-    let showsName: Bool
-    private var totalSeconds: Int { records.reduce(0) { $0 + $1.durationSeconds } }
-    var body: some View {
-        GeometryReader { geo in
-            let size = min(geo.size.width, geo.size.height)
-            let center = CGPoint(x: geo.size.width / 2, y: geo.size.height / 2)
-            let outerR = size / 2 - 6
-            let innerR = outerR * 0.60
-            let midR = (outerR + innerR) / 2
-            let lineWidth = outerR - innerR
-            let gapDegrees: Double = records.count > 1 ? 2.5 : 0
-            ZStack {
-                Canvas { context, _ in
-                    guard totalSeconds > 0 else { return }
-                    var startDeg = -90.0
-                    for rec in records {
-                        let fraction = Double(rec.durationSeconds) / Double(totalSeconds)
-                        let sweepDeg = 360.0 * fraction
-                        let color = Color(hex: rec.colorHex) ?? accentColor
-                        if records.count == 1 {
-                            let ringRect = CGRect(x: center.x - midR, y: center.y - midR, width: midR * 2, height: midR * 2)
-                            context.stroke(Path(ellipseIn: ringRect), with: .color(color), lineWidth: lineWidth)
-                        } else {
-                            let halfGap = min(gapDegrees / 2.0, sweepDeg * 0.15)
-                            let s = Angle.degrees(startDeg + halfGap)
-                            let e = Angle.degrees(startDeg + sweepDeg - halfGap)
-                            var arc = Path()
-                            arc.addArc(center: center, radius: midR, startAngle: s, endAngle: e, clockwise: false)
-                            context.stroke(arc, with: .color(color), style: StrokeStyle(lineWidth: lineWidth, lineCap: .butt))
-                        }
-                        if fraction >= 0.08 {
-                            let midAngle = Angle.degrees(startDeg + sweepDeg / 2.0)
-                            let p = CGPoint(x: center.x + midR * cos(midAngle.radians), y: center.y + midR * sin(midAngle.radians))
-                            let label = showsName ? rec.title : l10n.formatShortDuration(rec.durationSeconds)
-                            let resolved = context.resolve(Text(label).font(.system(size: 11, weight: .bold, design: .rounded)).foregroundStyle(focusContrastForeground(for: color, colorScheme: colorScheme)))
-                            context.draw(resolved, at: p, anchor: .center)
-                        }
-                        startDeg += sweepDeg
-                    }
-                }.frame(width: geo.size.width, height: geo.size.height)
-                VStack(spacing: 3) {
-                    Text(showsName ? l10n.chartNameLabel : l10n.chartDurationValue).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                    Text(showsName ? l10n.chartSessionCount(records.count) : l10n.formatShortDuration(totalSeconds))
-                        .font(.system(size: 17, weight: .bold, design: .rounded)).monospacedDigit()
-                        .foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.75)
-                }.position(center)
-            }
-        }.frame(height: 224)
     }
 }
 
@@ -2089,6 +2041,8 @@ private struct MoriDetailSpaceView: View {
     @AppStorage("focusclock.mori.ai.chatConsentEndpoint.v1") private var consentedAIEndpoint: String = ""
     @State private var showAIConsent = false
     @State private var pendingAIAction: PendingAIAction?
+    @State private var isPreparingHealthCards = false
+    @State private var suctionCenter: CGPoint = .zero
     @State private var isStackingHealthCards = false
     @State private var isAbsorbingHealthCards = false
     @State private var healthCardAbsorptionTask: Task<Void, Never>?
@@ -2098,9 +2052,13 @@ private struct MoriDetailSpaceView: View {
         case retry
     }
 
-    private var isConversationMode: Bool {
-        !isStackingHealthCards && !isAbsorbingHealthCards &&
-            (!conversation.isEmpty || chatPhase != .idle || chatError != nil)
+    private var chatBusy: Bool {
+        isPreparingHealthCards || isStackingHealthCards || isAbsorbingHealthCards ||
+            chatPhase == .thinking || chatPhase == .responding
+    }
+
+    private var draftTooLong: Bool {
+        draftMessage.trimmingCharacters(in: .whitespacesAndNewlines).utf16.count > MoriAIService.maximumMessageUnits
     }
 
     var body: some View {
@@ -2121,15 +2079,15 @@ private struct MoriDetailSpaceView: View {
             .padding(.horizontal, 18)
             .padding(.top, 6)
 
-            if isConversationMode && !isAbsorbingHealthCards {
-                conversationStage
-                    .transition(.opacity.combined(with: .scale(scale: 0.975, anchor: .top)))
-            } else {
-                expandedStage
-                    .transition(.opacity)
-            }
+            // Keep one Metal hero mounted across health, thinking and replies.
+            // The cards and chat share a single scroll viewport under it.
+            moriHero
+                .zIndex(2)
+            conversationStage
+                .zIndex(1)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .coordinateSpace(name: "mori-suction-space")
         .safeAreaInset(edge: .bottom, spacing: 0) {
             chatComposer
         }
@@ -2157,7 +2115,12 @@ private struct MoriDetailSpaceView: View {
             healthCardAbsorptionTask = nil
             if hasUnsubmittedMessage {
                 conversation.removeLast()
+                if let data = try? JSONEncoder().encode(conversation),
+                   let json = String(data: data, encoding: .utf8) {
+                    conversationJSON = json
+                }
             }
+            isPreparingHealthCards = false
             isStackingHealthCards = false
             isAbsorbingHealthCards = false
             pendingAIAction = nil
@@ -2176,72 +2139,52 @@ private struct MoriDetailSpaceView: View {
         }
     }
 
-    private var expandedStage: some View {
-        ScrollView(.vertical, showsIndicators: false) {
-            VStack(spacing: 18) {
-                ZStack {
-                    FocusBuddyView(
-                        l10n: l10n,
-                        action: action,
-                        motionIntensity: motionIntensity,
-                        isActive: isActive,
-                        isFocusActive: isFocusActive,
-                        chatPhase: chatPhase,
-                        energyBand: energyBand,
-                        onInteract: onInteract,
-                        captureTransitionTarget: true
-                    )
-                    .frame(width: 156, height: 156)
-                    .contentShape(Circle())
-                    .scaleEffect(isAbsorbingHealthCards ? 1.035 : 1)
-                    .animation(.spring(response: 0.42, dampingFraction: 0.72), value: isAbsorbingHealthCards)
+    private var moriHero: some View {
+        ZStack {
+            FocusBuddyView(
+                l10n: l10n,
+                action: action,
+                motionIntensity: motionIntensity,
+                isActive: isActive,
+                isFocusActive: isFocusActive,
+                chatPhase: chatPhase,
+                energyBand: energyBand,
+                onInteract: onInteract,
+                captureTransitionTarget: true
+            )
+            .frame(width: 142, height: 126)
+            .scaleEffect(isAbsorbingHealthCards ? 1.035 : 1)
+            .animation(.spring(response: 0.42, dampingFraction: 0.72), value: isAbsorbingHealthCards)
 
-                    if isAbsorbingHealthCards {
-                        MoriBlackHoleEffect()
-                            .frame(width: 142, height: 142)
-                            .transition(.opacity.combined(with: .scale(scale: 0.25)))
-                            .allowsHitTesting(false)
-                            .zIndex(2)
-                    }
-                }
-                .frame(maxWidth: .infinity)
-                .frame(height: 164)
-                .padding(.top, 8)
-
-                healthMetricsSection
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 22)
+            if isAbsorbingHealthCards && !reduceMotion {
+                MoriBlackHoleEffect()
+                    .frame(width: 142, height: 142)
+                    .transition(.opacity.combined(with: .scale(scale: 0.25)))
+                    .allowsHitTesting(false)
             }
-            .frame(maxWidth: 560)
-            .frame(maxWidth: .infinity)
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .scrollDismissesKeyboard(.interactively)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .animation(.spring(response: 0.52, dampingFraction: 0.78), value: isAbsorbingHealthCards)
+        .frame(width: 146, height: 126)
+        .background {
+            GeometryReader { proxy in
+                let frame = proxy.frame(in: .named("mori-suction-space"))
+                Color.clear
+                    .onAppear { suctionCenter = CGPoint(x: frame.midX, y: frame.midY) }
+                    .onChange(of: frame) { _, value in
+                        suctionCenter = CGPoint(x: value.midX, y: value.midY)
+                    }
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.bottom, 6)
     }
 
     private var conversationStage: some View {
         ScrollViewReader { proxy in
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(spacing: 20) {
-                    FocusBuddyView(
-                        l10n: l10n,
-                        action: action,
-                        motionIntensity: motionIntensity,
-                        isActive: isActive,
-                        isFocusActive: isFocusActive,
-                        chatPhase: chatPhase,
-                        energyBand: energyBand,
-                        onInteract: onInteract
-                    )
-                    .frame(width: 150, height: 150)
-                    .padding(.top, 10)
-
-                    // Keep the four health cards available while chatting; switching
-                    // to conversation mode must not make the health panel disappear.
                     healthMetricsSection
-                        .padding(.horizontal, 20)
+                        .padding(.horizontal, 2)
+                        .id("mori-health-top")
 
                     ForEach(conversation) { message in
                         HStack(alignment: .bottom) {
@@ -2273,9 +2216,6 @@ private struct MoriDetailSpaceView: View {
                     if chatPhase == .thinking {
                         HStack(spacing: 9) {
                             ProgressView().controlSize(.small)
-                            Text(localized(zh: "沐芽正在思考…", en: "Mori is thinking…", ko: "모리가 생각하고 있어요…", ja: "沐芽が考えています…", ru: "Мори думает…"))
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
                             Spacer()
                             Button(localized(zh: "取消", en: "Cancel", ko: "취소", ja: "キャンセル", ru: "Отмена")) {
                                 onCancelConversation()
@@ -2286,7 +2226,8 @@ private struct MoriDetailSpaceView: View {
                         .padding(.horizontal, 4)
                     }
 
-                    if chatError != nil || (chatPhase == .cancelled && conversation.last?.role == "user") {
+                    if !chatBusy && (chatError != nil || (chatPhase == .cancelled && conversation.last?.role == "user") ||
+                                     (chatPhase == .idle && conversation.last?.role == "user")) {
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
                             Text(chatError ?? localized(
                                 zh: "这次回复已取消，可以重新尝试。",
@@ -2314,7 +2255,17 @@ private struct MoriDetailSpaceView: View {
             }
             .scrollBounceBehavior(.basedOnSize, axes: .vertical)
             .scrollDismissesKeyboard(.interactively)
+            .scrollClipDisabled(isStackingHealthCards || isAbsorbingHealthCards)
+            .scrollDisabled(isStackingHealthCards || isAbsorbingHealthCards)
+            .onChange(of: isPreparingHealthCards) { _, preparing in
+                if preparing {
+                    withAnimation(.easeInOut(duration: 0.24)) {
+                        proxy.scrollTo("mori-health-top", anchor: .top)
+                    }
+                }
+            }
             .onChange(of: conversation.count) { _, _ in
+                guard !isPreparingHealthCards && !isStackingHealthCards && !isAbsorbingHealthCards else { return }
                 withAnimation(.easeOut(duration: 0.22)) {
                     proxy.scrollTo("mori-chat-bottom", anchor: .bottom)
                 }
@@ -2334,6 +2285,7 @@ private struct MoriDetailSpaceView: View {
                 }
             }
             .onChange(of: draftMessage) { _, _ in
+                guard chatInputFocused && !chatBusy else { return }
                 // Keep the composer and the newest conversation content visible
                 // while a multiline draft grows above the keyboard.
                 withAnimation(.easeOut(duration: 0.16)) {
@@ -2359,6 +2311,12 @@ private struct MoriDetailSpaceView: View {
                     .transition(.opacity)
             }
 
+            if draftTooLong {
+                Text("\(draftMessage.trimmingCharacters(in: .whitespacesAndNewlines).utf16.count) / \(MoriAIService.maximumMessageUnits)")
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel(localized(zh: "消息过长，请缩短后发送", en: "Message too long; shorten it before sending", ko: "메시지가 너무 깁니다", ja: "メッセージが長すぎます", ru: "Сообщение слишком длинное"))
+            }
             HStack(alignment: .center, spacing: 10) {
                 TextField(
                     chatPhase == .thinking
@@ -2384,8 +2342,8 @@ private struct MoriDetailSpaceView: View {
                         .background(Circle().fill(accentColor))
                 }
                 .buttonStyle(.plain)
-                .disabled(isStackingHealthCards || isAbsorbingHealthCards || chatPhase == .thinking || draftMessage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                .opacity(isStackingHealthCards || isAbsorbingHealthCards || chatPhase == .thinking || draftMessage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.45 : 1)
+                .disabled(chatBusy || !MoriAIService.canSend(draftMessage))
+                .opacity(chatBusy || !MoriAIService.canSend(draftMessage) ? 0.45 : 1)
                 .accessibilityLabel(l10n.moriSendLabel)
             }
             .padding(.horizontal, 15)
@@ -2442,25 +2400,25 @@ private struct MoriDetailSpaceView: View {
                             ? localized(zh: "当前可读取的设备数据", en: "Readable device data", ko: "읽을 수 있는 기기 데이터", ja: "読み取り可能なデータ", ru: "Доступные данные устройства")
                             : localized(zh: "尚无可读取样本", en: "No readable samples yet", ko: "읽을 수 있는 샘플 없음", ja: "読み取り可能なサンプルなし", ru: "Нет доступных образцов"))
                 )
-                .modifier(MoriStackSuctionEffect(stacking: isStackingHealthCards, absorbing: isAbsorbingHealthCards, x: 74, y: -158, delay: 0.00))
+                .modifier(MoriStackSuctionEffect(stacking: isStackingHealthCards, absorbing: isAbsorbingHealthCards, target: suctionCenter, delay: 0.00))
                 healthMetricTile(
                     title: localized(zh: "心率", en: "Heart", ko: "심박수", ja: "心拍", ru: "Пульс"),
                     value: healthAccessRequested ? value("resting-heart-rate", fallback: "— bpm") : "••••",
                     detail: healthAccessRequested ? detail("resting-heart-rate") : localized(zh: "静息心率", en: "Resting heart rate", ko: "안정 시 심박수", ja: "安静時心拍数", ru: "Пульс в покое")
                 )
-                .modifier(MoriStackSuctionEffect(stacking: isStackingHealthCards, absorbing: isAbsorbingHealthCards, x: -74, y: -158, delay: 0.10))
+                .modifier(MoriStackSuctionEffect(stacking: isStackingHealthCards, absorbing: isAbsorbingHealthCards, target: suctionCenter, delay: 0.10))
                 healthMetricTile(
                     title: localized(zh: "睡眠时长", en: "Sleep time", ko: "수면 시간", ja: "睡眠時間", ru: "Сон"),
                     value: healthAccessRequested ? value("sleep", fallback: "— h") : "••••",
                     detail: healthAccessRequested ? detail("sleep") : localized(zh: "昨夜睡眠", en: "Last night", ko: "지난밤", ja: "昨夜", ru: "Прошлая ночь")
                 )
-                .modifier(MoriStackSuctionEffect(stacking: isStackingHealthCards, absorbing: isAbsorbingHealthCards, x: 74, y: -270, delay: 0.20))
+                .modifier(MoriStackSuctionEffect(stacking: isStackingHealthCards, absorbing: isAbsorbingHealthCards, target: suctionCenter, delay: 0.20))
                 healthMetricTile(
                     title: "HRV",
                     value: healthAccessRequested ? value("hrv", fallback: "— ms") : "••••",
                     detail: healthAccessRequested ? detail("hrv") : localized(zh: "心率变异性", en: "Heart rate variability", ko: "심박 변이도", ja: "心拍変動", ru: "Вариабельность пульса")
                 )
-                .modifier(MoriStackSuctionEffect(stacking: isStackingHealthCards, absorbing: isAbsorbingHealthCards, x: -74, y: -270, delay: 0.30))
+                .modifier(MoriStackSuctionEffect(stacking: isStackingHealthCards, absorbing: isAbsorbingHealthCards, target: suctionCenter, delay: 0.30))
             }
             .zIndex(1)
             .blur(radius: healthAccessRequested ? 0 : 4)
@@ -2541,6 +2499,7 @@ private struct MoriDetailSpaceView: View {
             }
         }
         .padding(.horizontal, 2)
+        .allowsHitTesting(!isStackingHealthCards && !isAbsorbingHealthCards)
     }
 
     private var availableHealthMetrics: [MoriHealthMetric] {
@@ -2642,10 +2601,7 @@ private struct MoriDetailSpaceView: View {
 
     private func sendMessage() {
         let message = draftMessage.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !message.isEmpty,
-              chatPhase != .thinking,
-              !isStackingHealthCards,
-              !isAbsorbingHealthCards else { return }
+        guard MoriAIService.canSend(message), !chatBusy else { return }
         guard consentedAIEndpoint == aiEndpoint else {
             pendingAIAction = .send(message)
             showAIConsent = true
@@ -2655,8 +2611,7 @@ private struct MoriDetailSpaceView: View {
     }
 
     private func retryLastMessage() {
-        guard chatPhase != .thinking,
-              conversation.last?.role == "user" else { return }
+        guard !chatBusy, conversation.last?.role == "user" else { return }
         guard consentedAIEndpoint == aiEndpoint else {
             pendingAIAction = .retry
             showAIConsent = true
@@ -2678,20 +2633,24 @@ private struct MoriDetailSpaceView: View {
     }
 
     private func performSend(_ message: String) {
-        guard !isStackingHealthCards, !isAbsorbingHealthCards, chatPhase != .thinking else { return }
+        guard !chatBusy, MoriAIService.canSend(message) else { return }
+        isPreparingHealthCards = true
+        chatInputFocused = false
         conversation.append(MoriChatMessage(role: "user", content: message))
         draftMessage = ""
         onSendMessage(message)
-        // First gather the four independent metrics into one compact stack,
-        // then send that stack through Mori's gravitational vortex.
-        withAnimation(.spring(response: 0.42, dampingFraction: 0.74)) {
-            isStackingHealthCards = true
-        }
 
         healthCardAbsorptionTask?.cancel()
-        let absorptionDuration = reduceMotion ? 0.80 : 1.28
+        let absorptionDuration = reduceMotion ? 0.25 : 1.28
         healthCardAbsorptionTask = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 460_000_000)
+            // Return to the actual card positions before the stack moves.
+            try? await Task.sleep(nanoseconds: 380_000_000)
+            guard !Task.isCancelled else { return }
+            withAnimation(.spring(response: 0.42, dampingFraction: 0.74)) {
+                isPreparingHealthCards = false
+                isStackingHealthCards = true
+            }
+            try? await Task.sleep(nanoseconds: reduceMotion ? 220_000_000 : 460_000_000)
             guard !Task.isCancelled else { return }
             withAnimation(.spring(response: 0.52, dampingFraction: 0.72)) {
                 isStackingHealthCards = false
@@ -2716,33 +2675,37 @@ private struct MoriDetailSpaceView: View {
 private struct MoriStackSuctionEffect: ViewModifier {
     let stacking: Bool
     let absorbing: Bool
-    let x: CGFloat
-    let y: CGFloat
+    let target: CGPoint
     let delay: Double
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var suctionProgress: Float = 0
+    @State private var cardCenter: CGPoint = .zero
 
     func body(content: Content) -> some View {
-        let progress = suctionProgress
+        let x = target.x - cardCenter.x
+        let y = target.y - cardCenter.y
+        let stackY = y + 90 + CGFloat(delay * 28)
         return content
-            .visualEffect { effect, _ in
-                effect.distortionEffect(
-                    ShaderLibrary.default.moriCardSuction(
-                        .float(progress),
-                        .float(Float(delay))
-                    ),
-                    maxSampleOffset: CGSize(width: 180, height: 180)
-                )
+            .background {
+                GeometryReader { proxy in
+                    let frame = proxy.frame(in: .named("mori-suction-space"))
+                    Color.clear
+                        .onAppear { cardCenter = CGPoint(x: frame.midX, y: frame.midY) }
+                        .onChange(of: frame) { _, value in
+                            guard !stacking && !absorbing else { return }
+                            cardCenter = CGPoint(x: value.midX, y: value.midY)
+                        }
+                }
             }
+            .modifier(MoriCardWarp(progress: absorbing && !reduceMotion ? 1 : 0, delay: delay))
             .rotation3DEffect(
-                .degrees(stacking ? (x > 0 ? -18 : 18) : (absorbing ? (x > 0 ? 48 : -48) : 0)),
+                .degrees(reduceMotion ? 0 : (stacking ? (x > 0 ? -18 : 18) : (absorbing ? (x > 0 ? 48 : -48) : 0))),
                 axis: (x: 0.15, y: 1, z: 0)
             )
-            .rotationEffect(.degrees(stacking ? (x > 0 ? -7 : 7) : (absorbing ? (x > 0 ? 24 : -24) : 0)))
-            .scaleEffect(stacking ? 0.72 : (absorbing ? 0.035 : 1), anchor: .center)
+            .rotationEffect(.degrees(reduceMotion ? 0 : (stacking ? (x > 0 ? -7 : 7) : (absorbing ? (x > 0 ? 24 : -24) : 0))))
+            .scaleEffect(reduceMotion ? 1 : (stacking ? 0.72 : (absorbing ? 0.035 : 1)), anchor: .center)
             .offset(
-                x: stacking ? (x > 0 ? 58 : -58) : (absorbing ? x : 0),
-                y: stacking ? (y < -200 ? -38 : 38) : (absorbing ? y : 0)
+                x: reduceMotion ? 0 : (stacking || absorbing ? x : 0),
+                y: reduceMotion ? 0 : (stacking ? stackY : (absorbing ? y : 0))
             )
             .blur(radius: stacking ? 1.5 : (absorbing ? 13 : 0))
             .opacity(absorbing ? 0 : 1)
@@ -2759,15 +2722,30 @@ private struct MoriStackSuctionEffect: ViewModifier {
                     : .timingCurve(0.18, 0.72, 0.22, 1, duration: 0.78).delay(delay),
                 value: absorbing
             )
-            .onChange(of: absorbing) { _, newValue in
-                withAnimation(
-                    reduceMotion
-                        ? .easeOut(duration: 0.25)
-                        : .timingCurve(0.18, 0.72, 0.22, 1, duration: 0.78).delay(delay)
-                ) {
-                    suctionProgress = newValue ? 1 : 0
-                }
-            }
+    }
+}
+
+/// Animate the shader's scalar explicitly. Updating a Shader argument alone
+/// doesn't guarantee SwiftUI will emit intermediate uniform values.
+private struct MoriCardWarp: AnimatableModifier {
+    var progress: Double
+    let delay: Double
+
+    var animatableData: Double {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content.visualEffect { effect, _ in
+            effect.distortionEffect(
+                ShaderLibrary.default.moriCardSuction(
+                    .float(Float(progress)),
+                    .float(Float(delay))
+                ),
+                maxSampleOffset: CGSize(width: 180, height: 180)
+            )
+        }
     }
 }
 
@@ -3065,7 +3043,6 @@ struct ContentView: View {
     @State private var statsRange: StatsRange = .day
     @State private var statsAnchorDate: Date = Date()
     @State private var selectedStatsDetailDate: Date? = nil
-    @State private var dayPieShowsNames: Bool = false
     @State private var timelinePath: [TimelineRoute] = []
     @State private var activeSwipedKey: String? = nil
     @State private var confirmDeleteBgID: String? = nil
@@ -3581,8 +3558,9 @@ struct ContentView: View {
         GeometryReader { transitionGeometry in
             ZStack {
             mainContent
+            .ignoresSafeArea(.keyboard, edges: .bottom)
             .opacity(showMoriSpace && moriSpaceContentVisible ? 0 : 1)
-            .allowsHitTesting(!showMoriSpace)
+            .allowsHitTesting(!showMoriSpace && !moriWaveIsActive)
             .preferredColorScheme(effectivePreferredColorScheme)
             .tint(accentColor)
             .environment(\.locale, currentLocale)
@@ -4431,25 +4409,7 @@ struct ContentView: View {
                     switch statsRange {
                     case .day:
                         if !rangeRecords.isEmpty {
-                            VStack(spacing: 10) {
-                                CustomTodayPieChart(
-                                    records: rangeRecords,
-                                    accentColor: accentColor,
-                                    l10n: l10n,
-                                    showsName: dayPieShowsNames
-                                )
-                                .contentShape(Rectangle())
-                                .onTapGesture {
-                                    withAnimation(.easeInOut(duration: 0.18)) {
-                                        dayPieShowsNames.toggle()
-                                    }
-                                }
-                                .accessibilityElement(children: .ignore)
-                                .accessibilityLabel(dayPieShowsNames ? l10n.chartNameLabel : l10n.chartDurationValue)
-                                .accessibilityHint(l10n.chartTapHint)
-
-                                statsRecordRows(date: statsAnchorDate)
-                            }
+                            statsRecordRows(date: statsAnchorDate)
                         } else {
                             statsEmptyState
                         }
@@ -4478,7 +4438,7 @@ struct ContentView: View {
 
     private var statsEmptyState: some View {
         VStack(spacing: 8) {
-            Image(systemName: "chart.pie")
+            Image(systemName: "clock")
                 .font(.system(size: 30))
                 .foregroundStyle(.secondary.opacity(0.55))
             Text(l10n.emptyRangeHint)
@@ -4507,7 +4467,7 @@ struct ContentView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(date.formatted(.dateTime.weekday(.abbreviated).locale(currentLocale)))
                                 .font(.caption.weight(selected ? .bold : .medium))
-                                .foregroundStyle(selected ? accentColor : .secondary)
+                                .foregroundStyle(selected ? focusReadableAccent(for: accentColor, colorScheme: effectiveColorScheme) : Color.secondary)
                                 .lineLimit(1)
                             Text(date.formatted(.dateTime.month(.twoDigits).day(.twoDigits).locale(currentLocale)))
                                 .font(.system(size: 10, weight: .medium, design: .rounded))
@@ -4535,7 +4495,7 @@ struct ContentView: View {
                         Text(total > 0 ? l10n.formatShortDuration(total) : "—")
                             .font(.system(size: 11, weight: .semibold, design: .rounded))
                             .monospacedDigit()
-                            .foregroundStyle(total > 0 ? accentColor : Color.secondary)
+                            .foregroundStyle(total > 0 ? focusReadableAccent(for: accentColor, colorScheme: effectiveColorScheme) : Color.secondary)
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
                             .frame(width: 58, alignment: .trailing)
@@ -4584,7 +4544,7 @@ struct ContentView: View {
                             VStack(spacing: 4) {
                                 Text("\(calendar.component(.day, from: date))")
                                     .font(.system(size: 13, weight: isSelected ? .bold : .medium, design: .rounded))
-                                    .foregroundStyle(isSelected ? Color.white : .primary)
+                                    .foregroundStyle(isSelected ? focusContrastForeground(for: accentColor, colorScheme: effectiveColorScheme) : Color.primary)
                                     .frame(width: 34, height: 34)
                                     .background {
                                         Circle()
@@ -4647,6 +4607,7 @@ struct ContentView: View {
                     onConfirmDelete: {
                         records.removeAll { $0.id == rec.id }
                         saveRecords()
+                        syncHomeWidget()
                     }
                 ) {
                     HStack(spacing: 10) {
@@ -4661,7 +4622,7 @@ struct ContentView: View {
                             Text("\(rec.completedAt.formatted(.dateTime.hour().minute().locale(currentLocale))) · \(l10n.modeLabel(rec.mode))")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
-                            if let taskName = rec.taskTitleSnapshot ?? tasks.first(where: { $0.id == rec.taskID })?.title {
+                            if let taskName = rec.taskTitleSnapshot ?? tasks.first(where: { $0.id == rec.taskID })?.title, taskName != rec.title {
                                 Text(taskName)
                                     .font(.caption2)
                                     .foregroundStyle(focusReadableAccent(for: accentColor, colorScheme: effectiveColorScheme))
@@ -4686,13 +4647,6 @@ struct ContentView: View {
         let total = dayRecords.reduce(0) { $0 + $1.durationSeconds }
         return ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 16) {
-                HStack {
-                    Spacer()
-                    Text("\(l10n.taskSessionCount(dayRecords.count)) · \(l10n.formatShortDuration(total))")
-                        .font(.caption.weight(.semibold).monospacedDigit())
-                        .foregroundStyle(.secondary)
-                }
-
                 VStack(alignment: .leading, spacing: 8) {
                     Text(date.formatted(.dateTime.year().month(.wide).day().weekday(.wide).locale(currentLocale)))
                         .font(.title3.weight(.bold))
@@ -4770,7 +4724,7 @@ struct ContentView: View {
                                 Text(bin.minutes > 0 ? "\(bin.minutes)" : "")
                                     .font(.system(size: 10, weight: .semibold, design: .rounded))
                                     .monospacedDigit()
-                                    .foregroundStyle(isPeak ? accentColor : .secondary)
+                                    .foregroundStyle(isPeak ? focusReadableAccent(for: accentColor, colorScheme: effectiveColorScheme) : Color.secondary)
                                     .frame(height: 14)
                                 ZStack(alignment: .bottom) {
                                     Capsule()

@@ -168,9 +168,6 @@ struct TaskBoardView: View {
                             Text(l10n.taskCreateTitle)
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(.primary)
-                            Text(l10n.taskBoardSubtitle)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
                         }
                         Spacer()
                         Image(systemName: "chevron.right")
@@ -261,11 +258,11 @@ struct TaskBoardView: View {
             useLiquidGlass: useLiquidGlass,
             colorScheme: colorScheme,
             interactiveContent: true,
-            swipeMinimumDistance: 24,
+            swipeMinimumDistance: 14,
             horizontalIntentRatio: 1.35,
             l10n: l10n,
             activeSwipedKey: $activeSwipedKey,
-            onTapCard: nil,
+            onTapCard: task.isCompleted ? nil : { onSelect(task) },
             onComplete: task.isCompleted ? nil : {
                 guard let index = tasks.firstIndex(where: { $0.id == task.id }) else { return }
                 withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) {
@@ -282,11 +279,7 @@ struct TaskBoardView: View {
             }
         ) {
             HStack(spacing: 8) {
-                Button {
-                    guard !task.isCompleted else { return }
-                    onSelect(task)
-                } label: {
-                    HStack(spacing: 12) {
+                HStack(spacing: 12) {
                         RoundedRectangle(cornerRadius: 3, style: .continuous)
                             .fill(Color(hex: task.colorHex) ?? accentColor)
                             .frame(width: 4, height: 38)
@@ -330,10 +323,6 @@ struct TaskBoardView: View {
                     .padding(.vertical, 14)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .disabled(task.isCompleted)
-
             }
             .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         }

@@ -1914,22 +1914,27 @@ private struct FocusBuddyView: View {
     var chatPhase: MoriChatPhase = .idle
     var energyBand: MoriEnergyBand = .balanced
     let onInteract: (Int) -> Void
-
     private let buddyWidth: CGFloat = 142
     private let buddyHeight: CGFloat = 126
+    private var isThinking: Bool { chatPhase == .thinking }
 
     var body: some View {
-        MoriParticleView(
-            action: action,
-            chatPhase: chatPhase,
-            energyBand: energyBand,
-            motionIntensity: motionIntensity,
-            isActive: isActive,
-            isFocusActive: isFocusActive,
-            prefersReducedCadence: prefersReducedCadence
-        )
+        Group {
+            if isThinking {
+                MoriParticleView(
+                    action: action, chatPhase: chatPhase, energyBand: energyBand,
+                    motionIntensity: motionIntensity, isActive: isActive,
+                    isFocusActive: isFocusActive, prefersReducedCadence: false
+                )
+                .transition(.opacity.combined(with: .scale(scale: 0.82)))
+            } else {
+                MoriOrbView(motionIntensity: motionIntensity, isActive: isActive && !prefersReducedCadence)
+                    .transition(.opacity.combined(with: .scale(scale: 1.12)))
+            }
+        }
+        .animation(.spring(response: 0.48, dampingFraction: 0.78), value: isThinking)
         .frame(width: buddyWidth, height: buddyHeight)
-        .contentShape(Rectangle())
+        .contentShape(Circle())
         .onTapGesture(perform: interact)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(l10n.assistantLabel)
@@ -1941,6 +1946,63 @@ private struct FocusBuddyView: View {
     private func interact() {
         onInteract(1)
         HapticCompat.light()
+    }
+}
+
+/// Mori's calm default form: a single continuous sphere.
+/// The Metal particle body is reserved for entrance and active thinking.
+private struct MoriOrbView: View {
+    var motionIntensity: Double
+    var isActive: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var breathing = false
+    @State private var drift = false
+
+    var body: some View {
+        Circle()
+            .fill(
+                RadialGradient(
+                    stops: [
+                        .init(color: Color(red: 0.86, green: 0.96, blue: 1.0), location: 0),
+                        .init(color: Color(red: 0.49, green: 0.79, blue: 0.96), location: 0.48),
+                        .init(color: Color(red: 0.20, green: 0.55, blue: 0.83), location: 0.82),
+                        .init(color: Color(red: 0.10, green: 0.34, blue: 0.62), location: 1)
+                    ],
+                    center: UnitPoint(x: 0.34, y: 0.24),
+                    startRadius: 2, endRadius: 74
+                )
+            )
+            .overlay(Circle().strokeBorder(.white.opacity(0.48), lineWidth: 1))
+            .overlay(alignment: .topLeading) {
+                Ellipse().fill(.white.opacity(0.46))
+                    .frame(width: 34, height: 14).blur(radius: 7)
+                    .offset(x: 21, y: 16)
+            }
+            .overlay {
+                HStack(spacing: 19) {
+                    Capsule().fill(.white).frame(width: 7, height: 21)
+                    Capsule().fill(.white).frame(width: 7, height: 21)
+                }
+                .offset(y: 1)
+            }
+            .frame(width: 112, height: 112)
+            .scaleEffect(breathing ? 1.025 : 0.985)
+            .offset(y: drift ? -2.5 : 2.5)
+            .shadow(color: Color(red: 0.20, green: 0.57, blue: 0.88).opacity(0.24), radius: 18, x: 0, y: 9)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .onAppear { updateMotion(isActive) }
+            .onChange(of: isActive) { _, active in updateMotion(active) }
+            .accessibilityHidden(true)
+    }
+
+    private func updateMotion(_ active: Bool) {
+        guard active, !reduceMotion else {
+            breathing = false
+            drift = false
+            return
+        }
+        withAnimation(.easeInOut(duration: 2.8).repeatForever(autoreverses: true)) { breathing = true }
+        withAnimation(.easeInOut(duration: 3.6).repeatForever(autoreverses: true)) { drift = true }
     }
 }
 
@@ -4023,13 +4085,7 @@ struct ContentView: View {
             )
         })
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 10)
-        .adaptiveRoundedSurface(
-            useLiquidGlass: useLiquidGlass,
-            colorScheme: effectiveColorScheme,
-            cornerRadius: AppRadius.card,
-            interactive: true
-        )
+        .padding(.vertical, 4)
         .opacity(showMoriSpace || moriWaveIsActive ? 0 : 1)
         .animation(.easeOut(duration: 0.2), value: showMoriSpace || moriWaveIsActive)
         .accessibilityLabel(l10n.assistantLabel)
@@ -4063,28 +4119,6 @@ struct ContentView: View {
         return ScrollView(.vertical, showsIndicators: false) {
             VStack(spacing: 16) {
                 insightsBuddyEntryCard()
-                // Card 1: Total Focus
-                VStack(alignment: .leading, spacing: 14) {
-                    HStack(spacing: 6) {
-                        Text(l10n.totalStatsTitle)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.primary)
-                        Image(systemName: "calendar.badge.clock")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(accentColor)
-                        Spacer()
-                    }
-                    HStack(spacing: 8) {
-                        statMetricColumn(label: l10n.statCountLabel, value: "\(records.count)")
-                        Divider().frame(height: 30).opacity(0.4)
-                        statMetricColumn(label: l10n.statDurationLabel, value: l10n.formatShortDuration(lifetimeTotalSeconds))
-                        Divider().frame(height: 30).opacity(0.4)
-                        statMetricColumn(label: l10n.statDailyAvgLabel, value: l10n.formatShortDuration(dailyAverageSeconds))
-                    }
-                }
-                .padding(16)
-                .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
-
                 // Card 2: Today Focus
                 VStack(alignment: .leading, spacing: 14) {
                     Text(l10n.todayStatsTitle)

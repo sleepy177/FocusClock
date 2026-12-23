@@ -193,3 +193,39 @@ fragment float4 moriParticleFragment(VertexOut in [[stage_in]]) {
     float glow = exp(-r * r * 3.5) * 0.22;
     return float4(in.color.rgb + glow * float3(0.18, 0.22, 0.20), alpha);
 }
+
+
+// SwiftUI distortion shader for the health-card-to-Mori transition.
+// The card surface spirals around its own center while the center collapses
+// toward a singularity; the companion SwiftUI transform carries the card
+// toward Mori's on-screen position.
+[[ stitchable ]] float2 moriCardSuction(
+    float2 position,
+    float progress,
+    float phase,
+    float2 size
+) {
+    float2 center = size * 0.5;
+    float2 delta = position - center;
+    float distanceToCenter = length(delta);
+    float normalizedDistance = distanceToCenter / max(1.0, length(size) * 0.5);
+    float radialFalloff = exp(-normalizedDistance * 3.4);
+    float eased = smoothstep(0.0, 1.0, clamp(progress, 0.0, 1.0));
+
+    // Spiral angular velocity increases toward the singularity.
+    float angle = eased * (2.8 + phase * 1.4) * radialFalloff;
+    float sine = sin(angle);
+    float cosine = cos(angle);
+    float2 spiral = float2(
+        cosine * delta.x - sine * delta.y,
+        sine * delta.x + cosine * delta.y
+    );
+
+    // Pull the warped surface inward with a small traveling gravitational ripple.
+    float collapse = eased * (0.78 + 0.18 * radialFalloff);
+    float ripple = sin(normalizedDistance * 34.0 - eased * 22.0 + phase) *
+        7.0 * eased * radialFalloff;
+    float2 direction = delta / max(distanceToCenter, 0.001);
+    float2 warped = center + spiral * (1.0 - collapse) + direction * ripple;
+    return mix(position, warped, eased);
+}

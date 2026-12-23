@@ -73,3 +73,13 @@ Source inspection and unit tests can establish code paths and model behavior. Th
 - Verify reduced-motion pauses the TimelineView motion.
 - Verify the Metal renderer contains only the single body and two eyes; no accent particles or extra shapes.
 - Source commit `dc1f225dbb974cae9508814b450fdf7bb32772e7`; CI run #489 is queued.
+
+
+## Latest HealthKit permission QA — 2026-12-23
+
+- Before any request: four cards remain visible, values are obscured, and the permission CTA is shown.
+- After a request with no readable samples (whether denied or simply no samples): do not display "Connected"; show unavailable values and the explanation that HealthKit does not disclose read-denial status.
+- With partial samples: display only readable values and label the overall state as partial availability.
+- "Check again" refreshes HealthKit queries without implying that iOS will show the authorization sheet again.
+- Verify the focus app remains fully usable without HealthKit.
+- Source commit `d0fc6d7ecc42c33854ab235a28eff1396d66c353`; CI run #490 is queued.

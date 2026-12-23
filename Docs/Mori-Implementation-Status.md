@@ -137,3 +137,10 @@ The older visual-reference and animation paragraphs in this document are histori
 - The latest idle gaze uses the reference damped spring constants `k=170`, `d=18` with deterministic target changes; no random action scheduler is used.
 - The native Metal thinking/transition renderer now uses the same asymmetric eye centers and only renders one body plus two eyes. Unreachable multi-accent particle branches were removed.
 - These changes are in `089ac82` and `dc1f225`; CI run #489 is queued. Physical-device visual verification remains outstanding.
+
+
+## Latest HealthKit display correction — 2026-12-23
+
+- A successful `requestAuthorization` call is not proof that HealthKit read access was granted. The current UI no longer equates `hasRequestedAuthorization` with "Connected".
+- Four cards remain visible. With no readable samples, the UI shows unavailable values and explains that HealthKit intentionally does not expose read-denial status to apps. The "Check again" action refreshes queries; it does not falsely promise another system permission prompt.
+- Source commit: `d0fc6d7ecc42c33854ab235a28eff1396d66c353`; CI run #490 is queued.

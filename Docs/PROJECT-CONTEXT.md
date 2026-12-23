@@ -129,3 +129,12 @@ This update supersedes stale implementation notes above wherever they conflict w
 - #485 (`51329966185`) and #486 (`51331946312`) completed successfully, including Release build, simulator tests, IPA packaging and artifact upload. #486's artifact is for the earlier task-swipe commit `c4bf767`, not current code.
 - #487 (`51332546354`), #488 (`51332904435`) and #489 (`51333372163`) are queued for the successive Mori send, particle-eye and spring-gaze changes. No IPA for `dc1f225` has been produced yet.
 - Stable `main` remains at `41c4adc` and has not been modified.
+
+
+## Latest source update — 2026-12-23
+
+- Latest code commit: `d0fc6d7ecc42c33854ab235a28eff1396d66c353`.
+- HealthKit UI no longer claims "Connected" merely because the authorization request completed. If no readable samples exist, the four cards remain visible with unavailable values and explain that HealthKit does not disclose whether read access was denied; the retry control refreshes data without pretending to re-prompt.
+- `Design/Mori/README.md` and `Docs/Mori-Life-System.md` have been rewritten to make the single pure-black sphere/two-white-eyes direction authoritative and mark former illustrated assets as historical only.
+- CI: #485 and #486 succeeded; #486's artifact is an intermediate build for `c4bf767`. #487 is testing the cancellable chat sequence. #488, #489 and #490 are queued for particle-eye, spring-gaze and HealthKit UI changes. No artifact for `d0fc6d7` exists yet.
+- Stable `main` remains unchanged.

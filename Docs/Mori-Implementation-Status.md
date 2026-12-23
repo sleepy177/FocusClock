@@ -129,3 +129,11 @@ The older visual-reference and animation paragraphs in this document are histori
 - Closing/dismissing Mori cancels an unfinished absorption sequence and resets its transient state, preventing a delayed AI request from being submitted after the view has closed.
 - The composer send control and send handler reject additional sends while cards are stacking or being absorbed. AI submission still begins only after the full suction sequence.
 - This source change is committed as `1a4322ec2033bf1078b881b9770f41c822f11aff`; compile and unit-test verification are pending.
+
+
+## Source update — 2026-12-23
+
+- Idle Mori remains one flat pure-black sphere. Its white eyes now use the Grok Bot upper-right placement and deterministic blink/gaze behavior.
+- The latest idle gaze uses the reference damped spring constants `k=170`, `d=18` with deterministic target changes; no random action scheduler is used.
+- The native Metal thinking/transition renderer now uses the same asymmetric eye centers and only renders one body plus two eyes. Unreachable multi-accent particle branches were removed.
+- These changes are in `089ac82` and `dc1f225`; CI run #489 is queued. Physical-device visual verification remains outstanding.

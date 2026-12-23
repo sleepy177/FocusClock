@@ -119,3 +119,13 @@ This update supersedes stale implementation notes above wherever they conflict w
 - Task swipe delete-only change remains at code commit `c4bf7671a5372d46d390e323d0e0a8ebd77e7f02`.
 - #485 (`51329966185`) and #486 (`51331946312`) have both passed the Release iPhoneOS build step and are still running simulator unit tests. #487 (`51332546354`) validates the latest cancellable-chat change and is queued.
 - No IPA has been packaged or uploaded yet. The #485/#486 artifacts, if produced, are not the latest code commit; final delivery must use a successful run for `1a4322e` or a later code commit.
+
+
+## Source and CI update — 2026-12-23
+
+- Latest code commit: `dc1f225dbb974cae9508814b450fdf7bb32772e7`.
+- `089ac82` aligned idle and particle eyes to the Grok Bot upper-right placement and removed unreachable accent-particle branches. The renderer is one body plus two eyes.
+- `dc1f225` ports the reference damped spring response (`k=170`, `d=18`) into deterministic gaze target transitions and subtle body-scale motion. It uses a fixed cadence, not a random action scheduler.
+- #485 (`51329966185`) and #486 (`51331946312`) completed successfully, including Release build, simulator tests, IPA packaging and artifact upload. #486's artifact is for the earlier task-swipe commit `c4bf767`, not current code.
+- #487 (`51332546354`), #488 (`51332904435`) and #489 (`51333372163`) are queued for the successive Mori send, particle-eye and spring-gaze changes. No IPA for `dc1f225` has been produced yet.
+- Stable `main` remains at `41c4adc` and has not been modified.

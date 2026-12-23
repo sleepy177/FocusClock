@@ -63,3 +63,13 @@ Source inspection and unit tests can establish code paths and model behavior. Th
 - Close Mori during the stacking phase and during suction; confirm the animation task is cancelled, transient card state resets, and no AI request is submitted after dismissal.
 - Confirm the AI request starts only after all four cards complete the absorption sequence.
 - These checks correspond to code commit `1a4322ec2033bf1078b881b9770f41c822f11aff`; CI verification is pending.
+
+
+## Latest Mori visual QA — 2026-12-23
+
+- Verify the idle ball remains pure black and single-object at all sizes.
+- Verify eye placement is consistent between resting SwiftUI orb and Metal particle state.
+- Verify spring-driven gaze transitions settle smoothly without jitter, and deterministic blinking remains natural.
+- Verify reduced-motion pauses the TimelineView motion.
+- Verify the Metal renderer contains only the single body and two eyes; no accent particles or extra shapes.
+- Source commit `dc1f225dbb974cae9508814b450fdf7bb32772e7`; CI run #489 is queued.

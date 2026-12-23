@@ -5096,11 +5096,14 @@ struct ContentView: View {
         // Completion events are durable and ordered separately from the latest
         // timer snapshot. A new widget Start may replace that snapshot before
         // the app is foregrounded; the completion queue must still be drained.
-        let pendingCompletions = FocusWidgetSharedStore.consumePendingCompletions()
+        let pendingCompletions = FocusWidgetSharedStore.loadPendingCompletions()
         if !pendingCompletions.isEmpty {
             for completion in pendingCompletions {
                 recordWidgetCompletion(completion)
             }
+            FocusWidgetSharedStore.acknowledgePendingCompletions(
+                Set(pendingCompletions.map(\.id))
+            )
             _ = FocusWidgetSharedStore.consumeCommand()
             restoreTimerFromWidgetSnapshotIfNeeded(force: true, allowInactive: true)
             syncHomeWidget()
@@ -5123,6 +5126,9 @@ struct ContentView: View {
     }
 
     private func recordWidgetCompletion(_ completion: FocusWidgetPendingCompletion) {
+        // Use the durable event ID as the history record ID. If the app crashes
+        // after saveRecords() but before queue acknowledgement, replay is safe.
+        guard !records.contains(where: { $0.id == completion.id }) else { return }
         let snapshot = completion.snapshot
         let mode = ClockMode(rawValue: snapshot.modeRaw) ?? .countdown
         let recordedSeconds: Int
@@ -5146,6 +5152,7 @@ struct ContentView: View {
 
         guard recordedSeconds >= 10 else { return }
         let record = SessionRecord(
+            id: completion.id,
             title: snapshot.title,
             mode: mode,
             durationSeconds: recordedSeconds,

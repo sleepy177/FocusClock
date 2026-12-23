@@ -1998,164 +1998,38 @@ private struct MoriDetailSpaceView: View {
         case retry
     }
 
+    private var isConversationMode: Bool {
+        !conversation.isEmpty || chatPhase != .idle || chatError != nil
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text(l10n.assistantLabel)
-                    .font(.headline.weight(.semibold))
                 Spacer()
                 Button { onClose() } label: {
                     Image(systemName: "xmark")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(.secondary)
-                        .frame(width: 44, height: 44)
+                        .frame(width: 40, height: 40)
                         .background(Circle().fill(Color.primary.opacity(0.07)))
                         .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(l10n.moriCloseLabel)
             }
-            .padding(.horizontal, 22)
-            .padding(.top, 8)
-            .frame(maxWidth: 720)
-            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 18)
+            .padding(.top, 6)
 
-            ScrollViewReader { proxy in
-                ScrollView(.vertical, showsIndicators: false) {
-                    VStack(spacing: 16) {
-                        FocusBuddyView(
-                            l10n: l10n,
-                            action: action,
-                            motionIntensity: motionIntensity,
-                            isActive: isActive,
-                            isFocusActive: isFocusActive,
-                            chatPhase: chatPhase,
-                            energyBand: energyBand,
-                            onInteract: onInteract
-                        )
-                        .frame(width: 218, height: 190)
-                        .contentShape(Rectangle())
-
-                        Text(l10n.moriSpaceIntro)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-
-                        healthMetricsSection
-
-                        HStack(spacing: 12) {
-                            VStack(spacing: 4) {
-                                Text(l10n.statDurationLabel)
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                                Text(l10n.formatShortDuration(Int(recentFocusMinutes * 60)))
-                                    .font(.subheadline.weight(.semibold).monospacedDigit())
-                            }
-                            .frame(maxWidth: .infinity)
-                            Divider().frame(height: 32)
-                            VStack(spacing: 4) {
-                                Text(l10n.statCountLabel)
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                                Text(l10n.taskSessionCount(sessionCount))
-                                    .font(.subheadline.weight(.semibold))
-                            }
-                            .frame(maxWidth: .infinity)
-                        }
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 10)
-                        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(accentColor.opacity(0.07)))
-
-                        if !conversation.isEmpty {
-                            VStack(spacing: 9) {
-                                ForEach(conversation) { message in
-                                    HStack(alignment: .bottom) {
-                                        if message.role == "user" { Spacer(minLength: 36) }
-                                        Text(message.content)
-                                            .font(.subheadline)
-                                            .foregroundStyle(.primary)
-                                            .textSelection(.enabled)
-                                            .padding(.horizontal, 13)
-                                            .padding(.vertical, 10)
-                                            .background(
-                                                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                                    .fill(message.role == "user" ? accentColor.opacity(0.13) : Color.primary.opacity(0.065))
-                                            )
-                                        if message.role == "assistant" { Spacer(minLength: 36) }
-                                    }
-                                }
-                            }
-                            .frame(maxWidth: .infinity)
-                        }
-
-                        if chatPhase == .thinking {
-                            HStack(spacing: 8) {
-                                ProgressView().controlSize(.small)
-                                Text(localized(zh: "沐芽正在思考…", en: "Mori is thinking…", ko: "모리가 생각하고 있어요…", ja: "沐芽が考えています…", ru: "Мори думает…"))
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                Spacer()
-                                Button(localized(zh: "取消", en: "Cancel", ko: "취소", ja: "キャンセル", ru: "Отмена")) {
-                                    onCancelConversation()
-                                }
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(accentColor)
-                            }
-                        }
-
-                        if let chatError {
-                            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                                Text(chatError)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                Button(localized(zh: "重试", en: "Retry", ko: "다시 시도", ja: "再試行", ru: "Повторить")) {
-                                    retryLastMessage()
-                                }
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(accentColor)
-                                .disabled(chatPhase == .thinking || !conversation.contains(where: { $0.role == "user" }))
-                            }
-                        }
-
-                        Color.clear
-                            .frame(height: 1)
-                            .id("mori-chat-bottom")
-                    }
-                    .padding(.horizontal, 22)
-                    .padding(.top, 16)
-                    .padding(.bottom, 24)
-                    .frame(maxWidth: 720)
-                    .frame(maxWidth: .infinity)
-                }
-                .scrollBounceBehavior(.basedOnSize, axes: .vertical)
-                .scrollDismissesKeyboard(.interactively)
-                .safeAreaInset(edge: .bottom, spacing: 0) {
-                    chatComposer
-                }
-                .onChange(of: conversation.count) { _, _ in
-                    withAnimation(.easeOut(duration: 0.22)) {
-                        proxy.scrollTo("mori-chat-bottom", anchor: .bottom)
-                    }
-                }
-                .onChange(of: chatPhase) { _, phase in
-                    if phase == .thinking {
-                        withAnimation(.easeOut(duration: 0.22)) {
-                            proxy.scrollTo("mori-chat-bottom", anchor: .bottom)
-                        }
-                    }
-                }
-                .onChange(of: chatInputFocused) { _, focused in
-                    if focused {
-                        withAnimation(.easeOut(duration: 0.22)) {
-                            proxy.scrollTo("mori-chat-bottom", anchor: .bottom)
-                        }
-                    }
-                }
+            if isConversationMode {
+                conversationStage
+            } else {
+                expandedStage
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            chatComposer
+        }
         .onAppear {
             if conversation.isEmpty,
                let data = conversationJSON.data(using: .utf8),
@@ -2174,14 +2048,131 @@ private struct MoriDetailSpaceView: View {
             isPresented: $showAIConsent,
             titleVisibility: .visible
         ) {
-            Button(l10n.moriAIConsentAgree) {
-                grantAIConsentAndContinue()
-            }
-            Button(l10n.moriAIConsentCancel, role: .cancel) {
-                pendingAIAction = nil
-            }
+            Button(l10n.moriAIConsentAgree) { grantAIConsentAndContinue() }
+            Button(l10n.moriAIConsentCancel, role: .cancel) { pendingAIAction = nil }
         } message: {
             Text(l10n.moriAIConsentDialogMessage)
+        }
+    }
+
+    private var expandedStage: some View {
+        VStack(spacing: 0) {
+            Spacer(minLength: 8)
+            FocusBuddyView(
+                l10n: l10n,
+                action: action,
+                motionIntensity: motionIntensity,
+                isActive: isActive,
+                isFocusActive: isFocusActive,
+                chatPhase: .idle,
+                energyBand: energyBand,
+                onInteract: onInteract
+            )
+            .frame(width: 176, height: 176)
+            .contentShape(Circle())
+
+            healthMetricsSection
+                .padding(.horizontal, 22)
+                .padding(.top, 28)
+
+            Spacer(minLength: 20)
+        }
+        .frame(maxWidth: 560)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var conversationStage: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(spacing: 20) {
+                    FocusBuddyView(
+                        l10n: l10n,
+                        action: action,
+                        motionIntensity: motionIntensity,
+                        isActive: isActive,
+                        isFocusActive: isFocusActive,
+                        chatPhase: chatPhase,
+                        energyBand: energyBand,
+                        onInteract: onInteract
+                    )
+                    .frame(width: 150, height: 150)
+                    .padding(.top, 10)
+
+                    ForEach(conversation) { message in
+                        HStack(alignment: .bottom) {
+                            if message.role == "user" { Spacer(minLength: 52) }
+                            Text(message.content)
+                                .font(.body)
+                                .foregroundStyle(.primary)
+                                .textSelection(.enabled)
+                                .padding(.horizontal, 17)
+                                .padding(.vertical, 13)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                                        .fill(message.role == "user" ? accentColor.opacity(0.13) : Color.primary.opacity(0.065))
+                                )
+                            if message.role == "assistant" { Spacer(minLength: 52) }
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+
+                    if chatPhase == .thinking {
+                        HStack(spacing: 9) {
+                            ProgressView().controlSize(.small)
+                            Text(localized(zh: "沐芽正在思考…", en: "Mori is thinking…", ko: "모리가 생각하고 있어요…", ja: "沐芽が考えています…", ru: "Мори думает…"))
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Button(localized(zh: "取消", en: "Cancel", ko: "취소", ja: "キャンセル", ru: "Отмена")) {
+                                onCancelConversation()
+                            }
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(accentColor)
+                        }
+                        .padding(.horizontal, 4)
+                    }
+
+                    if let chatError {
+                        HStack(alignment: .firstTextBaseline, spacing: 10) {
+                            Text(chatError)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            Button(localized(zh: "重试", en: "Retry", ko: "다시 시도", ja: "再試行", ru: "Повторить")) {
+                                retryLastMessage()
+                            }
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(accentColor)
+                        }
+                    }
+                    Color.clear.frame(height: 1).id("mori-chat-bottom")
+                }
+                .padding(.horizontal, 22)
+                .padding(.bottom, 18)
+                .frame(maxWidth: 620)
+                .frame(maxWidth: .infinity)
+            }
+            .scrollBounceBehavior(.basedOnSize, axes: .vertical)
+            .scrollDismissesKeyboard(.interactively)
+            .onChange(of: conversation.count) { _, _ in
+                withAnimation(.easeOut(duration: 0.22)) {
+                    proxy.scrollTo("mori-chat-bottom", anchor: .bottom)
+                }
+            }
+            .onChange(of: chatPhase) { _, phase in
+                if phase == .thinking || phase == .responding {
+                    withAnimation(.easeOut(duration: 0.22)) {
+                        proxy.scrollTo("mori-chat-bottom", anchor: .bottom)
+                    }
+                }
+            }
+            .onChange(of: chatInputFocused) { _, focused in
+                if focused {
+                    withAnimation(.easeOut(duration: 0.22)) {
+                        proxy.scrollTo("mori-chat-bottom", anchor: .bottom)
+                    }
+                }
+            }
         }
     }
 
@@ -2241,162 +2232,87 @@ private struct MoriDetailSpaceView: View {
     }
 
     private var healthMetricsSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 7) {
-                Image(systemName: "heart.text.square.fill")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(accentColor)
-                Text(localized(
-                    zh: "健康数据",
-                    en: "Health metrics",
-                    ko: "건강 데이터",
-                    ja: "健康データ",
-                    ru: "Показатели здоровья"
-                ))
-                .font(.subheadline.weight(.semibold))
-                Spacer(minLength: 0)
-                Text(localized(
-                    zh: "Apple 健康",
-                    en: "Apple Health",
-                    ko: "Apple 건강",
-                    ja: "Apple ヘルス",
-                    ru: "Apple Здоровье"
-                ))
-                .font(.caption2.weight(.medium))
-                .foregroundStyle(.secondary)
+        let metrics = availableHealthMetrics
+        func value(_ id: String, fallback: String) -> String {
+            metrics.first(where: { $0.id == id })?.value ?? fallback
+        }
+        func detail(_ id: String) -> String {
+            metrics.first(where: { $0.id == id })?.detail ?? localized(
+                zh: "等待可用数据", en: "No data yet", ko: "데이터 대기 중", ja: "データ待ち", ru: "Нет данных"
+            )
+        }
+
+        return VStack(spacing: 10) {
+            LazyVGrid(
+                columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)],
+                spacing: 12
+            ) {
+                healthMetricTile(
+                    title: localized(zh: "健康状态", en: "Health", ko: "건강", ja: "健康", ru: "Здоровье"),
+                    value: healthAccessRequested ? localized(zh: "已连接", en: "Connected", ko: "연결됨", ja: "接続済み", ru: "Подключено") : "••••",
+                    detail: healthAccessRequested ? localized(zh: "设备数据", en: "Device data", ko: "기기 데이터", ja: "デバイスデータ", ru: "Данные устройства") : localized(zh: "授权后查看", en: "Unlock with access", ko: "권한 필요", ja: "許可が必要", ru: "Нужен доступ")
+                )
+                healthMetricTile(
+                    title: localized(zh: "心率", en: "Heart", ko: "심박수", ja: "心拍", ru: "Пульс"),
+                    value: healthAccessRequested ? value("resting-heart-rate", "— bpm") : "••••",
+                    detail: healthAccessRequested ? detail("resting-heart-rate") : localized(zh: "静息心率", en: "Resting heart rate", ko: "안정 시 심박수", ja: "安静時心拍数", ru: "Пульс в покое")
+                )
+                healthMetricTile(
+                    title: localized(zh: "睡眠时长", en: "Sleep time", ko: "수면 시간", ja: "睡眠時間", ru: "Сон"),
+                    value: healthAccessRequested ? value("sleep", "— h") : "••••",
+                    detail: healthAccessRequested ? detail("sleep") : localized(zh: "昨夜睡眠", en: "Last night", ko: "지난밤", ja: "昨夜", ru: "Прошлая ночь")
+                )
+                healthMetricTile(
+                    title: "HRV",
+                    value: healthAccessRequested ? value("hrv", "— ms") : "••••",
+                    detail: healthAccessRequested ? detail("hrv") : localized(zh: "心率变异性", en: "Heart rate variability", ko: "심박 변이도", ja: "心拍変動", ru: "Вариабельность пульса")
+                )
             }
+            .blur(radius: healthAccessRequested ? 0 : 4)
+            .accessibilityHidden(!healthAccessRequested)
 
-            Text(localized(
-                zh: "读取范围：昨晚约 18:00 至今天 12:00 的睡眠；今日静息心率与 HRV；昨日活动能量；并读取过去 7 天对应数据作个人基线。授权后也可能读取你此前已存在的历史记录。数据仅在本机用于状态趋势与休息建议，不写入 Apple 健康，也不会发送给沐芽 AI。点击下方“停止本机健康数据读取”会停止本应用后续读取并清除本机当前状态快照，但不会撤销 Apple 健康的系统授权；如需撤销，请在 Apple 健康或系统设置中管理知序的权限。已保存专注记录中的状态标签不会因此自动删除。",
-                en: "Access scope: sleep from about 6 PM yesterday to noon today; today's resting heart rate and HRV; yesterday's active energy; and corresponding data from the past 7 days for personal baselines. Existing historical records may also be read after authorization. Data is analyzed on this device for readiness trends and break suggestions only; it is not written to Apple Health or sent to Mori AI. Selecting “Stop health data access” below stops future reads by this app and clears the current local snapshot, but does not revoke Apple Health system permission. Revoke that separately in Apple Health or Settings. State labels already saved in focus records are not automatically deleted.",
-                ko: "접근 범위: 어제 오후 6시경부터 오늘 정오까지의 수면, 오늘의 안정 시 심박수와 HRV, 어제의 활동 에너지, 개인 기준선 계산을 위한 최근 7일 데이터입니다. 허용 후 기존 과거 기록도 읽을 수 있습니다. 데이터는 상태 추세와 휴식 제안을 위해 이 기기에서만 분석하며 Apple 건강에 기록하거나 Mori AI로 보내지 않습니다. 아래의 ‘건강 데이터 읽기 중지’ 버튼을 누르면 앱의 후속 읽기가 중지되고 현재 로컬 스냅샷이 삭제되지만 Apple 건강 시스템 권한 자체는 취소되지 않습니다. 시스템 권한은 Apple 건강 또는 설정에서 별도로 취소하세요. 기존 집중 기록의 상태 라벨은 자동 삭제되지 않습니다.",
-                ja: "読み取り範囲：昨日18時頃から今日正午までの睡眠、今日の安静時心拍数とHRV、昨日のアクティブエネルギー、および個人基準値用の過去7日分のデータです。許可後は既存の過去データも読み取る場合があります。データは状態の傾向と休憩提案のために端末内だけで分析し、Apple ヘルスへの書き込みや Mori AI への送信は行いません。下の「健康データの読み取りを停止」ボタンを押すと、このアプリによる今後の読み取りを停止し、現在のローカルスナップショットを消去しますが、Apple ヘルスのシステム権限は取り消されません。権限の取り消しは Apple ヘルスまたは設定で別途行ってください。既存の集中記録に保存された状態ラベルは自動削除されません。",
-                ru: "Объём доступа: сон примерно с 18:00 вчера до 12:00 сегодня; сегодняшний пульс в покое и HRV; активная энергия за вчера; соответствующие данные за последние 7 дней для личной базовой линии. После разрешения могут читаться и ранее сохранённые записи. Данные анализируются только на устройстве для тенденций состояния и рекомендаций по отдыху; они не записываются в Apple Health и не отправляются Mori AI. Нажатие кнопки остановки ниже прекратит дальнейшее чтение приложением и очистит текущий локальный снимок, но не отменит системное разрешение Apple Health. Отмените его отдельно в Apple Health или Настройках. Метки состояния в уже сохранённых записях фокуса автоматически не удаляются."
-            ))
-            .font(.caption2)
-            .foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
-
-            if healthAccessRequested {
-                if !availableHealthMetrics.isEmpty {
-                    LazyVGrid(
-                        columns: [GridItem(.adaptive(minimum: 132, maximum: 220), spacing: 10)],
-                        spacing: 10
-                    ) {
-                        ForEach(availableHealthMetrics) { metric in
-                            healthMetricTile(title: metric.title, value: metric.value, detail: metric.detail)
-                        }
-                    }
-                    .animation(.spring(response: 0.36, dampingFraction: 0.84), value: availableHealthMetrics.map(\.id))
-                } else {
-                    Text(localized(
-                        zh: "目前没有可读取的相关健康记录。HealthKit 不会向应用公开读取权限状态；如果你已经允许读取，请在 Apple 健康中检查知序对应类别的权限，并确认设备上存在相关记录。出现可读取数据后，对应卡片会自动显示。",
-                        en: "No matching health records are currently readable. HealthKit does not expose read permission status to apps. If you have allowed access, check FocusClock's categories in Apple Health and confirm that records exist. Cards appear automatically when readable data is available.",
-                        ko: "현재 읽을 수 있는 건강 기록이 없습니다. HealthKit은 읽기 권한 상태를 앱에 공개하지 않습니다. 접근을 허용했다면 Apple 건강에서 권한과 기록을 확인해 주세요. 읽을 수 있는 데이터가 생기면 해당 카드가 자동으로 표시됩니다.",
-                        ja: "現在読み取れる健康記録がありません。HealthKitは読み取り権限の状態をアプリに公開しません。許可済みの場合はAppleヘルスで知序のアクセス項目と記録を確認してください。読み取り可能なデータがあればカードが自動表示されます。",
-                        ru: "Сейчас нет доступных для чтения записей. HealthKit не раскрывает приложениям статус разрешений. Если доступ разрешён, проверьте категории FocusClock и наличие записей в Apple Health. Карточки появятся автоматически, когда данные станут доступны."
-                    ))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    Button(action: onRequestHealthAccess) {
-                        Text(localized(
-                            zh: "重新读取",
-                            en: "Check again",
-                            ko: "다시 확인",
-                            ja: "再確認",
-                            ru: "Проверить снова"
-                        ))
-                        .font(.caption.weight(.semibold))
+            if !healthAccessRequested {
+                VStack(spacing: 8) {
+                    Image(systemName: "lock.heart.fill")
+                        .font(.system(size: 19, weight: .semibold))
                         .foregroundStyle(accentColor)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
-                        .contentShape(Capsule())
+                    Text(localized(
+                        zh: "授权 Apple 健康后查看数据",
+                        en: "Allow Apple Health to view metrics",
+                        ko: "Apple 건강 접근 허용", ja: "Apple ヘルスへのアクセスを許可", ru: "Разрешите доступ к Apple Health"
+                    ))
+                    .font(.caption.weight(.semibold))
+                    Button(action: onRequestHealthAccess) {
+                        Text(localized(zh: "授予权限", en: "Grant access", ko: "권한 허용", ja: "アクセスを許可", ru: "Разрешить"))
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 15)
+                            .padding(.vertical, 8)
+                            .background(Capsule().fill(accentColor))
                     }
                     .buttonStyle(.plain)
                 }
+                .padding(.vertical, 5)
+                .frame(maxWidth: .infinity)
+                .background(Color(uiColor: .secondarySystemBackground).opacity(0.72), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.primary.opacity(0.06)))
             } else {
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                    healthMetricTile(title: localized(zh: "昨夜睡眠", en: "Sleep", ko: "수면", ja: "睡眠", ru: "Сон"), value: "—.— h", detail: "••••••••")
-                    healthMetricTile(title: localized(zh: "静息心率", en: "Resting heart rate", ko: "안정 시 심박수", ja: "安静時心拍数", ru: "Пульс в покое"), value: "— bpm", detail: "••••••••")
-                    healthMetricTile(title: "HRV", value: "— ms", detail: "••••••••")
-                    healthMetricTile(title: localized(zh: "昨日活动能量", en: "Active energy", ko: "활동 에너지", ja: "アクティブエネルギー", ru: "Активная энергия"), value: "— kcal", detail: "••••••••")
-                }
-                .blur(radius: 5)
-                .accessibilityHidden(true)
-                .overlay {
-                    VStack(spacing: 8) {
-                        Image(systemName: "lock.heart.fill")
-                            .font(.system(size: 22, weight: .semibold))
-                            .foregroundStyle(accentColor)
-                        Text(localized(
-                            zh: "需要授予 Apple 健康权限",
-                            en: "Apple Health permission required",
-                            ko: "Apple 건강 권한이 필요합니다",
-                            ja: "Apple ヘルスの許可が必要です",
-                            ru: "Требуется доступ к Apple Здоровью"
-                        ))
-                        .font(.subheadline.weight(.semibold))
-                        .multilineTextAlignment(.center)
-                        Text(localized(
-                            zh: "开启后，沐芽才能读取并展示你的健康数据。",
-                            en: "Allow access so Mori can read and show your health metrics.",
-                            ko: "권한을 허용하면 모리가 건강 데이터를 읽고 표시합니다.",
-                            ja: "許可すると、沐芽が健康データを読み取って表示します。",
-                            ru: "Разрешите доступ, чтобы Мори могла показывать показатели здоровья."
-                        ))
-                        .font(.caption)
+                HStack {
+                    Text(localized(zh: "数据仅在本机用于状态趋势", en: "Health data stays on this device", ko: "건강 데이터는 기기에만 저장", ja: "健康データは端末内で処理", ru: "Данные остаются на устройстве"))
+                        .font(.caption2)
                         .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                        Button(action: onRequestHealthAccess) {
-                            Text(localized(
-                                zh: "授予权限",
-                                en: "Grant access",
-                                ko: "권한 허용",
-                                ja: "アクセスを許可",
-                                ru: "Разрешить доступ"
-                            ))
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 9)
-                            .background(Capsule().fill(accentColor))
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityHint(localized(
-                            zh: "请求读取 Apple 健康中的睡眠、心率、HRV 和活动能量数据",
-                            en: "Request access to sleep, heart rate, HRV and active energy in Apple Health",
-                            ko: "Apple 건강의 수면, 심박수, HRV 및 활동 에너지 접근 권한 요청",
-                            ja: "Apple ヘルスの睡眠、心拍数、HRV、アクティブエネルギーへのアクセスを要求",
-                            ru: "Запросить доступ к сну, пульсу, HRV и активной энергии в Apple Здоровье"
-                        ))
+                    Spacer()
+                    Button(action: onDisableHealthAccess) {
+                        Text(localized(zh: "停止读取", en: "Stop", ko: "중지", ja: "停止", ru: "Стоп"))
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(.secondary)
                     }
-                    .padding(.horizontal, 18)
-                    .padding(.vertical, 12)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, cornerRadius: 13)
-                    .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                    .buttonStyle(.plain)
                 }
-            }
-
-            if healthAccessRequested {
-                Button(action: onDisableHealthAccess) {
-                    Text(localized(
-                        zh: "停止本机健康数据读取",
-                        en: "Stop health data access in this app",
-                        ko: "이 앱의 건강 데이터 읽기 중지",
-                        ja: "このアプリの健康データ読み取りを停止",
-                        ru: "Остановить чтение данных здоровья в приложении"
-                    ))
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .buttonStyle(.plain)
             }
         }
-        .padding(14)
-        .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, cornerRadius: 18)
+        .padding(13)
+        .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, cornerRadius: 20)
     }
 
     private var availableHealthMetrics: [MoriHealthMetric] {

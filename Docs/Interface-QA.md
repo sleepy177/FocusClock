@@ -168,3 +168,12 @@ Source inspection and unit tests can establish code paths and model behavior. Th
 - Message send: four health cards converge into one compact stack, then enter the single black-hole center in a staggered sequence. The AI request starts only after suction completes. Dismissal during the sequence cancels it.
 - iPhone/iPad keyboard: the floating capsule rises above the keyboard, the draft remains visible and grows to three lines, and the privacy note returns when the field loses focus.
 - Verify light/dark appearance and Reduce Motion. Device visual QA is still required after final IPA installation.
+
+## Cross-feature regression checks — 2026-12-23
+
+- Task rows: active tasks reveal complete / edit / delete; completed tasks reveal edit / delete; history rows remain delete-only. No long-press editing is used. Dragging vertically from the pill must scroll; horizontal drags must not select a task or trigger root tab navigation.
+- Destructive swipe action: confirm the revealed square delete control matches the row height and that its red glass tint is visibly distinguishable in light and dark appearances.
+- Mori health: the four health cards remain present before authorization; the permission disclosure is shown above Mori's fullscreen surface; after an authorization request with no readable samples, never substitute demo values or claim the user denied access.
+- Mori chat: verify the floating composer remains above the keyboard, expands to three lines, retains the draft, and scrolls the conversation to the latest message. Closing during the card-suction sequence must cancel the delayed request.
+- Widgets and Live Activity: start, pause, resume, and end from the widget; reopen the app and confirm timer state and focus history reconcile using the shared absolute dates.
+- CI preflight must validate Swift/Metal uniform layout and required source contracts before build and XCTest. A successful CI build/test does not replace this physical-device checklist.

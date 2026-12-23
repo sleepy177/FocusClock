@@ -979,10 +979,8 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                     }
                     notificationAction(
                         title: isConfirmingDelete ? l10n.confirmDelete : l10n.swipeClear,
-                        symbol: isConfirmingDelete ? nil : "trash",
-                        tint: isConfirmingDelete
-                            ? Color(red: 0.82, green: 0.08, blue: 0.12).opacity(0.92)
-                            : Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.045),
+                        symbol: "trash.fill",
+                        tint: Color.red,
                         accessibilityTitle: isConfirmingDelete ? l10n.confirmDelete : l10n.swipeClear,
                         isDestructive: true
                     ) {
@@ -1140,33 +1138,25 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
 
     private func notificationAction(
         title: String,
-        symbol: String? = nil,
+        symbol: String,
         tint: Color,
         accessibilityTitle: String,
         isDestructive: Bool = false,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            Group {
-                if let symbol {
-                    Image(systemName: symbol)
-                        .font(.system(size: 16, weight: .semibold))
-                } else {
-                    Text(title)
-                        .font(.system(size: 12, weight: .semibold))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.68)
-                }
-            }
-            .foregroundStyle(isDestructive && isConfirmingDelete ? Color.white : (colorScheme == .dark ? Color.white : Color.primary))
-            .frame(width: actionWidth, height: actionHeight)
-            .adaptiveRoundedSurface(
-                useLiquidGlass: useLiquidGlass,
-                colorScheme: colorScheme,
-                cornerRadius: AppRadius.listRow,
-                tint: isDestructive && isConfirmingDelete ? Color(red: 0.82, green: 0.08, blue: 0.12).opacity(0.92) : nil,
-                interactive: interactiveContent
-            )
+            Image(systemName: symbol)
+                .font(.system(size: 17, weight: .semibold))
+                .symbolRenderingMode(.hierarchical)
+                .foregroundStyle(isDestructive ? Color.white : (colorScheme == .dark ? Color.white : Color.primary))
+                .frame(width: actionWidth, height: actionHeight)
+                .adaptiveRoundedSurface(
+                    useLiquidGlass: useLiquidGlass,
+                    colorScheme: colorScheme,
+                    cornerRadius: AppRadius.listRow,
+                    tint: isDestructive ? Color.red : tint,
+                    interactive: interactiveContent
+                )
         }
         .buttonStyle(.plain)
         .contentShape(actionShape)

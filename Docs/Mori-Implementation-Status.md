@@ -177,3 +177,9 @@ The older visual-reference and animation paragraphs in this document are histori
 - While the composer is focused, the privacy/data-handling note collapses so the multiline draft has more of the keyboard-safe floating bar height. The note remains visible at rest.
 - The four-card stack/suction sequence, black-hole center, native full-screen view, and safe-area inset composer remain in place. No old Mori illustration or web renderer is used.
 - IPA packaging is gated behind the final [build-ipa] commit marker or manual workflow dispatch. Real-device visual and keyboard QA still require installation of that final IPA.
+
+
+## Response handoff correction — 2026-12-23
+
+- The response bounce is now driven by the decaying response spring rather than a persistent radial offset. Particles return to the exact base sphere before the idle orb transition.
+- The final build uses a fresh concurrency lane; only the current source commit is the delivery candidate.

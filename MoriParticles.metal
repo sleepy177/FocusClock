@@ -139,7 +139,10 @@ vertex VertexOut moriParticleVertex(
     pos += tangent * curl * orbitB + bitangent * curl * orbitA;
     float thoughtWave = sin(length(base) * 9.0 - t * 4.4 + phase * 0.25);
     pos += shellNormal * thoughtWave * thinkingBlend * 0.028;
-    float outward = responding * (0.035 + 0.02 * sin(t * 2.1 + phase)) + active * 0.018 * sin(t + phase);
+    // Let the response bounce decay to zero with the same spring, so the
+    // particle body reaches the exact resting silhouette before handoff.
+    float responseBounce = responding * responseKick * 0.055;
+    float outward = responseBounce + active * 0.018 * sin(t + phase);
     pos += shellNormal * outward;
     pos *= 1.0 - resting * 0.035;
 

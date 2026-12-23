@@ -231,3 +231,9 @@ This update supersedes stale implementation notes above wherever they conflict w
 - The floating chat composer remains pinned through a bottom safe-area inset. Its data-handling note hides only while the keyboard is active so the user's multiline draft has more room.
 - The four health cards retain their staggered stack → black-hole suction sequence, and the AI request starts after absorption. No IPA has been packaged for this source pass yet. Builds are gated by the final [build-ipa] marker or manual dispatch.
 - main remains untouched.
+
+
+## Final response spring and clean build lane — 2026-12-23
+
+- The response pulse now decays to zero with the same damped spring as the particle reassembly, so the Metal field reaches the resting sphere silhouette before the SwiftUI handoff.
+- The final IPA run uses a fresh concurrency lane to avoid waiting behind stale queued validation runs from earlier source commits. Older runs are not delivery candidates.

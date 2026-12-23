@@ -4998,7 +4998,7 @@ struct ContentView: View {
                                 moriAIConsentedEndpoint = ""
                             }
                             .font(.caption.weight(.semibold))
-                            .foregroundStyle(.red)
+                            .foregroundStyle(focusReadableAccent(for: .red, colorScheme: effectiveColorScheme))
                             .buttonStyle(.plain)
                         }
                     }

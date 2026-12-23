@@ -108,7 +108,7 @@ private struct FocusTodayWidgetView: View {
                 Button(intent: EndFocusWidgetIntent()) {
                     Image(systemName: "stop.fill")
                         .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(.red)
+                        .foregroundStyle(focusReadableAccent(for: .red, colorScheme: colorScheme))
                         .frame(width: 34, height: 34)
                         .background(Color.red.opacity(0.10), in: Circle())
                 }

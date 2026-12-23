@@ -126,7 +126,7 @@ private struct FocusStartWidgetView: View {
                 Button(intent: EndFocusWidgetIntent()) {
                     Image(systemName: "stop.fill")
                         .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(.red)
+                        .foregroundStyle(focusReadableAccent(for: .red, colorScheme: colorScheme))
                         .frame(width: 38, height: 38)
                         .background(Color.red.opacity(0.10), in: Circle())
                 }

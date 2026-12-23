@@ -25,6 +25,7 @@ targets:
       - FocusTask.swift
       - FocusActivityAttributes.swift
       - FocusWidgetSnapshot.swift
+      - FocusColorContrast.swift
       - FocusWidgetIntents.swift
       - MoriLifeSystem.swift
       - MoriAIService.swift
@@ -78,6 +79,7 @@ targets:
       - FocusLiveActivityWidget.swift
       - FocusActivityAttributes.swift
       - FocusWidgetSnapshot.swift
+      - FocusColorContrast.swift
       - FocusHomeWidget.swift
       - FocusTodayWidget.swift
       - FocusWidgetIntents.swift

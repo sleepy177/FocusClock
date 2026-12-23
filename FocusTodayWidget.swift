@@ -37,6 +37,7 @@ private struct FocusTodayTimelineProvider: TimelineProvider {
 
 private struct FocusTodayWidgetView: View {
     @Environment(\.widgetFamily) private var family
+    @Environment(\.colorScheme) private var colorScheme
     let snapshot: FocusWidgetSnapshot
     let date: Date
 
@@ -87,7 +88,7 @@ private struct FocusTodayWidgetView: View {
             Button(intent: StartFocusWidgetIntent()) {
                 Label(snapshot.localized("重新开始", "Restart", "다시 시작", "再開", "Начать заново"), systemImage: "arrow.clockwise")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(focusContrastForeground(for: tint, colorScheme: colorScheme))
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
                     .background(tint, in: Capsule())
@@ -98,7 +99,7 @@ private struct FocusTodayWidgetView: View {
                 Button(intent: ToggleFocusWidgetIntent()) {
                     Label(snapshot.isPaused ? snapshot.localized("继续", "Resume", "계속", "再開", "Продолжить") : snapshot.localized("暂停", "Pause", "일시 정지", "一時停止", "Пауза"), systemImage: snapshot.isPaused ? "play.fill" : "pause.fill")
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(tint)
+                        .foregroundStyle(.primary)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
                         .background(tint.opacity(0.13), in: Capsule())
@@ -118,7 +119,7 @@ private struct FocusTodayWidgetView: View {
             Button(intent: StartFocusWidgetIntent()) {
                 Label(snapshot.localized("开始专注", "Start focus", "집중 시작", "集中を開始", "Начать фокус"), systemImage: "play.fill")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(focusContrastForeground(for: tint, colorScheme: colorScheme))
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
                     .background(tint, in: Capsule())

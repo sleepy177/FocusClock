@@ -1167,7 +1167,9 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
             Image(systemName: symbol)
                 .font(.system(size: 17, weight: .semibold))
                 .symbolRenderingMode(.hierarchical)
-                .foregroundStyle(isDestructive ? Color.white : (colorScheme == .dark ? Color.white : Color.primary))
+                .foregroundStyle(isDestructive
+                        ? focusSurfaceForeground(for: Color.red, useLiquidGlass: useLiquidGlass, colorScheme: colorScheme)
+                        : (colorScheme == .dark ? Color.white : Color.primary))
                 .frame(width: actionWidth, height: actionHeight)
                 .adaptiveRoundedSurface(
                     useLiquidGlass: useLiquidGlass,
@@ -1585,6 +1587,7 @@ private struct FrostedEdgeDock: View {
 // MARK: - Custom Pie Chart (Clean Gap & Single-Slice Fix)
 
 private struct CustomTodayPieChart: View {
+    @Environment(\.colorScheme) private var colorScheme
     let records: [SessionRecord]
     let accentColor: Color
     let l10n: L10n
@@ -1622,7 +1625,7 @@ private struct CustomTodayPieChart: View {
                             let midAngle = Angle.degrees(startDeg + sweepDeg / 2.0)
                             let p = CGPoint(x: center.x + midR * cos(midAngle.radians), y: center.y + midR * sin(midAngle.radians))
                             let label = showsName ? rec.title : l10n.formatShortDuration(rec.durationSeconds)
-                            let resolved = context.resolve(Text(label).font(.system(size: 11, weight: .bold, design: .rounded)).foregroundStyle(.white))
+                            let resolved = context.resolve(Text(label).font(.system(size: 11, weight: .bold, design: .rounded)).foregroundStyle(focusContrastForeground(for: color, colorScheme: colorScheme)))
                             context.draw(resolved, at: p, anchor: .center)
                         }
                         startDeg += sweepDeg
@@ -2411,7 +2414,7 @@ private struct MoriDetailSpaceView: View {
                 Button(action: sendMessage) {
                     Image(systemName: "arrow.up")
                         .font(.system(size: 14, weight: .bold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(focusContrastForeground(for: accentColor, colorScheme: colorScheme))
                         .frame(width: 36, height: 36)
                         .background(Circle().fill(accentColor))
                 }
@@ -2512,7 +2515,7 @@ private struct MoriDetailSpaceView: View {
                     Button(action: onRequestHealthAccess) {
                         Text(localized(zh: "授予权限", en: "Grant access", ko: "권한 허용", ja: "アクセスを許可", ru: "Разрешить"))
                             .font(.caption.weight(.semibold))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(focusContrastForeground(for: accentColor, colorScheme: colorScheme))
                             .padding(.horizontal, 15)
                             .padding(.vertical, 8)
                             .background(Capsule().fill(accentColor))
@@ -2921,7 +2924,7 @@ private struct ReadinessCard: View {
                 Spacer()
                 if let level = effectiveLevel {
                     Text(l10n.readinessLevelLabel(level))
-                        .font(.caption.weight(.semibold)).foregroundStyle(.white)
+                        .font(.caption.weight(.semibold)).foregroundStyle(focusContrastForeground(for: levelColor(level), colorScheme: colorScheme))
                         .padding(.horizontal, 10).padding(.vertical, 5)
                         .background(Capsule().fill(levelColor(level)))
                 }
@@ -2935,7 +2938,7 @@ private struct ReadinessCard: View {
             HStack(spacing: 8) {
                 if let mins = effectiveRecommendedMinutes {
                     Button { onApplySuggestion(mins) } label: {
-                        Text(l10n.readinessApplySuggestion).font(.caption.weight(.semibold)).foregroundStyle(.white)
+                        Text(l10n.readinessApplySuggestion).font(.caption.weight(.semibold)).foregroundStyle(focusContrastForeground(for: accentColor, colorScheme: colorScheme))
                             .padding(.horizontal, 13).padding(.vertical, 9)
                             .background(Capsule().fill(accentColor))
                             .contentShape(Capsule())
@@ -4100,7 +4103,7 @@ struct ContentView: View {
                         Image(systemName: primaryActionIcon).font(.system(size: 14, weight: .semibold))
                         Text(primaryActionTitle).font(.system(size: 16, weight: .semibold, design: .rounded)).lineLimit(1)
                     }
-                    .foregroundStyle(.white)
+                    .foregroundStyle(focusSurfaceForeground(for: accentColor, useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme))
                     .frame(width: primaryWidth, height: 54)
                     .adaptiveCapsuleSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, tint: accentColor, interactive: true)
                     .clipShape(Capsule()).contentShape(Capsule())
@@ -4843,7 +4846,7 @@ struct ContentView: View {
                                 .background(Capsule().fill(Color.primary.opacity(0.10))).contentShape(Capsule())
                         }.buttonStyle(SpringCapsuleStyle())
                         Button { saveMotto() } label: {
-                            Text(l10n.save).font(.caption.weight(.semibold)).foregroundStyle(.white).frame(maxWidth: .infinity).padding(.vertical, 8)
+                            Text(l10n.save).font(.caption.weight(.semibold)).foregroundStyle(focusContrastForeground(for: accentColor, colorScheme: effectiveColorScheme)).frame(maxWidth: .infinity).padding(.vertical, 8)
                                 .background(Capsule().fill(accentColor)).contentShape(Capsule())
                         }.buttonStyle(SpringCapsuleStyle())
                     }

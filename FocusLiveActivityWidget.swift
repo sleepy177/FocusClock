@@ -13,7 +13,7 @@ struct FocusLiveActivityWidget: Widget {
                 // supplies the native Liquid Glass surface on iOS 26 and a
                 // material fallback on earlier supported versions.
                 .activityBackgroundTint(.clear)
-                .activitySystemActionForegroundColor(accentColor(for: context.state))
+                .activitySystemActionForegroundColor(focusReadableAccent(for: accentColor(for: context.state), colorScheme: .dark))
         } dynamicIsland: { context in
             let state = context.state
             let tint = accentColor(for: state)
@@ -23,7 +23,7 @@ struct FocusLiveActivityWidget: Widget {
                     HStack(spacing: 6) {
                         Image(systemName: statusIcon(for: state))
                             .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(tint)
+                            .foregroundStyle(focusReadableAccent(for: tint, colorScheme: .dark))
                         Text(WidgetL10n.modeLabel(state.modeRaw, lang: state.langRaw))
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.primary)
@@ -62,7 +62,7 @@ struct FocusLiveActivityWidget: Widget {
             } compactLeading: {
                 Image(systemName: statusIcon(for: state))
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(tint)
+                    .foregroundStyle(focusReadableAccent(for: tint, colorScheme: .dark))
                     .padding(.leading, 2)
             } compactTrailing: {
                 FocusIslandTimerText(state: state, font: .system(size: 13, weight: .semibold, design: .rounded))
@@ -72,7 +72,7 @@ struct FocusLiveActivityWidget: Widget {
             } minimal: {
                 Image(systemName: statusIcon(for: state))
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(tint)
+                    .foregroundStyle(focusReadableAccent(for: tint, colorScheme: .dark))
             }
             .keylineTint(tint)
         }
@@ -149,7 +149,7 @@ private struct FocusLockScreenView: View {
             HStack(spacing: 9) {
                 Image(systemName: state.isCompleted ? "checkmark.circle.fill" : (state.isPaused ? "pause.fill" : (state.modeRaw == "countdown" ? "timer" : "stopwatch")))
                     .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(tint)
+                    .foregroundStyle(focusReadableAccent(for: tint, colorScheme: colorScheme))
                     .frame(width: 30, height: 30)
                     .background(tint.opacity(0.14), in: Circle())
 
@@ -166,7 +166,7 @@ private struct FocusLockScreenView: View {
                 Spacer(minLength: 6)
                 Text(WidgetL10n.statusText(state))
                     .font(.caption.weight(.medium))
-                    .foregroundStyle(tint)
+                    .foregroundStyle(focusReadableAccent(for: tint, colorScheme: colorScheme))
                     .lineLimit(1)
             }
 

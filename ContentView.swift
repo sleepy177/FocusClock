@@ -2378,6 +2378,11 @@ private struct MoriDetailSpaceView: View {
                     .frame(width: 150, height: 150)
                     .padding(.top, 10)
 
+                    // Keep the four health cards available while chatting; switching
+                    // to conversation mode must not make the health panel disappear.
+                    healthMetricsSection
+                        .padding(.horizontal, 20)
+
                     ForEach(conversation) { message in
                         HStack(alignment: .bottom) {
                             if message.role == "user" { Spacer(minLength: 52) }
@@ -3581,11 +3586,17 @@ struct ContentView: View {
             healthSignals: healthKitEnabled ? healthKit.latestSignals : nil,
             healthAccessRequested: healthKitEnabled && healthKit.hasRequestedAuthorization,
             onRequestHealthAccess: {
-                healthKitEnabled = true
-                Task {
-                    if !healthKit.hasRequestedAuthorization { _ = await healthKit.requestAuthorization() }
-                    guard healthKitEnabled, healthKit.hasRequestedAuthorization else { return }
-                    await healthKit.refresh()
+                if healthKit.hasRequestedAuthorization {
+                    // A second tap refreshes samples; iOS will not necessarily show
+                    // the authorization sheet again after the first request.
+                    Task {
+                        guard healthKitEnabled else { return }
+                        await healthKit.refresh()
+                    }
+                } else {
+                    // Permission disclosure is user-initiated from the visible card,
+                    // never presented automatically on app launch.
+                    showHealthPermissionIntro = true
                 }
             },
             onDisableHealthAccess: {
@@ -3753,9 +3764,6 @@ struct ContentView: View {
             loadDataIfNeeded()
             handleWidgetCommand()
             syncHomeWidget()
-            if !healthPermissionIntroSeen && healthKit.isAvailable && !healthKit.hasRequestedAuthorization {
-                showHealthPermissionIntro = true
-            }
             }
             .alert(
                 Text(l10n.healthPermissionIntroTitle),

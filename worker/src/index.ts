@@ -133,6 +133,8 @@ export default {
           temperature: 0.7,
           max_tokens: 700,
         }),
+        // Bound provider latency so the app never waits indefinitely.
+        signal: AbortSignal.timeout(35_000),
       });
 
       if (!upstream.ok) {
@@ -149,7 +151,10 @@ export default {
       const reply = result.choices?.[0]?.message?.content?.trim();
       if (!reply) return json({ error: "模型暂时没有生成回复。" }, 502);
       return json({ reply });
-    } catch {
+    } catch (error) {
+      if (error instanceof Error && error.name === "TimeoutError") {
+        return json({ error: "模型服务响应超时，请稍后重试。" }, 504);
+      }
       return json({ error: "连接模型服务失败，请检查服务配置后重试。" }, 502);
     }
   },

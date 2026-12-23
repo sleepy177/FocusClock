@@ -1101,13 +1101,10 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
 
                     if gestureOriginPull == nil { gestureOriginPull = pullAmount }
                     let target = (gestureOriginPull ?? basePull) - dx
-                    if target < 0 {
-                        pullAmount = 0
-                    } else if target <= openPull {
-                        pullAmount = target
-                    } else {
-                        pullAmount = openPull + (target - openPull) * 0.28
-                    }
+                    // Clamp the moving capsule at the exact action-rail reveal
+                    // width. Over-dragging past this point used to slide the capsule
+                    // over the delete button and visually cut the action surface.
+                    pullAmount = min(max(target, 0), openPull)
                 }
                 .onEnded { value in
                     guard !isDeleting else { return }

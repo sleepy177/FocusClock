@@ -171,3 +171,11 @@ This update supersedes stale implementation notes above wherever they conflict w
 - HealthKit permission copy and single-flight reads are in place. Mori chat card absorption is cancellable. The legacy `adjustCape` action migrates to `settle`.
 - CI: #487 succeeded. #488 and #489 were cancelled before a build result. #490 (`51333858127`), #491 (`51334565387`) and #492 (`51334649908`) remain queued under the earlier per-commit concurrency groups. #493–#496 were coalesced/cancelled after the branch-level concurrency change. Latest #497 (`51336278185`) is pending for this code commit. No latest IPA exists yet.
 - `main` remains untouched.
+
+
+## Latest swipe-rail correction — 2026-12-23
+
+- Latest code commit: `63556175b387bccb431718b9fd77330f9d7b5004`.
+- The task card now clamps horizontal over-drag to the exact action-rail reveal width. Previously the card could slide past the rail and cover/cut the delete button. The brushed streak and subtle scale response remain.
+- Current task swipe actions follow the latest branch commit: active = complete/edit/delete; completed = edit/delete; no long-press edit. History = delete-only. Task horizontal intent ratio = 1.35.
+- Latest build #498 (`51336621324`) is pending for this source. #497 was replaced by #498. #490/#491/#492 remain queued under older per-commit concurrency groups. No latest IPA yet.

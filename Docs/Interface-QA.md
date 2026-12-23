@@ -112,3 +112,11 @@ Source inspection and unit tests can establish code paths and model behavior. Th
 - On iOS 26 Lock Screen, verify the transparent ActivityKit container exposes the internal Liquid Glass surface rather than a solid black card. On earlier supported systems, verify the material fallback.
 - Task swipe rail: active task = complete/edit/delete; completed task = edit/delete; no long-press edit. Horizontal diagonal swipes should reveal the rail without triggering task selection; vertical swipes should still scroll.
 - Latest code commit `a05e4f70a3a0b27a1cbe87b4fb1630a6e7bc5e16`; CI #497 pending. Device QA remains outstanding.
+
+
+## Swipe action-rail over-drag QA — 2026-12-23
+
+- Open the task action rail, then continue dragging the capsule farther left. The capsule must clamp at the full reveal width and must not cover or cut any action button.
+- Drag back and forth while the rail is open. The reveal must remain interruptible, the streak highlight must remain attached to the moving capsule, and complete/edit/delete buttons must retain their full square dimensions.
+- Confirm active task rows show complete/edit/delete, completed task rows show edit/delete, and history rows remain delete-only.
+- Latest source commit `63556175b387bccb431718b9fd77330f9d7b5004`; CI #498 pending.

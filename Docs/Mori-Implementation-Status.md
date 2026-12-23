@@ -104,3 +104,20 @@ The runtime renderer is MoriParticleView.swift + MoriParticles.metal. A 3-D part
 - These cannot be made production-functional by inventing configuration. A real identity provider/backend, cloud data contract, App Store Connect product identifiers/subscription group and signing capabilities are required before commercial release.
 - The app target declares HealthKit and App Group entitlements, but an unsigned IPA does not prove the eventual Sideloadly provisioning profile will preserve them. Free Apple ID signing may not grant these capabilities; HealthKit reads and widget shared storage must be verified with the actual signed installation.
 - The build can be used to validate the implemented local app experience, but it must not be represented as App Store release-ready until those external integrations and signing checks are completed.
+
+
+## Superseding implementation note — 2026-12-23
+
+The older visual-reference and animation paragraphs in this document are historical and must not be used as the current design specification.
+
+### Current Mori source of truth
+- Resting Mori: one pure-black ball with two white rounded pill eyes, implemented by `MoriOrbView`.
+- Thinking and full-screen entry/exit: native Metal particle rendering in `MoriParticleView.swift` + `MoriParticles.metal`. The particle renderer builds one body and its two eyes; no leaf, cape, chest star, extra limbs, or multiple character objects.
+- The Metal renderer currently uses fixed sampled particle positions with procedural sinusoidal motion, squash/stretch and thinking/response swirl. This is not yet the spring-driven SDF outline system in the MIT-licensed reference `ThePeeps191/grok-bot-characters`; that reference has been inspected for behavior guidance, not embedded as a web runtime.
+- The detail page has four health cards in a 2×2 grid, an explicit permission explanation before HealthKit access, and a bottom safe-area-inset floating composer. The four cards stack and are absorbed before the AI submit callback begins. Keyboard movement, visual fidelity and transition continuity remain unverified until device testing.
+- Task-row swipe reveal is delete-only as of commit `c4bf7671a5372d46d390e323d0e0a8ebd77e7f02`; task swipe horizontal-intent ratio is 1.75.
+
+### Build status at this update
+- #485 / run `51329966185`, commit `d0f056ed91bdb70208a1b75171dcffe4a2256b6c`: Release compile in progress after successful setup and project generation.
+- #486 / run `51331946312`, commit `c4bf7671a5372d46d390e323d0e0a8ebd77e7f02`: queued.
+- No current-commit IPA has been produced. Do not mark build, tests, packaging, upload, or physical-device behavior as passed without evidence.

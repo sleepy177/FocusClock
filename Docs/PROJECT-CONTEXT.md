@@ -104,7 +104,7 @@
 
 This update supersedes stale implementation notes above wherever they conflict with the latest source and the user's current visual requirements.
 
-- Current branch HEAD at this update: `c4bf7671a5372d46d390e323d0e0a8ebd77e7f02`. Stable `main` remains untouched.
+- Latest code commit at this update: `c4bf7671a5372d46d390e323d0e0a8ebd77e7f02`; subsequent commits `348eddaa`, `c16c92d` and `ad35061` update only project handoff/QA documentation. Stable `main` remains untouched.
 - Build run #485 (`51329966185`, commit `d0f056ed91bdb70208a1b75171dcffe4a2256b6c`) has passed checkout, XcodeGen installation, input validation and project generation; the Release iPhoneOS compile is in progress. Run #486 (`51331946312`, commit `c4bf7671a5372d46d390e323d0e0a8ebd77e7f02`) is queued. No IPA is available yet.
 - Latest task-row change: task swipe reveal now exposes only the delete action; the previous complete/edit actions were removed. Horizontal intent ratio is aligned to 1.75, matching the history row. Commit: `c4bf7671a5372d46d390e323d0e0a8ebd77e7f02`.
 - Mori current runtime is a single pure-black ball with two white pill eyes. `MoriOrbView` is the resting/idle ball. `MoriParticleView` is the native Metal renderer used for thinking and for the full-screen open/close particle transition. Do not reintroduce leaf, cape, star, secondary objects, blue/teal body tint, or the old PNG mascot.

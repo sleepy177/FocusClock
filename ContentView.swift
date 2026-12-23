@@ -289,6 +289,8 @@ struct L10n {
     var clear: String { t(zh: "清空", en: "Clear", ko: "지우기", ja: "クリア", ru: "Очистить") }
     var delete: String { t(zh: "删除", en: "Delete", ko: "삭제", ja: "削除", ru: "Удалить") }
     var swipeClear: String { t(zh: "删除", en: "Delete", ko: "삭제", ja: "削除", ru: "Удалить") }
+    var taskEditAction: String { t(zh: "编辑", en: "Edit", ko: "편집", ja: "編集", ru: "Изменить") }
+    var taskReopenAction: String { t(zh: "恢复", en: "Reopen", ko: "다시 열기", ja: "再開", ru: "Возобновить") }
     var confirmDelete: String { t(zh: "确认删除", en: "Confirm", ko: "삭제 확인", ja: "削除確認", ru: "Удалить?") }
     var emptyToday: String { t(zh: "今天还没有完成的专注记录", en: "No completed sessions today", ko: "오늘 완료된 집중 기록이 없습니다", ja: "今日の完了記録はまだありません", ru: "Сегодня ещё нет записей") }
     var chartDurationValue: String { t(zh: "时长", en: "Duration", ko: "시간", ja: "時間", ru: "Время") }
@@ -873,6 +875,10 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
     let l10n: L10n
     @Binding var activeSwipedKey: String?
     let onTapCard: (() -> Void)?
+    let onComplete: (() -> Void)?
+    let onEdit: (() -> Void)?
+    let completeTitle: String?
+    let editTitle: String?
     let onConfirmDelete: () -> Void
     @ViewBuilder let content: () -> RowContent
 
@@ -886,6 +892,10 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
         l10n: L10n,
         activeSwipedKey: Binding<String?>,
         onTapCard: (() -> Void)?,
+        onComplete: (() -> Void)? = nil,
+        onEdit: (() -> Void)? = nil,
+        completeTitle: String? = nil,
+        editTitle: String? = nil,
         onConfirmDelete: @escaping () -> Void,
         @ViewBuilder content: @escaping () -> RowContent
     ) {
@@ -898,6 +908,10 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
         self.l10n = l10n
         self._activeSwipedKey = activeSwipedKey
         self.onTapCard = onTapCard
+        self.onComplete = onComplete
+        self.onEdit = onEdit
+        self.completeTitle = completeTitle
+        self.editTitle = editTitle
         self.onConfirmDelete = onConfirmDelete
         self.content = content
     }
@@ -923,7 +937,8 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
     private var actionHeight: CGFloat { actionDimension }
     private var actionWidth: CGFloat { actionDimension }
     private let actionGap: CGFloat = 8
-    private var actionStripWidth: CGFloat { actionWidth }
+    private var actionCount: CGFloat { 1 + (onComplete == nil ? 0 : 1) + (onEdit == nil ? 0 : 1) }
+    private var actionStripWidth: CGFloat { actionWidth * actionCount + actionGap * (actionCount - 1) }
     private var openPull: CGFloat { actionStripWidth + actionGap }
     private var isOpen: Bool { activeSwipedKey == rowKey }
     private var actionShape: RoundedRectangle {
@@ -938,11 +953,32 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
         ZStack(alignment: .trailing) {
             if pullAmount > 0.5 {
                 HStack(spacing: actionGap) {
+                    if let onComplete {
+                        notificationAction(
+                            title: completeTitle ?? l10n.done,
+                            symbol: "checkmark",
+                            tint: Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.045),
+                            accessibilityTitle: completeTitle ?? l10n.done,
+                            action: onComplete
+                        )
+                    }
+                    if let onEdit {
+                        notificationAction(
+                            title: editTitle ?? l10n.taskEditAction,
+                            symbol: "pencil",
+                            tint: Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.045),
+                            accessibilityTitle: editTitle ?? l10n.taskEditAction,
+                            action: onEdit
+                        )
+                    }
                     notificationAction(
-                    title: isConfirmingDelete ? l10n.confirmDelete : l10n.swipeClear,
-                    tint: isConfirmingDelete
-                        ? Color(red: 0.82, green: 0.08, blue: 0.12).opacity(0.92)
-                        : Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.045)
+                        title: isConfirmingDelete ? l10n.confirmDelete : l10n.swipeClear,
+                        symbol: isConfirmingDelete ? nil : "trash",
+                        tint: isConfirmingDelete
+                            ? Color(red: 0.82, green: 0.08, blue: 0.12).opacity(0.92)
+                            : Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.045),
+                        accessibilityTitle: isConfirmingDelete ? l10n.confirmDelete : l10n.swipeClear,
+                        isDestructive: true
                     ) {
                         handleClearTap()
                     }
@@ -1098,28 +1134,37 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
 
     private func notificationAction(
         title: String,
+        symbol: String? = nil,
         tint: Color,
+        accessibilityTitle: String,
+        isDestructive: Bool = false,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            Text(title)
-                .font(.system(size: 14, weight: .medium))
-                .foregroundStyle(isConfirmingDelete ? Color.white : (colorScheme == .dark ? Color.white : Color.primary))
-                .lineLimit(1)
-                .minimumScaleFactor(0.76)
-                .allowsTightening(true)
-                .frame(width: actionWidth, height: actionHeight)
-                .adaptiveRoundedSurface(
-                    useLiquidGlass: useLiquidGlass,
-                    colorScheme: colorScheme,
-                    cornerRadius: AppRadius.listRow,
-                    tint: isConfirmingDelete ? Color(red: 0.82, green: 0.08, blue: 0.12).opacity(0.92) : nil,
-                    interactive: interactiveContent
-                )
+            Group {
+                if let symbol {
+                    Image(systemName: symbol)
+                        .font(.system(size: 16, weight: .semibold))
+                } else {
+                    Text(title)
+                        .font(.system(size: 12, weight: .semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.68)
+                }
+            }
+            .foregroundStyle(isDestructive && isConfirmingDelete ? Color.white : (colorScheme == .dark ? Color.white : Color.primary))
+            .frame(width: actionWidth, height: actionHeight)
+            .adaptiveRoundedSurface(
+                useLiquidGlass: useLiquidGlass,
+                colorScheme: colorScheme,
+                cornerRadius: AppRadius.listRow,
+                tint: isDestructive && isConfirmingDelete ? Color(red: 0.82, green: 0.08, blue: 0.12).opacity(0.92) : nil,
+                interactive: interactiveContent
+            )
         }
         .buttonStyle(.plain)
         .contentShape(actionShape)
-        .accessibilityLabel(title)
+        .accessibilityLabel(accessibilityTitle)
     }
 
     private func handleClearTap() {

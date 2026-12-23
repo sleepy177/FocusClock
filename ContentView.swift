@@ -2106,6 +2106,7 @@ private struct MoriDetailSpaceView: View {
     @State private var pendingAIAction: PendingAIAction?
     @State private var isStackingHealthCards = false
     @State private var isAbsorbingHealthCards = false
+    @State private var healthCardAbsorptionTask: Task<Void, Never>?
 
     private enum PendingAIAction {
         case send(String)
@@ -2159,6 +2160,12 @@ private struct MoriDetailSpaceView: View {
                let json = String(data: data, encoding: .utf8) {
                 conversationJSON = json
             }
+        }
+        .onDisappear {
+            healthCardAbsorptionTask?.cancel()
+            healthCardAbsorptionTask = nil
+            isStackingHealthCards = false
+            isAbsorbingHealthCards = false
         }
         .confirmationDialog(
             l10n.moriAIConsentDialogTitle,
@@ -2363,8 +2370,8 @@ private struct MoriDetailSpaceView: View {
                         .background(Circle().fill(accentColor))
                 }
                 .buttonStyle(.plain)
-                .disabled(chatPhase == .thinking || draftMessage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                .opacity(chatPhase == .thinking || draftMessage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.45 : 1)
+                .disabled(isStackingHealthCards || isAbsorbingHealthCards || chatPhase == .thinking || draftMessage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .opacity(isStackingHealthCards || isAbsorbingHealthCards || chatPhase == .thinking || draftMessage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.45 : 1)
                 .accessibilityLabel(l10n.moriSendLabel)
             }
             .padding(.horizontal, 15)
@@ -2578,7 +2585,10 @@ private struct MoriDetailSpaceView: View {
 
     private func sendMessage() {
         let message = draftMessage.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !message.isEmpty, chatPhase != .thinking else { return }
+        guard !message.isEmpty,
+              chatPhase != .thinking,
+              !isStackingHealthCards,
+              !isAbsorbingHealthCards else { return }
         guard consentedAIEndpoint == aiEndpoint else {
             pendingAIAction = .send(message)
             showAIConsent = true
@@ -2611,7 +2621,7 @@ private struct MoriDetailSpaceView: View {
     }
 
     private func performSend(_ message: String) {
-        guard !isAbsorbingHealthCards else { return }
+        guard !isStackingHealthCards, !isAbsorbingHealthCards, chatPhase != .thinking else { return }
         conversation.append(MoriChatMessage(role: "user", content: message))
         draftMessage = ""
         onSendMessage(message)
@@ -2620,21 +2630,27 @@ private struct MoriDetailSpaceView: View {
         withAnimation(.spring(response: 0.42, dampingFraction: 0.74)) {
             isStackingHealthCards = true
         }
+
+        healthCardAbsorptionTask?.cancel()
         let absorptionDuration = reduceMotion ? 0.80 : 1.28
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.46) {
+        healthCardAbsorptionTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 460_000_000)
+            guard !Task.isCancelled else { return }
             withAnimation(.spring(response: 0.52, dampingFraction: 0.72)) {
                 isStackingHealthCards = false
                 isAbsorbingHealthCards = true
             }
-        }
-        // The AI request starts only after the staggered card suction has
-        // completed, so Mori does not enter its thinking state prematurely.
-        DispatchQueue.main.asyncAfter(deadline: .now() + absorptionDuration) {
+
+            // The AI request starts only after the staggered card suction has
+            // completed, so Mori does not enter the thinking state prematurely.
+            try? await Task.sleep(nanoseconds: UInt64(absorptionDuration * 1_000_000_000))
+            guard !Task.isCancelled else { return }
             withAnimation(.easeInOut(duration: 0.24)) {
                 isAbsorbingHealthCards = false
                 isStackingHealthCards = false
             }
             onSubmitConversation()
+            healthCardAbsorptionTask = nil
         }
     }
 

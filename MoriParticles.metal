@@ -158,10 +158,10 @@ vertex VertexOut moriParticleVertex(
     out.uv = corner;
     out.eye = isEye ? 1.0 : 0.0;
 
-    // Grok Bot identity: an unshaded, pure-black body with crisp white eyes.
-    // Particle alpha still softens the silhouette edge; the body itself has no
-    // blue tint, metallic highlight, or state-dependent recoloring.
-    float3 bodyColor = float3(0.0, 0.0, 0.0);
+    // Keep the body black; a near-black silhouette rim preserves its outline
+    // against dark system surfaces without introducing a second character shape.
+    float silhouetteRim = 1.0 - smoothstep(0.02, 0.16, max(0.0, base.z));
+    float3 bodyColor = float3(0.035, 0.035, 0.035) * silhouetteRim;
     out.color = isEye ? float4(1.0, 1.0, 1.0, 1.0) :
         float4(bodyColor, 0.88);
     out.size = size;

@@ -2025,6 +2025,7 @@ private struct FocusBuddyView: View {
 private struct MoriOrbView: View {
     var isActive: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
 
     private let gazeTargets: [(Double, Double)] = [
         (0.35, -0.35), (0.60, -0.50), (-0.50, -0.30),
@@ -2070,6 +2071,14 @@ private struct MoriOrbView: View {
                     // Grok Bot's paired eyes sit slightly above and to the right
                     // of the orb's center; gaze follows a damped spring response.
                     .offset(x: 7 + gazeX, y: -9 + gazeY)
+                }
+                // A hairline rim keeps the pure-black orb legible on dark system
+                // backgrounds without tinting the body or adding another shape.
+                .overlay {
+                    Circle().strokeBorder(
+                        Color.white.opacity(colorScheme == .dark ? 0.12 : 0),
+                        lineWidth: 0.75
+                    )
                 }
                 .frame(width: 112, height: 112)
                 .scaleEffect(x: breathX, y: breathY)

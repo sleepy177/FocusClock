@@ -262,21 +262,10 @@ struct TaskBoardView: View {
             colorScheme: colorScheme,
             interactiveContent: true,
             swipeMinimumDistance: 24,
-            horizontalIntentRatio: 1.35,
+            horizontalIntentRatio: 1.75,
             l10n: l10n,
             activeSwipedKey: $activeSwipedKey,
             onTapCard: nil,
-            onComplete: {
-                guard let index = tasks.firstIndex(where: { $0.id == task.id }) else { return }
-                withAnimation(.spring(response: 0.36, dampingFraction: 0.84)) {
-                    tasks[index].isCompleted.toggle()
-                }
-            },
-            onEdit: {
-                editorRoute = TaskEditorRoute(task: task)
-            },
-            completeTitle: task.isCompleted ? l10n.taskReopen : l10n.taskMarkComplete,
-            editTitle: l10n.taskEditAction,
             onConfirmDelete: {
                 tasks.removeAll { $0.id == task.id }
             }

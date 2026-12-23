@@ -121,3 +121,11 @@ The older visual-reference and animation paragraphs in this document are histori
 - #485 / run `51329966185`, commit `d0f056ed91bdb70208a1b75171dcffe4a2256b6c`: Release compile in progress after successful setup and project generation.
 - #486 / run `51331946312`, commit `c4bf7671a5372d46d390e323d0e0a8ebd77e7f02`: queued.
 - No current-commit IPA has been produced. Do not mark build, tests, packaging, upload, or physical-device behavior as passed without evidence.
+
+
+## Latest Mori chat reliability change — 2026-12-23
+
+- The four-card stack/absorption sequence is now represented by a cancellable MainActor task rather than two uncancellable delayed callbacks.
+- Closing/dismissing Mori cancels an unfinished absorption sequence and resets its transient state, preventing a delayed AI request from being submitted after the view has closed.
+- The composer send control and send handler reject additional sends while cards are stacking or being absorbed. AI submission still begins only after the full suction sequence.
+- This source change is committed as `1a4322ec2033bf1078b881b9770f41c822f11aff`; compile and unit-test verification are pending.

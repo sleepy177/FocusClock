@@ -149,10 +149,45 @@ struct FocusWidgetSnapshot: Codable {
     )
 }
 
+/// A widget completion is an event, not just the latest timer snapshot.
+/// Keep it independently until the app has persisted it to focus history.
+struct FocusWidgetPendingCompletion: Codable {
+    var snapshot: FocusWidgetSnapshot
+    var completedNaturally: Bool
+}
+
 enum FocusWidgetSharedStore {
     static let suiteName = "group.com.focusclock.user.app"
     static let snapshotKey = "focusclock.widget.snapshot.v1"
     static let commandKey = "focusclock.widget.command.v1"
+    static let pendingCompletionsKey = "focusclock.widget.pending-completions.v1"
+
+    static func enqueuePendingCompletion(_ completion: FocusWidgetPendingCompletion) {
+        guard let defaults = UserDefaults(suiteName: suiteName) else { return }
+        var pending: [FocusWidgetPendingCompletion] = []
+        if let data = defaults.data(forKey: pendingCompletionsKey),
+           let decoded = try? JSONDecoder().decode([FocusWidgetPendingCompletion].self, from: data) {
+            pending = decoded
+        }
+        pending.append(completion)
+        // Bound storage while preserving the newest unprocessed session events.
+        if pending.count > 100 {
+            pending.removeFirst(pending.count - 100)
+        }
+        guard let data = try? JSONEncoder().encode(pending) else { return }
+        defaults.set(data, forKey: pendingCompletionsKey)
+    }
+
+    static func consumePendingCompletions() -> [FocusWidgetPendingCompletion] {
+        guard let defaults = UserDefaults(suiteName: suiteName),
+              let data = defaults.data(forKey: pendingCompletionsKey) else { return [] }
+        defaults.removeObject(forKey: pendingCompletionsKey)
+        return (try? JSONDecoder().decode([FocusWidgetPendingCompletion].self, from: data)) ?? []
+    }
+
+    static func clearPendingCompletions() {
+        UserDefaults(suiteName: suiteName)?.removeObject(forKey: pendingCompletionsKey)
+    }
 
     static func postCommand(_ action: String) {
         guard let defaults = UserDefaults(suiteName: suiteName) else { return }

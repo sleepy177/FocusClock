@@ -1015,20 +1015,42 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                 .adaptiveGlassID("card_\(rowKey)", in: swipeMorphNS, useLiquidGlass: useLiquidGlass)
                 .contentShape(shape)
                 .overlay(alignment: .trailing) {
-                    Capsule()
-                        .fill(LinearGradient(
-                            colors: [
-                                Color.white.opacity(colorScheme == .dark ? 0.30 : 0.62),
-                                Color.white.opacity(0.02)
-                            ],
-                            startPoint: .leading,
-                            endPoint: .trailing
-                        ))
-                        .frame(width: min(30, max(0, pullAmount * 0.16)), height: max(10, measuredRowHeight * 0.38))
-                        .blur(radius: 5)
-                        .opacity(min(0.62, revealProgress * 0.8))
-                        .offset(x: 8)
-                        .allowsHitTesting(false)
+                    // Notification-style brushed streaks: several fine highlights
+                    // stretch from the moving card edge as the action rail is revealed.
+                    ZStack(alignment: .trailing) {
+                        Capsule()
+                            .fill(LinearGradient(
+                                colors: [
+                                    Color.white.opacity(colorScheme == .dark ? 0.42 : 0.78),
+                                    Color.white.opacity(0.04),
+                                    Color.white.opacity(0.22)
+                                ],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            ))
+                            .frame(width: min(34, max(0, pullAmount * 0.18)), height: max(12, measuredRowHeight * 0.56))
+                            .blur(radius: 4)
+                        ForEach(0..<6, id: \.self) { index in
+                            Capsule()
+                                .fill(LinearGradient(
+                                    colors: [
+                                        Color.white.opacity(index.isMultiple(of: 2) ? 0.82 : 0.42),
+                                        Color.white.opacity(0.04)
+                                    ],
+                                    startPoint: .leading,
+                                    endPoint: .trailing
+                                ))
+                                .frame(
+                                    width: min(26, max(0, pullAmount * (0.12 + CGFloat(index % 3) * 0.018))),
+                                    height: index.isMultiple(of: 2) ? 1.2 : 0.7
+                                )
+                                .offset(x: CGFloat(index) * -1.8, y: CGFloat(index - 2) * 4)
+                                .blur(radius: index.isMultiple(of: 2) ? 0.25 : 0.7)
+                        }
+                    }
+                    .opacity(min(0.92, revealProgress * 1.15))
+                    .offset(x: 9)
+                    .allowsHitTesting(false)
                 }
                 .offset(x: -pullAmount)
                 .scaleEffect(

@@ -1928,7 +1928,7 @@ private struct FocusBuddyView: View {
                 )
                 .transition(.opacity.combined(with: .scale(scale: 0.82)))
             } else {
-                MoriOrbView(motionIntensity: motionIntensity, isActive: isActive && !prefersReducedCadence)
+                MoriOrbView(motionIntensity: motionIntensity, isActive: isActive)
                     .transition(.opacity.combined(with: .scale(scale: 1.12)))
             }
         }

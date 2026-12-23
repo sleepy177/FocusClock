@@ -2414,6 +2414,8 @@ private struct MoriDetailSpaceView: View {
             Text(value)
                 .font(.system(size: 18, weight: .bold, design: .rounded))
                 .monospacedDigit()
+                .contentTransition(.numericText())
+                .animation(.snappy(duration: 0.38), value: value)
                 .foregroundStyle(.primary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
@@ -2512,7 +2514,7 @@ private struct MoriSuctionEffect: ViewModifier {
         content
             .visualEffect { effect, _ in
                 effect.distortionEffect(
-                    ShaderLibrary.moriCardSuction(
+                    ShaderLibrary.default.moriCardSuction(
                         .float(suctionProgress),
                         .float(Float(delay))
                     ),
@@ -2544,6 +2546,7 @@ private struct MoriSuctionEffect: ViewModifier {
 }
 
 private struct MoriBlackHoleEffect: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var rotating = false
     @State private var pulsing = false
 
@@ -2585,6 +2588,7 @@ private struct MoriBlackHoleEffect: View {
                 .scaleEffect(pulsing ? 1.13 : 0.88)
         }
         .onAppear {
+            guard !reduceMotion else { return }
             withAnimation(.linear(duration: 0.72).repeatForever(autoreverses: false)) {
                 rotating = true
             }

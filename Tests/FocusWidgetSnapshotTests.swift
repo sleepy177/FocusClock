@@ -197,6 +197,41 @@ final class FocusWidgetSnapshotTests: XCTestCase {
         XCTAssertNil(FocusWidgetSharedStore.consumeCommand())
     }
 
+    func testPendingWidgetCompletionsAreQueuedUntilTheAppConsumesThem() {
+        FocusWidgetSharedStore.clearPendingCompletions()
+        defer { FocusWidgetSharedStore.clearPendingCompletions() }
+
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        var naturallyCompleted = FocusWidgetSnapshot.idle
+        naturallyCompleted.title = "Morning focus"
+        naturallyCompleted.totalSeconds = 60
+        naturallyCompleted.start(at: start)
+        let natural = naturallyCompleted.finish(at: start.addingTimeInterval(61))
+
+        var manuallyEnded = FocusWidgetSnapshot.idle
+        manuallyEnded.title = "Afternoon focus"
+        manuallyEnded.totalSeconds = 1_500
+        manuallyEnded.start(at: start)
+        let interrupted = manuallyEnded.finish(at: start.addingTimeInterval(300))
+
+        FocusWidgetSharedStore.enqueuePendingCompletion(
+            FocusWidgetPendingCompletion(snapshot: naturallyCompleted, completedNaturally: natural)
+        )
+        FocusWidgetSharedStore.enqueuePendingCompletion(
+            FocusWidgetPendingCompletion(snapshot: manuallyEnded, completedNaturally: interrupted)
+        )
+
+        let pending = FocusWidgetSharedStore.consumePendingCompletions()
+        XCTAssertEqual(pending.count, 2)
+        XCTAssertEqual(pending[0].snapshot.title, "Morning focus")
+        XCTAssertTrue(pending[0].completedNaturally)
+        XCTAssertEqual(pending[0].snapshot.frozenSeconds, 0)
+        XCTAssertEqual(pending[1].snapshot.title, "Afternoon focus")
+        XCTAssertFalse(pending[1].completedNaturally)
+        XCTAssertEqual(pending[1].snapshot.frozenSeconds, 1_200)
+        XCTAssertTrue(FocusWidgetSharedStore.consumePendingCompletions().isEmpty)
+    }
+
     func testWidgetFinishFreezesInterruptedCountdown() {
         let start = Date(timeIntervalSince1970: 1_800_000_000)
         var snapshot = FocusWidgetSnapshot.idle

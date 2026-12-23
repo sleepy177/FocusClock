@@ -3211,6 +3211,7 @@ struct ContentView: View {
             ZStack {
             mainContent
             .preferredColorScheme(effectivePreferredColorScheme)
+            .tint(accentColor)
             .environment(\.locale, currentLocale)
             .compatHapticSelection(selectedTab)
             .compatHapticSelection(mode)

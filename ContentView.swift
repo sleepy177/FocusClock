@@ -431,17 +431,8 @@ struct L10n {
         case .high: return t(zh: "状态不错，45 分钟，中间别切窗口", en: "Good state, 45 min, don't switch windows", ko: "좋은 상태, 45분, 창 전환 금지", ja: "好調、45分、画面切替なし", ru: "Хорошо, 45 мин, не переключаться")
         }
     }
-    var postSessionCompleted: String { t(zh: "专注完成", en: "Focus Complete", ko: "집중 완료", ja: "集中完了", ru: "Фокус завершён") }
-    func postSessionRestSuggestion(_ minutes: Int) -> String {
         t(zh: "建议休息 \(minutes) 分钟", en: "Suggest \(minutes) min break", ko: "\(minutes)분 휴식 추천", ja: "\(minutes)分の休憩を提案", ru: "Отдых \(minutes) мин")
     }
-    var postSessionRestAction: String { t(zh: "开始休息", en: "Start Break", ko: "휴식 시작", ja: "休憩開始", ru: "Начать отдых") }
-    var postSessionContinue: String { t(zh: "继续专注", en: "Continue", ko: "계속", ja: "続ける", ru: "Продолжить") }
-    var postSessionSkip: String { t(zh: "跳过", en: "Skip", ko: "건너뛰기", ja: "スキップ", ru: "Пропустить") }
-    var postSessionEnded: String { t(zh: "本次专注已结束", en: "Focus session ended", ko: "집중 세션 종료", ja: "今回の集中は終了しました", ru: "Сеанс завершён") }
-    var postSessionDowngradeHint: String { t(zh: "降到 5 分钟重新开始？", en: "Downgrade to 5 min and restart?", ko: "5분으로 낮춰 다시 시작?", ja: "5分に下げて再開？", ru: "Снизить до 5 мин и начать снова?") }
-    var postSessionDowngradeAction: String { t(zh: "降到 5 分钟", en: "Downgrade to 5 min", ko: "5분으로 낮추기", ja: "5分に下げる", ru: "Снизить до 5 мин") }
-    var postSessionEnd: String { t(zh: "结束", en: "End", ko: "종료", ja: "終了", ru: "Завершить") }
     var cognitiveLoadLabel: String { t(zh: "认知负荷", en: "Cognitive Load", ko: "인지 부하", ja: "認知負荷", ru: "Нагрузка") }
     func cognitiveLoadName(_ load: CognitiveLoad) -> String {
         switch load {
@@ -2679,85 +2670,6 @@ private struct ReadinessCard: View {
     }
 }
 
-// MARK: - Post Session Card
-
-private enum PostSessionKind: Equatable {
-    case rest(minutes: Int)
-    case recover
-}
-
-private struct PostSessionCard: View {
-    let kind: PostSessionKind
-    let useLiquidGlass: Bool
-    let colorScheme: ColorScheme
-    let accentColor: Color
-    let l10n: L10n
-    let onRest: (Int) -> Void
-    let onContinue: () -> Void
-    let onRecover: () -> Void
-    let onEnd: () -> Void
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Image(systemName: iconName).font(.system(size: 14, weight: .semibold)).foregroundStyle(accentColor)
-                Text(titleText).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
-                Spacer()
-            }
-            Text(subtitleText).font(.caption).foregroundStyle(.secondary)
-            HStack(spacing: 8) {
-                switch kind {
-                case .rest(let mins):
-                    Button { onRest(mins) } label: {
-                        Text(l10n.postSessionRestAction).font(.caption.weight(.semibold)).foregroundStyle(.white)
-                            .padding(.horizontal, 12).padding(.vertical, 8)
-                            .background(Capsule().fill(accentColor))
-                            .contentShape(Capsule())
-                    }.buttonStyle(SpringCapsuleStyle())
-                    Button { onContinue() } label: {
-                        Text(l10n.postSessionContinue).font(.caption.weight(.semibold)).foregroundStyle(.primary)
-                            .padding(.horizontal, 12).padding(.vertical, 8)
-                            .background(Capsule().fill(Color.primary.opacity(0.10)))
-                            .contentShape(Capsule())
-                    }.buttonStyle(SpringCapsuleStyle())
-                    Button { onEnd() } label: {
-                        Text(l10n.postSessionSkip).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                            .padding(.horizontal, 10).padding(.vertical, 8)
-                            .contentShape(Capsule())
-                    }.buttonStyle(SpringCapsuleStyle())
-                case .recover:
-                    Button { onRecover() } label: {
-                        Text(l10n.postSessionDowngradeAction).font(.caption.weight(.semibold)).foregroundStyle(.white)
-                            .padding(.horizontal, 12).padding(.vertical, 8)
-                            .background(Capsule().fill(accentColor))
-                            .contentShape(Capsule())
-                    }.buttonStyle(SpringCapsuleStyle())
-                    Button { onEnd() } label: {
-                        Text(l10n.postSessionEnd).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                            .padding(.horizontal, 12).padding(.vertical, 8)
-                            .background(Capsule().fill(Color.primary.opacity(0.08)))
-                            .contentShape(Capsule())
-                    }.buttonStyle(SpringCapsuleStyle())
-                }
-                Spacer()
-            }
-        }
-        .padding(14)
-        .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, cornerRadius: AppRadius.card)
-    }
-    private var iconName: String {
-        switch kind { case .rest: return "cup.and.saucer.fill"; case .recover: return "arrow.uturn.backward.circle.fill" }
-    }
-    private var titleText: String {
-        switch kind { case .rest: return l10n.postSessionCompleted; case .recover: return l10n.postSessionEnded }
-    }
-    private var subtitleText: String {
-        switch kind {
-        case .rest(let m): return l10n.postSessionRestSuggestion(m)
-        case .recover: return l10n.postSessionDowngradeHint
-        }
-    }
-}
-
 // MARK: - Action Haptics
 
 private struct ActionHapticsModifier: ViewModifier {
@@ -2875,7 +2787,6 @@ struct ContentView: View {
     @State private var moriWaveIsActive: Bool = false
     @State private var moriParticleExpansion: CGFloat = 0
     @State private var moriTransitionTask: Task<Void, Never>?
-    @State private var postSessionKind: PostSessionKind? = nil
 
 #if canImport(UIKit)
     @State private var bgImageCache: [String: UIImage] = [:]
@@ -3550,7 +3461,6 @@ struct ContentView: View {
                         remainingSeconds = totalSessionSeconds
                         elapsedSeconds = 0
                         syncHomeWidget()
-                        postSessionKind = nil
                         withAnimation(.spring(response: 0.34, dampingFraction: 0.80)) {
                             selectedTab = .timer
                         }
@@ -3733,24 +3643,6 @@ struct ContentView: View {
 
                 actionButtons.frame(maxWidth: profile.timerControlMaxWidth)
 
-                if let kind = postSessionKind, !isRunning, !isPaused {
-                    PostSessionCard(
-                        kind: kind, useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, accentColor: accentColor, l10n: l10n,
-                        onRest: { mins in
-                            postSessionKind = nil
-                            isBreakMode = true
-                            mode = .countdown
-                            totalSessionSeconds = mins * 60
-                            remainingSeconds = mins * 60
-                            startSession()
-                        },
-                        onContinue: { postSessionKind = nil; isBreakMode = false; resetToFocusMinutes() },
-                        onRecover: { postSessionKind = nil; isBreakMode = false; mode = .countdown; totalSessionSeconds = 300; remainingSeconds = 300; startSession() },
-                        onEnd: { postSessionKind = nil; isBreakMode = false; resetToFocusMinutes() }
-                    )
-                    .frame(maxWidth: profile.timerControlMaxWidth)
-                    .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
-                }
 
             }
             .padding(.top, headerContentClearance + 8)
@@ -3944,7 +3836,6 @@ struct ContentView: View {
                     accentColor: accentColor,
                     l10n: l10n,
                     onApplySuggestion: { mins in
-                        postSessionKind = nil
                         hasConfiguredInitialDuration = true
                         isBreakMode = false
                         mode = .countdown
@@ -3960,7 +3851,6 @@ struct ContentView: View {
                     },
                     onUseOriginal: {
                         manualReadinessRaw = ""
-                        postSessionKind = nil
                         withAnimation(.spring(response: 0.34, dampingFraction: 0.80)) {
                             selectedTab = .timer
                         }
@@ -5068,7 +4958,6 @@ struct ContentView: View {
 
         if wasBreak {
             isBreakMode = false
-            postSessionKind = nil
             withAnimation(.spring(response: 0.44, dampingFraction: 0.78)) {
                 isRunning = false; isPaused = false; confirmEndInline = false
                 targetEndDate = nil; sessionStartDate = nil; accumulatedElapsedSeconds = 0
@@ -5076,15 +4965,6 @@ struct ContentView: View {
             }
             syncHomeWidget()
             return
-        }
-
-        if completedNaturally {
-            let breakMins = healthKitEnabled && healthKit.hasReadableData ? (readinessSnapshot?.recommendedBreakMinutes ?? 5) : 5
-            postSessionKind = .rest(minutes: breakMins)
-        } else if recordedSeconds < max(10, sessionTotal / 2) {
-            postSessionKind = .recover
-        } else {
-            postSessionKind = nil
         }
 
         withAnimation(.spring(response: 0.44, dampingFraction: 0.78)) {

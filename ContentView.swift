@@ -2186,7 +2186,13 @@ private struct MoriDetailSpaceView: View {
                 .padding(.horizontal, 12)
 
             HStack(alignment: .center, spacing: 10) {
-                TextField(l10n.moriChatPlaceholder, text: $draftMessage, axis: .vertical)
+                TextField(
+                    chatPhase == .thinking
+                        ? localized(zh: "思考中…", en: "Solving…", ko: "생각 중…", ja: "考え中…", ru: "Думаю…")
+                        : l10n.moriChatPlaceholder,
+                    text: $draftMessage,
+                    axis: .vertical
+                )
                     .font(.subheadline)
                     .lineLimit(1...3)
                     .focused($chatInputFocused)

@@ -69,6 +69,7 @@ jobs:
           xcrun metal -v
 
       - name: Validate native Mori particle renderer and project inputs
+        timeout-minutes: 3
         run: |
           test -s MoriParticleView.swift
           test -s MoriParticles.metal
@@ -234,6 +235,7 @@ jobs:
 
 
       - name: Validate native Mori particle renderer and project inputs
+        timeout-minutes: 3
         run: |
           test -s MoriParticleView.swift
           test -s MoriParticles.metal

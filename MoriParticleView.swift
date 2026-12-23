@@ -127,6 +127,8 @@ struct MoriParticleView: UIViewRepresentable {
         /// The avatar's body, particle field, and eyes share one interpolated pose.
         /// Retargeting starts from the currently rendered pose, so rapid phase
         /// changes never restart from a stale "idle" or "thinking" endpoint.
+        // Umbra-inspired expression is authored as one pose vector: eye geometry,
+        // gaze, and whole-orb posture transition on the same Metal spring.
         private struct ChatPose {
             var scatter: Float
             var curl: Float

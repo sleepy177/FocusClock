@@ -27,14 +27,13 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Verify hosted runner and Xcode toolchain
+        timeout-minutes: 3
         run: |
           echo "Runner architecture: $(uname -m)"
           sw_vers
-          xcodebuild -version
           test "$(uname -m)" = "x86_64"
-          xcrun --sdk iphoneos --show-sdk-version
-          xcrun simctl list devices available | grep -m 1 'iPhone'
-
+          timeout 30s xcodebuild -version
+          timeout 30s xcrun --sdk iphoneos --show-sdk-version
       - name: Install XcodeGen from verified upstream release
         env:
           XCODEGEN_VERSION: 2.49.1

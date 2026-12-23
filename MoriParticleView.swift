@@ -126,10 +126,10 @@ struct MoriParticleView: UIViewRepresentable {
                 switch phase {
                 case .thinking:
                     return ChatPose(
-                        scatter: 0.76, curl: 0.25,
-                        eyeHeight: 0.76, eyeWidth: 0.91,
-                        gazeX: 0.016, gazeY: -0.014,
-                        bodyPulse: -0.030
+                        scatter: 0.92, curl: 0.42,
+                        eyeHeight: 0.72, eyeWidth: 0.90,
+                        gazeX: 0.020, gazeY: -0.018,
+                        bodyPulse: -0.036
                     )
                 case .responding:
                     return ChatPose(
@@ -233,7 +233,7 @@ struct MoriParticleView: UIViewRepresentable {
             // Particle-built Grok Bot-inspired blob identity: one continuous,
             // softly asymmetric body and two expressive white pill eyes.
             // The previous leaf/cape/star mascot geometry is intentionally absent.
-            let count = 5200
+            let count = 18_000
             let golden = Float.pi * (3 - sqrt(Float(5)))
             var values: [Particle] = []
             values.reserveCapacity(count + 140)

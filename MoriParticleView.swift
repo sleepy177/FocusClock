@@ -83,6 +83,20 @@ struct MoriParticleView: UIViewRepresentable {
             var targetScale: Float
             var chatElapsed: Float
             var actionElapsed: Float
+            var chatScatterFrom: Float
+            var chatScatterTo: Float
+            var chatCurlFrom: Float
+            var chatCurlTo: Float
+            var chatEyeHeightFrom: Float
+            var chatEyeHeightTo: Float
+            var chatEyeWidthFrom: Float
+            var chatEyeWidthTo: Float
+            var chatGazeXFrom: Float
+            var chatGazeXTo: Float
+            var chatGazeYFrom: Float
+            var chatGazeYTo: Float
+            var chatBodyPulseFrom: Float
+            var chatBodyPulseTo: Float
             var padding: Float = 0
         }
 
@@ -95,6 +109,76 @@ struct MoriParticleView: UIViewRepresentable {
         private var start = MoriParticleClock.epoch
         private var actionChangedAt = CACurrentMediaTime()
         private var chatPhaseChangedAt = CACurrentMediaTime()
+
+        /// The avatar's body, particle field, and eyes share one interpolated pose.
+        /// Retargeting starts from the currently rendered pose, so rapid phase
+        /// changes never restart from a stale "idle" or "thinking" endpoint.
+        private struct ChatPose {
+            var scatter: Float
+            var curl: Float
+            var eyeHeight: Float
+            var eyeWidth: Float
+            var gazeX: Float
+            var gazeY: Float
+            var bodyPulse: Float
+
+            static func target(for phase: MoriChatPhase) -> ChatPose {
+                switch phase {
+                case .thinking:
+                    return ChatPose(
+                        scatter: 0.76, curl: 0.25,
+                        eyeHeight: 0.76, eyeWidth: 0.91,
+                        gazeX: 0.016, gazeY: -0.014,
+                        bodyPulse: -0.030
+                    )
+                case .responding:
+                    return ChatPose(
+                        scatter: 0.025, curl: 0.035,
+                        eyeHeight: 1.15, eyeWidth: 1.10,
+                        gazeX: 0.002, gazeY: 0.002,
+                        bodyPulse: 0.046
+                    )
+                case .failed:
+                    return ChatPose(
+                        scatter: 0.085, curl: 0.10,
+                        eyeHeight: 0.72, eyeWidth: 0.91,
+                        gazeX: -0.014, gazeY: 0.012,
+                        bodyPulse: -0.040
+                    )
+                case .cancelled:
+                    return ChatPose(
+                        scatter: 0.035, curl: 0.045,
+                        eyeHeight: 0.88, eyeWidth: 0.96,
+                        gazeX: 0, gazeY: 0.008,
+                        bodyPulse: -0.012
+                    )
+                case .idle:
+                    return ChatPose(
+                        scatter: 0.012, curl: 0.018,
+                        eyeHeight: 1, eyeWidth: 1,
+                        gazeX: 0, gazeY: 0,
+                        bodyPulse: 0
+                    )
+                }
+            }
+
+            func interpolated(to target: ChatPose, progress: Float) -> ChatPose {
+                func mix(_ a: Float, _ b: Float) -> Float { a + (b - a) * progress }
+                return ChatPose(
+                    scatter: mix(scatter, target.scatter),
+                    curl: mix(curl, target.curl),
+                    eyeHeight: mix(eyeHeight, target.eyeHeight),
+                    eyeWidth: mix(eyeWidth, target.eyeWidth),
+                    gazeX: mix(gazeX, target.gazeX),
+                    gazeY: mix(gazeY, target.gazeY),
+                    bodyPulse: mix(bodyPulse, target.bodyPulse)
+                )
+            }
+        }
+
+        private var chatFromPose = ChatPose.target(for: .idle)
+        private var chatTargetPose = ChatPose.target(for: .idle)
+
         var action: MoriAction? {
             didSet {
                 if oldValue != action { actionChangedAt = CACurrentMediaTime() }
@@ -102,7 +186,11 @@ struct MoriParticleView: UIViewRepresentable {
         }
         var chatPhase: MoriChatPhase = .idle {
             didSet {
-                if oldValue != chatPhase { chatPhaseChangedAt = CACurrentMediaTime() }
+                guard oldValue != chatPhase else { return }
+                let now = CACurrentMediaTime()
+                chatFromPose = interpolatedChatPose(at: now)
+                chatTargetPose = ChatPose.target(for: chatPhase)
+                chatPhaseChangedAt = now
             }
         }
         var energyBand: MoriEnergyBand = .balanced
@@ -204,6 +292,18 @@ struct MoriParticleView: UIViewRepresentable {
             particles = device.makeBuffer(bytes: values, length: MemoryLayout<Particle>.stride * values.count, options: .storageModeShared)
         }
 
+        private func interpolatedChatPose(at time: CFTimeInterval) -> ChatPose {
+            let age = Float(max(0, time - chatPhaseChangedAt))
+            let omega = sqrt(170.0)
+            let dampingRatio = 18.0 / (2.0 * omega)
+            let dampedOmega = omega * sqrt(max(0.0001, 1.0 - dampingRatio * dampingRatio))
+            let decay = exp(-dampingRatio * omega * age)
+            let response = cos(dampedOmega * age)
+                + (dampingRatio * omega / dampedOmega) * sin(dampedOmega * age)
+            let progress = min(1, max(0, 1 - decay * response))
+            return chatFromPose.interpolated(to: chatTargetPose, progress: progress)
+        }
+
         func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
 
         func draw(in view: MTKView) {
@@ -251,7 +351,21 @@ struct MoriParticleView: UIViewRepresentable {
                 viewportScale: 720 / max(1, Float(view.drawableSize.height)),
                 targetScale: expansionTargetScale,
                 chatElapsed: Float(max(0, frameTime - chatPhaseChangedAt)),
-                actionElapsed: Float(max(0, frameTime - actionChangedAt))
+                actionElapsed: Float(max(0, frameTime - actionChangedAt)),
+                chatScatterFrom: chatFromPose.scatter,
+                chatScatterTo: chatTargetPose.scatter,
+                chatCurlFrom: chatFromPose.curl,
+                chatCurlTo: chatTargetPose.curl,
+                chatEyeHeightFrom: chatFromPose.eyeHeight,
+                chatEyeHeightTo: chatTargetPose.eyeHeight,
+                chatEyeWidthFrom: chatFromPose.eyeWidth,
+                chatEyeWidthTo: chatTargetPose.eyeWidth,
+                chatGazeXFrom: chatFromPose.gazeX,
+                chatGazeXTo: chatTargetPose.gazeX,
+                chatGazeYFrom: chatFromPose.gazeY,
+                chatGazeYTo: chatTargetPose.gazeY,
+                chatBodyPulseFrom: chatFromPose.bodyPulse,
+                chatBodyPulseTo: chatTargetPose.bodyPulse
             )
             encoder.setRenderPipelineState(pipeline)
             if let depthState { encoder.setDepthStencilState(depthState) }

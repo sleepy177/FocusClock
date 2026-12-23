@@ -1992,6 +1992,7 @@ private struct MoriDetailSpaceView: View {
     @AppStorage("focusclock.mori.ai.chatConsentEndpoint.v1") private var consentedAIEndpoint: String = ""
     @State private var showAIConsent = false
     @State private var pendingAIAction: PendingAIAction?
+    @State private var isAbsorbingHealthCards = false
 
     private enum PendingAIAction {
         case send(String)
@@ -2020,10 +2021,12 @@ private struct MoriDetailSpaceView: View {
             .padding(.horizontal, 18)
             .padding(.top, 6)
 
-            if isConversationMode {
+            if isConversationMode && !isAbsorbingHealthCards {
                 conversationStage
+                    .transition(.opacity.combined(with: .scale(scale: 0.975, anchor: .top)))
             } else {
                 expandedStage
+                    .transition(.opacity)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -2056,29 +2059,43 @@ private struct MoriDetailSpaceView: View {
     }
 
     private var expandedStage: some View {
-        VStack(spacing: 0) {
-            Spacer(minLength: 8)
-            FocusBuddyView(
-                l10n: l10n,
-                action: action,
-                motionIntensity: motionIntensity,
-                isActive: isActive,
-                isFocusActive: isFocusActive,
-                chatPhase: .idle,
-                energyBand: energyBand,
-                onInteract: onInteract
-            )
-            .frame(width: 176, height: 176)
-            .contentShape(Circle())
+        ZStack(alignment: .top) {
+            VStack(spacing: 0) {
+                Spacer(minLength: 8)
+                FocusBuddyView(
+                    l10n: l10n,
+                    action: action,
+                    motionIntensity: motionIntensity,
+                    isActive: isActive,
+                    isFocusActive: isFocusActive,
+                    chatPhase: isAbsorbingHealthCards ? .thinking : .idle,
+                    energyBand: energyBand,
+                    onInteract: onInteract
+                )
+                .frame(width: 176, height: 176)
+                .contentShape(Circle())
+                .scaleEffect(isAbsorbingHealthCards ? 1.035 : 1)
+                .animation(.spring(response: 0.42, dampingFraction: 0.72), value: isAbsorbingHealthCards)
 
-            healthMetricsSection
-                .padding(.horizontal, 22)
-                .padding(.top, 28)
+                healthMetricsSection
+                    .padding(.horizontal, 22)
+                    .padding(.top, 28)
 
-            Spacer(minLength: 20)
+                Spacer(minLength: 20)
+            }
+            .frame(maxWidth: 560)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            if isAbsorbingHealthCards {
+                MoriBlackHoleEffect()
+                    .frame(width: 142, height: 142)
+                    .padding(.top, 24)
+                    .transition(.opacity.combined(with: .scale(scale: 0.25)))
+                    .allowsHitTesting(false)
+                    .zIndex(2)
+            }
         }
-        .frame(maxWidth: 560)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .animation(.spring(response: 0.52, dampingFraction: 0.78), value: isAbsorbingHealthCards)
     }
 
     private var conversationStage: some View {
@@ -2258,22 +2275,27 @@ private struct MoriDetailSpaceView: View {
                     value: healthAccessRequested ? localized(zh: "已连接", en: "Connected", ko: "연결됨", ja: "接続済み", ru: "Подключено") : "••••",
                     detail: healthAccessRequested ? localized(zh: "设备数据", en: "Device data", ko: "기기 데이터", ja: "デバイスデータ", ru: "Данные устройства") : localized(zh: "授权后查看", en: "Unlock with access", ko: "권한 필요", ja: "許可が必要", ru: "Нужен доступ")
                 )
+                .modifier(MoriSuctionEffect(active: isAbsorbingHealthCards, x: 74, y: -244, delay: 0.00))
                 healthMetricTile(
                     title: localized(zh: "心率", en: "Heart", ko: "심박수", ja: "心拍", ru: "Пульс"),
                     value: healthAccessRequested ? value("resting-heart-rate", "— bpm") : "••••",
                     detail: healthAccessRequested ? detail("resting-heart-rate") : localized(zh: "静息心率", en: "Resting heart rate", ko: "안정 시 심박수", ja: "安静時心拍数", ru: "Пульс в покое")
                 )
+                .modifier(MoriSuctionEffect(active: isAbsorbingHealthCards, x: -74, y: -244, delay: 0.10))
                 healthMetricTile(
                     title: localized(zh: "睡眠时长", en: "Sleep time", ko: "수면 시간", ja: "睡眠時間", ru: "Сон"),
                     value: healthAccessRequested ? value("sleep", "— h") : "••••",
                     detail: healthAccessRequested ? detail("sleep") : localized(zh: "昨夜睡眠", en: "Last night", ko: "지난밤", ja: "昨夜", ru: "Прошлая ночь")
                 )
+                .modifier(MoriSuctionEffect(active: isAbsorbingHealthCards, x: 74, y: -344, delay: 0.20))
                 healthMetricTile(
                     title: "HRV",
                     value: healthAccessRequested ? value("hrv", "— ms") : "••••",
                     detail: healthAccessRequested ? detail("hrv") : localized(zh: "心率变异性", en: "Heart rate variability", ko: "심박 변이도", ja: "心拍変動", ru: "Вариабельность пульса")
                 )
+                .modifier(MoriSuctionEffect(active: isAbsorbingHealthCards, x: -74, y: -344, delay: 0.30))
             }
+            .zIndex(1)
             .blur(radius: healthAccessRequested ? 0 : 4)
             .accessibilityHidden(!healthAccessRequested)
 
@@ -2440,12 +2462,99 @@ private struct MoriDetailSpaceView: View {
     }
 
     private func performSend(_ message: String) {
+        guard !isAbsorbingHealthCards else { return }
         conversation.append(MoriChatMessage(role: "user", content: message))
         draftMessage = ""
         onSendMessage(message)
-        onSubmitConversation()
+        withAnimation(.spring(response: 0.48, dampingFraction: 0.76)) {
+            isAbsorbingHealthCards = true
+        }
+        // Let the four cards finish their vortex flight before the network
+        // request enters the thinking phase and the conversation takes over.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.02) {
+            withAnimation(.easeInOut(duration: 0.24)) {
+                isAbsorbingHealthCards = false
+            }
+            onSubmitConversation()
+        }
     }
 
+}
+
+private struct MoriSuctionEffect: ViewModifier {
+    let active: Bool
+    let x: CGFloat
+    let y: CGFloat
+    let delay: Double
+    @Environment(\\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .rotation3DEffect(.degrees(active ? (x > 0 ? 48 : -48) : 0), axis: (x: 0.15, y: 1, z: 0))
+            .rotationEffect(.degrees(active ? (x > 0 ? 24 : -24) : 0))
+            .scaleEffect(active ? 0.035 : 1, anchor: .center)
+            .offset(x: active ? x : 0, y: active ? y : 0)
+            .blur(radius: active ? 13 : 0)
+            .opacity(active ? 0 : 1)
+            .animation(
+                reduceMotion
+                    ? .easeOut(duration: 0.25)
+                    : .timingCurve(0.18, 0.72, 0.22, 1, duration: 0.78).delay(delay),
+                value: active
+            )
+    }
+}
+
+private struct MoriBlackHoleEffect: View {
+    @State private var rotating = false
+    @State private var pulsing = false
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(
+                    RadialGradient(
+                        colors: [.black, Color.black.opacity(0.96), Color.cyan.opacity(0.12), .clear],
+                        center: .center,
+                        startRadius: 8,
+                        endRadius: 70
+                    )
+                )
+                .frame(width: 118, height: 118)
+                .scaleEffect(pulsing ? 1.08 : 0.82)
+
+            ForEach(0..<3, id: \\.self) { index in
+                Circle()
+                    .trim(from: 0.08 + Double(index) * 0.12, to: 0.88 - Double(index) * 0.08)
+                    .stroke(
+                        AngularGradient(
+                            colors: [.clear, Color.cyan.opacity(0.08), Color.cyan.opacity(0.92), .white.opacity(0.8), .clear],
+                            center: .center
+                        ),
+                        style: StrokeStyle(lineWidth: index == 0 ? 3.2 : 1.5, lineCap: .round)
+                    )
+                    .frame(width: CGFloat(82 + index * 23), height: CGFloat(82 + index * 23))
+                    .rotationEffect(.degrees(rotating ? 360 : 0))
+                    .rotation3DEffect(.degrees(index == 1 ? 62 : -48), axis: (x: 1, y: 0.25, z: 0))
+                    .opacity(0.92 - Double(index) * 0.18)
+            }
+
+            Circle()
+                .fill(Color.black)
+                .frame(width: 43, height: 43)
+                .overlay(Circle().stroke(Color.cyan.opacity(0.38), lineWidth: 1.2))
+                .shadow(color: .cyan.opacity(0.7), radius: 16)
+                .scaleEffect(pulsing ? 1.13 : 0.88)
+        }
+        .onAppear {
+            withAnimation(.linear(duration: 0.72).repeatForever(autoreverses: false)) {
+                rotating = true
+            }
+            withAnimation(.easeInOut(duration: 0.34).repeatForever(autoreverses: true)) {
+                pulsing = true
+            }
+        }
+    }
 }
 
 private struct ReadinessCard: View {

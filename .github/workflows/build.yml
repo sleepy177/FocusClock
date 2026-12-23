@@ -12,7 +12,7 @@ on:
 # Keep one active validation run per branch. A newer commit may replace a
 # pending run, but must never cancel a build that has already acquired a runner.
 concurrency:
-  group: focusclock-v8-${{ github.ref }}
+  group: focusclock-v9-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -86,6 +86,41 @@ jobs:
           grep -q "expansionTarget" MoriParticleView.swift
           grep -q "targetAnchor" MoriParticles.metal
           grep -q "actionDimension" ContentView.swift
+          python3 - <<'PY'
+          import pathlib
+          import re
+
+          swift = pathlib.Path("MoriParticleView.swift").read_text()
+          metal = pathlib.Path("MoriParticles.metal").read_text()
+
+          swift_uniforms = re.search(r"private struct Uniforms\\s*\\{(.*?)\\n        \\}", swift, re.S)
+          metal_uniforms = re.search(r"struct Uniforms\\s*\\{(.*?)\\n\\};", metal, re.S)
+          if not swift_uniforms or not metal_uniforms:
+              raise SystemExit("Could not locate both Mori Uniforms declarations.")
+
+          swift_fields = re.findall(r"var (\\w+): Float", swift_uniforms.group(1))
+          metal_fields = re.findall(r"float (\\w+);", metal_uniforms.group(1))
+          if swift_fields != metal_fields:
+              raise SystemExit(
+                  "Mori Uniforms layout mismatch:\\n"
+                  f"Swift: {swift_fields}\\nMetal: {metal_fields}"
+              )
+          if not re.search(r"float\\s+cancelled\\s*=", metal):
+              raise SystemExit("Mori Metal shader is missing the cancelled chat-phase declaration.")
+          required_pose_fields = (
+              "chatEyeAngleFrom", "chatEyeSpacingFrom", "chatEyeRaiseFrom",
+              "chatEyeAsymmetryFrom", "chatBodyLeanXFrom", "chatBodyLeanYFrom",
+              "chatBodyRollFrom"
+          )
+          for name in required_pose_fields:
+              if name not in swift or name not in metal:
+                  raise SystemExit(f"Missing interpolated Mori pose field: {name}")
+
+          print(
+              f"Mori Shader preflight passed: {len(swift_fields)} aligned Float uniforms; "
+              "cancelled state and expressive pose fields present."
+          )
+          PY
 
       - name: Generate Xcode Project
         run: xcodegen generate
@@ -194,6 +229,41 @@ jobs:
           grep -q "expansionTarget" MoriParticleView.swift
           grep -q "targetAnchor" MoriParticles.metal
           grep -q "actionDimension" ContentView.swift
+          python3 - <<'PY'
+          import pathlib
+          import re
+
+          swift = pathlib.Path("MoriParticleView.swift").read_text()
+          metal = pathlib.Path("MoriParticles.metal").read_text()
+
+          swift_uniforms = re.search(r"private struct Uniforms\\s*\\{(.*?)\\n        \\}", swift, re.S)
+          metal_uniforms = re.search(r"struct Uniforms\\s*\\{(.*?)\\n\\};", metal, re.S)
+          if not swift_uniforms or not metal_uniforms:
+              raise SystemExit("Could not locate both Mori Uniforms declarations.")
+
+          swift_fields = re.findall(r"var (\\w+): Float", swift_uniforms.group(1))
+          metal_fields = re.findall(r"float (\\w+);", metal_uniforms.group(1))
+          if swift_fields != metal_fields:
+              raise SystemExit(
+                  "Mori Uniforms layout mismatch:\\n"
+                  f"Swift: {swift_fields}\\nMetal: {metal_fields}"
+              )
+          if not re.search(r"float\\s+cancelled\\s*=", metal):
+              raise SystemExit("Mori Metal shader is missing the cancelled chat-phase declaration.")
+          required_pose_fields = (
+              "chatEyeAngleFrom", "chatEyeSpacingFrom", "chatEyeRaiseFrom",
+              "chatEyeAsymmetryFrom", "chatBodyLeanXFrom", "chatBodyLeanYFrom",
+              "chatBodyRollFrom"
+          )
+          for name in required_pose_fields:
+              if name not in swift or name not in metal:
+                  raise SystemExit(f"Missing interpolated Mori pose field: {name}")
+
+          print(
+              f"Mori Shader preflight passed: {len(swift_fields)} aligned Float uniforms; "
+              "cancelled state and expressive pose fields present."
+          )
+          PY
 
 
       - name: Generate Xcode Project

@@ -197,6 +197,8 @@ final class FocusWidgetSnapshotTests: XCTestCase {
         XCTAssertNil(FocusWidgetSharedStore.consumeCommand())
     }
 
+    // Completion events remain durable until their history IDs are saved,
+    // and partial acknowledgement never removes later widget actions.
     func testPendingWidgetCompletionsRemainQueuedUntilAcknowledged() {
         FocusWidgetSharedStore.clearPendingCompletions()
         defer { FocusWidgetSharedStore.clearPendingCompletions() }

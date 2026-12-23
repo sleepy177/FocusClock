@@ -149,3 +149,14 @@ This update supersedes stale implementation notes above wherever they conflict w
 - HealthKit: permission copy explains data scope, refresh triggers, local-only handling and the features unavailable without access. No-data state does not claim "Connected"; HealthKit read-denial ambiguity is explained. Reads are single-flight and invalidated on clear.
 - Build queue: #487 (`51332546354`) succeeded. #488–#492 were queued under the old per-commit concurrency groups. #493 (`51334846385`) is the latest code build and is pending. The workflow now uses a branch-level concurrency group: active validation is preserved, newer pending builds replace older pending builds.
 - No IPA for `3f16059` has been produced yet. Stable `main` remains unchanged.
+
+
+## Latest handoff correction — 2026-12-23
+
+- Latest code HEAD: `750323fa353f70ea94dc02d990c00884ea0e8a76`.
+- The latest task-row commit restores **complete, edit, and delete** actions to the task swipe rail. Preserve this newest source behavior. It does not restore long-press editing. Completed task rows omit the complete action; edit and delete remain.
+- Task swipe uses horizontal intent ratio 1.35 because its content contains a nested task-selection button; this is deliberately more tolerant of diagonal horizontal drags. History rows remain delete-only.
+- Delete surface remains square and matches measured pill height/width. iOS 26 destructive Liquid Glass tint is 0.34 opacity; other tinted surfaces retain 0.16.
+- Mori's obsolete `adjustCape` action is now `settle`; custom Codable decoding migrates previously saved `adjustCape` state to `settle`. A unit test covers the migration.
+- #487 succeeded. The latest code build for `750323f` is run #496 (`51335591526`), currently pending. Earlier queued builds are historical and not final delivery. No IPA for this HEAD has been produced.
+- Stable `main` remains untouched.

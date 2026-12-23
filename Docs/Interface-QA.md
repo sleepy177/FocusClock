@@ -93,3 +93,13 @@ Source inspection and unit tests can establish code paths and model behavior. Th
 - Verify Mori card stacking/suction is single-flight, closes safely, and does not submit a delayed request after dismissal.
 - Verify HealthKit denial/no-sample states never claim "Connected", explain Apple's read-authorization privacy behavior, and preserve the rest of the app.
 - Latest code commit `3f160595a9ae94f28c03e0601a52687a3b5b04c8`; CI #493 pending. Device QA not yet performed.
+
+
+## Latest task swipe behavior — 2026-12-23
+
+- Active task rows expose complete, edit and delete actions through the swipe rail. Completed task rows expose edit and delete. Do not restore long-press editing.
+- History rows remain delete-only.
+- Task rows use horizontal intent ratio 1.35 to better claim diagonal swipes before the nested task-selection button can interpret the gesture as a tap. Vertical-dominant drags must still scroll.
+- Delete action dimensions remain exactly the measured row-pill height and width. On iOS 26, destructive glass tint opacity is 0.34.
+- Verify the action rail remains interruptible, uncut, and aligned while opening/closing; no focus navigation may occur during a horizontal task swipe.
+- Latest source HEAD `750323fa353f70ea94dc02d990c00884ea0e8a76`; CI #496 pending.

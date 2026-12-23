@@ -153,3 +153,10 @@ The older visual-reference and animation paragraphs in this document are histori
 - HealthKit read permission is not inferred from a successful authorization request. No-readable-data state is explicitly described and remains usable without HealthKit.
 - The iOS 26 destructive delete tint has been increased while preserving the measured square delete surface.
 - Current code commit `3f160595a9ae94f28c03e0601a52687a3b5b04c8`; latest CI run #493 is pending. Physical-device QA is still required.
+
+
+## Latest Mori action model correction — 2026-12-23
+
+- The old `adjustCape` action name was removed from the runtime model and replaced with `settle`, which better describes the single-orb body pulse.
+- Existing persisted `adjustCape` values decode as `.settle`; newly encoded state uses `settle`. A migration test was added.
+- Latest source HEAD `750323fa353f70ea94dc02d990c00884ea0e8a76`; CI #496 pending.

@@ -214,3 +214,11 @@ This update supersedes stale implementation notes above wherever they conflict w
 - The root-level horizontal tab-switch gesture is now disabled on both Tasks and Timeline/History, in addition to Readiness. This prevents row swipe-to-delete gestures from falling through into tab navigation.
 - The row drag is simultaneous with the parent scroll view; horizontal intent reveals the row action rail, vertical intent remains available to the scroll view.
 - CI #502 (`51339194793`) remains queued; #504 (`51340520951`) is the latest pending run and includes the tab-gesture exclusion. #503 was replaced. No IPA for the current code yet.
+
+
+## Latest contrast sweep — 2026-12-23
+
+- Latest code commit: `2b7e4adefb94312a5ae32c3d4295a334c0a80e63`.
+- The remaining fixed red foregrounds were removed from AI-consent revocation and both widget End icons; they now use the shared contrast-aware foreground helpers.
+- Static review across the app/widget Swift sources found no direct fixed white, black, or red foreground declarations, and no unprocessed accent/tint foregrounds in the reviewed surfaces.
+- Latest build #505 (`51341065406`) is pending; #502 (`51339194793`) is queued ahead of it in the v3 branch lane. No IPA for this code commit yet.

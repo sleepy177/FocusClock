@@ -149,3 +149,11 @@ Source inspection and unit tests can establish code paths and model behavior. Th
 - The task row must reveal complete/edit/delete for active tasks and edit/delete for completed tasks; history remains delete-only.
 - The card must clamp at the exact action-rail width and never cover the buttons during over-drag.
 - Latest code commit `6a1ba2a70e1f48bd21599e6dc8fcbcd2f18fbdf7`; CI #504 pending.
+
+
+## Destructive-action contrast QA — 2026-12-23
+
+- Check AI consent revocation text and widget End icons in both appearances and across accent presets.
+- Confirm destructive red surfaces use readable black/white foregrounds; the icon/text must remain legible in both light and dark glass treatments.
+- Static scan found no remaining fixed white, black, or red foreground declarations in reviewed app/widget Swift files.
+- Latest source commit `2b7e4adefb94312a5ae32c3d4295a334c0a80e63`; CI #505 pending.

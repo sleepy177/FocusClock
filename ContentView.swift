@@ -1255,7 +1255,9 @@ private struct NativeLiquidTabBar: UIViewRepresentable {
         bar.delegate = context.coordinator
         bar.items = tabs.enumerated().map { idx, tab in
             let item = UITabBarItem(title: idx < titles.count ? titles[idx] : "", image: UIImage(systemName: tab.icon), selectedImage: UIImage(systemName: tab.selectedIcon))
-            item.tag = tab.rawValue; return item
+            item.tag = tab.rawValue
+            item.accessibilityIdentifier = "dock.\(tab.rawValue)"
+            return item
         }
         if #available(iOS 17.0, *) { bar.traitOverrides.horizontalSizeClass = forceCompactTraits ? .compact : .unspecified }
         bar.tintColor = accentColor
@@ -1506,6 +1508,7 @@ private struct FrostedEdgeDock: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(SpringCapsuleStyle(shape: RoundedRectangle(cornerRadius: AppRadius.inner, style: .continuous), pressedScale: 0.94))
+                    .accessibilityIdentifier("dock.\(tab.rawValue)")
                 }
             }
             .frame(maxWidth: maxWidth).frame(maxWidth: .infinity)
@@ -2001,6 +2004,7 @@ private struct MoriDetailSpaceView: View {
                     .buttonStyle(.plain)
                     .padding(.trailing, 16)
                     .accessibilityLabel(l10n.moriCloseLabel)
+                    .accessibilityIdentifier("mori.close")
                 }
                 .padding(.top, 4)
                 .zIndex(2)
@@ -2260,6 +2264,7 @@ private struct MoriDetailSpaceView: View {
                     .textFieldStyle(.plain)
                     .layoutPriority(1)
                     .accessibilityLabel(l10n.moriChatPlaceholder)
+                    .accessibilityIdentifier("mori.composer")
 
                 Button(action: sendMessage) {
                     Image(systemName: "arrow.up")
@@ -2272,6 +2277,7 @@ private struct MoriDetailSpaceView: View {
                 .disabled(chatBusy || !MoriAIService.canSend(draftMessage))
                 .opacity(chatBusy || !MoriAIService.canSend(draftMessage) ? 0.45 : 1)
                 .accessibilityLabel(l10n.moriSendLabel)
+                .accessibilityIdentifier("mori.send")
             }
             .padding(.horizontal, 15)
             .padding(.vertical, 8)
@@ -2602,6 +2608,7 @@ private struct MoriChatBubble: View {
                 .font(.body)
                 .foregroundStyle(Color.primary)
                 .textSelection(.enabled)
+                .accessibilityIdentifier(isUser ? "mori.user.message" : "mori.assistant.message")
                 .padding(.horizontal, 17)
                 .padding(.vertical, 13)
                 .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(backgroundColor))
@@ -4256,6 +4263,7 @@ struct ContentView: View {
 
         .accessibilityLabel(l10n.assistantLabel)
         .accessibilityHint(l10n.assistantTouchHint)
+        .accessibilityIdentifier("mori.insights.orb")
     }
 
     private func timelineTabView(profile: DeviceLayoutProfile) -> some View {

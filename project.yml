@@ -6,6 +6,13 @@ schemes:
     test:
       targets:
         - FocusClockTests
+  FocusClockVisualQA:
+    build:
+      targets:
+        FocusClock: all
+    test:
+      targets:
+        - FocusClockUITests
 
 name: FocusClock
 options:
@@ -74,6 +81,19 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.focusclock.user.app.tests
+
+  FocusClockUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - UITests
+    dependencies:
+      - target: FocusClock
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.focusclock.user.app.uitests
+        TEST_TARGET_NAME: FocusClock
+        GENERATE_INFOPLIST_FILE: YES
 
   FocusWidget:
     type: app-extension

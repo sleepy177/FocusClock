@@ -233,7 +233,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build-ipa]')
     # Keep XCTest on ARM64; macos-26-intel can hang while attaching the test host.
     runs-on: macos-26
-    timeout-minutes: 35
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
 
@@ -431,3 +431,48 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             -parallel-testing-enabled NO
 
+
+
+      - name: Record actual Mori app on iPhone Simulator
+        timeout-minutes: 17
+        run: |
+          set -euo pipefail
+          SIMULATOR_ID="$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ { print $2; exit }')"
+          test -n "$SIMULATOR_ID"
+          mkdir -p visual-qa
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool NO
+          xcrun simctl bootstatus "$SIMULATOR_ID" -b
+          xcrun simctl status_bar "$SIMULATOR_ID" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState unplugged --batteryLevel 100
+          xcodebuild build-for-testing \
+            -project FocusClock.xcodeproj \
+            -scheme FocusClockVisualQA \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
+            -derivedDataPath build-tests CODE_SIGNING_ALLOWED=NO
+          xcrun simctl uninstall "$SIMULATOR_ID" com.focusclock.user.app || true
+          xcrun simctl io "$SIMULATOR_ID" recordVideo --codec=h264 visual-qa/Mori-current-build.mp4 &
+          recorder=$!
+          finish_recording() {
+            kill -INT "$recorder" 2>/dev/null || true
+            wait "$recorder" || true
+          }
+          trap finish_recording EXIT
+          xcodebuild test-without-building \
+            -project FocusClock.xcodeproj \
+            -scheme FocusClockVisualQA \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
+            -destination-timeout 120 \
+            -derivedDataPath build-tests \
+            -parallel-testing-enabled NO \
+            -resultBundlePath visual-qa/MoriVisualQA.xcresult \
+            CODE_SIGNING_ALLOWED=NO
+          finish_recording
+          trap - EXIT
+          test -s visual-qa/Mori-current-build.mp4
+
+      - name: Upload simulator recording and visual QA evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mori-Simulator-Demo-${{ github.sha }}
+          path: visual-qa/
+          if-no-files-found: warn

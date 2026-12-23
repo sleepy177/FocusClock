@@ -1521,7 +1521,7 @@ private struct InlineDurationWheelCard: View {
                 Text(l10n.adjustDuration).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
                 Spacer()
                 Button { onDone() } label: {
-                    Text(l10n.done).font(.subheadline.weight(.semibold)).foregroundStyle(accentColor)
+                    Text(l10n.done).font(.subheadline.weight(.semibold)).foregroundStyle(focusReadableAccent(for: accentColor, colorScheme: colorScheme))
                         .padding(.horizontal, 18).padding(.vertical, 10)
                         .frame(minWidth: 64, minHeight: 38)
                         .background(Capsule().fill(accentColor.opacity(0.16)))
@@ -2327,7 +2327,7 @@ private struct MoriDetailSpaceView: View {
                                 onCancelConversation()
                             }
                             .font(.caption.weight(.semibold))
-                            .foregroundStyle(accentColor)
+                            .foregroundStyle(focusReadableAccent(for: accentColor, colorScheme: colorScheme))
                         }
                         .padding(.horizontal, 4)
                     }
@@ -2342,7 +2342,7 @@ private struct MoriDetailSpaceView: View {
                                 retryLastMessage()
                             }
                             .font(.caption.weight(.semibold))
-                            .foregroundStyle(accentColor)
+                            .foregroundStyle(focusReadableAccent(for: accentColor, colorScheme: colorScheme))
                         }
                     }
                     Color.clear.frame(height: 1).id("mori-chat-bottom")
@@ -2505,7 +2505,7 @@ private struct MoriDetailSpaceView: View {
                 VStack(spacing: 8) {
                     Image(systemName: "lock.heart.fill")
                         .font(.system(size: 19, weight: .semibold))
-                        .foregroundStyle(accentColor)
+                        .foregroundStyle(focusReadableAccent(for: accentColor, colorScheme: colorScheme))
                     Text(localized(
                         zh: "授权 Apple 健康后查看数据",
                         en: "Allow Apple Health to view metrics",
@@ -2529,7 +2529,7 @@ private struct MoriDetailSpaceView: View {
                 VStack(spacing: 8) {
                     Image(systemName: "heart.text.square")
                         .font(.system(size: 19, weight: .semibold))
-                        .foregroundStyle(accentColor)
+                        .foregroundStyle(focusReadableAccent(for: accentColor, colorScheme: colorScheme))
                     Text(localized(
                         zh: "暂时没有可读取的健康数据",
                         en: "No readable health data yet",
@@ -2551,7 +2551,7 @@ private struct MoriDetailSpaceView: View {
                     Button(action: onRequestHealthAccess) {
                         Text(localized(zh: "重新读取", en: "Check again", ko: "다시 확인", ja: "再確認", ru: "Проверить снова"))
                             .font(.caption.weight(.semibold))
-                            .foregroundStyle(accentColor)
+                            .foregroundStyle(focusReadableAccent(for: accentColor, colorScheme: colorScheme))
                     }
                     .buttonStyle(.plain)
                 }
@@ -4232,7 +4232,7 @@ struct ContentView: View {
             Text(value)
                 .font(.system(size: 18, weight: .bold, design: .rounded))
                 .monospacedDigit()
-                .foregroundStyle(accentColor)
+                .foregroundStyle(focusReadableAccent(for: accentColor, colorScheme: effectiveColorScheme))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
         }
@@ -4266,7 +4266,7 @@ struct ContentView: View {
                     .foregroundStyle(.primary)
                 Image(systemName: "checklist")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(accentColor)
+                    .foregroundStyle(focusReadableAccent(for: accentColor, colorScheme: effectiveColorScheme))
                 Spacer()
             }
 
@@ -4383,7 +4383,7 @@ struct ContentView: View {
                                 Text(statsRangeDateLabel)
                                     .font(.caption.weight(.semibold))
                                     .monospacedDigit()
-                                    .foregroundStyle(accentColor)
+                                    .foregroundStyle(focusReadableAccent(for: accentColor, colorScheme: effectiveColorScheme))
                                     .lineLimit(1)
                             }
                             .buttonStyle(.plain)
@@ -4392,7 +4392,7 @@ struct ContentView: View {
                             Text(statsRangeDateLabel)
                                 .font(.caption.weight(.semibold))
                                 .monospacedDigit()
-                                .foregroundStyle(accentColor)
+                                .foregroundStyle(focusReadableAccent(for: accentColor, colorScheme: effectiveColorScheme))
                                 .lineLimit(1)
                         }
                         Spacer(minLength: 4)
@@ -4599,7 +4599,7 @@ struct ContentView: View {
                                     if dayRecords.count > 3 {
                                         Text("+")
                                             .font(.system(size: 7, weight: .bold))
-                                            .foregroundStyle(accentColor)
+                                            .foregroundStyle(focusReadableAccent(for: accentColor, colorScheme: effectiveColorScheme))
                                     }
                                 }
                                 .frame(height: 5)
@@ -4658,14 +4658,14 @@ struct ContentView: View {
                             if let taskName = rec.taskTitleSnapshot ?? tasks.first(where: { $0.id == rec.taskID })?.title {
                                 Text(taskName)
                                     .font(.caption2)
-                                    .foregroundStyle(accentColor)
+                                    .foregroundStyle(focusReadableAccent(for: accentColor, colorScheme: effectiveColorScheme))
                                     .lineLimit(1)
                             }
                         }
                         Spacer()
                         Text(l10n.formatShortDuration(rec.durationSeconds))
                             .font(.subheadline.weight(.semibold).monospacedDigit())
-                            .foregroundStyle(accentColor)
+                            .foregroundStyle(focusReadableAccent(for: accentColor, colorScheme: effectiveColorScheme))
                     }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 12)
@@ -4696,7 +4696,7 @@ struct ContentView: View {
                         Spacer()
                         Text(l10n.formatShortDuration(total))
                             .font(.subheadline.weight(.semibold).monospacedDigit())
-                            .foregroundStyle(accentColor)
+                            .foregroundStyle(focusReadableAccent(for: accentColor, colorScheme: effectiveColorScheme))
                     }
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -4749,7 +4749,7 @@ struct ContentView: View {
                 Text(statsMonthLabel)
                     .font(.caption.weight(.semibold))
                     .monospacedDigit()
-                    .foregroundStyle(accentColor)
+                    .foregroundStyle(focusReadableAccent(for: accentColor, colorScheme: effectiveColorScheme))
                     .lineLimit(1)
                 Spacer(minLength: 4)
             }

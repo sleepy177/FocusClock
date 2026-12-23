@@ -161,7 +161,7 @@ struct TaskBoardView: View {
                     HStack(spacing: 12) {
                         Image(systemName: "plus")
                             .font(.system(size: 17, weight: .semibold))
-                            .foregroundStyle(accentColor)
+                            .foregroundStyle(focusReadableAccent(for: accentColor, colorScheme: colorScheme))
                             .frame(width: 38, height: 38)
                             .background(Circle().fill(accentColor.opacity(0.14)))
                         VStack(alignment: .leading, spacing: 3) {

@@ -22,6 +22,7 @@ struct MoriParticleView: UIViewRepresentable {
     var expansionAnchor: CGPoint = CGPoint(x: 0.5, y: 0.5)
     var expansionTarget: CGPoint = CGPoint(x: 0.5, y: 0.20)
     var expansionBaseScale: Double = 1
+    var expansionTargetScale: Double = 1
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -54,7 +55,8 @@ struct MoriParticleView: UIViewRepresentable {
         context.coordinator.expansion = Float(max(0, min(1, expansion)))
         context.coordinator.expansionAnchor = SIMD2<Float>(Float(expansionAnchor.x), Float(expansionAnchor.y))
         context.coordinator.expansionTarget = SIMD2<Float>(Float(expansionTarget.x), Float(expansionTarget.y))
-        context.coordinator.expansionBaseScale = Float(max(0.05, min(1, expansionBaseScale)))
+        context.coordinator.expansionBaseScale = Float(max(0.01, min(1, expansionBaseScale)))
+        context.coordinator.expansionTargetScale = Float(max(0.01, min(1, expansionTargetScale)))
         view.isPaused = !isActive
         view.preferredFramesPerSecond = (isFocusActive || prefersReducedCadence) ? 30 : 60
     }
@@ -78,6 +80,9 @@ struct MoriParticleView: UIViewRepresentable {
             var targetX: Float
             var targetY: Float
             var viewportScale: Float
+            var targetScale: Float
+            var chatElapsed: Float
+            var actionElapsed: Float
             var padding: Float = 0
         }
 
@@ -88,8 +93,18 @@ struct MoriParticleView: UIViewRepresentable {
         private var particles: MTLBuffer?
         private var particleCount = 0
         private var start = MoriParticleClock.epoch
-        var action: MoriAction?
-        var chatPhase: MoriChatPhase = .idle
+        private var actionChangedAt = CACurrentMediaTime()
+        private var chatPhaseChangedAt = CACurrentMediaTime()
+        var action: MoriAction? {
+            didSet {
+                if oldValue != action { actionChangedAt = CACurrentMediaTime() }
+            }
+        }
+        var chatPhase: MoriChatPhase = .idle {
+            didSet {
+                if oldValue != chatPhase { chatPhaseChangedAt = CACurrentMediaTime() }
+            }
+        }
         var energyBand: MoriEnergyBand = .balanced
         var motionIntensity: Float = 0.35
         var isFocusActive = false
@@ -99,6 +114,7 @@ struct MoriParticleView: UIViewRepresentable {
         var expansionAnchor = SIMD2<Float>(0.5, 0.5)
         var expansionTarget = SIMD2<Float>(0.5, 0.20)
         var expansionBaseScale: Float = 1
+        var expansionTargetScale: Float = 1
 
         func configure(view: MTKView) {
             guard let device = view.device,
@@ -162,7 +178,7 @@ struct MoriParticleView: UIViewRepresentable {
 
             // Two white vertical pill eyes, tilted slightly inward at the top.
             // They sit above the visual center and remain face-locked while blinking.
-            let eyeTilt: Float = 0.34
+            let eyeTilt: Float = -0.34
             let eyeCenters: [(Float, Float)] = [(-0.06, -1), (0.30, 1)]
             for (eyeX, eyeSide) in eyeCenters {
                 for row in -6...6 {
@@ -170,8 +186,8 @@ struct MoriParticleView: UIViewRepresentable {
                         let u = Float(col) / 3
                         let v = Float(row) / 6
                         guard u * u + v * v <= 1 else { continue }
-                        let localX = u * 0.046
-                        let localY = v * 0.105
+                        let localX = u * 0.056
+                        let localY = v * 0.15
                         let rotatedX = localX * cos(eyeTilt) - localY * sin(eyeTilt)
                         let rotatedY = localX * sin(eyeTilt) + localY * cos(eyeTilt)
                         let x = eyeX + rotatedX
@@ -196,7 +212,8 @@ struct MoriParticleView: UIViewRepresentable {
                   let pass = view.currentRenderPassDescriptor,
                   let command = queue.makeCommandBuffer(),
                   let encoder = command.makeRenderCommandEncoder(descriptor: pass) else { return }
-            let now = Float(CACurrentMediaTime() - start)
+            let frameTime = CACurrentMediaTime()
+            let now = Float(frameTime - start)
             let actionValue: Float
             switch action {
             case .some(.rest): actionValue = 1
@@ -231,7 +248,10 @@ struct MoriParticleView: UIViewRepresentable {
                 baseScale: expansionBaseScale,
                 targetX: expansionTarget.x,
                 targetY: expansionTarget.y,
-                viewportScale: 720 / max(1, Float(view.drawableSize.height))
+                viewportScale: 720 / max(1, Float(view.drawableSize.height)),
+                targetScale: expansionTargetScale,
+                chatElapsed: Float(max(0, frameTime - chatPhaseChangedAt)),
+                actionElapsed: Float(max(0, frameTime - actionChangedAt))
             )
             encoder.setRenderPipelineState(pipeline)
             if let depthState { encoder.setDepthStencilState(depthState) }

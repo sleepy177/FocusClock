@@ -1985,6 +1985,7 @@ private struct FocusBuddyView: View {
     var chatPhase: MoriChatPhase = .idle
     var energyBand: MoriEnergyBand = .balanced
     let onInteract: (Int) -> Void
+    var captureTransitionTarget: Bool = false
     private let buddyWidth: CGFloat = 142
     private let buddyHeight: CGFloat = 126
     private var isThinking: Bool { chatPhase == .thinking }
@@ -1999,7 +2000,14 @@ private struct FocusBuddyView: View {
                 )
                 .transition(.opacity.combined(with: .scale(scale: 0.82)))
             } else {
-                MoriOrbView(isActive: isActive)
+                MoriOrbView(
+                    isActive: isActive,
+                    action: action,
+                    chatPhase: chatPhase,
+                    motionIntensity: motionIntensity,
+                    energyBand: energyBand,
+                    captureTransitionTarget: captureTransitionTarget
+                )
                     .transition(.opacity.combined(with: .scale(scale: 1.12)))
             }
         }
@@ -2024,8 +2032,15 @@ private struct FocusBuddyView: View {
 /// The Metal particle body is reserved for entrance and active thinking.
 private struct MoriOrbView: View {
     var isActive: Bool
+    var action: MoriAction?
+    var chatPhase: MoriChatPhase
+    var motionIntensity: Double
+    var energyBand: MoriEnergyBand
+    var captureTransitionTarget: Bool = false
+
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorScheme) private var colorScheme
+    @State private var actionEpoch: Double = 0
+    @State private var phaseEpoch: Double = 0
 
     private let gazeTargets: [(Double, Double)] = [
         (0.35, -0.35), (0.60, -0.50), (-0.50, -0.30),
@@ -2034,15 +2049,31 @@ private struct MoriOrbView: View {
     private let scaleTargets: [Double] = [1.0, 1.012, 0.997, 1.006]
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !isActive || reduceMotion)) { timeline in
+        TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: !isActive || reduceMotion)) { timeline in
             let time = timeline.date.timeIntervalSinceReferenceDate
+            let actionElapsed = max(0, time - actionEpoch)
+            let phaseElapsed = max(0, time - phaseEpoch)
+            let actionSpring = exp(-4.8 * actionElapsed) * sin(actionElapsed * 13.0)
+            let responseSpring = exp(-4.2 * phaseElapsed) * sin(phaseElapsed * 12.0)
+            let energyMotion = energyBand == .high ? 1.18 : (energyBand == .low ? 0.72 : 1.0)
+            let intensity = max(0.18, min(1.0, motionIntensity)) * energyMotion
+
             let gazeInterval = 3.2
             let gazeIndex = Int(time / gazeInterval)
             let gazeElapsed = time - Double(gazeIndex) * gazeInterval
             let previousGaze = gazeTargets[(gazeIndex - 1 + gazeTargets.count) % gazeTargets.count]
             let currentGaze = gazeTargets[gazeIndex % gazeTargets.count]
-            let gazeX = CGFloat(springValue(from: previousGaze.0, to: currentGaze.0, elapsed: gazeElapsed) * 2.6)
-            let gazeY = CGFloat(springValue(from: previousGaze.1, to: currentGaze.1, elapsed: gazeElapsed) * 2.1)
+            let isObserving = action == .observe || action == .curiousLook
+            let gazeX = CGFloat(
+                springValue(from: previousGaze.0, to: currentGaze.0, elapsed: gazeElapsed) * 2.6
+                + (isObserving ? 0.22 : 0)
+                + (chatPhase == .thinking ? 0.08 : 0)
+            )
+            let gazeY = CGFloat(
+                springValue(from: previousGaze.1, to: currentGaze.1, elapsed: gazeElapsed) * 2.1
+                - (isObserving ? 0.16 : 0)
+                + (chatPhase == .failed ? 0.10 : 0)
+            )
 
             let scaleInterval = 4.2
             let scaleIndex = Int(time / scaleInterval)
@@ -2050,10 +2081,38 @@ private struct MoriOrbView: View {
             let previousScale = scaleTargets[(scaleIndex - 1 + scaleTargets.count) % scaleTargets.count]
             let currentScale = scaleTargets[scaleIndex % scaleTargets.count]
             let springScale = springValue(from: previousScale, to: currentScale, elapsed: scaleElapsed)
-            let breathX = CGFloat(1.0 + (springScale - 1.0) * 0.75 + sin(time * 0.46) * 0.003)
-            let breathY = CGFloat(springScale + sin(time * 0.72 + 0.4) * 0.003)
-            let drift = CGFloat(sin(time * 0.42) * 1.2)
-            let blink = CGFloat(pow(max(0.0, sin(time * 0.78 + 1.35)), 28.0))
+            let breathing = sin(time * (energyBand == .low ? 0.38 : 0.62)) * 0.0035 * intensity
+            let stretch = action == .stretch ? 1.0 : 0.0
+            let touch = action == .acknowledgeTouch ? 1.0 : 0.0
+            let rest = action == .rest ? 1.0 : 0.0
+            let response = chatPhase == .responding ? 1.0 : 0.0
+            let failure = chatPhase == .failed ? 1.0 : 0.0
+
+            let bodyScaleX = CGFloat(
+                1.0 + (springScale - 1.0) * 0.75 + breathing
+                - actionSpring * 0.022 * intensity
+                + stretch * (0.025 + actionSpring * 0.018)
+                + touch * (0.045 + actionSpring * 0.025)
+                + response * max(0, responseSpring) * 0.035
+            )
+            let bodyScaleY = CGFloat(
+                springScale + breathing * 0.8
+                + actionSpring * 0.018 * intensity
+                + stretch * (0.040 - actionSpring * 0.025)
+                - touch * 0.022
+                - rest * 0.012
+                + response * max(0, responseSpring) * 0.045
+                - failure * max(0, responseSpring) * 0.012
+            )
+            let drift = CGFloat(sin(time * 0.42) * 1.2 * intensity)
+            let rotation = actionSpring * 1.8 * intensity
+                + (isObserving ? sin(time * 0.72) * 1.2 : 0)
+
+            let automaticBlink = pow(max(0.0, sin(time * 0.78 + 1.35)), 28.0)
+            let actionBlink = action == .blink
+                ? exp(-10.0 * actionElapsed) * max(0, sin(actionElapsed * 18.0))
+                : 0
+            let blink = CGFloat(max(automaticBlink, actionBlink))
 
             Circle()
                 .fill(Color.black)
@@ -2068,29 +2127,40 @@ private struct MoriOrbView: View {
                             .scaleEffect(x: 1, y: max(0.045, 1.0 - blink * 0.985))
                             .rotationEffect(.degrees(-20))
                     }
-                    // Grok Bot's paired eyes sit slightly above and to the right
-                    // of the orb's center; gaze follows a damped spring response.
                     .offset(x: 7 + gazeX, y: -9 + gazeY)
                 }
-                // A hairline rim keeps the pure-black orb legible on dark system
-                // backgrounds without tinting the body or adding another shape.
-                .overlay {
-                    Circle().strokeBorder(
-                        Color.white.opacity(colorScheme == .dark ? 0.12 : 0),
-                        lineWidth: 0.75
-                    )
-                }
                 .frame(width: 112, height: 112)
-                .scaleEffect(x: breathX, y: breathY)
-                .offset(y: drift)
+                .background {
+                    GeometryReader { proxy in
+                        Color.clear.preference(
+                            key: MoriHeroFramePreferenceKey.self,
+                            value: captureTransitionTarget
+                                ? proxy.frame(in: .named("focusclock-mori-wave"))
+                                : .zero
+                        )
+                    }
+                }
+                .scaleEffect(x: max(0.92, bodyScaleX), y: max(0.92, bodyScaleY))
+                .offset(y: drift + CGFloat(actionSpring * 1.8 * intensity))
+                .rotationEffect(.degrees(rotation))
                 .shadow(color: Color.black.opacity(0.18), radius: 14, x: 0, y: 7)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .onAppear {
+            let now = Date().timeIntervalSinceReferenceDate
+            actionEpoch = now
+            phaseEpoch = now
+        }
+        .onChange(of: action) { _, _ in
+            actionEpoch = Date().timeIntervalSinceReferenceDate
+        }
+        .onChange(of: chatPhase) { _, _ in
+            phaseEpoch = Date().timeIntervalSinceReferenceDate
         }
         .accessibilityHidden(true)
     }
 
     /// Damped spring response using the reference Grok Bot constants (k=170, d=18).
-    /// Targets change on a fixed cadence; no random action scheduler is used.
     private func springValue(from: Double, to: Double, elapsed: Double) -> Double {
         let stiffness = 170.0
         let damping = 18.0
@@ -2105,6 +2175,15 @@ private struct MoriOrbView: View {
 }
 
 private struct MoriSourceFramePreferenceKey: PreferenceKey {
+    static var defaultValue: CGRect = .zero
+
+    static func reduce(value: inout CGRect, nextValue: () -> CGRect) {
+        let next = nextValue()
+        if next != .zero { value = next }
+    }
+}
+
+private struct MoriHeroFramePreferenceKey: PreferenceKey {
     static var defaultValue: CGRect = .zero
 
     static func reduce(value: inout CGRect, nextValue: () -> CGRect) {
@@ -2240,7 +2319,8 @@ private struct MoriDetailSpaceView: View {
                         isFocusActive: isFocusActive,
                         chatPhase: isAbsorbingHealthCards ? .thinking : .idle,
                         energyBand: energyBand,
-                        onInteract: onInteract
+                        onInteract: onInteract,
+                        captureTransitionTarget: true
                     )
                     .frame(width: 156, height: 156)
                     .contentShape(Circle())
@@ -3127,8 +3207,10 @@ struct ContentView: View {
     @State private var activeChatRequestID: UUID? = nil
     @State private var activeChatTask: Task<Void, Never>? = nil
     @State private var moriSourceFrame: CGRect = .zero
+    @State private var moriTargetFrame: CGRect = .zero
     @State private var moriWaveIsActive: Bool = false
     @State private var moriParticleExpansion: CGFloat = 0
+    @State private var moriParticleOpacity: Double = 1
     @State private var moriTransitionTask: Task<Void, Never>?
 
 #if canImport(UIKit)
@@ -3528,34 +3610,40 @@ struct ContentView: View {
         }
     }
 
-    /// A shader-safe destination: no text inputs or material layers are rendered by the wave.
+    /// The destination is measured while invisible, so the particle field can
+    /// bloom and re-form around the exact same 112pt orb before the handoff.
     private func openMoriSpace() {
         moriTransitionTask?.cancel()
         moriSpaceContentVisible = false
-        showMoriSpace = false
         moriParticleExpansion = 0
+        moriParticleOpacity = 1
+
         if accessibilityReduceMotion {
             moriWaveIsActive = false
-            moriParticleExpansion = 0
             showMoriSpace = true
             moriSpaceContentVisible = true
             return
         }
+
+        showMoriSpace = true
         moriWaveIsActive = true
         moriTransitionTask = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 50_000_000)
-            guard !Task.isCancelled else { return }
-            withAnimation(.timingCurve(0.18, 0.82, 0.22, 1.0, duration: 0.88)) {
-                moriParticleExpansion = 1
-                showMoriSpace = true
-            }
-            try? await Task.sleep(nanoseconds: 880_000_000)
+            try? await Task.sleep(nanoseconds: 70_000_000)
             guard !Task.isCancelled, showMoriSpace else { return }
-            withAnimation(.easeOut(duration: 0.28)) {
-                moriSpaceContentVisible = true
+            withAnimation(.timingCurve(0.18, 0.82, 0.22, 1.0, duration: 0.92)) {
+                moriParticleExpansion = 1
             }
+            try? await Task.sleep(nanoseconds: 920_000_000)
+            guard !Task.isCancelled, showMoriSpace else { return }
+            withAnimation(.easeInOut(duration: 0.26)) {
+                moriSpaceContentVisible = true
+                moriParticleOpacity = 0
+            }
+            try? await Task.sleep(nanoseconds: 270_000_000)
+            guard !Task.isCancelled, showMoriSpace else { return }
             moriWaveIsActive = false
             moriParticleExpansion = 0
+            moriParticleOpacity = 1
         }
     }
 
@@ -3567,21 +3655,28 @@ struct ContentView: View {
         if accessibilityReduceMotion {
             moriWaveIsActive = false
             moriParticleExpansion = 0
+            moriParticleOpacity = 1
             showMoriSpace = false
             return
         }
-        moriWaveIsActive = true
+
+        moriParticleOpacity = 1
         moriParticleExpansion = 1
+        moriWaveIsActive = true
         moriTransitionTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 190_000_000)
+            guard !Task.isCancelled else { return }
+            showMoriSpace = false
             try? await Task.sleep(nanoseconds: 40_000_000)
             guard !Task.isCancelled else { return }
-            withAnimation(.timingCurve(0.22, 1.0, 0.36, 1.0, duration: 0.82)) {
+            withAnimation(.timingCurve(0.22, 1.0, 0.36, 1.0, duration: 0.86)) {
                 moriParticleExpansion = 0
-                showMoriSpace = false
             }
-            try? await Task.sleep(nanoseconds: 820_000_000)
+            try? await Task.sleep(nanoseconds: 860_000_000)
             guard !Task.isCancelled, !showMoriSpace else { return }
             moriWaveIsActive = false
+            moriParticleExpansion = 0
+            moriParticleOpacity = 1
         }
     }
 
@@ -3589,7 +3684,7 @@ struct ContentView: View {
         GeometryReader { transitionGeometry in
             ZStack {
             mainContent
-            .opacity(showMoriSpace ? 0 : 1)
+            .opacity(showMoriSpace && moriSpaceContentVisible ? 0 : 1)
             .allowsHitTesting(!showMoriSpace)
             .preferredColorScheme(effectivePreferredColorScheme)
             .tint(accentColor)
@@ -3710,13 +3805,19 @@ struct ContentView: View {
                     let sourceFrame = moriSourceFrame == .zero
                         ? CGRect(x: fullWidth * 0.5 - 75, y: fullHeight * 0.5 - 67, width: 150, height: 134)
                         : moriSourceFrame.offsetBy(dx: transitionGeometry.safeAreaInsets.leading, dy: transitionGeometry.safeAreaInsets.top)
-                    let anchor = CGPoint(
+                    let destinationFrame = moriTargetFrame == .zero
+                        ? CGRect(x: fullWidth * 0.5 - 56, y: fullHeight * 0.20 - 56, width: 112, height: 112)
+                        : moriTargetFrame.offsetBy(dx: transitionGeometry.safeAreaInsets.leading, dy: transitionGeometry.safeAreaInsets.top)
+                    let sourceAnchor = CGPoint(
                         x: min(1, max(0, sourceFrame.midX / max(1, fullWidth))),
-                        y: min(1, max(0, sourceFrame.midY / max(1, fullHeight)))
+                        y: min(1, max(0, sourceFrame.midY / max(1, fullHeight))
                     )
-                    // Match the center of the 218×190 hero in MoriDetailSpaceView:
-                    // 8pt header top + 44pt close row + 16pt scroll inset + 95pt half-height.
-                    let targetHeroY = min(0.28, max(0.12, 163 / max(1, fullHeight)))
+                    let destinationAnchor = CGPoint(
+                        x: min(1, max(0, destinationFrame.midX / max(1, fullWidth))),
+                        y: min(1, max(0, destinationFrame.midY / max(1, fullHeight)))
+                    )
+                    let sourceScale = Double(sourceFrame.height * (112.0 / 134.0) / max(1, fullHeight))
+                    let destinationScale = Double(destinationFrame.height / max(1, fullHeight))
                     ZStack {
                         Color(uiColor: .systemBackground)
                             .opacity(moriParticleExpansion)
@@ -3729,11 +3830,12 @@ struct ContentView: View {
                             isFocusActive: isRunning && !isBreakMode,
                             prefersReducedCadence: false,
                             expansion: Double(moriParticleExpansion),
-                            expansionAnchor: anchor,
-                            expansionTarget: CGPoint(x: 0.5, y: targetHeroY),
-                            expansionBaseScale: Double(sourceFrame.height / max(1, fullHeight))
+                            expansionAnchor: sourceAnchor,
+                            expansionTarget: destinationAnchor,
+                            expansionBaseScale: sourceScale,
+                            expansionTargetScale: destinationScale
                         )
-                        .opacity(1 - Double(moriParticleExpansion) * 0.94)
+                        .opacity(moriParticleOpacity)
                         .allowsHitTesting(false)
                     }
                     .frame(width: fullWidth, height: fullHeight)
@@ -3742,8 +3844,10 @@ struct ContentView: View {
                     .zIndex(100)
                     .accessibilityHidden(true)
                 }
-                if showMoriSpace && moriSpaceContentVisible {
+                if showMoriSpace {
                     moriDetailSpaceView
+                        .opacity(moriSpaceContentVisible ? 1 : 0)
+                        .allowsHitTesting(moriSpaceContentVisible)
                         .transition(.opacity)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                         .padding(.top, transitionGeometry.safeAreaInsets.top)
@@ -3763,6 +3867,9 @@ struct ContentView: View {
         .coordinateSpace(name: "focusclock-mori-wave")
         .onPreferenceChange(MoriSourceFramePreferenceKey.self) { frame in
             if frame != .zero { moriSourceFrame = frame }
+        }
+        .onPreferenceChange(MoriHeroFramePreferenceKey.self) { frame in
+            if frame != .zero { moriTargetFrame = frame }
         }
     }
 

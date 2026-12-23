@@ -19,6 +19,9 @@ struct Uniforms {
     float targetX;
     float targetY;
     float viewportScale;
+    float targetScale;
+    float chatElapsed;
+    float actionElapsed;
     float padding;
 };
 struct VertexOut {
@@ -53,14 +56,25 @@ vertex VertexOut moriParticleVertex(
     float blinkingAction = u.action == 6.0 ? 1.0 : 0.0;
     float cancelled = u.chat == 4.0 ? 1.0 : 0.0;
     float active = u.energy == 2.0 ? 1.0 : 0.0;
+    float chatAge = max(0.0, u.chatElapsed);
+    float actionAge = max(0.0, u.actionElapsed);
+    float thinkingKick = exp(-4.4 * chatAge) * sin(chatAge * 13.0);
+    float responseKick = exp(-4.2 * chatAge) * sin(chatAge * 12.0);
+    float actionKick = exp(-4.8 * actionAge) * sin(actionAge * 13.0);
 
     float3 pos = base;
     // Soft-body deformation: low-frequency breathing, lateral sway and a
     // subtle travelling surface wave keep the single black orb alive at rest.
     float bodyBreath = breathe * 0.038 * u.intensity;
-    float thinkingPulse = thinking * (0.018 + 0.012 * sin(t * 2.0));
-    float responsePulseBody = responding * (0.026 + 0.018 * sin(t * 2.8));
-    pos += normalize(base + float3(0.001)) * (bodyBreath + thinkingPulse + responsePulseBody);
+    float thinkingPulse = thinking * (0.014 + 0.010 * sin(t * 2.0)
+        + 0.018 * thinkingKick);
+    float responsePulseBody = responding * (0.024 + 0.016 * sin(t * 2.8)
+        + 0.052 * max(0.0, responseKick));
+    float actionPulse = actionKick * (
+        stretching * 0.028 + touched * 0.048 + settlePulse * 0.020 + observing * 0.014
+    );
+    pos += normalize(base + float3(0.001)) *
+        (bodyBreath + thinkingPulse + responsePulseBody + actionPulse);
     float surfaceWave = sin(base.y * 5.2 + t * 1.15 + phase * 0.18);
     float lateralSway = sin(t * 0.52) * 0.018 * u.intensity;
     pos += float3(
@@ -70,7 +84,9 @@ vertex VertexOut moriParticleVertex(
     );
     // A small, smooth squash/stretch follows high energy and touch states.
     float squash = 1.0 + active * 0.022 * sin(t * 1.8)
-        + touched * 0.035 * sin(t * 4.2);
+        + touched * (0.030 * sin(t * 4.2) + max(0.0, actionKick) * 0.028)
+        + stretching * (0.020 + actionKick * 0.014)
+        + responding * max(0.0, responseKick) * 0.032;
     pos.x *= squash;
     pos.y /= sqrt(max(0.92, squash));
 
@@ -81,9 +97,16 @@ vertex VertexOut moriParticleVertex(
     pos += normalize(base + float3(0.001)) * touchWave * touched * 0.045;
     pos *= 1.0 - cancelled * 0.018 * (0.5 + 0.5 * sin(t * 2.0));
 
-    float swirl = thinking * (0.055 + 0.035 * sin(t * 1.8 + phase));
-    float angle = t * (0.42 + thinking * 1.8 + responding * 0.8) + phase;
-    pos.xy += float2(cos(angle), sin(angle)) * swirl * (1.0 - abs(base.y) * 0.25);
+    // Thinking is a coherent, phase-shifted flow over one body, not a second
+    // orbiting object. The surface wave and vortex continuously deform the shell.
+    float thoughtWave = sin(length(base) * 9.0 - t * 4.4 + phase * 0.25);
+    pos += normalize(base + float3(0.001)) * thoughtWave * thinking * 0.024;
+    float swirl = thinking * (0.064 + 0.028 * sin(t * 1.8 + phase));
+    float angle = t * (0.42 + thinking * 1.8 + responding * 0.8)
+        + phase * 0.72 + base.y * 2.3;
+    pos.xy += float2(cos(angle), sin(angle)) * swirl *
+        (1.0 - abs(base.y) * 0.25);
+    pos.z += thinking * sin(angle * 0.72 + phase) * 0.030;
     float outward = responding * (0.035 + 0.02 * sin(t * 2.1 + phase)) + active * 0.018 * sin(t + phase);
     pos += normalize(base + float3(0.001)) * outward;
     pos *= 1.0 - resting * 0.035;
@@ -126,21 +149,27 @@ vertex VertexOut moriParticleVertex(
     float2 projected = pos.xy * (2.0 / depth);
     projected.x /= max(0.5, u.aspect);
 
-    // A phase-staggered front unfolds the particle silhouette organically.
-    float transitionProgress = clamp((u.expansion - fract(phase * 0.6180339) * 0.14) / 0.86, 0.0, 1.0);
-    float spread = mix(u.baseScale, 4.4, transitionProgress);
-    if (isEye) spread = mix(u.baseScale, 0.92, clamp(u.expansion, 0.0, 1.0));
+    // One continuous bloom-and-reassembly arc. Each particle has a tiny fixed
+    // phase delay, but every particle returns to the same orb at progress 1.
+    float progress = clamp(u.expansion, 0.0, 1.0);
+    float particleDelay = fract(phase * 0.6180339) * 0.12;
+    float localProgress = clamp((progress - particleDelay) / (1.0 - particleDelay), 0.0, 1.0);
+    float bloom = sin(localProgress * 3.14159265);
+    float reassembly = smoothstep(0.52, 1.0, localProgress);
     float2 sourceAnchor = float2(u.anchorX * 2.0 - 1.0, 1.0 - u.anchorY * 2.0);
     float2 targetAnchor = float2(u.targetX * 2.0 - 1.0, 1.0 - u.targetY * 2.0);
-    // The whole organism, including both eyes, travels to the full-screen
-    // hero position as one body. Per-particle phase only staggers the spread.
-    float2 anchor = mix(sourceAnchor, targetAnchor, clamp(u.expansion, 0.0, 1.0));
-    float twist = transitionProgress * (0.18 + 0.08 * sin(phase));
+    float anchorProgress = smoothstep(0.16, 0.84, progress);
+    float2 anchor = mix(sourceAnchor, targetAnchor, anchorProgress);
+    float targetSpread = mix(4.4, u.targetScale, reassembly);
+    float spread = mix(u.baseScale, targetSpread, bloom);
+    spread = mix(spread, u.targetScale, reassembly);
+    float twist = bloom * (0.18 + 0.08 * sin(phase));
     float2 rotated = float2(
         cos(twist) * projected.x - sin(twist) * projected.y,
         sin(twist) * projected.x + cos(twist) * projected.y
     );
-    projected = anchor + rotated * spread;
+    const float orbProjectionScale = 1.94;
+    projected = anchor + rotated * spread * orbProjectionScale;
 
     float2 corners[6] = {
         float2(-1,-1), float2(1,-1), float2(-1,1),
@@ -150,7 +179,11 @@ vertex VertexOut moriParticleVertex(
     float size = isEye ? 0.0125 * u.viewportScale :
         (0.0068 + 0.0015 * (0.5 + 0.5 * sin(t * 1.4 + phase))) * u.viewportScale;
     size *= 1.0 + active * 0.25 + thinking * 0.18;
-    float2 clip = projected + corner * size * mix(u.baseScale, 0.72, transitionProgress);
+    float dotBaseScale = u.baseScale > 0.9 ? 1.0 : max(u.baseScale * 2.7, 0.35);
+    float dotTargetScale = u.targetScale > 0.9 ? 1.0 : max(u.targetScale * 2.7, 0.35);
+    float detailScale = mix(dotBaseScale, 0.72, bloom);
+    detailScale = mix(detailScale, dotTargetScale, reassembly);
+    float2 clip = projected + corner * size * detailScale;
 
     VertexOut out;
     float clipDepth = clamp(0.5 - pos.z * 0.12, 0.0, 1.0);

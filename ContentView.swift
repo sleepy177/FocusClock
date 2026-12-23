@@ -2286,25 +2286,25 @@ private struct MoriDetailSpaceView: View {
                     value: healthAccessRequested ? localized(zh: "已连接", en: "Connected", ko: "연결됨", ja: "接続済み", ru: "Подключено") : "••••",
                     detail: healthAccessRequested ? localized(zh: "设备数据", en: "Device data", ko: "기기 데이터", ja: "デバイスデータ", ru: "Данные устройства") : localized(zh: "授权后查看", en: "Unlock with access", ko: "권한 필요", ja: "許可が必要", ru: "Нужен доступ")
                 )
-                .modifier(MoriSuctionEffect(active: isAbsorbingHealthCards, x: 74, y: -244, delay: 0.00))
+                .modifier(MoriSuctionEffect(active: isAbsorbingHealthCards, x: 74, y: -158, delay: 0.00))
                 healthMetricTile(
                     title: localized(zh: "心率", en: "Heart", ko: "심박수", ja: "心拍", ru: "Пульс"),
                     value: healthAccessRequested ? value("resting-heart-rate", "— bpm") : "••••",
                     detail: healthAccessRequested ? detail("resting-heart-rate") : localized(zh: "静息心率", en: "Resting heart rate", ko: "안정 시 심박수", ja: "安静時心拍数", ru: "Пульс в покое")
                 )
-                .modifier(MoriSuctionEffect(active: isAbsorbingHealthCards, x: -74, y: -244, delay: 0.10))
+                .modifier(MoriSuctionEffect(active: isAbsorbingHealthCards, x: -74, y: -158, delay: 0.10))
                 healthMetricTile(
                     title: localized(zh: "睡眠时长", en: "Sleep time", ko: "수면 시간", ja: "睡眠時間", ru: "Сон"),
                     value: healthAccessRequested ? value("sleep", "— h") : "••••",
                     detail: healthAccessRequested ? detail("sleep") : localized(zh: "昨夜睡眠", en: "Last night", ko: "지난밤", ja: "昨夜", ru: "Прошлая ночь")
                 )
-                .modifier(MoriSuctionEffect(active: isAbsorbingHealthCards, x: 74, y: -344, delay: 0.20))
+                .modifier(MoriSuctionEffect(active: isAbsorbingHealthCards, x: 74, y: -270, delay: 0.20))
                 healthMetricTile(
                     title: "HRV",
                     value: healthAccessRequested ? value("hrv", "— ms") : "••••",
                     detail: healthAccessRequested ? detail("hrv") : localized(zh: "心率变异性", en: "Heart rate variability", ko: "심박 변이도", ja: "心拍変動", ru: "Вариабельность пульса")
                 )
-                .modifier(MoriSuctionEffect(active: isAbsorbingHealthCards, x: -74, y: -344, delay: 0.30))
+                .modifier(MoriSuctionEffect(active: isAbsorbingHealthCards, x: -74, y: -270, delay: 0.30))
             }
             .zIndex(1)
             .blur(radius: healthAccessRequested ? 0 : 4)
@@ -2426,6 +2426,13 @@ private struct MoriDetailSpaceView: View {
         .frame(maxWidth: .infinity, minHeight: 76, alignment: .leading)
         .padding(11)
         .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, cornerRadius: 13)
+        .phaseAnimator([false, true]) { content, phase in
+            content
+                .offset(y: phase ? -1.8 : 1.8)
+                .scaleEffect(phase ? 1.004 : 0.996)
+        } animation: { _ in
+            .easeInOut(duration: 2.6).repeatForever(autoreverses: true)
+        }
     }
 
     private func localized(zh: String, en: String, ko: String, ja: String, ru: String) -> String {

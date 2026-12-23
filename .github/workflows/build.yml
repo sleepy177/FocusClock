@@ -9,13 +9,11 @@ on:
       - 'Docs/**'
       - 'Design/**'
 
-# Keep a branch's active build alive when newer commits arrive. This prevents
-# valid validation runs from being cancelled during rapid development pushes.
-# GitHub will queue runs sharing this group rather than cancelling the active run.
+# Keep one active validation run per branch. New commits do not cancel the
+# active build, but replace older pending builds because the newest branch head
+# already contains the preceding commits.
 concurrency:
-  # Keep each commit's validation run distinct. GitHub replaces an older pending
-  # run in the same concurrency group when another pending run arrives.
-  group: focusclock-v2-${{ github.ref }}-${{ github.sha }}
+  group: focusclock-v2-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:

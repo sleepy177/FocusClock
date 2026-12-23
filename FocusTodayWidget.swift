@@ -85,8 +85,8 @@ private struct FocusTodayWidgetView: View {
         let countdownExpired = snapshot.isRunning && snapshot.modeRaw == "countdown" &&
             (snapshot.endDate.map { $0 <= now } ?? false)
         if countdownExpired {
-            Button(intent: StartFocusWidgetIntent()) {
-                Label(snapshot.localized("重新开始", "Restart", "다시 시작", "再開", "Начать заново"), systemImage: "arrow.clockwise")
+            Button(intent: EndFocusWidgetIntent()) {
+                Label(snapshot.localized("完成并同步", "Complete & sync", "완료 및 동기화", "完了して同期", "Завершить и синхронизировать"), systemImage: "checkmark")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(focusContrastForeground(for: tint, colorScheme: colorScheme))
                     .padding(.horizontal, 12)

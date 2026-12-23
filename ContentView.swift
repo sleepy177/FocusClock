@@ -1077,7 +1077,9 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
         .compatHapticLight(lightTrigger)
         .compatHapticMedium(mediumTrigger)
         .allowsHitTesting(!isDeleting)
-        .gesture(
+        // Observe horizontal intent without taking vertical drags away from the
+        // parent ScrollView, including when the finger starts on the task pill.
+        .simultaneousGesture(
             DragGesture(minimumDistance: swipeMinimumDistance, coordinateSpace: .local)
                 .updating($isDragging) { value, state, _ in
                     let dx = value.translation.width

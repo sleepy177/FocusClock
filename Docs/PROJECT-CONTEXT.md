@@ -111,3 +111,11 @@ This update supersedes stale implementation notes above wherever they conflict w
 - Important implementation gap: the current Metal particle positions use procedural sinusoidal deformation and state-dependent swirl. They are not yet a port of the spring-driven SDF/outline animation model in the MIT-licensed reference `ThePeeps191/grok-bot-characters`. The reference is a behavior/design study; do not embed its web/SVG runtime in the native iOS app.
 - Mori detail source currently contains four 2×2 health cards, a permission explanation when access has not been granted, and a bottom safe-area-inset composer with a 1–3 line TextField. The four cards are stacked and then sucked into the central black-hole effect before `onSubmitConversation` starts the AI request. Keyboard placement, visual hierarchy, card timing and full-screen transitions still require physical-device QA.
 - `Mori-Implementation-Status.md` and older QA prose contain historical descriptions of the former leaf/cape/star character; those descriptions are not current specifications.
+
+
+## Latest continuation — 2026-12-23 20:40 local
+
+- Latest code commit: `1a4322ec2033bf1078b881b9770f41c822f11aff`. It makes the Mori health-card send sequence cancellable on view dismissal, disables repeated sends during stacking/absorption, and only invokes the AI submit callback after suction completes.
+- Task swipe delete-only change remains at code commit `c4bf7671a5372d46d390e323d0e0a8ebd77e7f02`.
+- #485 (`51329966185`) and #486 (`51331946312`) have both passed the Release iPhoneOS build step and are still running simulator unit tests. #487 (`51332546354`) validates the latest cancellable-chat change and is queued.
+- No IPA has been packaged or uploaded yet. The #485/#486 artifacts, if produced, are not the latest code commit; final delivery must use a successful run for `1a4322e` or a later code commit.

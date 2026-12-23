@@ -86,7 +86,10 @@ jobs:
           grep -q "moriCardSuction" ContentView.swift
           grep -q "expansionTarget" MoriParticleView.swift
           grep -q "targetAnchor" MoriParticles.metal
-          grep -q "actionDimension" ContentView.swift
+          grep -q "LiquidSwipeGeometry" ContentView.swift
+          grep -q "MoriWaveOverlay" ContentView.swift
+          test -s Vendor/DistortionWavesKit/DistortionWaveShaders.metal
+          test -s Vendor/DistortionWavesKit/LICENSE
           python3 - <<'PY'
           import pathlib
           import re
@@ -115,13 +118,13 @@ jobs:
               "Mori hero persists across chat stages": "private var moriHero: some View" in app and "private var expandedStage" not in app,
               "daily insight has no pie chart": "CustomTodayPieChart" not in app,
               "chat payload enforces Worker limits": "data.count <= 20_000" in ai_service and "testChineseHistoryRespectsWorkerByteLimit" in chat_tests,
-              "floating composer safe-area inset": ".safeAreaInset(edge: .bottom" in app,
+              "composer owns keyboard-safe layout space": "conversationStage\n                .frame(maxHeight: .infinity)" in app and "chatComposer" in app,
               "three-line chat draft": ".lineLimit(1...3)" in app,
               "Mori permission alert on root layer": "Text(l10n.healthPermissionIntroTitle)" in app,
               "health cards remain present before access": "if !healthAccessRequested" in app,
               "Mori close cancels delayed health-card suction": "healthCardAbsorptionTask?.cancel()" in app,
               "active task completion swipe action": "onComplete: task.isCompleted ? nil : {" in tasks,
-              "visible destructive swipe tint": "tintOpacity: isDestructive ? 0.54 : 0.16" in app,
+              "visible destructive swipe tint": "tintOpacity: isDestructive ? 0.78 : 0.16" in app,
               "task edit swipe action": "onEdit: {" in tasks,
               "analytic spring uses explicit Float math": "let omega: Float = sqrt(Float(170.0))" in swift,
               "widget timer intent uses shared snapshot": "FocusWidgetSharedStore.save(snapshot)" in widget_intents,
@@ -131,7 +134,7 @@ jobs:
               "widget completion replay uses a stable record ID": "id: completion.id" in app,
               "app records queued widget completion history": "recordWidgetCompletion(_ completion: FocusWidgetPendingCompletion)" in app,
               "multiple widget completions have a regression test": "testPendingWidgetCompletionsRemainQueuedUntilAcknowledged" in widget_tests,
-              "closing Mori cancels an active AI request": "cancelMoriConversation()\n        withAnimation(.easeIn(duration: 0.18))" in app,
+              "closing Mori cancels an active AI request": "cancelMoriConversation()\n        moriSpaceContentVisible = false" in app,
               "Mori removes an unsent message when suction is cancelled": "conversation.removeLast()" in app,
               "cancelled Mori conversations expose Retry": 'chatPhase == .cancelled && conversation.last?.role == "user"' in app,
               "Mori ambient rhythm only overrides observing": "if individual.activity == .observing {" in behavior,
@@ -289,7 +292,10 @@ jobs:
           grep -q "moriCardSuction" ContentView.swift
           grep -q "expansionTarget" MoriParticleView.swift
           grep -q "targetAnchor" MoriParticles.metal
-          grep -q "actionDimension" ContentView.swift
+          grep -q "LiquidSwipeGeometry" ContentView.swift
+          grep -q "MoriWaveOverlay" ContentView.swift
+          test -s Vendor/DistortionWavesKit/DistortionWaveShaders.metal
+          test -s Vendor/DistortionWavesKit/LICENSE
           python3 - <<'PY'
           import pathlib
           import re
@@ -318,13 +324,13 @@ jobs:
               "Mori hero persists across chat stages": "private var moriHero: some View" in app and "private var expandedStage" not in app,
               "daily insight has no pie chart": "CustomTodayPieChart" not in app,
               "chat payload enforces Worker limits": "data.count <= 20_000" in ai_service and "testChineseHistoryRespectsWorkerByteLimit" in chat_tests,
-              "floating composer safe-area inset": ".safeAreaInset(edge: .bottom" in app,
+              "composer owns keyboard-safe layout space": "conversationStage\n                .frame(maxHeight: .infinity)" in app and "chatComposer" in app,
               "three-line chat draft": ".lineLimit(1...3)" in app,
               "Mori permission alert on root layer": "Text(l10n.healthPermissionIntroTitle)" in app,
               "health cards remain present before access": "if !healthAccessRequested" in app,
               "Mori close cancels delayed health-card suction": "healthCardAbsorptionTask?.cancel()" in app,
               "active task completion swipe action": "onComplete: task.isCompleted ? nil : {" in tasks,
-              "visible destructive swipe tint": "tintOpacity: isDestructive ? 0.54 : 0.16" in app,
+              "visible destructive swipe tint": "tintOpacity: isDestructive ? 0.78 : 0.16" in app,
               "task edit swipe action": "onEdit: {" in tasks,
               "analytic spring uses explicit Float math": "let omega: Float = sqrt(Float(170.0))" in swift,
               "widget timer intent uses shared snapshot": "FocusWidgetSharedStore.save(snapshot)" in widget_intents,
@@ -334,7 +340,7 @@ jobs:
               "widget completion replay uses a stable record ID": "id: completion.id" in app,
               "app records queued widget completion history": "recordWidgetCompletion(_ completion: FocusWidgetPendingCompletion)" in app,
               "multiple widget completions have a regression test": "testPendingWidgetCompletionsRemainQueuedUntilAcknowledged" in widget_tests,
-              "closing Mori cancels an active AI request": "cancelMoriConversation()\n        withAnimation(.easeIn(duration: 0.18))" in app,
+              "closing Mori cancels an active AI request": "cancelMoriConversation()\n        moriSpaceContentVisible = false" in app,
               "Mori removes an unsent message when suction is cancelled": "conversation.removeLast()" in app,
               "cancelled Mori conversations expose Retry": 'chatPhase == .cancelled && conversation.last?.role == "user"' in app,
               "Mori ambient rhythm only overrides observing": "if individual.activity == .observing {" in behavior,

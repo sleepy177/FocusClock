@@ -31,6 +31,12 @@ targets:
       - MoriAIService.swift
       - MoriParticleView.swift
       - MoriParticles.metal
+      - MoriWaveTransition.swift
+      - LiquidSwipeMotion.swift
+      - path: Vendor/DistortionWavesKit
+        excludes: [LICENSE, UPSTREAM.md]
+      - path: Vendor/DistortionWavesKit/LICENSE
+        buildPhase: resources
       - Assets.xcassets
       - path: PrivacyInfo.xcprivacy
         buildPhase: resources

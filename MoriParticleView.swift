@@ -61,7 +61,7 @@ struct MoriParticleView: UIViewRepresentable {
 
     func makeUIView(context: Context) -> MTKView {
         let view = MTKView(frame: .zero, device: MTLCreateSystemDefaultDevice())
-        view.isPaused = false
+        view.isPaused = !isActive
         view.enableSetNeedsDisplay = false
         view.preferredFramesPerSecond = 60
         view.framebufferOnly = true
@@ -72,6 +72,10 @@ struct MoriParticleView: UIViewRepresentable {
         view.depthStencilPixelFormat = .depth32Float
         view.delegate = context.coordinator
         context.coordinator.expansionMotion = MoriExpansionMotion(initial: Float(expansion), now: CACurrentMediaTime())
+        context.coordinator.expansionAnchor = SIMD2<Float>(Float(expansionAnchor.x), Float(expansionAnchor.y))
+        context.coordinator.expansionTarget = SIMD2<Float>(Float(expansionTarget.x), Float(expansionTarget.y))
+        context.coordinator.expansionBaseScale = Float(expansionBaseScale)
+        context.coordinator.expansionTargetScale = Float(expansionTargetScale)
         context.coordinator.configure(view: view)
         return view
     }
@@ -383,10 +387,13 @@ struct MoriParticleView: UIViewRepresentable {
             // Particle-built Grok Bot-inspired blob identity: one continuous,
             // softly asymmetric body and two expressive white pill eyes.
             // The previous leaf/cape/star mascot geometry is intentionally absent.
-            let count = 18_000
+            let count = 24_000
             let golden = Float.pi * (3 - sqrt(Float(5)))
             var values: [Particle] = []
-            values.reserveCapacity(count + 140)
+            values.reserveCapacity(count + 420)
+            // One core instance belongs to the same Metal draw call. It dissolves
+            // into the shell during a bloom; at rest it fills transparent pinholes.
+            values.append(Particle(position: SIMD4<Float>(0, 0, 0, 2), seed: .zero))
 
             func appendParticle(_ x: Float, _ y: Float, _ z: Float, marker: Float, eyeSide: Float = 0) {
                 let phase = Float(values.count) * 0.137
@@ -407,25 +414,25 @@ struct MoriParticleView: UIViewRepresentable {
                 let theta = golden * Float(i)
                 let sx = cos(theta) * radius
                 let sz = sin(theta) * radius
-                let organic = 0.955 + 0.028 * sin(Float(i) * 0.31) + 0.017 * cos(Float(i) * 0.073)
-                let x = signedPower(sx, 0.88) * 0.84 * organic
-                let yy = signedPower(y, 0.88) * 0.78 * organic + 0.015
-                let z = signedPower(sz, 0.90) * 0.70 * organic
+                let organic = 0.972 + 0.010 * sin(Float(i) * 0.31) + 0.008 * cos(Float(i) * 0.073)
+                let x = sx * 0.76 * organic
+                let yy = y * 0.76 * organic
+                let z = sz * 0.71 * organic
                 appendParticle(x, yy, z, marker: 0)
             }
 
             // Two white vertical pill eyes, tilted slightly inward at the top.
             // They sit above the visual center and remain face-locked while blinking.
-            let eyeTilt: Float = -0.34
-            let eyeCenters: [(Float, Float)] = [(-0.06, -1), (0.30, 1)]
+            let eyeTilt: Float = -0.10
+            let eyeCenters: [(Float, Float)] = [(-0.17, -1), (0.17, 1)]
             for (eyeX, eyeSide) in eyeCenters {
-                for row in -6...6 {
-                    for col in -3...3 {
-                        let u = Float(col) / 3
-                        let v = Float(row) / 6
+                for row in -10...10 {
+                    for col in -5...5 {
+                        let u = Float(col) / 5
+                        let v = Float(row) / 10
                         guard u * u + v * v <= 1 else { continue }
-                        let localX = u * 0.056
-                        let localY = v * 0.15
+                        let localX = u * 0.064
+                        let localY = v * 0.128
                         let rotatedX = localX * cos(eyeTilt) - localY * sin(eyeTilt)
                         let rotatedY = localX * sin(eyeTilt) + localY * cos(eyeTilt)
                         let x = eyeX + rotatedX
@@ -437,7 +444,11 @@ struct MoriParticleView: UIViewRepresentable {
             }
 
             // Back-to-front painter ordering preserves soft volumetric depth while depth writes stay disabled.
-            values.sort { $0.position.z < $1.position.z }
+            values.sort {
+                func layer(_ p: Particle) -> Int { p.position.w > 1.5 ? 0 : (p.position.w > 0.5 ? 2 : 1) }
+                let a = layer($0), b = layer($1)
+                return a == b ? $0.position.z < $1.position.z : a < b
+            }
             particleCount = values.count
             particles = device.makeBuffer(bytes: values, length: MemoryLayout<Particle>.stride * values.count, options: .storageModeShared)
         }

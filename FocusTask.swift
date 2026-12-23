@@ -147,6 +147,7 @@ struct TaskBoardView: View {
     let colorScheme: ColorScheme
     let onSelect: (FocusTask) -> Void
     @Binding var activeSwipedKey: String?
+    @Binding var createRequested: Bool
     @State private var editorRoute: TaskEditorRoute?
 
     private var activeTasks: [FocusTask] { tasks.filter { !$0.isCompleted } }
@@ -218,6 +219,8 @@ struct TaskBoardView: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onAppear { openRequestedEditor() }
+        .onChange(of: createRequested) { _, _ in openRequestedEditor() }
         .sheet(item: $editorRoute) { route in
             TaskEditorSheet(
                 l10n: l10n,
@@ -233,6 +236,12 @@ struct TaskBoardView: View {
                 }
             }
         }
+    }
+
+    private func openRequestedEditor() {
+        guard createRequested else { return }
+        createRequested = false
+        editorRoute = TaskEditorRoute()
     }
 
     private func sectionHeader(_ title: String, count: Int) -> some View {
@@ -258,8 +267,8 @@ struct TaskBoardView: View {
             useLiquidGlass: useLiquidGlass,
             colorScheme: colorScheme,
             interactiveContent: true,
-            swipeMinimumDistance: 14,
-            horizontalIntentRatio: 1.35,
+            swipeMinimumDistance: 12,
+            horizontalIntentRatio: 1.45,
             l10n: l10n,
             activeSwipedKey: $activeSwipedKey,
             onTapCard: task.isCompleted ? nil : { onSelect(task) },

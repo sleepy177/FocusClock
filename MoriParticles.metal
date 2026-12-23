@@ -87,6 +87,7 @@ vertex VertexOut moriParticleVertex(
     float3 base = p.position.xyz;
     float phase = p.seed.x;
     bool isEye = p.position.w > 0.5 && p.position.w < 1.5;
+    bool isCore = p.position.w > 1.5;
 
     float breathe = sin(t * (u.energy == 0 ? 0.42 : 0.72) + phase * 0.08);
     float flow = (sin(t * 0.83 + phase) * 0.052 + cos(t * 0.37 + phase * 1.7) * 0.034) * u.intensity;
@@ -188,10 +189,10 @@ vertex VertexOut moriParticleVertex(
             blinkingAction * pow(max(0.0, sin(t * 2.4)), 18.0)
         );
         float eyeSide = p.seed.y;
-        float eyeCenterXBase = eyeSide < 0.0 ? -0.06 : 0.30;
+        float eyeCenterXBase = eyeSide < 0.0 ? -0.17 : 0.17;
         // Change spacing around the face's own centre instead of moving both
         // eyes in the same direction. This preserves the paired-eye identity.
-        float eyeCenterX = 0.12 + (eyeCenterXBase - 0.12) * eyeSpacingPose;
+        float eyeCenterX = eyeCenterXBase * eyeSpacingPose;
         float expansionProgress = clamp(u.expansion, 0.0, 1.0);
         float expansionExpression = sin(expansionProgress * 3.14159265);
         float gazeDriftX = sin(t * 0.54 + eyeSide * 0.18) * 0.010;
@@ -246,7 +247,7 @@ vertex VertexOut moriParticleVertex(
     float3 camera = float3(0, 0, 3.4);
     float depth = max(1.2, camera.z - pos.z);
     float2 projected = pos.xy * (2.0 / depth);
-    projected.x /= max(0.5, u.aspect);
+    projected.x /= max(0.2, u.aspect);
 
     // One continuous bloom-and-reassembly arc. Each particle has a tiny fixed
     // phase delay, but every particle returns to the same orb at progress 1.
@@ -300,15 +301,30 @@ vertex VertexOut moriParticleVertex(
         float2(-1,1), float2(1,-1), float2(1,1)
     };
     float2 corner = corners[vertexID];
+    if (isCore) {
+        // The core is a single instance of the same particle material. It
+        // fills interior pinholes at rest, but fully dissolves into the field
+        // during thinking and entrance/exit; no second mascot or overlay.
+        float coreScale = mix(u.baseScale, u.targetScale, anchorProgress);
+        float radius = 0.79 * coreScale * (1.0 + bodyPulsePose * 0.20);
+        float2 center = anchor + float2(bodyLeanXPose / max(0.2, u.aspect), bodyLeanYPose) * coreScale * 0.85;
+        VertexOut core;
+        core.position = float4(center + corner * radius * float2(1.0 / max(0.2, u.aspect), 1.0), 0.99, 1.0);
+        core.uv = corner;
+        core.color = float4(0.0, 0.0, 0.0,
+            (1.0 - smoothstep(0.10, 0.60, bloom)) * (1.0 - smoothstep(0.15, 0.75, particleMode)));
+        core.size = radius;
+        core.eye = 2.0;
+        return core;
+    }
     float size = isEye ? 0.0125 * u.viewportScale :
         (0.0074 + 0.0018 * (0.5 + 0.5 * sin(t * 1.4 + phase))) * u.viewportScale;
     size *= 1.0 + active * 0.25 + particleMode * 0.18;
     size *= mix(1.0, 1.24, bloom);
     size *= mix(1.0, 0.84, particleMode);
-    float dotBaseScale = u.baseScale > 0.9 ? 1.0 : max(u.baseScale * 2.7, 0.35);
-    float dotTargetScale = u.targetScale > 0.9 ? 1.0 : max(u.targetScale * 2.7, 0.35);
-    float detailScale = mix(dotBaseScale, 0.72, bloom);
-    detailScale = mix(detailScale, dotTargetScale, reassembly);
+    // viewportScale already compensates for drawable height. Using scale
+    // again made the full-screen handoff dots much smaller / rectangular.
+    float detailScale = mix(1.0, 1.05, bloom);
     float trailStretch = 1.0 + 0.72 * bloom;
     float trailAngle = atan2(fieldTangent.y, fieldTangent.x);
     float2 trailCorner = float2(corner.x * trailStretch, corner.y * (1.0 - 0.12 * bloom));
@@ -316,7 +332,7 @@ vertex VertexOut moriParticleVertex(
         cos(trailAngle) * trailCorner.x - sin(trailAngle) * trailCorner.y,
         sin(trailAngle) * trailCorner.x + cos(trailAngle) * trailCorner.y
     );
-    float2 clip = projected + rotatedCorner * size * detailScale;
+    float2 clip = projected + rotatedCorner * size * detailScale * float2(1.0 / max(0.2, u.aspect), 1.0);
 
     VertexOut out;
     float clipDepth = clamp(0.5 - pos.z * 0.12, 0.0, 1.0);
@@ -334,7 +350,8 @@ vertex VertexOut moriParticleVertex(
         * (0.10 + 0.22 * fract(phase * 0.6180339));
     float3 bodyColor = float3(max(0.035 * silhouetteRim, max(rimLight, particleLight)));
     float bodyAlpha = mix(0.88, 0.70, particleMode);
-    out.color = isEye ? float4(1.0, 1.0, 1.0, 1.0) :
+    float eyeDissolve = max(smoothstep(0.12, 0.72, bloom), smoothstep(0.24, 0.92, particleMode));
+    out.color = isEye ? float4(mix(float3(1.0), bodyColor, eyeDissolve), 1.0) :
         float4(bodyColor, bodyAlpha);
     out.size = size;
     return out;
@@ -342,6 +359,11 @@ vertex VertexOut moriParticleVertex(
 
 fragment float4 moriParticleFragment(VertexOut in [[stage_in]]) {
     float r = length(in.uv);
+    if (in.eye > 1.5) {
+        float alpha = (1.0 - smoothstep(0.91, 1.0, r)) * in.color.a;
+        if (alpha < 0.01) discard_fragment();
+        return float4(in.color.rgb, alpha);
+    }
     float alpha = 1.0 - smoothstep(0.55, 1.0, r);
     alpha *= in.color.a;
     if (in.eye > 0.5) {

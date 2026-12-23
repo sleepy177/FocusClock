@@ -1,0 +1,48 @@
+import XCTest
+import CoreGraphics
+@testable import FocusClock
+
+final class MoriVideoRegressionTests: XCTestCase {
+    func testRailPreservesCardAndSquareActionsAtEveryProgress() {
+        for count in [CGFloat(1), 2, 3] {
+            let rail = LiquidSwipeGeometry(width: 352, height: 64, count: count, gap: 10)
+            for fraction in [CGFloat(0), 0.2, 0.5, 0.8, 1] {
+                let pull = rail.fullReveal * fraction
+                let occupied = rail.cardWidth(pull) + count * (rail.actionWidth(pull) + rail.gap * fraction)
+                XCTAssertEqual(occupied, rail.width, accuracy: 0.001)
+                XCTAssertGreaterThanOrEqual(rail.cardWidth(pull), 72)
+            }
+            XCTAssertEqual(rail.actionWidth(rail.fullReveal), rail.height, accuracy: 0.001)
+        }
+    }
+
+    func testRetouchStartsFromVisiblePositionAndReverses() {
+        let opening = LiquidSwipeMotion(from: 0, to: 220, start: 1, duration: 0.3)
+        let visible = opening.value(at: 1.12)
+        XCTAssertGreaterThan(visible, 0)
+        XCTAssertLessThan(visible, 220)
+        let closing = LiquidSwipeMotion(from: visible, to: 0, start: 1.12, duration: 0.3)
+        XCTAssertEqual(closing.value(at: 1.12), visible, accuracy: 0.001)
+        XCTAssertEqual(closing.value(at: 1.42), 0, accuracy: 0.001)
+    }
+
+    func testWaveActuallyReachesEveryCornerAndReturnsToSource() {
+        let frame = CGRect(x: 140, y: 145, width: 112, height: 112)
+        let size = CGSize(width: 390, height: 844)
+        let style = MoriWaveDesign.style
+        let start = WaveFront(progress: 0, source: frame, size: size, style: style)
+        let end = WaveFront(progress: 1, source: frame, size: size, style: style)
+        XCTAssertFalse(start.launched)
+        XCTAssertEqual(start.origin.x, frame.midX, accuracy: 0.001)
+        XCTAssertEqual(start.origin.y, frame.midY, accuracy: 0.001)
+        XCTAssertTrue(end.hasCleared)
+        XCTAssertGreaterThan(end.radius, hypot(Double(size.width - frame.midX), Double(size.height - frame.midY)))
+    }
+
+    func testTaskIntentOnlyOpensEditorForExplicitRequest() {
+        XCTAssertTrue(MoriTaskIntent.requestsTaskEditor("你帮我设置任务"))
+        XCTAssertTrue(MoriTaskIntent.requestsTaskEditor("Create a task"))
+        XCTAssertFalse(MoriTaskIntent.requestsTaskEditor("你是什么模型"))
+        XCTAssertFalse(MoriTaskIntent.requestsTaskEditor("任务怎么样"))
+    }
+}

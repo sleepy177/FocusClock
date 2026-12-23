@@ -1928,7 +1928,7 @@ private struct FocusBuddyView: View {
                 )
                 .transition(.opacity.combined(with: .scale(scale: 0.82)))
             } else {
-                MoriOrbView(motionIntensity: motionIntensity, isActive: isActive)
+                MoriOrbView(isActive: isActive)
                     .transition(.opacity.combined(with: .scale(scale: 1.12)))
             }
         }
@@ -1952,7 +1952,6 @@ private struct FocusBuddyView: View {
 /// Mori's calm default form: a single continuous sphere.
 /// The Metal particle body is reserved for entrance and active thinking.
 private struct MoriOrbView: View {
-    var motionIntensity: Double
     var isActive: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var breathing = false
@@ -2351,7 +2350,7 @@ private struct MoriDetailSpaceView: View {
                 .modifier(MoriSuctionEffect(active: isAbsorbingHealthCards, x: 74, y: -158, delay: 0.00))
                 healthMetricTile(
                     title: localized(zh: "心率", en: "Heart", ko: "심박수", ja: "心拍", ru: "Пульс"),
-                    value: healthAccessRequested ? value("resting-heart-rate", "— bpm") : "••••",
+                    value: healthAccessRequested ? value("resting-heart-rate", fallback: "— bpm") : "••••",
                     detail: healthAccessRequested ? detail("resting-heart-rate") : localized(zh: "静息心率", en: "Resting heart rate", ko: "안정 시 심박수", ja: "安静時心拍数", ru: "Пульс в покое")
                 )
                 .modifier(MoriSuctionEffect(active: isAbsorbingHealthCards, x: -74, y: -158, delay: 0.10))
@@ -2573,11 +2572,12 @@ private struct MoriSuctionEffect: ViewModifier {
     @State private var suctionProgress: Float = 0
 
     func body(content: Content) -> some View {
-        content
+        let progress = suctionProgress
+        return content
             .visualEffect { effect, _ in
                 effect.distortionEffect(
                     ShaderLibrary.default.moriCardSuction(
-                        .float(suctionProgress),
+                        .float(progress),
                         .float(Float(delay))
                     ),
                     maxSampleOffset: CGSize(width: 180, height: 180)

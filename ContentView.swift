@@ -2577,7 +2577,7 @@ private struct MoriStackSuctionEffect: ViewModifier {
     let x: CGFloat
     let y: CGFloat
     let delay: Double
-    @Environment(\\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var suctionProgress: Float = 0
 
     func body(content: Content) -> some View {

@@ -151,9 +151,20 @@ struct FocusWidgetSnapshot: Codable {
 
 /// A widget completion is an event, not just the latest timer snapshot.
 /// Keep it independently until the app has persisted it to focus history.
-struct FocusWidgetPendingCompletion: Codable {
+struct FocusWidgetPendingCompletion: Codable, Identifiable {
+    let id: UUID
     var snapshot: FocusWidgetSnapshot
     var completedNaturally: Bool
+
+    init(
+        id: UUID = UUID(),
+        snapshot: FocusWidgetSnapshot,
+        completedNaturally: Bool
+    ) {
+        self.id = id
+        self.snapshot = snapshot
+        self.completedNaturally = completedNaturally
+    }
 }
 
 enum FocusWidgetSharedStore {
@@ -178,14 +189,29 @@ enum FocusWidgetSharedStore {
         defaults.set(data, forKey: pendingCompletionsKey)
     }
 
-    static func consumePendingCompletions() -> [FocusWidgetPendingCompletion] {
+    /// Read without removing. The app acknowledges events only after their
+    /// corresponding history records have been persisted.
+    static func loadPendingCompletions() -> [FocusWidgetPendingCompletion] {
         guard let defaults = UserDefaults(suiteName: suiteName),
               let data = defaults.data(forKey: pendingCompletionsKey),
               let pending = try? JSONDecoder().decode([FocusWidgetPendingCompletion].self, from: data) else {
             return []
         }
-        defaults.removeObject(forKey: pendingCompletionsKey)
         return pending
+    }
+
+    /// Remove only the event IDs that were just persisted. A concurrent enqueue
+    /// is preserved, and an app crash before acknowledgement leaves events intact.
+    static func acknowledgePendingCompletions(_ ids: Set<UUID>) {
+        guard !ids.isEmpty,
+              let defaults = UserDefaults(suiteName: suiteName) else { return }
+        let pending = loadPendingCompletions()
+        let remaining = pending.filter { !ids.contains($0.id) }
+        if remaining.isEmpty {
+            defaults.removeObject(forKey: pendingCompletionsKey)
+        } else if let data = try? JSONEncoder().encode(remaining) {
+            defaults.set(data, forKey: pendingCompletionsKey)
+        }
     }
 
     static func clearPendingCompletions() {

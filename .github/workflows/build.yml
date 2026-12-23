@@ -93,19 +93,19 @@ jobs:
           swift = pathlib.Path("MoriParticleView.swift").read_text()
           metal = pathlib.Path("MoriParticles.metal").read_text()
 
-          swift_uniforms = re.search(r"private struct Uniforms\\s*\\{(.*?)\\n        \\}", swift, re.S)
-          metal_uniforms = re.search(r"struct Uniforms\\s*\\{(.*?)\\n\\};", metal, re.S)
+          swift_uniforms = re.search(r"private struct Uniforms\s*\{(.*?)\n        \}", swift, re.S)
+          metal_uniforms = re.search(r"struct Uniforms\s*\{(.*?)\n\};", metal, re.S)
           if not swift_uniforms or not metal_uniforms:
               raise SystemExit("Could not locate both Mori Uniforms declarations.")
 
-          swift_fields = re.findall(r"var (\\w+): Float", swift_uniforms.group(1))
-          metal_fields = re.findall(r"float (\\w+);", metal_uniforms.group(1))
+          swift_fields = re.findall(r"var (\w+): Float", swift_uniforms.group(1))
+          metal_fields = re.findall(r"float (\w+);", metal_uniforms.group(1))
           if swift_fields != metal_fields:
               raise SystemExit(
-                  "Mori Uniforms layout mismatch:\\n"
-                  f"Swift: {swift_fields}\\nMetal: {metal_fields}"
+                  "Mori Uniforms layout mismatch:\n"
+                  f"Swift: {swift_fields}\nMetal: {metal_fields}"
               )
-          if not re.search(r"float\\s+cancelled\\s*=", metal):
+          if not re.search(r"float\s+cancelled\s*=", metal):
               raise SystemExit("Mori Metal shader is missing the cancelled chat-phase declaration.")
           required_pose_fields = (
               "chatEyeAngleFrom", "chatEyeSpacingFrom", "chatEyeRaiseFrom",
@@ -236,19 +236,19 @@ jobs:
           swift = pathlib.Path("MoriParticleView.swift").read_text()
           metal = pathlib.Path("MoriParticles.metal").read_text()
 
-          swift_uniforms = re.search(r"private struct Uniforms\\s*\\{(.*?)\\n        \\}", swift, re.S)
-          metal_uniforms = re.search(r"struct Uniforms\\s*\\{(.*?)\\n\\};", metal, re.S)
+          swift_uniforms = re.search(r"private struct Uniforms\s*\{(.*?)\n        \}", swift, re.S)
+          metal_uniforms = re.search(r"struct Uniforms\s*\{(.*?)\n\};", metal, re.S)
           if not swift_uniforms or not metal_uniforms:
               raise SystemExit("Could not locate both Mori Uniforms declarations.")
 
-          swift_fields = re.findall(r"var (\\w+): Float", swift_uniforms.group(1))
-          metal_fields = re.findall(r"float (\\w+);", metal_uniforms.group(1))
+          swift_fields = re.findall(r"var (\w+): Float", swift_uniforms.group(1))
+          metal_fields = re.findall(r"float (\w+);", metal_uniforms.group(1))
           if swift_fields != metal_fields:
               raise SystemExit(
-                  "Mori Uniforms layout mismatch:\\n"
-                  f"Swift: {swift_fields}\\nMetal: {metal_fields}"
+                  "Mori Uniforms layout mismatch:\n"
+                  f"Swift: {swift_fields}\nMetal: {metal_fields}"
               )
-          if not re.search(r"float\\s+cancelled\\s*=", metal):
+          if not re.search(r"float\s+cancelled\s*=", metal):
               raise SystemExit("Mori Metal shader is missing the cancelled chat-phase declaration.")
           required_pose_fields = (
               "chatEyeAngleFrom", "chatEyeSpacingFrom", "chatEyeRaiseFrom",

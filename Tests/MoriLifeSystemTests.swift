@@ -30,6 +30,38 @@ final class MoriLifeSystemTests: XCTestCase {
         XCTAssertEqual(updated.activity, .curious)
     }
 
+    func testTouchAcknowledgementFlowsIntoCuriousLookAfterGestureSettles() {
+        var individual = MoriBehaviorEngine.applying(
+            .userInteraction,
+            to: MoriIndividualState(),
+            at: now
+        )
+        let touchFrame = MoriBehaviorEngine.makeFrame(
+            user: MoriUserSignals(),
+            individual: individual,
+            context: MoriBehaviorContext(
+                isAppVisible: true,
+                isFocusActive: false,
+                userDidInteract: true,
+                now: now
+            )
+        )
+        XCTAssertEqual(touchFrame.action, .acknowledgeTouch)
+
+        individual = MoriBehaviorEngine.recording(touchFrame.action, in: individual, at: now)
+        let settledFrame = MoriBehaviorEngine.makeFrame(
+            user: MoriUserSignals(),
+            individual: individual,
+            context: MoriBehaviorContext(
+                isAppVisible: true,
+                isFocusActive: false,
+                userDidInteract: false,
+                now: now.addingTimeInterval(1.5)
+            )
+        )
+        XCTAssertEqual(settledFrame.action, .curiousLook)
+    }
+
     func testInterruptedFocusMovesMoriTowardSettlingWithoutNegativeJudgment() {
         let initial = MoriIndividualState()
         let updated = MoriBehaviorEngine.applying(.focusInterrupted(minutes: 12), to: initial, at: now)

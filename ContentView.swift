@@ -2620,7 +2620,7 @@ private struct MoriDetailSpaceView: View {
         withAnimation(.spring(response: 0.42, dampingFraction: 0.74)) {
             isStackingHealthCards = true
         }
-        let absorptionDuration = reduceMotion ? 0.80 : 1.60
+        let absorptionDuration = reduceMotion ? 0.80 : 1.28
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.46) {
             withAnimation(.spring(response: 0.52, dampingFraction: 0.72)) {
                 isStackingHealthCards = false
@@ -2708,41 +2708,87 @@ private struct MoriBlackHoleEffect: View {
             Circle()
                 .fill(
                     RadialGradient(
-                        colors: [.black, Color.black.opacity(0.96), Color.cyan.opacity(0.12), .clear],
+                        colors: [
+                            .black,
+                            .black.opacity(0.98),
+                            Color.white.opacity(0.055),
+                            .clear
+                        ],
                         center: .center,
-                        startRadius: 8,
-                        endRadius: 70
+                        startRadius: 7,
+                        endRadius: 72
                     )
                 )
-                .frame(width: 118, height: 118)
-                .scaleEffect(pulsing ? 1.08 : 0.82)
+                .frame(width: 132, height: 132)
+                .scaleEffect(pulsing ? 1.07 : 0.88)
 
+            // A thin, tilted accretion disk makes the singularity readable
+            // without adding a second character or a colored halo to Mori.
             ForEach(0..<3, id: \.self) { index in
-                Circle()
-                    .trim(from: 0.08 + Double(index) * 0.12, to: 0.88 - Double(index) * 0.08)
+                Ellipse()
+                    .trim(from: 0.06 + Double(index) * 0.13, to: 0.94 - Double(index) * 0.10)
                     .stroke(
                         AngularGradient(
-                            colors: [.clear, Color.cyan.opacity(0.08), Color.cyan.opacity(0.92), .white.opacity(0.8), .clear],
+                            colors: [
+                                .clear,
+                                Color.white.opacity(0.12),
+                                Color.white.opacity(index == 0 ? 0.92 : 0.48),
+                                Color.gray.opacity(0.35),
+                                .clear
+                            ],
                             center: .center
                         ),
-                        style: StrokeStyle(lineWidth: index == 0 ? 3.2 : 1.5, lineCap: .round)
+                        style: StrokeStyle(
+                            lineWidth: index == 0 ? 2.2 : 1.0,
+                            lineCap: .round
+                        )
                     )
-                    .frame(width: CGFloat(82 + index * 23), height: CGFloat(82 + index * 23))
+                    .frame(width: CGFloat(84 + index * 20), height: CGFloat(42 + index * 10))
                     .rotationEffect(.degrees(rotating ? 360 : 0))
-                    .rotation3DEffect(.degrees(index == 1 ? 62 : -48), axis: (x: 1, y: 0.25, z: 0))
-                    .opacity(0.92 - Double(index) * 0.18)
+                    .rotation3DEffect(
+                        .degrees(index == 1 ? 68 : -54),
+                        axis: (x: 1, y: 0.22, z: 0)
+                    )
+                    .opacity(0.92 - Double(index) * 0.20)
             }
+
+            // Fine particles spiral inward continuously, then disappear into
+            // the black center. This is the visible gravitational flow.
+            TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: reduceMotion)) { timeline in
+                Canvas { context, size in
+                    let time = timeline.date.timeIntervalSinceReferenceDate
+                    let center = CGPoint(x: size.width * 0.5, y: size.height * 0.5)
+                    for index in 0..<58 {
+                        let seed = Double(index) / 58.0
+                        let phase = 1.0 - ((seed + time * 0.34).truncatingRemainder(dividingBy: 1.0))
+                        let radius = 17.0 + phase * 48.0
+                        let angle = seed * .pi * 2.0 + time * 1.15 + phase * 2.65
+                        let point = CGPoint(
+                            x: center.x + cos(angle) * radius,
+                            y: center.y + sin(angle) * radius * 0.48
+                        )
+                        let dot = CGFloat(1.0 + phase * 1.25)
+                        let rect = CGRect(x: point.x - dot * 0.5, y: point.y - dot * 0.5, width: dot, height: dot)
+                        context.fill(
+                            Path(ellipseIn: rect),
+                            with: .color(.white.opacity(0.18 + (1.0 - phase) * 0.68))
+                        )
+                    }
+                }
+            }
+            .allowsHitTesting(false)
 
             Circle()
                 .fill(Color.black)
-                .frame(width: 43, height: 43)
-                .overlay(Circle().stroke(Color.cyan.opacity(0.38), lineWidth: 1.2))
-                .shadow(color: .cyan.opacity(0.7), radius: 16)
+                .frame(width: 48, height: 48)
+                .overlay(Circle().stroke(Color.white.opacity(0.22), lineWidth: 0.8))
+                .shadow(color: .black.opacity(0.9), radius: 12)
                 .scaleEffect(pulsing ? 1.13 : 0.88)
         }
+        .compositingGroup()
         .onAppear {
             guard !reduceMotion else { return }
-            withAnimation(.linear(duration: 0.72).repeatForever(autoreverses: false)) {
+            withAnimation(.linear(duration: 2.4).repeatForever(autoreverses: false)) {
                 rotating = true
             }
             withAnimation(.easeInOut(duration: 0.34).repeatForever(autoreverses: true)) {
@@ -2751,7 +2797,6 @@ private struct MoriBlackHoleEffect: View {
         }
     }
 }
-
 private struct ReadinessCard: View {
     let snapshot: ReadinessSnapshot?
     let manualLevel: ReadinessLevel?

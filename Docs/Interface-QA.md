@@ -45,3 +45,13 @@ Branch: `work/mori-life-system`
 ## Verification boundary
 
 Source inspection and unit tests can establish code paths and model behavior. They cannot establish actual touch feel, visual placement, keyboard avoidance, Dynamic Island rendering or physical-device synchronization. Do not mark those as passed without device testing.
+
+
+## Superseding source audit — 2026-12-23
+
+- Current Mori appearance is a single pure-black ball with two white pill eyes. `MoriOrbView` is the resting state; native Metal particles are used for thinking and the full-screen entry/exit transition. Any earlier QA wording about leaves, cape, sprout, chest star, blue/teal character structures, or approved pose PNGs is obsolete.
+- The Metal renderer currently uses procedural sinusoidal particle motion rather than a full spring-driven SDF morph system. Compare and refine against the MIT-licensed `ThePeeps191/grok-bot-characters` behavior model without embedding its web/SVG runtime.
+- Mori's detail layout has four 2×2 health cards and a safe-area-inset floating composer. Its TextField is vertically expandable to three lines. The keyboard-follow behavior and actual visible draft while typing still require iPhone/iPad verification.
+- The card stack/absorption sequence is present in source; `onSubmitConversation` is invoked after the absorption delay. Timing, visual suction quality, and whether the UI remains responsive must be checked on device.
+- Task-row swipe now reveals only delete; its horizontal intent ratio is 1.75. The history row remains delete-only. Swipe interruption, scroll coexistence, reveal clipping and deletion persistence still require device QA.
+- CI #485 is compiling the previous commit; #486 validates the delete-only task-row change. Neither has produced an IPA at this update.

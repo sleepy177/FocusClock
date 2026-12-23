@@ -224,6 +224,26 @@ final class FocusWidgetSnapshotTests: XCTestCase {
         XCTAssertFalse(snapshot.isRunning)
     }
 
+    func testExpiredWidgetCountdownCanBeReconciledBeforeNextSessionStarts() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        var snapshot = FocusWidgetSnapshot.idle
+        snapshot.totalSeconds = 60
+        snapshot.start(at: start)
+
+        let expiredAt = start.addingTimeInterval(61)
+        XCTAssertEqual(snapshot.remainingSeconds(at: expiredAt), 0)
+        XCTAssertTrue(snapshot.finish(at: expiredAt))
+        XCTAssertFalse(snapshot.isRunning)
+        XCTAssertFalse(snapshot.isPaused)
+        XCTAssertNil(snapshot.endDate)
+
+        let nextStart = expiredAt.addingTimeInterval(1)
+        snapshot.start(at: nextStart)
+        XCTAssertTrue(snapshot.isRunning)
+        XCTAssertEqual(snapshot.endDate, nextStart.addingTimeInterval(60))
+        XCTAssertEqual(snapshot.frozenSeconds, 60)
+    }
+
     func testWidgetFinishFreezesStopwatchElapsedTime() {
         let start = Date(timeIntervalSince1970: 1_800_000_000)
         var snapshot = FocusWidgetSnapshot.idle

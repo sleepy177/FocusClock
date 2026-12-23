@@ -9,10 +9,10 @@ on:
       - 'Docs/**'
       - 'Design/**'
 
-# Keep one active validation run per branch. A newer commit may replace a
-# pending run, but must never cancel a build that has already acquired a runner.
+# Isolate validation by commit SHA. A later source-only push must not evict
+# an XCTest job that is still waiting for a hosted simulator runner.
 concurrency:
-  group: focusclock-v10-${{ github.ref }}
+  group: focusclock-v11-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:

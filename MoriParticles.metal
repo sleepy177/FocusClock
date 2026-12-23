@@ -64,8 +64,8 @@ vertex VertexOut moriParticleVertex(
         sin(t * 0.73 + phase * 1.3) * flow
     );
 
-    // Identity accents have their own restrained motion while remaining
-    // attached to the same living particle body.
+    // Robot hardware details retain their own restrained motion while remaining
+    // attached to the same coherent particle form.
     if (isAccent) {
         float flutter = sin(t * (kind == 1.0 ? 0.92 : 0.58) + phase) * u.intensity;
         if (kind == 1.0) {
@@ -147,10 +147,11 @@ vertex VertexOut moriParticleVertex(
 
     float depthGlow = clamp((pos.z + 0.9) / 1.8, 0.25, 1.0);
     float verticalTint = clamp((base.y + 1.1) / 2.2, 0.0, 1.0);
+    // Cool luminous alloy palette: pearl-blue surfaces with an electric-cyan edge.
     float3 bodyColor = mix(
-        float3(0.78, 0.88, 0.82),
-        float3(0.30, 0.76, 0.72),
-        verticalTint * 0.72 + depthGlow * 0.28
+        float3(0.62, 0.78, 0.88),
+        float3(0.20, 0.62, 0.88),
+        verticalTint * 0.62 + depthGlow * 0.38
     );
     bodyColor += float3(0.06, 0.08, 0.07) * (thinking * 0.45 + responding * (0.25 + 0.15 * sin(t * 2.0)));
     bodyColor += float3(0.07, 0.12, 0.11) * (thinking * exp(-dot(base, base) * 2.5));
@@ -159,19 +160,21 @@ vertex VertexOut moriParticleVertex(
     if (isAccent) {
         float3 accentColor = bodyColor;
         if (kind == 1.0) {
-            accentColor = mix(float3(0.28, 0.55, 0.53), float3(0.43, 0.72, 0.66), depthGlow);
+            accentColor = mix(float3(0.16, 0.48, 0.72), float3(0.35, 0.86, 1.0), depthGlow);
         } else if (kind == 2.0) {
-            accentColor = mix(float3(0.39, 0.53, 0.62), float3(0.30, 0.67, 0.68), depthGlow);
+            accentColor = mix(float3(0.12, 0.38, 0.68), float3(0.22, 0.72, 0.98), depthGlow);
         } else if (kind == 3.0) {
-            accentColor = mix(float3(0.17, 0.48, 0.49), float3(0.26, 0.66, 0.62), depthGlow);
+            accentColor = mix(float3(0.04, 0.40, 0.72), float3(0.20, 0.92, 1.0), depthGlow);
         } else if (kind == 4.0) {
-            accentColor = float3(0.83, 0.78, 0.62);
+            accentColor = float3(0.22, 0.72, 0.92);
+        } else if (kind == 5.0) {
+            accentColor = float3(0.42, 0.94, 1.0);
         }
         bodyColor = mix(bodyColor, accentColor, 0.94);
     }
 
     bodyColor = mix(bodyColor, float3(0.78, 0.60, 0.39), u.chat == 3 ? 0.42 : 0.0);
-    out.color = isEye ? float4(0.025, 0.055, 0.065, 1.0) :
+    out.color = isEye ? float4(0.012, 0.035, 0.075, 1.0) :
         float4(bodyColor, isAccent ? 0.90 * depthGlow : 0.82 * depthGlow);
     out.size = size;
     return out;

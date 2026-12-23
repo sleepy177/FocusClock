@@ -275,6 +275,8 @@ struct TaskBoardView: View {
             onEdit: {
                 editorRoute = TaskEditorRoute(task: task)
             },
+            completeTitle: task.isCompleted ? l10n.taskReopen : l10n.taskMarkComplete,
+            editTitle: l10n.taskEdit,
             onConfirmDelete: {
                 tasks.removeAll { $0.id == task.id }
             }
@@ -587,7 +589,7 @@ private struct TaskEditorSheet: View {
             .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .navigationTitle(l10n.taskCreateTitle)
+            .navigationTitle(existingTask == nil ? l10n.taskCreateTitle : l10n.taskEdit)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

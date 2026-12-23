@@ -96,6 +96,8 @@ jobs:
           app = pathlib.Path("ContentView.swift").read_text()
           tasks = pathlib.Path("FocusTask.swift").read_text()
           widget_intents = pathlib.Path("FocusWidgetIntents.swift").read_text()
+          home_widget = pathlib.Path("FocusHomeWidget.swift").read_text()
+          today_widget = pathlib.Path("FocusTodayWidget.swift").read_text()
 
           # Guard user-visible interaction contracts that have regressed before.
           interaction_contracts = {
@@ -110,12 +112,23 @@ jobs:
               "analytic spring uses explicit Float math": "let omega: Float = sqrt(Float(170.0))" in swift,
               "widget timer intent uses shared snapshot": "FocusWidgetSharedStore.save(snapshot)" in widget_intents,
               "widget timer updates Live Activity": "FocusWidgetActivityBridge.publish(snapshot" in widget_intents,
+              "closing Mori cancels an active AI request": "cancelMoriConversation()\\n        withAnimation(.easeIn(duration: 0.18))" in app,
+              "Mori removes an unsent message when suction is cancelled": "conversation.removeLast()" in app,
+              "cancelled Mori conversations expose Retry": 'chatPhase == .cancelled && conversation.last?.role == "user"' in app,
           }
           for contract, passed in interaction_contracts.items():
               if not passed:
                   raise SystemExit(f"Missing required interaction contract: {contract}")
           if ".onLongPressGesture" in tasks:
               raise SystemExit("Task editor must not return to long-press interaction.")
+
+          expired_start = re.search(r"if expiredCountdown\\s*\\{([^}]*)\\}", widget_intents, re.S)
+          if not expired_start or "await finish()" not in expired_start.group(1):
+              raise SystemExit("An expired widget countdown must finish and sync before it can restart.")
+          for name, source in (("Home", home_widget), ("Today", today_widget)):
+              expired_button = re.search(r"if countdownExpired\\s*\\{([^}]*)\\}", source, re.S)
+              if not expired_button or "EndFocusWidgetIntent()" not in expired_button.group(1):
+                  raise SystemExit(f"{name} widget must reconcile an expired countdown before restart.")
 
           swift_uniforms = re.search(r"private struct Uniforms\s*\{(.*?)\n        \}", swift, re.S)
           metal_uniforms = re.search(r"struct Uniforms\s*\{(.*?)\n\};", metal, re.S)
@@ -263,6 +276,8 @@ jobs:
           app = pathlib.Path("ContentView.swift").read_text()
           tasks = pathlib.Path("FocusTask.swift").read_text()
           widget_intents = pathlib.Path("FocusWidgetIntents.swift").read_text()
+          home_widget = pathlib.Path("FocusHomeWidget.swift").read_text()
+          today_widget = pathlib.Path("FocusTodayWidget.swift").read_text()
 
           # Guard user-visible interaction contracts that have regressed before.
           interaction_contracts = {
@@ -277,12 +292,23 @@ jobs:
               "analytic spring uses explicit Float math": "let omega: Float = sqrt(Float(170.0))" in swift,
               "widget timer intent uses shared snapshot": "FocusWidgetSharedStore.save(snapshot)" in widget_intents,
               "widget timer updates Live Activity": "FocusWidgetActivityBridge.publish(snapshot" in widget_intents,
+              "closing Mori cancels an active AI request": "cancelMoriConversation()\\n        withAnimation(.easeIn(duration: 0.18))" in app,
+              "Mori removes an unsent message when suction is cancelled": "conversation.removeLast()" in app,
+              "cancelled Mori conversations expose Retry": 'chatPhase == .cancelled && conversation.last?.role == "user"' in app,
           }
           for contract, passed in interaction_contracts.items():
               if not passed:
                   raise SystemExit(f"Missing required interaction contract: {contract}")
           if ".onLongPressGesture" in tasks:
               raise SystemExit("Task editor must not return to long-press interaction.")
+
+          expired_start = re.search(r"if expiredCountdown\\s*\\{([^}]*)\\}", widget_intents, re.S)
+          if not expired_start or "await finish()" not in expired_start.group(1):
+              raise SystemExit("An expired widget countdown must finish and sync before it can restart.")
+          for name, source in (("Home", home_widget), ("Today", today_widget)):
+              expired_button = re.search(r"if countdownExpired\\s*\\{([^}]*)\\}", source, re.S)
+              if not expired_button or "EndFocusWidgetIntent()" not in expired_button.group(1):
+                  raise SystemExit(f"{name} widget must reconcile an expired countdown before restart.")
 
           swift_uniforms = re.search(r"private struct Uniforms\s*\{(.*?)\n        \}", swift, re.S)
           metal_uniforms = re.search(r"struct Uniforms\s*\{(.*?)\n\};", metal, re.S)

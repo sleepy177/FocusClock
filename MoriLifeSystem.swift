@@ -441,7 +441,7 @@ enum MoriBehaviorEngine {
             case .curiousLook: previousCooldown = 34
             case .stretch: previousCooldown = 20
             case .settle: previousCooldown = 24
-            case .acknowledgeTouch: previousCooldown = 4
+            case .acknowledgeTouch: previousCooldown = 1.4
             case .supportivePresence: previousCooldown = 18
             case .rest: previousCooldown = 26
             }
@@ -504,8 +504,19 @@ enum MoriBehaviorEngine {
                          explanation: "After a long quiet interval, Mori may make one small autonomous observation.")
         }
 
-        if elapsed < max(3, individual.lastAction == .curiousLook ? 18 : 8) {
-            return autonomousFrame(.quietIdle, intensity: 0.18, cooldown: 8,
+        let minimumSettleInterval: TimeInterval
+        switch individual.lastAction {
+        case .acknowledgeTouch:
+            // Let the initial touch expression flow into Mori's curious look
+            // as soon as the touch response has settled.
+            minimumSettleInterval = 1.4
+        case .curiousLook:
+            minimumSettleInterval = 18
+        default:
+            minimumSettleInterval = 8
+        }
+        if elapsed < minimumSettleInterval {
+            return autonomousFrame(.quietIdle, intensity: 0.18, cooldown: minimumSettleInterval - elapsed,
                          proactive: false, influence: userInfluence,
                          explanation: "Avoid repeating the previous action too soon.")
         }

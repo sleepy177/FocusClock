@@ -2147,10 +2147,15 @@ private struct MoriDetailSpaceView: View {
             }
         }
         .onDisappear {
+            // Closing Mori cancels delayed card suction before it can start a
+            // request, and clears any consent prompt tied to the disappearing UI.
             healthCardAbsorptionTask?.cancel()
             healthCardAbsorptionTask = nil
             isStackingHealthCards = false
             isAbsorbingHealthCards = false
+            pendingAIAction = nil
+            showAIConsent = false
+            chatInputFocused = false
         }
         .confirmationDialog(
             l10n.moriAIConsentDialogTitle,

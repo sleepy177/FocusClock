@@ -266,6 +266,17 @@ struct TaskBoardView: View {
             l10n: l10n,
             activeSwipedKey: $activeSwipedKey,
             onTapCard: nil,
+            onComplete: task.isCompleted ? nil : {
+                guard let index = tasks.firstIndex(where: { $0.id == task.id }) else { return }
+                withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) {
+                    tasks[index].isCompleted = true
+                }
+            },
+            onEdit: {
+                editorRoute = TaskEditorRoute(task: task)
+            },
+            completeTitle: l10n.taskMarkComplete,
+            editTitle: l10n.taskEditAction,
             onConfirmDelete: {
                 tasks.removeAll { $0.id == task.id }
             }

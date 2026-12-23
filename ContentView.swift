@@ -385,7 +385,7 @@ struct L10n {
         case .observe: return t(zh: "安静地观察周围", en: "Quietly observing", ko: "주변을 조용히 살펴봐요", ja: "静かに周りを見ています", ru: "Спокойно наблюдает")
         case .curiousLook: return t(zh: "好奇地看看四周", en: "Curiously looking around", ko: "호기심 있게 둘러봐요", ja: "興味深そうに見回します", ru: "С любопытством оглядывается")
         case .stretch: return t(zh: "舒展一下身体", en: "Stretching a little", ko: "몸을 쭉 펴고 있어요", ja: "体を伸ばしています", ru: "Немного потягивается")
-        case .adjustCape: return t(zh: "整理叶片披风", en: "Adjusting its leafy cape", ko: "잎사귀 망토를 정리해요", ja: "葉っぱのケープを整えています", ru: "Поправляет листовой плащ")
+        case .settle: return t(zh: "安定下来", en: "Settling into a calm rhythm", ko: "차분한 리듬으로 안정돼요", ja: "穏やかなリズムに落ち着きます", ru: "Переходит к спокойному ритму")
         case .acknowledgeTouch: return t(zh: "回应你的触碰", en: "Responding to your touch", ko: "터치에 반응하고 있어요", ja: "触れたことに応えています", ru: "Откликается на прикосновение")
         case .supportivePresence: return t(zh: "陪你专注，不打扰", en: "Here while you focus", ko: "집중하는 동안 조용히 곁에 있어요", ja: "集中するあなたのそばで静かに", ru: "Рядом, пока вы сосредоточены")
         case .rest: return t(zh: "休息一会儿", en: "Taking a quiet rest", ko: "잠시 쉬고 있어요", ja: "少し休んでいます", ru: "Немного отдыхает")
@@ -2094,22 +2094,25 @@ private struct MoriOrbView: View {
             let response = chatPhase == .responding ? 1.0 : 0.0
             let failure = chatPhase == .failed ? 1.0 : 0.0
 
-            let bodyScaleX = CGFloat(
-                1.0 + (springScale - 1.0) * 0.75 + breathing
-                - actionSpring * 0.022 * intensity
-                + stretch * (0.025 + actionSpring * 0.018)
-                + touch * (0.045 + actionSpring * 0.025)
-                + response * max(0, responseSpring) * 0.035
-            )
-            let bodyScaleY = CGFloat(
-                springScale + breathing * 0.8
-                + actionSpring * 0.018 * intensity
-                + stretch * (0.040 - actionSpring * 0.025)
-                - touch * 0.022
-                - rest * 0.012
-                + response * max(0, responseSpring) * 0.045
-                - failure * max(0, responseSpring) * 0.012
-            )
+            let bodyScaleXBase: Double = 1.0 + (springScale - 1.0) * 0.75 + breathing
+            let bodyScaleXAction: Double = actionSpring * 0.022 * intensity
+            let bodyScaleXStretch: Double = stretch * (0.025 + actionSpring * 0.018)
+            let bodyScaleXTouch: Double = touch * (0.045 + actionSpring * 0.025)
+            let bodyScaleXResponse: Double = response * max(0.0, responseSpring) * 0.035
+            let bodyScaleXValue: Double = bodyScaleXBase - bodyScaleXAction
+                + bodyScaleXStretch + bodyScaleXTouch + bodyScaleXResponse
+            let bodyScaleX = CGFloat(bodyScaleXValue)
+
+            let responseExpansion: Double = max(0.0, responseSpring)
+            let bodyScaleYSpring: Double = springScale + breathing * 0.8
+            let bodyScaleYAction: Double = actionSpring * 0.018 * intensity
+            let bodyScaleYStretch: Double = stretch * (0.040 - actionSpring * 0.025)
+            let bodyScaleYResponse: Double = response * responseExpansion * 0.045
+            let bodyScaleYFailure: Double = failure * responseExpansion * 0.012
+            let bodyScaleYValue: Double = bodyScaleYSpring + bodyScaleYAction
+                + bodyScaleYStretch - touch * 0.022 - rest * 0.012
+                + bodyScaleYResponse - bodyScaleYFailure
+            let bodyScaleY = CGFloat(bodyScaleYValue)
             let drift = CGFloat(sin(time * 0.42) * 1.2 * intensity)
             let rotation = actionSpring * 1.8 * intensity
                 + (isObserving ? sin(time * 0.72) * 1.2 : 0)

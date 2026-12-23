@@ -324,6 +324,37 @@ final class FocusWidgetSnapshotTests: XCTestCase {
         XCTAssertEqual(snapshot.frozenSeconds, 60)
     }
 
+    func testExpiredCountdownReconciledAfterMidnightKeepsOriginalCompletionDay() throws {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let start = today.addingTimeInterval(-120)
+        let deadline = today.addingTimeInterval(-60)
+        let reconciledAt = today.addingTimeInterval(60)
+        var snapshot = FocusWidgetSnapshot.idle
+        snapshot.updatedAt = start
+        snapshot.todayFocusSeconds = 300
+        snapshot.totalSeconds = 60
+        snapshot.start(at: start)
+        XCTAssertEqual(snapshot.endDate, deadline)
+        XCTAssertEqual(snapshot.todayFocusDuration(at: reconciledAt), 0)
+
+        XCTAssertTrue(snapshot.finish(at: reconciledAt))
+        XCTAssertEqual(snapshot.sessionCompletedAt, deadline)
+        XCTAssertEqual(snapshot.updatedAt, reconciledAt)
+        XCTAssertEqual(snapshot.todayFocusDuration(at: reconciledAt), 0)
+
+        let event = FocusWidgetPendingCompletion(snapshot: snapshot, completedNaturally: true)
+        let encoded = try JSONEncoder().encode(event)
+        let decoded = try JSONDecoder().decode(FocusWidgetPendingCompletion.self, from: encoded)
+        XCTAssertEqual(decoded.snapshot.sessionCompletedAt, deadline)
+
+        let nextStart = reconciledAt.addingTimeInterval(1)
+        snapshot.start(at: nextStart)
+        XCTAssertNil(snapshot.sessionCompletedAt)
+        XCTAssertTrue(snapshot.isRunning)
+        XCTAssertEqual(snapshot.todayFocusDuration(at: nextStart), 0)
+    }
+
     func testWidgetFinishFreezesStopwatchElapsedTime() {
         let start = Date(timeIntervalSince1970: 1_800_000_000)
         var snapshot = FocusWidgetSnapshot.idle
@@ -332,6 +363,7 @@ final class FocusWidgetSnapshotTests: XCTestCase {
 
         XCTAssertFalse(snapshot.finish(at: start.addingTimeInterval(125)))
         XCTAssertEqual(snapshot.frozenSeconds, 125)
+        XCTAssertEqual(snapshot.sessionCompletedAt, start.addingTimeInterval(125))
         XCTAssertFalse(snapshot.isRunning)
         XCTAssertNil(snapshot.startDate)
     }

@@ -17,6 +17,8 @@ struct FocusWidgetSnapshot: Codable {
     var isFocusSession: Bool? = true
     var taskID: UUID? = nil
     var languageRaw: String? = nil
+    /// Actual end of the finished session; independent from snapshot write time.
+    var sessionCompletedAt: Date? = nil
 
     func localized(_ zh: String, _ en: String, _ ko: String, _ ja: String, _ ru: String) -> String {
         switch languageRaw ?? "zh-Hans" {
@@ -48,6 +50,12 @@ struct FocusWidgetSnapshot: Codable {
         guard (isFocusSession ?? true), isRunning || isPaused else { return completed }
         let active: Int
         if modeRaw == "countdown" {
+            // A countdown that expired on a previous day remains available to
+            // reconcile, but must not count towards today's duration.
+            if isRunning, let endDate, endDate <= now,
+               !Calendar.current.isDate(endDate, inSameDayAs: now) {
+                return completed
+            }
             active = min(max(0, totalSeconds), max(0, totalSeconds - remainingSeconds(at: now)))
         } else {
             active = elapsedSeconds(at: now)
@@ -61,6 +69,7 @@ struct FocusWidgetSnapshot: Codable {
 
     /// Starts a widget-originated session using absolute dates, not a view animation.
     mutating func start(at now: Date) {
+        sessionCompletedAt = nil
         todayFocusSeconds = completedFocusSeconds(at: now)
         let isCountdown = modeRaw != "stopwatch"
         modeRaw = isCountdown ? "countdown" : "stopwatch"
@@ -132,10 +141,15 @@ struct FocusWidgetSnapshot: Codable {
             completedNaturally = false
             frozenSeconds = elapsedSeconds(at: now)
         }
+        // A natural completion belongs to the scheduled deadline, not the
+        // later tap that reconciles it. Preserve updatedAt for synchronization.
+        let actualCompletion = completedNaturally ? (endDate ?? now) : now
+        sessionCompletedAt = actualCompletion
         let recordedSeconds = modeRaw == "countdown"
             ? max(0, totalSeconds - frozenSeconds)
             : max(0, frozenSeconds)
-        todayFocusSeconds = previouslyCompleted + ((isFocusSession ?? true) && recordedSeconds >= 10 ? recordedSeconds : 0)
+        let belongsToToday = Calendar.current.isDate(actualCompletion, inSameDayAs: now)
+        todayFocusSeconds = previouslyCompleted + ((isFocusSession ?? true) && recordedSeconds >= 10 && belongsToToday ? recordedSeconds : 0)
         isRunning = false
         isPaused = false
         endDate = nil

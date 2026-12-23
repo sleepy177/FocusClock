@@ -5043,7 +5043,7 @@ struct ContentView: View {
             mode: mode,
             durationSeconds: recordedSeconds,
             colorHex: snapshot.colorHex,
-            completedAt: snapshot.updatedAt,
+            completedAt: snapshot.sessionCompletedAt ?? snapshot.updatedAt,
             plannedSeconds: snapshot.totalSeconds,
             wasInterrupted: !completion.completedNaturally,
             stateRaw: nil,

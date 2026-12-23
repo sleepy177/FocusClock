@@ -12,7 +12,7 @@ on:
 # Keep one active validation run per branch. A newer commit may replace a
 # pending run, but must never cancel a build that has already acquired a runner.
 concurrency:
-  group: focusclock-v4-${{ github.ref }}
+  group: focusclock-v5-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -35,8 +35,23 @@ jobs:
           xcrun --sdk iphoneos --show-sdk-version
           xcrun simctl list devices available | grep -m 1 'iPhone'
 
-      - name: Install XcodeGen
-        run: brew install xcodegen
+      - name: Install XcodeGen from verified upstream release
+        env:
+          XCODEGEN_VERSION: 2.49.1
+          XCODEGEN_SHA256: 85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b
+        run: |
+          ZIP="$RUNNER_TEMP/xcodegen-$XCODEGEN_VERSION.zip"
+          INSTALL_ROOT="$RUNNER_TEMP/xcodegen-unpack"
+          PREFIX="$RUNNER_TEMP/xcodegen-prefix"
+          curl --fail --location --retry 3 --retry-all-errors --connect-timeout 15 --max-time 120 \
+            "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip" \
+            --output "$ZIP"
+          echo "$XCODEGEN_SHA256  $ZIP" | shasum -a 256 -c -
+          mkdir -p "$INSTALL_ROOT" "$PREFIX"
+          unzip -q "$ZIP" -d "$INSTALL_ROOT"
+          PREFIX="$PREFIX" bash "$INSTALL_ROOT/xcodegen/install.sh" "$PREFIX"
+          echo "$PREFIX/bin" >> "$GITHUB_PATH"
+          "$PREFIX/bin/xcodegen" --version
 
       - name: Validate native Mori particle renderer and project inputs
         run: |

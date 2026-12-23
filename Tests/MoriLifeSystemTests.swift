@@ -30,6 +30,8 @@ final class MoriLifeSystemTests: XCTestCase {
         XCTAssertEqual(updated.activity, .curious)
     }
 
+    // Locks the intended visual state progression: direct touch first acknowledges,
+    // then becomes curious without being replaced by the ambient idle rhythm.
     func testTouchAcknowledgementFlowsIntoCuriousLookAfterGestureSettles() {
         var individual = MoriBehaviorEngine.applying(
             .userInteraction,

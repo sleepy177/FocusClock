@@ -2147,10 +2147,17 @@ private struct MoriDetailSpaceView: View {
             }
         }
         .onDisappear {
-            // Closing Mori cancels delayed card suction before it can start a
-            // request, and clears any consent prompt tied to the disappearing UI.
+            // A message is appended before the health-card suction animation.
+            // If Mori closes before that animation submits the request, roll the
+            // unsent bubble back instead of leaving an orphaned user turn.
+            let hasUnsubmittedMessage = healthCardAbsorptionTask != nil
+                && chatPhase != .thinking
+                && conversation.last?.role == "user"
             healthCardAbsorptionTask?.cancel()
             healthCardAbsorptionTask = nil
+            if hasUnsubmittedMessage {
+                conversation.removeLast()
+            }
             isStackingHealthCards = false
             isAbsorbingHealthCards = false
             pendingAIAction = nil
@@ -2279,9 +2286,15 @@ private struct MoriDetailSpaceView: View {
                         .padding(.horizontal, 4)
                     }
 
-                    if let chatError {
+                    if chatError != nil || (chatPhase == .cancelled && conversation.last?.role == "user") {
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
-                            Text(chatError)
+                            Text(chatError ?? localized(
+                                zh: "这次回复已取消，可以重新尝试。",
+                                en: "This reply was cancelled. You can try again.",
+                                ko: "답변이 취소되었습니다. 다시 시도할 수 있습니다.",
+                                ja: "返信はキャンセルされました。再試行できます。",
+                                ru: "Ответ отменён. Вы можете повторить попытку."
+                            ))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -3529,6 +3542,9 @@ struct ContentView: View {
 
     private func closeMoriSpace() {
         moriTransitionTask?.cancel()
+        // Do not leave a network request running behind a closed companion.
+        // The conversation remains available and exposes Retry when reopened.
+        cancelMoriConversation()
         withAnimation(.easeIn(duration: 0.18)) {
             moriSpaceContentVisible = false
         }

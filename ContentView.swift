@@ -1015,7 +1015,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
         .compatHapticLight(lightTrigger)
         .compatHapticMedium(mediumTrigger)
         .allowsHitTesting(!isDeleting)
-        .simultaneousGesture(
+        .gesture(
             DragGesture(minimumDistance: swipeMinimumDistance, coordinateSpace: .local)
                 .updating($isDragging) { value, state, _ in
                     let dx = value.translation.width

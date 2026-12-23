@@ -32,8 +32,17 @@ jobs:
           echo "Runner architecture: $(uname -m)"
           sw_vers
           test "$(uname -m)" = "x86_64"
-          timeout 30s xcodebuild -version
-          timeout 30s xcrun --sdk iphoneos --show-sdk-version
+          python3 - <<'PY'
+          import subprocess
+
+          commands = [
+              ["xcodebuild", "-version"],
+              ["xcrun", "--sdk", "iphoneos", "--show-sdk-version"],
+          ]
+          for command in commands:
+              print("+", " ".join(command), flush=True)
+              subprocess.run(command, check=True, timeout=30)
+          PY
       - name: Install XcodeGen from verified upstream release
         env:
           XCODEGEN_VERSION: 2.49.1

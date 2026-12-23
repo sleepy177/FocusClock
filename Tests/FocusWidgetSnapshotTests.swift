@@ -197,7 +197,7 @@ final class FocusWidgetSnapshotTests: XCTestCase {
         XCTAssertNil(FocusWidgetSharedStore.consumeCommand())
     }
 
-    func testPendingWidgetCompletionsAreQueuedUntilTheAppConsumesThem() {
+    func testPendingWidgetCompletionsRemainQueuedUntilAcknowledged() {
         FocusWidgetSharedStore.clearPendingCompletions()
         defer { FocusWidgetSharedStore.clearPendingCompletions() }
 
@@ -214,22 +214,27 @@ final class FocusWidgetSnapshotTests: XCTestCase {
         manuallyEnded.start(at: start)
         let interrupted = manuallyEnded.finish(at: start.addingTimeInterval(300))
 
-        FocusWidgetSharedStore.enqueuePendingCompletion(
-            FocusWidgetPendingCompletion(snapshot: naturallyCompleted, completedNaturally: natural)
-        )
-        FocusWidgetSharedStore.enqueuePendingCompletion(
-            FocusWidgetPendingCompletion(snapshot: manuallyEnded, completedNaturally: interrupted)
-        )
+        let first = FocusWidgetPendingCompletion(snapshot: naturallyCompleted, completedNaturally: natural)
+        let second = FocusWidgetPendingCompletion(snapshot: manuallyEnded, completedNaturally: interrupted)
+        FocusWidgetSharedStore.enqueuePendingCompletion(first)
+        FocusWidgetSharedStore.enqueuePendingCompletion(second)
 
-        let pending = FocusWidgetSharedStore.consumePendingCompletions()
-        XCTAssertEqual(pending.count, 2)
+        let pending = FocusWidgetSharedStore.loadPendingCompletions()
+        XCTAssertEqual(pending.map(\.id), [first.id, second.id])
         XCTAssertEqual(pending[0].snapshot.title, "Morning focus")
         XCTAssertTrue(pending[0].completedNaturally)
         XCTAssertEqual(pending[0].snapshot.frozenSeconds, 0)
         XCTAssertEqual(pending[1].snapshot.title, "Afternoon focus")
         XCTAssertFalse(pending[1].completedNaturally)
         XCTAssertEqual(pending[1].snapshot.frozenSeconds, 1_200)
-        XCTAssertTrue(FocusWidgetSharedStore.consumePendingCompletions().isEmpty)
+
+        // Reading alone must not consume events. Acknowledge only the first
+        // after its record has been saved, leaving the second for recovery.
+        XCTAssertEqual(FocusWidgetSharedStore.loadPendingCompletions().count, 2)
+        FocusWidgetSharedStore.acknowledgePendingCompletions([first.id])
+        XCTAssertEqual(FocusWidgetSharedStore.loadPendingCompletions().map(\.id), [second.id])
+        FocusWidgetSharedStore.acknowledgePendingCompletions([second.id])
+        XCTAssertTrue(FocusWidgetSharedStore.loadPendingCompletions().isEmpty)
     }
 
     func testWidgetFinishFreezesInterruptedCountdown() {

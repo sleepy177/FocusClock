@@ -244,8 +244,8 @@ final class FocusWidgetSnapshotTests: XCTestCase {
         XCTAssertTrue(FocusWidgetSharedStore.loadPendingCompletions().isEmpty)
     }
 
-    // Migration must preserve the old array events while writing each new event
-    // independently, so later acknowledgements cannot race a concurrent finish.
+    // Migration must preserve old finish events in independently keyed storage,
+    // while the CI guard checks the queue key in its actual source file.
     func testLegacyWidgetCompletionArrayMigratesToIndependentKeys() throws {
         FocusWidgetSharedStore.clearPendingCompletions()
         defer { FocusWidgetSharedStore.clearPendingCompletions() }

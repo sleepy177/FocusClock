@@ -793,7 +793,7 @@ extension View {
         } else { self }
     }
     @ViewBuilder
-    func adaptiveRoundedSurface(useLiquidGlass: Bool, colorScheme: ColorScheme = .dark, cornerRadius: CGFloat = AppRadius.card, tint: Color? = nil, interactive: Bool = false) -> some View {
+    func adaptiveRoundedSurface(useLiquidGlass: Bool, colorScheme: ColorScheme = .dark, cornerRadius: CGFloat = AppRadius.card, tint: Color? = nil, tintOpacity: Double = 0.16, interactive: Bool = false) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         if useLiquidGlass {
             if #available(iOS 26.0, macOS 26.0, *) {
@@ -805,7 +805,7 @@ extension View {
                 self
                     .background {
                         if let tint {
-                            shape.fill(tint.opacity(0.16))
+                            shape.fill(tint.opacity(tintOpacity))
                         }
                     }
                     .glassEffect(glass, in: shape)
@@ -1177,6 +1177,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                     colorScheme: colorScheme,
                     cornerRadius: AppRadius.listRow,
                     tint: isDestructive ? Color.red : tint,
+                    tintOpacity: isDestructive ? 0.34 : 0.16,
                     interactive: interactiveContent
                 )
         }

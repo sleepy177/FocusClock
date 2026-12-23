@@ -2059,9 +2059,9 @@ private struct MoriDetailSpaceView: View {
     }
 
     private var expandedStage: some View {
-        ZStack(alignment: .top) {
-            VStack(spacing: 0) {
-                Spacer(minLength: 8)
+        VStack(spacing: 0) {
+            Spacer(minLength: 8)
+            ZStack {
                 FocusBuddyView(
                     l10n: l10n,
                     action: action,
@@ -2077,24 +2077,24 @@ private struct MoriDetailSpaceView: View {
                 .scaleEffect(isAbsorbingHealthCards ? 1.035 : 1)
                 .animation(.spring(response: 0.42, dampingFraction: 0.72), value: isAbsorbingHealthCards)
 
-                healthMetricsSection
-                    .padding(.horizontal, 22)
-                    .padding(.top, 28)
-
-                Spacer(minLength: 20)
+                if isAbsorbingHealthCards {
+                    MoriBlackHoleEffect()
+                        .frame(width: 142, height: 142)
+                        .transition(.opacity.combined(with: .scale(scale: 0.25)))
+                        .allowsHitTesting(false)
+                        .zIndex(2)
+                }
             }
-            .frame(maxWidth: 560)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .frame(width: 176, height: 176)
 
-            if isAbsorbingHealthCards {
-                MoriBlackHoleEffect()
-                    .frame(width: 142, height: 142)
-                    .padding(.top, 24)
-                    .transition(.opacity.combined(with: .scale(scale: 0.25)))
-                    .allowsHitTesting(false)
-                    .zIndex(2)
-            }
+            healthMetricsSection
+                .padding(.horizontal, 22)
+                .padding(.top, 28)
+
+            Spacer(minLength: 20)
         }
+        .frame(maxWidth: 560)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .animation(.spring(response: 0.52, dampingFraction: 0.78), value: isAbsorbingHealthCards)
     }
 
@@ -2506,8 +2506,19 @@ private struct MoriSuctionEffect: ViewModifier {
     let delay: Double
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    @State private var suctionProgress: Float = 0
+
     func body(content: Content) -> some View {
         content
+            .visualEffect { effect, _ in
+                effect.distortionEffect(
+                    ShaderLibrary.moriCardSuction(
+                        .float(suctionProgress),
+                        .float(Float(delay))
+                    ),
+                    maxSampleOffset: CGSize(width: 180, height: 180)
+                )
+            }
             .rotation3DEffect(.degrees(active ? (x > 0 ? 48 : -48) : 0), axis: (x: 0.15, y: 1, z: 0))
             .rotationEffect(.degrees(active ? (x > 0 ? 24 : -24) : 0))
             .scaleEffect(active ? 0.035 : 1, anchor: .center)
@@ -2520,6 +2531,15 @@ private struct MoriSuctionEffect: ViewModifier {
                     : .timingCurve(0.18, 0.72, 0.22, 1, duration: 0.78).delay(delay),
                 value: active
             )
+            .onChange(of: active) { _, newValue in
+                withAnimation(
+                    reduceMotion
+                        ? .easeOut(duration: 0.25)
+                        : .timingCurve(0.18, 0.72, 0.22, 1, duration: 0.78).delay(delay)
+                ) {
+                    suctionProgress = newValue ? 1 : 0
+                }
+            }
     }
 }
 

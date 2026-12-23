@@ -12,7 +12,7 @@ on:
 # Keep one active validation run per branch. A newer commit may replace a
 # pending run, but must never cancel a build that has already acquired a runner.
 concurrency:
-  group: focusclock-v6-${{ github.ref }}
+  group: focusclock-v7-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -20,8 +20,8 @@ jobs:
     # Intermediate source commits do not package an IPA.
     # Build only on a deliberate final marker or manual dispatch.
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build-ipa]')
-    # Use the Intel pool while GitHub's hosted macOS ARM64 acquisition is unstable.
-    runs-on: macos-26-intel
+    # Use ARM64 for XCTest: macos-26-intel has a documented IconServices/Metal test-attach hang.
+    runs-on: macos-26
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -31,7 +31,7 @@ jobs:
         run: |
           echo "Runner architecture: $(uname -m)"
           sw_vers
-          test "$(uname -m)" = "x86_64"
+          test "$(uname -m)" = "arm64"
           python3 - <<'PY'
           import subprocess
 
@@ -104,7 +104,10 @@ jobs:
             build
 
       - name: Run unit tests
+        timeout-minutes: 20
         run: |
+          # Warm CoreSimulatorService before selecting/booting a simulator.
+          xcrun simctl list devices available >/dev/null
           SIMULATOR_ID="$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ { print $2; exit }')"
           if [ -z "$SIMULATOR_ID" ]; then
             echo "No available iPhone simulator was found on this runner."
@@ -114,6 +117,7 @@ jobs:
             -project FocusClock.xcodeproj \
             -scheme FocusClock \
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
+            -destination-timeout 120 \
             -derivedDataPath build-tests \
             CODE_SIGNING_ALLOWED=NO \
             -parallel-testing-enabled NO

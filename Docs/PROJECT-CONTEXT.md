@@ -179,3 +179,14 @@ This update supersedes stale implementation notes above wherever they conflict w
 - The task card now clamps horizontal over-drag to the exact action-rail reveal width. Previously the card could slide past the rail and cover/cut the delete button. The brushed streak and subtle scale response remain.
 - Current task swipe actions follow the latest branch commit: active = complete/edit/delete; completed = edit/delete; no long-press edit. History = delete-only. Task horizontal intent ratio = 1.35.
 - Latest build #498 (`51336621324`) is pending for this source. #497 was replaced by #498. #490/#491/#492 remain queued under older per-commit concurrency groups. No latest IPA yet.
+
+
+## Latest contrast and theme pass — 2026-12-23
+
+- Latest code commit: `96f31aa506e2298ea8b8d45b5a0764c507330930`.
+- Added shared `FocusColorContrast.swift` to app and widget targets. Solid fills choose black/white by relative luminance; accent text is retained only when it reaches 4.5:1 against the current system surface; Liquid Glass surfaces use adaptive primary text.
+- Applied to the focus primary/end controls, Mori send and Health permission buttons, readiness badge/actions, duration Done, task creation icon, settings Save, swipe delete icon, chart labels, widget controls, and Live Activity status accents.
+- Static scan across 18 Swift files found no remaining direct white foreground styles or raw accent/tint foreground styles in the reviewed app/widget surfaces.
+- CI: #487 is the last successful package run for an older commit. #498 (`6355617`) and #501 (`96f31aa`) are pending; #499/#500 were cancelled by subsequent pushes. No IPA for current code exists.
+- Build concurrency is branch-scoped, but two pending runs remain in the current runner queue; do not assume every old pending run is automatically coalesced.
+- Stable `main` remains unchanged. Light/dark device visual QA remains outstanding.

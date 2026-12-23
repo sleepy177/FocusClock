@@ -120,3 +120,15 @@ Source inspection and unit tests can establish code paths and model behavior. Th
 - Drag back and forth while the rail is open. The reveal must remain interruptible, the streak highlight must remain attached to the moving capsule, and complete/edit/delete buttons must retain their full square dimensions.
 - Confirm active task rows show complete/edit/delete, completed task rows show edit/delete, and history rows remain delete-only.
 - Latest source commit `63556175b387bccb431718b9fd77330f9d7b5004`; CI #498 pending.
+
+
+## Contrast acceptance checks — 2026-12-23
+
+- Test every accent preset and a very light custom accent in both light and dark appearance.
+- Solid accent-filled buttons must use a foreground selected from the actual fill luminance; test Start, Mori Send, Health permission, readiness Apply, Save, widget Start/Restart, and destructive confirmation.
+- Liquid Glass primary controls must use adaptive primary text rather than fixed white text.
+- Accent-colored labels on neutral surfaces must retain accent only when contrast reaches 4.5:1; otherwise they fall back to primary text.
+- Chart labels must select black or white against each segment's actual fill.
+- Test widget and Live Activity status accents in their actual dark/light presentation contexts.
+- Static source scan after the change: no direct white foreground or unprocessed accent/tint foreground remained in the reviewed Swift UI files. Physical-device verification is still required.
+- Source commit `96f31aa506e2298ea8b8d45b5a0764c507330930`; CI #501 pending.

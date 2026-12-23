@@ -2107,77 +2107,9 @@ private struct MoriDetailSpaceView: View {
                         .padding(.horizontal, 2)
                         .id("mori-health-top")
 
-                    ForEach(conversation) { message in
-                        HStack(alignment: .bottom) {
-                            if message.role == "user" { Spacer(minLength: 52) }
-                            Text(message.content)
-                                .font(.body)
-                                .foregroundStyle(.primary)
-                                .textSelection(.enabled)
-                                .padding(.horizontal, 17)
-                                .padding(.vertical, 13)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 22, style: .continuous)
-                                        .fill(message.role == "user" ? accentColor.opacity(0.13) : Color.primary.opacity(0.065))
-                                )
-                            if message.role == "assistant" { Spacer(minLength: 52) }
-                        }
-                        .frame(maxWidth: .infinity)
-                        .transition(
-                            .asymmetric(
-                                insertion: .move(edge: message.role == "user" ? .trailing : .leading)
-                                    .combined(with: .opacity)
-                                    .combined(with: .scale(scale: 0.94)),
-                                removal: .opacity
-                            )
-                        )
-                    }
-                    .animation(.spring(response: 0.46, dampingFraction: 0.82), value: conversation.count)
-
-                    if chatPhase == .thinking {
-                        HStack(spacing: 9) {
-                            ProgressView().controlSize(.small)
-                            Spacer()
-                            Button(localized(zh: "取消", en: "Cancel", ko: "취소", ja: "キャンセル", ru: "Отмена")) {
-                                onCancelConversation()
-                            }
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(focusReadableAccent(for: accentColor, colorScheme: colorScheme))
-                        }
-                        .padding(.horizontal, 4)
-                    }
-
-                    if !chatBusy && (chatError != nil || (chatPhase == .cancelled && conversation.last?.role == "user") ||
-                                     (chatPhase == .idle && conversation.last?.role == "user")) {
-                        HStack(alignment: .firstTextBaseline, spacing: 10) {
-                            Text(chatError ?? localized(
-                                zh: "这次回复已取消，可以重新尝试。",
-                                en: "This reply was cancelled. You can try again.",
-                                ko: "답변이 취소되었습니다. 다시 시도할 수 있습니다.",
-                                ja: "返信はキャンセルされました。再試行できます。",
-                                ru: "Ответ отменён. Вы можете повторить попытку."
-                            ))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            Button(localized(zh: "重试", en: "Retry", ko: "다시 시도", ja: "再試行", ru: "Повторить")) {
-                                retryLastMessage()
-                            }
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(focusReadableAccent(for: accentColor, colorScheme: colorScheme))
-                        }
-                    }
-                    if !chatBusy, conversation.reversed().first(where: { $0.role == "user" }).map({ MoriTaskIntent.requestsTaskEditor($0.content) }) == true {
-                        Button(action: onCreateTask) {
-                            Label(l10n.taskCreateTitle, systemImage: "plus")
-                                .font(.subheadline.weight(.semibold))
-                                .padding(.horizontal, 16)
-                                .padding(.vertical, 10)
-                                .adaptiveCapsuleSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, interactive: true)
-                        }
-                        .buttonStyle(.plain)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
+                    conversationMessages
+                    conversationStatus
+                    taskEditorShortcut
                     Color.clear.frame(height: 1).id("mori-chat-bottom")
                 }
                 .padding(.horizontal, 22)
@@ -2232,6 +2164,62 @@ private struct MoriDetailSpaceView: View {
                     proxy.scrollTo("mori-chat-bottom", anchor: .bottom)
                 }
             }
+        }
+    }
+
+    private var conversationMessages: some View {
+        ForEach(conversation) { message in
+            MoriChatBubble(message: message, accentColor: accentColor)
+        }
+        .animation(.spring(response: 0.46, dampingFraction: 0.82), value: conversation.count)
+    }
+
+    @ViewBuilder
+    private var conversationStatus: some View {
+        if chatPhase == .thinking {
+            HStack(spacing: 9) {
+                ProgressView().controlSize(.small)
+                Spacer()
+                Button(localized(zh: "取消", en: "Cancel", ko: "취소", ja: "キャンセル", ru: "Отмена"), action: onCancelConversation)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(focusReadableAccent(for: accentColor, colorScheme: colorScheme))
+            }
+            .padding(.horizontal, 4)
+        } else if !chatBusy && (chatError != nil || (chatPhase == .cancelled && conversation.last?.role == "user") ||
+                                  (chatPhase == .idle && conversation.last?.role == "user")) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text(chatError ?? localized(
+                    zh: "这次回复已取消，可以重新尝试。", en: "This reply was cancelled. You can try again.",
+                    ko: "답변이 취소되었습니다. 다시 시도할 수 있습니다.", ja: "返信はキャンセルされました。再試行できます。",
+                    ru: "Ответ отменён. Вы можете повторить попытку."
+                ))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Button(localized(zh: "重试", en: "Retry", ko: "다시 시도", ja: "再試行", ru: "Повторить"), action: retryLastMessage)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(focusReadableAccent(for: accentColor, colorScheme: colorScheme))
+            }
+        }
+    }
+
+    private var shouldOfferTaskEditor: Bool {
+        guard !chatBusy, let last = conversation.last(where: { $0.role == "user" }) else { return false }
+        return MoriTaskIntent.requestsTaskEditor(last.content)
+    }
+
+    @ViewBuilder
+    private var taskEditorShortcut: some View {
+        if shouldOfferTaskEditor {
+            Button(action: onCreateTask) {
+                Label(l10n.taskCreateTitle, systemImage: "plus")
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .adaptiveCapsuleSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, interactive: true)
+            }
+            .buttonStyle(.plain)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -2597,6 +2585,31 @@ private struct MoriDetailSpaceView: View {
         }
     }
 
+}
+
+private struct MoriChatBubble: View {
+    let message: MoriChatMessage
+    let accentColor: Color
+    private var isUser: Bool { message.role == "user" }
+    private var backgroundColor: Color { isUser ? accentColor.opacity(0.13) : Color.primary.opacity(0.065) }
+    private var insertion: AnyTransition {
+        .move(edge: isUser ? .trailing : .leading).combined(with: .opacity).combined(with: .scale(scale: 0.94))
+    }
+    var body: some View {
+        HStack(alignment: .bottom) {
+            if isUser { Spacer(minLength: 52) }
+            Text(message.content)
+                .font(.body)
+                .foregroundStyle(Color.primary)
+                .textSelection(.enabled)
+                .padding(.horizontal, 17)
+                .padding(.vertical, 13)
+                .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(backgroundColor))
+            if !isUser { Spacer(minLength: 52) }
+        }
+        .frame(maxWidth: .infinity)
+        .transition(.asymmetric(insertion: insertion, removal: .opacity))
+    }
 }
 
 private struct MoriStackSuctionEffect: ViewModifier {

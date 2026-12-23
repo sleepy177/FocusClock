@@ -405,9 +405,6 @@ struct MoriParticleView: UIViewRepresentable {
 
             // A single soft, slightly asymmetric spheroid. The controlled
             // super-ellipsoid contour reads as a living blob, not a mechanical robot.
-            func signedPower(_ value: Float, _ power: Float) -> Float {
-                (value < 0 ? -1 : 1) * pow(abs(value), power)
-            }
             for i in 0..<count {
                 let y = 1 - (Float(i) / Float(count - 1)) * 2
                 let radius = sqrt(max(0, 1 - y * y))

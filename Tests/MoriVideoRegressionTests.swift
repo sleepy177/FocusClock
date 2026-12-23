@@ -16,6 +16,16 @@ final class MoriVideoRegressionTests: XCTestCase {
         }
     }
 
+    func testNarrowRailNeverExpandsOutsideContainer() {
+        let rail = LiquidSwipeGeometry(width: 250, height: 84, count: 3, gap: 10)
+        for fraction in [CGFloat(0), 0.33, 0.8, 1] {
+            let pull = rail.fullReveal * fraction
+            XCTAssertGreaterThanOrEqual(rail.cardWidth(pull), 72)
+            XCTAssertEqual(rail.cardWidth(pull) + rail.count * (rail.gap * fraction + rail.actionWidth(pull)),
+                           rail.width, accuracy: 0.001)
+        }
+    }
+
     func testRetouchStartsFromVisiblePositionAndReverses() {
         let opening = LiquidSwipeMotion(from: 0, to: 220, start: 1, duration: 0.3)
         let visible = opening.value(at: 1.12)

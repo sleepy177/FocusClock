@@ -107,9 +107,15 @@ jobs:
           chat_tests = pathlib.Path("Tests/MoriChatPhaseTests.swift").read_text()
           mori_tests = pathlib.Path("Tests/MoriLifeSystemTests.swift").read_text()
           widget_tests = pathlib.Path("Tests/FocusWidgetSnapshotTests.swift").read_text()
+          wave = pathlib.Path("MoriWaveTransition.swift").read_text()
+          rails = pathlib.Path("LiquidSwipeMotion.swift").read_text()
+          video_tests = pathlib.Path("Tests/MoriVideoRegressionTests.swift").read_text()
 
           # Guard user-visible interaction contracts that have regressed before.
           interaction_contracts = {
+              "vendor wave front and live mask are wired": "DistortionWave(" in wave and "ShaderLibrary.default.waveLens(" in wave and "MoriWaveMask(" in app,
+              "slide rail remains bounded and interruptible": "LiquidSwipeGeometry" in rails and "motion?.value(at: CACurrentMediaTime())" in app and "testRetouchStartsFromVisiblePositionAndReverses" in video_tests,
+              "wave reaches all corners": "testWaveActuallyReachesEveryCornerAndReturnsToSource" in video_tests,
               "Metal bloom advances on frame clock": "expansionMotion.value(at: frameTime)" in swift and "testMetalExpansionAdvancesAcrossTimeAndReturnsWithoutJumping" in chat_tests,
               "suction binds Metal card-size argument": ".float2(CGPoint(x: geometry.size.width, y: geometry.size.height))" in app,
               "widget finish immediately updates today's duration": "testWidgetFinishUpdatesTodayTotalBeforeTheAppOpens" in widget_tests,
@@ -313,9 +319,15 @@ jobs:
           chat_tests = pathlib.Path("Tests/MoriChatPhaseTests.swift").read_text()
           mori_tests = pathlib.Path("Tests/MoriLifeSystemTests.swift").read_text()
           widget_tests = pathlib.Path("Tests/FocusWidgetSnapshotTests.swift").read_text()
+          wave = pathlib.Path("MoriWaveTransition.swift").read_text()
+          rails = pathlib.Path("LiquidSwipeMotion.swift").read_text()
+          video_tests = pathlib.Path("Tests/MoriVideoRegressionTests.swift").read_text()
 
           # Guard user-visible interaction contracts that have regressed before.
           interaction_contracts = {
+              "vendor wave front and live mask are wired": "DistortionWave(" in wave and "ShaderLibrary.default.waveLens(" in wave and "MoriWaveMask(" in app,
+              "slide rail remains bounded and interruptible": "LiquidSwipeGeometry" in rails and "motion?.value(at: CACurrentMediaTime())" in app and "testRetouchStartsFromVisiblePositionAndReverses" in video_tests,
+              "wave reaches all corners": "testWaveActuallyReachesEveryCornerAndReturnsToSource" in video_tests,
               "Metal bloom advances on frame clock": "expansionMotion.value(at: frameTime)" in swift and "testMetalExpansionAdvancesAcrossTimeAndReturnsWithoutJumping" in chat_tests,
               "suction binds Metal card-size argument": ".float2(CGPoint(x: geometry.size.width, y: geometry.size.height))" in app,
               "widget finish immediately updates today's duration": "testWidgetFinishUpdatesTodayTotalBeforeTheAppOpens" in widget_tests,

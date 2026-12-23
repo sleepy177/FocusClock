@@ -1109,50 +1109,14 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                 .minimumScaleFactor(0.76)
                 .allowsTightening(true)
                 .frame(width: actionWidth, height: actionHeight)
-                .background {
-                    actionShape
-                        .fill(Color.clear)
-                        .overlay { actionShape.fill(tint) }
-                        .overlay {
-                            actionShape.fill(
-                                LinearGradient(
-                                    colors: [
-                                        Color.white.opacity(colorScheme == .dark ? 0.15 : 0.40),
-                                        Color.white.opacity(0.015),
-                                        Color.black.opacity(colorScheme == .dark ? 0.12 : 0.035)
-                                    ],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                )
-                            )
-                        }
-                        .overlay {
-                            Canvas { context, size in
-                                for y in stride(from: 1.0, through: size.height, by: 2.0) {
-                                    var line = Path()
-                                    line.move(to: CGPoint(x: 0, y: y))
-                                    line.addLine(to: CGPoint(x: size.width, y: y))
-                                    let opacity = y.truncatingRemainder(dividingBy: 4) < 2 ? 0.075 : 0.018
-                                    context.stroke(line, with: .color(.white.opacity(opacity)), lineWidth: 0.42)
-                                }
-                            }
-                            .clipShape(actionShape)
-                        }
-                        .overlay {
-                            actionShape.strokeBorder(
-                                Color.white.opacity(colorScheme == .dark ? 0.25 : 0.54),
-                                lineWidth: 0.8
-                            )
-                        }
-                        .shadow(color: Color.black.opacity(0.12), radius: 12, y: 4)
-                }
+                .adaptiveRoundedSurface(
+                    useLiquidGlass: useLiquidGlass,
+                    colorScheme: colorScheme,
+                    cornerRadius: AppRadius.listRow,
+                    tint: isConfirmingDelete ? Color.red.opacity(colorScheme == .dark ? 0.30 : 0.17) : nil,
+                    interactive: interactiveContent
+                )
         }
-        .adaptiveRoundedSurface(
-            useLiquidGlass: useLiquidGlass,
-            colorScheme: colorScheme,
-            cornerRadius: min(22, actionHeight * 0.23),
-            interactive: true
-        )
         .buttonStyle(.plain)
         .contentShape(actionShape)
         .accessibilityLabel(title)

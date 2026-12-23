@@ -20,7 +20,7 @@ jobs:
     # Intermediate source commits do not package an IPA.
     # Build only on a deliberate final marker or manual dispatch.
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build-ipa]')
-    # Use ARM64 for XCTest: macos-26-intel has a documented IconServices/Metal test-attach hang.
+    # Use ARM64 for XCTest: macos-26-intel has a documented IconServices/Metal test-attach hang. This is the final IPA validation path.
     runs-on: macos-26
     timeout-minutes: 45
     steps:

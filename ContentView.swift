@@ -4069,7 +4069,9 @@ struct ContentView: View {
             let primaryWidth: CGFloat = isActive ? halfWidth : fullWidth
             let primaryIconSpacing: CGFloat = isActive ? 6 : 8
             let secondaryTint: Color? = confirmEndInline ? Color.red : nil
-            let secondaryFg: Color = confirmEndInline ? Color.white : Color.red
+            let secondaryFg: Color = confirmEndInline
+                ? focusSurfaceForeground(for: Color.red, useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme)
+                : focusReadableAccent(for: Color.red, colorScheme: effectiveColorScheme)
             let secondaryAlpha: Double = isActive ? 1.0 : 0.0
             let secondaryOffsetX: CGFloat = isActive ? 0 : -16
             ZStack(alignment: .leading) {

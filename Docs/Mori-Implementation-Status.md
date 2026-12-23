@@ -196,3 +196,11 @@ Fullscreen expansion is a continuous source-to-field-to-target trajectory: parti
 The MetalForge Umbra / Curious character is now the reference for expressive pose behavior, not a replacement asset. Mori remains one pure-black spherical character with two white eyes and the native Metal renderer. The pose model now interpolates eye angle, spacing, vertical raise, asymmetry, gaze, eye opening, body lean, and body roll together with particle scatter/curl and body pulse. The existing `.curiousLook` and `.observe` behavior actions drive coordinated curious/attentive poses; the chat phases retain priority while thinking or responding. Action changes and chat-phase changes both retarget from the currently interpolated pose, preserving interruptibility.
 
 The intent is to translate the reference's character logic (continuous eye-shape/gaze changes and whole-body posture) into a single Metal particle system. The web character, its assets, and its exported code are not embedded. Full visual acceptance still requires a compiled build and physical-device review; code changes alone do not prove that the character reads correctly at runtime.
+
+## Cross-feature source audit — 2026-12-23
+
+- Mori's Metal expression parameters now interpolate eye angle, spacing, height, width, asymmetry, gaze, body lean, and body roll together with the shell separation/curl pose. A phase/action retarget starts from the currently interpolated pose; no separate expression sprite or embedded MetalForge source is used.
+- Mori's Health permission disclosure is attached above the full-screen detail layer so the permission prompt remains visible when launched from its health card. The hidden destination renderer pauses during the bloom and starts at handoff.
+- Dismissing Mori immediately removes the detail view, cancelling any pending health-card suction sequence before it can submit an AI request. The disappearing view also clears transient consent UI and keyboard focus.
+- The Metal build preflight compares all Swift and Metal uniform names/order and checks the cancellation-state declaration and new pose fields before invoking Xcode.
+- The source audit does not establish animation quality on a physical iPhone. Full-screen coverage, particle legibility, touch interruption, Liquid Glass, and keyboard movement remain device acceptance checks.

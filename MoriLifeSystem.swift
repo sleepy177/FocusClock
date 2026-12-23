@@ -525,7 +525,9 @@ enum MoriBehaviorEngine {
         // gestures between larger state-driven actions.
         let phaseOffset = (individual.interactionCount * 7) % 38
         let rhythmSlot = Int((context.now.timeIntervalSince1970 + Double(phaseOffset)) / 38) % 5
-        if individual.activity != .resting {
+        if individual.activity == .observing {
+            // Ambient breathing is only a baseline idle rhythm. It must not
+            // override explicit curious, stretching, or settling states.
             switch rhythmSlot {
             case 0, 1:
                 return autonomousFrame(.breathe, intensity: 0.22, cooldown: 14,

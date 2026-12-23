@@ -262,7 +262,7 @@ struct TaskBoardView: View {
             colorScheme: colorScheme,
             interactiveContent: true,
             swipeMinimumDistance: 24,
-            horizontalIntentRatio: 1.75,
+            horizontalIntentRatio: 1.35,
             l10n: l10n,
             activeSwipedKey: $activeSwipedKey,
             onTapCard: nil,

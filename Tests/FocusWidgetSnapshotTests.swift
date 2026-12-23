@@ -228,12 +228,17 @@ final class FocusWidgetSnapshotTests: XCTestCase {
         XCTAssertFalse(pending[1].completedNaturally)
         XCTAssertEqual(pending[1].snapshot.frozenSeconds, 1_200)
 
-        // Reading alone must not consume events. Acknowledge only the first
-        // after its record has been saved, leaving the second for recovery.
-        XCTAssertEqual(FocusWidgetSharedStore.loadPendingCompletions().count, 2)
+        // Reading alone must not consume events. Add another event after the
+        // first read to simulate a later widget action before acknowledgement.
+        let later = FocusWidgetPendingCompletion(snapshot: FocusWidgetSnapshot.idle, completedNaturally: false)
+        FocusWidgetSharedStore.enqueuePendingCompletion(later)
+        XCTAssertEqual(FocusWidgetSharedStore.loadPendingCompletions().map(\.id), [first.id, second.id, later.id])
+
+        // Acknowledge only persisted records; the second and newly enqueued
+        // third event must remain available for the next reconciliation pass.
         FocusWidgetSharedStore.acknowledgePendingCompletions([first.id])
-        XCTAssertEqual(FocusWidgetSharedStore.loadPendingCompletions().map(\.id), [second.id])
-        FocusWidgetSharedStore.acknowledgePendingCompletions([second.id])
+        XCTAssertEqual(FocusWidgetSharedStore.loadPendingCompletions().map(\.id), [second.id, later.id])
+        FocusWidgetSharedStore.acknowledgePendingCompletions([second.id, later.id])
         XCTAssertTrue(FocusWidgetSharedStore.loadPendingCompletions().isEmpty)
     }
 

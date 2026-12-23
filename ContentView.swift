@@ -1997,27 +1997,28 @@ private struct FocusBuddyView: View {
     }
 
     var body: some View {
-        Group {
-            if isParticlePhase {
-                MoriParticleView(
-                    action: action, chatPhase: chatPhase, energyBand: energyBand,
-                    motionIntensity: motionIntensity, isActive: isActive,
-                    isFocusActive: isFocusActive, prefersReducedCadence: false
-                )
-                .transition(.opacity.combined(with: .scale(scale: 0.82)))
-            } else {
-                MoriOrbView(
-                    isActive: isActive,
-                    action: action,
-                    chatPhase: chatPhase,
-                    motionIntensity: motionIntensity,
-                    energyBand: energyBand,
-                    captureTransitionTarget: captureTransitionTarget
-                )
-                    .transition(.opacity.combined(with: .scale(scale: 1.12)))
-            }
+        ZStack {
+            // Keep both renderers mounted and geometrically aligned. The Metal
+            // field starts at the same orb silhouette, separates under its spring,
+            // and gathers before the solid orb is revealed again.
+            MoriOrbView(
+                isActive: isActive,
+                action: action,
+                chatPhase: chatPhase,
+                motionIntensity: motionIntensity,
+                energyBand: energyBand,
+                captureTransitionTarget: captureTransitionTarget
+            )
+            .opacity(isParticlePhase ? 0 : 1)
+
+            MoriParticleView(
+                action: action, chatPhase: chatPhase, energyBand: energyBand,
+                motionIntensity: motionIntensity, isActive: isActive,
+                isFocusActive: isFocusActive, prefersReducedCadence: false
+            )
+            .opacity(isParticlePhase ? 1 : 0)
         }
-        .animation(.spring(response: 0.48, dampingFraction: 0.78), value: isParticlePhase)
+        .animation(.easeInOut(duration: 0.68), value: isParticlePhase)
         .frame(width: buddyWidth, height: buddyHeight)
         .contentShape(Circle())
         .onTapGesture(perform: interact)
@@ -3876,7 +3877,9 @@ struct ContentView: View {
                         .background(Color(uiColor: .systemBackground).ignoresSafeArea())
                         .frame(
                             width: transitionGeometry.size.width + transitionGeometry.safeAreaInsets.leading + transitionGeometry.safeAreaInsets.trailing,
-                            height: transitionGeometry.size.height + transitionGeometry.safeAreaInsets.top + transitionGeometry.safeAreaInsets.bottom
+                            // Keep the keyboard's bottom safe area out of this fixed
+                            // fullscreen overlay so the inset composer can rise with it.
+                            height: transitionGeometry.size.height + transitionGeometry.safeAreaInsets.top
                         )
                         .offset(x: -transitionGeometry.safeAreaInsets.leading, y: -transitionGeometry.safeAreaInsets.top)
                         // Keep the bottom keyboard safe area active so the chat composer

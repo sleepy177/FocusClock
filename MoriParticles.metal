@@ -195,22 +195,36 @@ vertex VertexOut moriParticleVertex(
     float2 targetAnchor = float2(u.targetX * 2.0 - 1.0, 1.0 - u.targetY * 2.0);
     float anchorProgress = smoothstep(0.16, 0.84, progress);
     float2 anchor = mix(sourceAnchor, targetAnchor, anchorProgress);
-    float targetSpread = mix(4.9, u.targetScale, reassembly);
-    float spread = mix(u.baseScale, targetSpread, bloom);
-    spread = mix(spread, u.targetScale, reassembly);
-    float twist = bloom * (0.24 + 0.12 * sin(phase));
+    float twist = bloom * (0.34 + 0.22 * sin(phase));
     float2 rotated = float2(
         cos(twist) * projected.x - sin(twist) * projected.y,
         sin(twist) * projected.x + cos(twist) * projected.y
     );
-    float particleAngle = fract(phase * 0.6180339) * 6.2831853 + t * 0.12;
-    float2 radialDrift = float2(cos(particleAngle), sin(particleAngle));
-    float2 tangentDrift = float2(-radialDrift.y, radialDrift.x);
-    float diffusion = bloom * (0.045 + 0.115 * fract(phase * 0.7548777));
+
+    // A deterministic, evenly distributed destination field lets the same
+    // particles cover the complete viewport before they converge at the hero.
+    float2 field = float2(
+        fract(phase * 0.6180339),
+        fract(phase * 0.7548777)
+    ) * 1.92 - 0.96;
+    float fieldRadius = length(field);
+    float2 fieldDirection = field / max(fieldRadius, 0.001);
+    float ripple = sin(fieldRadius * 31.0 - t * 5.4 + phase * 2.2)
+        * 0.028 * bloom;
+    float fieldTwist = bloom * (0.72 + 0.24 * sin(t * 0.62 + phase));
+    float2 fieldTangent = float2(-field.y, field.x);
+    float2 rippledField = field + fieldDirection * ripple
+        + fieldTangent * (0.018 * bloom * sin(t * 1.1 + phase));
+    float2 swirledField = float2(
+        cos(fieldTwist) * rippledField.x - sin(fieldTwist) * rippledField.y,
+        sin(fieldTwist) * rippledField.x + cos(fieldTwist) * rippledField.y
+    );
+
     const float orbProjectionScale = 1.94;
-    projected = anchor + rotated * spread * orbProjectionScale
-        + radialDrift * diffusion
-        + tangentDrift * diffusion * 0.32 * sin(t * 0.7 + phase);
+    float2 orbPosition = anchor + rotated * u.baseScale * orbProjectionScale;
+    float2 destinationPosition = swirledField;
+    projected = mix(orbPosition, destinationPosition, bloom);
+    projected = mix(projected, anchor + rotated * u.targetScale * orbProjectionScale, reassembly);
 
     float2 corners[6] = {
         float2(-1,-1), float2(1,-1), float2(-1,1),
@@ -218,8 +232,9 @@ vertex VertexOut moriParticleVertex(
     };
     float2 corner = corners[vertexID];
     float size = isEye ? 0.0125 * u.viewportScale :
-        (0.0068 + 0.0015 * (0.5 + 0.5 * sin(t * 1.4 + phase))) * u.viewportScale;
+        (0.0074 + 0.0018 * (0.5 + 0.5 * sin(t * 1.4 + phase))) * u.viewportScale;
     size *= 1.0 + active * 0.25 + thinking * 0.18;
+    size *= mix(1.0, 1.24, bloom);
     size *= mix(1.0, 0.84, particleMode);
     float dotBaseScale = u.baseScale > 0.9 ? 1.0 : max(u.baseScale * 2.7, 0.35);
     float dotTargetScale = u.targetScale > 0.9 ? 1.0 : max(u.targetScale * 2.7, 0.35);

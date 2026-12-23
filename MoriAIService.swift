@@ -51,6 +51,8 @@ enum MoriAIServiceError: LocalizedError {
     case invalidResponse
     case server(String)
     case emptyReply
+    case timeout
+    case network(String)
 
     var errorDescription: String? {
         switch self {
@@ -62,11 +64,23 @@ enum MoriAIServiceError: LocalizedError {
             return message
         case .emptyReply:
             return "沐芽暂时没有生成回复，请再试一次。"
+        case .timeout:
+            return "沐芽这次思考超时了，网络或模型服务响应较慢。请重试。"
+        case .network(let message):
+            return "暂时无法连接沐芽 AI 服务：\\(message)"
         }
     }
 }
 
 enum MoriAIService {
+    private static let session: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = 40
+        configuration.timeoutIntervalForResource = 45
+        configuration.waitsForConnectivity = false
+        return URLSession(configuration: configuration)
+    }()
+
     private struct RequestBody: Encodable {
         let messages: [MoriChatMessage]
     }
@@ -118,7 +132,22 @@ enum MoriAIService {
         request.cachePolicy = .reloadIgnoringLocalCacheData
         request.httpBody = try JSONEncoder().encode(RequestBody(messages: recentMessages))
 
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await session.data(for: request)
+        } catch let error as URLError {
+            if Task.isCancelled || error.code == .cancelled {
+                throw CancellationError()
+            }
+            if error.code == .timedOut {
+                throw MoriAIServiceError.timeout
+            }
+            throw MoriAIServiceError.network(error.localizedDescription)
+        } catch {
+            if Task.isCancelled { throw CancellationError() }
+            throw MoriAIServiceError.network(error.localizedDescription)
+        }
         guard let http = response as? HTTPURLResponse else {
             throw MoriAIServiceError.invalidResponse
         }

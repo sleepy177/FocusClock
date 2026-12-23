@@ -134,11 +134,11 @@ struct MoriParticleView: UIViewRepresentable {
             var values: [Particle] = []
             values.reserveCapacity(count + 140)
 
-            func appendParticle(_ x: Float, _ y: Float, _ z: Float, marker: Float, kind: Float = 0) {
+            func appendParticle(_ x: Float, _ y: Float, _ z: Float, marker: Float, eyeSide: Float = 0) {
                 let phase = Float(values.count) * 0.137
                 values.append(Particle(
                     position: SIMD4<Float>(x, y, z, marker),
-                    seed: SIMD4<Float>(phase, kind, 0, 0)
+                    seed: SIMD4<Float>(phase, eyeSide, 0, 0)
                 ))
             }
 
@@ -163,7 +163,8 @@ struct MoriParticleView: UIViewRepresentable {
             // Two white vertical pill eyes, tilted slightly inward at the top.
             // They sit above the visual center and remain face-locked while blinking.
             let eyeTilt: Float = 0.34
-            for eyeX in [-0.19 as Float, 0.19] {
+            let eyeCenters: [(Float, Float)] = [(-0.06, -1), (0.30, 1)]
+            for (eyeX, eyeSide) in eyeCenters {
                 for row in -6...6 {
                     for col in -3...3 {
                         let u = Float(col) / 3
@@ -176,7 +177,7 @@ struct MoriParticleView: UIViewRepresentable {
                         let x = eyeX + rotatedX
                         let y = 0.17 + rotatedY
                         let z = 0.70 * sqrt(max(0.08, 1 - (x * x) / (0.84 * 0.84) - (y * y) / (0.78 * 0.78)))
-                        appendParticle(x, y, z + 0.012, marker: 1)
+                        appendParticle(x, y, z + 0.012, marker: 1, eyeSide: eyeSide)
                     }
                 }
             }

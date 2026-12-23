@@ -2017,41 +2017,40 @@ private struct FocusBuddyView: View {
 private struct MoriOrbView: View {
     var isActive: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var breathing = false
-    @State private var drift = false
 
     var body: some View {
-        Circle()
-            .fill(Color.black)
-            .overlay {
-                HStack(spacing: 19) {
-                    Capsule().fill(Color.white)
-                        .frame(width: 7, height: 21)
-                        .rotationEffect(.degrees(-18))
-                    Capsule().fill(Color.white)
-                        .frame(width: 7, height: 21)
-                        .rotationEffect(.degrees(-18))
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !isActive || reduceMotion)) { timeline in
+            let time = timeline.date.timeIntervalSinceReferenceDate
+            let breathX = CGFloat(1.0 + sin(time * 0.46) * 0.006)
+            let breathY = CGFloat(1.0 + sin(time * 0.72 + 0.4) * 0.010)
+            let drift = CGFloat(sin(time * 0.42) * 1.2)
+            let gazeX = CGFloat(sin(time * 0.23) * 1.8)
+            let gazeY = CGFloat(cos(time * 0.19) * 1.2)
+            let blink = CGFloat(pow(max(0.0, sin(time * 0.78 + 1.35)), 28.0))
+            Circle()
+                .fill(Color.black)
+                .overlay {
+                    HStack(spacing: 12) {
+                        Capsule().fill(Color.white)
+                            .frame(width: 7, height: 21)
+                            .scaleEffect(x: 1, y: max(0.045, 1.0 - blink * 0.985))
+                            .rotationEffect(.degrees(-20))
+                        Capsule().fill(Color.white)
+                            .frame(width: 7, height: 21)
+                            .scaleEffect(x: 1, y: max(0.045, 1.0 - blink * 0.985))
+                            .rotationEffect(.degrees(-20))
+                    }
+                    // Grok Bot's paired eyes sit slightly above and to the right
+                    // of the orb's center; gaze remains subtle and face-locked.
+                    .offset(x: 7 + gazeX, y: -9 + gazeY)
                 }
-                .offset(x: 1, y: -1)
-            }
-            .frame(width: 112, height: 112)
-            .scaleEffect(breathing ? 1.025 : 0.985)
-            .offset(y: drift ? -2.5 : 2.5)
-            .shadow(color: Color.black.opacity(0.22), radius: 16, x: 0, y: 8)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .onAppear { updateMotion(isActive) }
-            .onChange(of: isActive) { _, active in updateMotion(active) }
-            .accessibilityHidden(true)
-    }
-
-    private func updateMotion(_ active: Bool) {
-        guard active, !reduceMotion else {
-            breathing = false
-            drift = false
-            return
+                .frame(width: 112, height: 112)
+                .scaleEffect(x: breathX, y: breathY)
+                .offset(y: drift)
+                .shadow(color: Color.black.opacity(0.18), radius: 14, x: 0, y: 7)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        withAnimation(.easeInOut(duration: 2.8).repeatForever(autoreverses: true)) { breathing = true }
-        withAnimation(.easeInOut(duration: 3.6).repeatForever(autoreverses: true)) { drift = true }
+        .accessibilityHidden(true)
     }
 }
 

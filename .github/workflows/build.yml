@@ -92,6 +92,25 @@ jobs:
 
           swift = pathlib.Path("MoriParticleView.swift").read_text()
           metal = pathlib.Path("MoriParticles.metal").read_text()
+          app = pathlib.Path("ContentView.swift").read_text()
+          tasks = pathlib.Path("FocusTask.swift").read_text()
+          widget_intents = pathlib.Path("FocusWidgetIntents.swift").read_text()
+
+          # Guard user-visible interaction contracts that have regressed before.
+          interaction_contracts = {
+              "floating composer safe-area inset": ".safeAreaInset(edge: .bottom" in app,
+              "Mori permission alert on root layer": "Text(l10n.healthPermissionIntroTitle)" in app,
+              "Mori close cancels delayed health-card suction": "healthCardAbsorptionTask?.cancel()" in app,
+              "active task completion swipe action": "onComplete: task.isCompleted ? nil : {" in tasks,
+              "task edit swipe action": "onEdit: {" in tasks,
+              "widget timer intent uses shared snapshot": "FocusWidgetSharedStore.save(snapshot)" in widget_intents,
+              "widget timer updates Live Activity": "FocusWidgetActivityBridge.publish(snapshot" in widget_intents,
+          }
+          for contract, passed in interaction_contracts.items():
+              if not passed:
+                  raise SystemExit(f"Missing required interaction contract: {contract}")
+          if ".onLongPressGesture" in tasks:
+              raise SystemExit("Task editor must not return to long-press interaction.")
 
           swift_uniforms = re.search(r"private struct Uniforms\s*\{(.*?)\n        \}", swift, re.S)
           metal_uniforms = re.search(r"struct Uniforms\s*\{(.*?)\n\};", metal, re.S)
@@ -235,6 +254,25 @@ jobs:
 
           swift = pathlib.Path("MoriParticleView.swift").read_text()
           metal = pathlib.Path("MoriParticles.metal").read_text()
+          app = pathlib.Path("ContentView.swift").read_text()
+          tasks = pathlib.Path("FocusTask.swift").read_text()
+          widget_intents = pathlib.Path("FocusWidgetIntents.swift").read_text()
+
+          # Guard user-visible interaction contracts that have regressed before.
+          interaction_contracts = {
+              "floating composer safe-area inset": ".safeAreaInset(edge: .bottom" in app,
+              "Mori permission alert on root layer": "Text(l10n.healthPermissionIntroTitle)" in app,
+              "Mori close cancels delayed health-card suction": "healthCardAbsorptionTask?.cancel()" in app,
+              "active task completion swipe action": "onComplete: task.isCompleted ? nil : {" in tasks,
+              "task edit swipe action": "onEdit: {" in tasks,
+              "widget timer intent uses shared snapshot": "FocusWidgetSharedStore.save(snapshot)" in widget_intents,
+              "widget timer updates Live Activity": "FocusWidgetActivityBridge.publish(snapshot" in widget_intents,
+          }
+          for contract, passed in interaction_contracts.items():
+              if not passed:
+                  raise SystemExit(f"Missing required interaction contract: {contract}")
+          if ".onLongPressGesture" in tasks:
+              raise SystemExit("Task editor must not return to long-press interaction.")
 
           swift_uniforms = re.search(r"private struct Uniforms\s*\{(.*?)\n        \}", swift, re.S)
           metal_uniforms = re.search(r"struct Uniforms\s*\{(.*?)\n\};", metal, re.S)

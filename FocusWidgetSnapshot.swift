@@ -180,9 +180,12 @@ enum FocusWidgetSharedStore {
 
     static func consumePendingCompletions() -> [FocusWidgetPendingCompletion] {
         guard let defaults = UserDefaults(suiteName: suiteName),
-              let data = defaults.data(forKey: pendingCompletionsKey) else { return [] }
+              let data = defaults.data(forKey: pendingCompletionsKey),
+              let pending = try? JSONDecoder().decode([FocusWidgetPendingCompletion].self, from: data) else {
+            return []
+        }
         defaults.removeObject(forKey: pendingCompletionsKey)
-        return (try? JSONDecoder().decode([FocusWidgetPendingCompletion].self, from: data)) ?? []
+        return pending
     }
 
     static func clearPendingCompletions() {

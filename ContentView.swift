@@ -2357,13 +2357,13 @@ private struct MoriDetailSpaceView: View {
                 .modifier(MoriStackSuctionEffect(stacking: isStackingHealthCards, absorbing: isAbsorbingHealthCards, x: -74, y: -158, delay: 0.10))
                 healthMetricTile(
                     title: localized(zh: "睡眠时长", en: "Sleep time", ko: "수면 시간", ja: "睡眠時間", ru: "Сон"),
-                    value: healthAccessRequested ? value("sleep", "— h") : "••••",
+                    value: healthAccessRequested ? value("sleep", fallback: "— h") : "••••",
                     detail: healthAccessRequested ? detail("sleep") : localized(zh: "昨夜睡眠", en: "Last night", ko: "지난밤", ja: "昨夜", ru: "Прошлая ночь")
                 )
                 .modifier(MoriStackSuctionEffect(stacking: isStackingHealthCards, absorbing: isAbsorbingHealthCards, x: 74, y: -270, delay: 0.20))
                 healthMetricTile(
                     title: "HRV",
-                    value: healthAccessRequested ? value("hrv", "— ms") : "••••",
+                    value: healthAccessRequested ? value("hrv", fallback: "— ms") : "••••",
                     detail: healthAccessRequested ? detail("hrv") : localized(zh: "心率变异性", en: "Heart rate variability", ko: "심박 변이도", ja: "心拍変動", ru: "Вариабельность пульса")
                 )
                 .modifier(MoriStackSuctionEffect(stacking: isStackingHealthCards, absorbing: isAbsorbingHealthCards, x: -74, y: -270, delay: 0.30))

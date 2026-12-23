@@ -198,3 +198,11 @@ This update supersedes stale implementation notes above wherever they conflict w
 - Latest build #502 (`51339194793`) is queued on `macos-latest` for the current branch head. It includes code through `96f31aa` plus the workflow-only lane change.
 - Old v2 runs #498 and #501 remain pending; they have no jobs and are not the delivery candidate. Latest run #502 is the candidate to validate and package.
 - No IPA for the current source exists until #502 completes Build, Unit Tests, Package IPA, and artifact upload successfully.
+
+
+## Latest gesture-arbitration correction — 2026-12-23
+
+- Latest code commit: `cd703cd6e04a5318a2e2a5ab36a5658a119a47d6`.
+- `LiquidSwipeDeleteRow` now attaches its horizontal drag recognizer with `.simultaneousGesture`, so vertical drags remain available to the parent `ScrollView`, including when a finger starts on a task/history pill.
+- Horizontal swipe still uses task-row intent ratio 1.35 and the exact-width clamp that prevents the capsule from covering the action rail.
+- CI #502 (`51339194793`) is queued; #503 (`51339540678`) is pending in the v3 branch lane and includes this latest gesture change. No IPA for the current code yet.

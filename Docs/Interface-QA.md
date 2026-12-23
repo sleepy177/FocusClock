@@ -132,3 +132,11 @@ Source inspection and unit tests can establish code paths and model behavior. Th
 - Test widget and Live Activity status accents in their actual dark/light presentation contexts.
 - Static source scan after the change: no direct white foreground or unprocessed accent/tint foreground remained in the reviewed Swift UI files. Physical-device verification is still required.
 - Source commit `96f31aa506e2298ea8b8d45b5a0764c507330930`; CI #501 pending.
+
+
+## Vertical-scroll-over-pill QA — 2026-12-23
+
+- In task lists, drag vertically while the finger begins on the center of a task pill. The parent list must scroll normally.
+- In monthly history, open a day and drag vertically while the finger begins on a history pill. The day-record scroll view must continue to scroll.
+- Horizontal drags must still reveal the correct swipe rail; task selection must not fire; the capsule must clamp at the rail width and never cover its buttons.
+- Source commit `cd703cd6e04a5318a2e2a5ab36a5658a119a47d6`; CI #503 pending.

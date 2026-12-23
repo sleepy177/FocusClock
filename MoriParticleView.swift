@@ -97,6 +97,20 @@ struct MoriParticleView: UIViewRepresentable {
             var chatGazeYTo: Float
             var chatBodyPulseFrom: Float
             var chatBodyPulseTo: Float
+            var chatEyeAngleFrom: Float
+            var chatEyeAngleTo: Float
+            var chatEyeSpacingFrom: Float
+            var chatEyeSpacingTo: Float
+            var chatEyeRaiseFrom: Float
+            var chatEyeRaiseTo: Float
+            var chatEyeAsymmetryFrom: Float
+            var chatEyeAsymmetryTo: Float
+            var chatBodyLeanXFrom: Float
+            var chatBodyLeanXTo: Float
+            var chatBodyLeanYFrom: Float
+            var chatBodyLeanYTo: Float
+            var chatBodyRollFrom: Float
+            var chatBodyRollTo: Float
             var padding: Float = 0
         }
 
@@ -121,44 +135,122 @@ struct MoriParticleView: UIViewRepresentable {
             var gazeX: Float
             var gazeY: Float
             var bodyPulse: Float
+            var eyeAngle: Float
+            var eyeSpacing: Float
+            var eyeRaise: Float
+            var eyeAsymmetry: Float
+            var bodyLeanX: Float
+            var bodyLeanY: Float
+            var bodyRoll: Float
 
-            static func target(for phase: MoriChatPhase) -> ChatPose {
+            /// Face and body are one pose. The mood target changes eye geometry,
+            /// gaze, and the orb's centre of mass together rather than swapping
+            /// a pre-rendered expression.
+            static func target(for phase: MoriChatPhase, action: MoriAction = .quietIdle) -> ChatPose {
                 switch phase {
                 case .thinking:
                     return ChatPose(
                         scatter: 0.92, curl: 0.42,
                         eyeHeight: 0.72, eyeWidth: 0.90,
                         gazeX: 0.020, gazeY: -0.018,
-                        bodyPulse: -0.036
+                        bodyPulse: -0.036,
+                        eyeAngle: -0.075, eyeSpacing: 0.965,
+                        eyeRaise: -0.018, eyeAsymmetry: -0.025,
+                        bodyLeanX: 0.014, bodyLeanY: -0.022, bodyRoll: -0.030
                     )
                 case .responding:
                     return ChatPose(
                         scatter: 0.025, curl: 0.035,
                         eyeHeight: 1.15, eyeWidth: 1.10,
                         gazeX: 0.002, gazeY: 0.002,
-                        bodyPulse: 0.046
+                        bodyPulse: 0.046,
+                        eyeAngle: 0.018, eyeSpacing: 1.025,
+                        eyeRaise: 0.012, eyeAsymmetry: 0.020,
+                        bodyLeanX: 0.002, bodyLeanY: 0.006, bodyRoll: 0.012
                     )
                 case .failed:
                     return ChatPose(
                         scatter: 0.085, curl: 0.10,
                         eyeHeight: 0.72, eyeWidth: 0.91,
                         gazeX: -0.014, gazeY: 0.012,
-                        bodyPulse: -0.040
+                        bodyPulse: -0.040,
+                        eyeAngle: -0.11, eyeSpacing: 0.95,
+                        eyeRaise: -0.010, eyeAsymmetry: 0.025,
+                        bodyLeanX: -0.012, bodyLeanY: -0.010, bodyRoll: -0.025
                     )
                 case .cancelled:
                     return ChatPose(
                         scatter: 0.035, curl: 0.045,
                         eyeHeight: 0.88, eyeWidth: 0.96,
                         gazeX: 0, gazeY: 0.008,
-                        bodyPulse: -0.012
+                        bodyPulse: -0.012,
+                        eyeAngle: -0.025, eyeSpacing: 0.985,
+                        eyeRaise: 0.002, eyeAsymmetry: 0.008,
+                        bodyLeanX: 0, bodyLeanY: -0.006, bodyRoll: -0.008
                     )
                 case .idle:
-                    return ChatPose(
-                        scatter: 0.012, curl: 0.018,
-                        eyeHeight: 1, eyeWidth: 1,
-                        gazeX: 0, gazeY: 0,
-                        bodyPulse: 0
-                    )
+                    switch action {
+                    case .curiousLook:
+                        return ChatPose(
+                            scatter: 0.020, curl: 0.085,
+                            eyeHeight: 1.06, eyeWidth: 0.98,
+                            gazeX: 0.045, gazeY: 0.022,
+                            bodyPulse: 0.018,
+                            eyeAngle: 0.115, eyeSpacing: 0.975,
+                            eyeRaise: 0.026, eyeAsymmetry: 0.105,
+                            bodyLeanX: 0.022, bodyLeanY: 0.014, bodyRoll: 0.060
+                        )
+                    case .observe:
+                        return ChatPose(
+                            scatter: 0.016, curl: 0.055,
+                            eyeHeight: 1.02, eyeWidth: 0.99,
+                            gazeX: 0.018, gazeY: 0.008,
+                            bodyPulse: 0.010,
+                            eyeAngle: 0.050, eyeSpacing: 0.99,
+                            eyeRaise: 0.012, eyeAsymmetry: 0.040,
+                            bodyLeanX: 0.010, bodyLeanY: 0.008, bodyRoll: 0.026
+                        )
+                    case .rest:
+                        return ChatPose(
+                            scatter: 0.006, curl: 0.010,
+                            eyeHeight: 0.93, eyeWidth: 1.015,
+                            gazeX: 0, gazeY: -0.008,
+                            bodyPulse: -0.018,
+                            eyeAngle: -0.010, eyeSpacing: 1.005,
+                            eyeRaise: -0.006, eyeAsymmetry: 0,
+                            bodyLeanX: 0, bodyLeanY: -0.012, bodyRoll: 0
+                        )
+                    case .stretch:
+                        return ChatPose(
+                            scatter: 0.025, curl: 0.025,
+                            eyeHeight: 1.04, eyeWidth: 0.98,
+                            gazeX: 0, gazeY: 0.014,
+                            bodyPulse: 0.025,
+                            eyeAngle: 0.015, eyeSpacing: 1.015,
+                            eyeRaise: 0.014, eyeAsymmetry: 0.010,
+                            bodyLeanX: 0, bodyLeanY: 0.018, bodyRoll: 0.010
+                        )
+                    case .acknowledgeTouch:
+                        return ChatPose(
+                            scatter: 0.035, curl: 0.055,
+                            eyeHeight: 1.12, eyeWidth: 1.04,
+                            gazeX: 0, gazeY: 0.012,
+                            bodyPulse: 0.042,
+                            eyeAngle: 0.025, eyeSpacing: 1.025,
+                            eyeRaise: 0.018, eyeAsymmetry: 0.015,
+                            bodyLeanX: 0, bodyLeanY: 0.012, bodyRoll: 0
+                        )
+                    default:
+                        return ChatPose(
+                            scatter: 0.012, curl: 0.018,
+                            eyeHeight: 1, eyeWidth: 1,
+                            gazeX: 0, gazeY: 0,
+                            bodyPulse: 0,
+                            eyeAngle: 0, eyeSpacing: 1,
+                            eyeRaise: 0, eyeAsymmetry: 0,
+                            bodyLeanX: 0, bodyLeanY: 0, bodyRoll: 0
+                        )
+                    }
                 }
             }
 
@@ -171,7 +263,14 @@ struct MoriParticleView: UIViewRepresentable {
                     eyeWidth: mix(eyeWidth, target.eyeWidth),
                     gazeX: mix(gazeX, target.gazeX),
                     gazeY: mix(gazeY, target.gazeY),
-                    bodyPulse: mix(bodyPulse, target.bodyPulse)
+                    bodyPulse: mix(bodyPulse, target.bodyPulse),
+                    eyeAngle: mix(eyeAngle, target.eyeAngle),
+                    eyeSpacing: mix(eyeSpacing, target.eyeSpacing),
+                    eyeRaise: mix(eyeRaise, target.eyeRaise),
+                    eyeAsymmetry: mix(eyeAsymmetry, target.eyeAsymmetry),
+                    bodyLeanX: mix(bodyLeanX, target.bodyLeanX),
+                    bodyLeanY: mix(bodyLeanY, target.bodyLeanY),
+                    bodyRoll: mix(bodyRoll, target.bodyRoll)
                 )
             }
         }
@@ -181,7 +280,12 @@ struct MoriParticleView: UIViewRepresentable {
 
         var action: MoriAction? {
             didSet {
-                if oldValue != action { actionChangedAt = CACurrentMediaTime() }
+                guard oldValue != action else { return }
+                let now = CACurrentMediaTime()
+                actionChangedAt = now
+                chatFromPose = interpolatedChatPose(at: now)
+                chatTargetPose = ChatPose.target(for: chatPhase, action: action ?? .quietIdle)
+                chatPhaseChangedAt = now
             }
         }
         var chatPhase: MoriChatPhase = .idle {
@@ -189,7 +293,7 @@ struct MoriParticleView: UIViewRepresentable {
                 guard oldValue != chatPhase else { return }
                 let now = CACurrentMediaTime()
                 chatFromPose = interpolatedChatPose(at: now)
-                chatTargetPose = ChatPose.target(for: chatPhase)
+                chatTargetPose = ChatPose.target(for: chatPhase, action: action ?? .quietIdle)
                 chatPhaseChangedAt = now
             }
         }
@@ -365,7 +469,21 @@ struct MoriParticleView: UIViewRepresentable {
                 chatGazeYFrom: chatFromPose.gazeY,
                 chatGazeYTo: chatTargetPose.gazeY,
                 chatBodyPulseFrom: chatFromPose.bodyPulse,
-                chatBodyPulseTo: chatTargetPose.bodyPulse
+                chatBodyPulseTo: chatTargetPose.bodyPulse,
+                chatEyeAngleFrom: chatFromPose.eyeAngle,
+                chatEyeAngleTo: chatTargetPose.eyeAngle,
+                chatEyeSpacingFrom: chatFromPose.eyeSpacing,
+                chatEyeSpacingTo: chatTargetPose.eyeSpacing,
+                chatEyeRaiseFrom: chatFromPose.eyeRaise,
+                chatEyeRaiseTo: chatTargetPose.eyeRaise,
+                chatEyeAsymmetryFrom: chatFromPose.eyeAsymmetry,
+                chatEyeAsymmetryTo: chatTargetPose.eyeAsymmetry,
+                chatBodyLeanXFrom: chatFromPose.bodyLeanX,
+                chatBodyLeanXTo: chatTargetPose.bodyLeanX,
+                chatBodyLeanYFrom: chatFromPose.bodyLeanY,
+                chatBodyLeanYTo: chatTargetPose.bodyLeanY,
+                chatBodyRollFrom: chatFromPose.bodyRoll,
+                chatBodyRollTo: chatTargetPose.bodyRoll
             )
             encoder.setRenderPipelineState(pipeline)
             if let depthState { encoder.setDepthStencilState(depthState) }

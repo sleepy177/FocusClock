@@ -160,3 +160,10 @@ The older visual-reference and animation paragraphs in this document are histori
 - The old `adjustCape` action name was removed from the runtime model and replaced with `settle`, which better describes the single-orb body pulse.
 - Existing persisted `adjustCape` values decode as `.settle`; newly encoded state uses `settle`. A migration test was added.
 - Latest source HEAD `750323fa353f70ea94dc02d990c00884ea0e8a76`; CI #496 pending.
+
+
+## Latest Mori dark-surface visibility update — 2026-12-23
+
+- The resting pure-black orb has a hairline outline only in dark appearance. Metal particle rendering adds a very narrow near-black silhouette rim so the body remains visible against dark backgrounds while preserving a black center.
+- Same single-body/two-eye identity; no additional character parts.
+- Source commit `a05e4f70a3a0b27a1cbe87b4fb1630a6e7bc5e16`; CI #497 pending. Dark-mode and particle-state appearance still require physical-device visual confirmation.

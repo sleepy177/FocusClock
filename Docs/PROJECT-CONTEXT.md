@@ -160,3 +160,14 @@ This update supersedes stale implementation notes above wherever they conflict w
 - Mori's obsolete `adjustCape` action is now `settle`; custom Codable decoding migrates previously saved `adjustCape` state to `settle`. A unit test covers the migration.
 - #487 succeeded. The latest code build for `750323f` is run #496 (`51335591526`), currently pending. Earlier queued builds are historical and not final delivery. No IPA for this HEAD has been produced.
 - Stable `main` remains untouched.
+
+
+## Latest visual validation batch — 2026-12-23
+
+- Latest code commit: `a05e4f70a3a0b27a1cbe87b4fb1630a6e7bc5e16`.
+- Pure-black Mori remains one sphere with two white eyes. A hairline white rim appears only in dark mode; Metal particles use a near-black silhouette rim so the body does not disappear against a dark system background.
+- Lock Screen Live Activity now sets the ActivityKit container background to clear so its internal native GlassEffect surface can render; older systems retain the material fallback. This needs iOS 26 device confirmation.
+- The task swipe rail follows the latest user commit: active tasks expose complete/edit/delete; completed tasks expose edit/delete; no long-press editing. Task rows use horizontal intent ratio 1.35; history remains delete-only. Delete dimensions match the measured pill and destructive glass tint is 0.34.
+- HealthKit permission copy and single-flight reads are in place. Mori chat card absorption is cancellable. The legacy `adjustCape` action migrates to `settle`.
+- CI: #487 succeeded. #488–#491 were cancelled before a build result; #492 remains queued under the earlier concurrency group. #496 was replaced by #497. Latest #497 (`51336278185`) is pending for this code commit. No latest IPA exists yet.
+- `main` remains untouched.

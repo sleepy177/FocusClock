@@ -103,3 +103,12 @@ Source inspection and unit tests can establish code paths and model behavior. Th
 - Delete action dimensions remain exactly the measured row-pill height and width. On iOS 26, destructive glass tint opacity is 0.34.
 - Verify the action rail remains interruptible, uncut, and aligned while opening/closing; no focus navigation may occur during a horizontal task swipe.
 - Latest source HEAD `750323fa353f70ea94dc02d990c00884ea0e8a76`; CI #496 pending.
+
+
+## Latest visual QA — 2026-12-23
+
+- In dark appearance, verify the resting black sphere has a subtle edge and remains a single object; in light appearance, the body remains flat black without a visible white outline.
+- In particle/thinking state, verify the near-black silhouette rim keeps the body visible on dark backgrounds without appearing as a separate ring or extra object.
+- On iOS 26 Lock Screen, verify the transparent ActivityKit container exposes the internal Liquid Glass surface rather than a solid black card. On earlier supported systems, verify the material fallback.
+- Task swipe rail: active task = complete/edit/delete; completed task = edit/delete; no long-press edit. Horizontal diagonal swipes should reveal the rail without triggering task selection; vertical swipes should still scroll.
+- Latest code commit `a05e4f70a3a0b27a1cbe87b4fb1630a6e7bc5e16`; CI #497 pending. Device QA remains outstanding.

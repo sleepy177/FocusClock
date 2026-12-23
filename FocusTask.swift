@@ -1,8 +1,11 @@
 import SwiftUI
 
 
-private extension L10n {
+extension L10n {
     var taskCreateTitle: String { taskText("新建任务", "New Task", "새 작업", "新しいタスク", "Новая задача") }
+}
+
+private extension L10n {
     var taskBoardSubtitle: String { taskText("设置专注模式、时长和任务属性", "Set focus mode, duration, and task details", "집중 모드, 시간 및 작업 속성 설정", "集中モード、時間、タスク属性を設定", "Настройте режим, длительность и параметры задачи") }
     var taskEmptyTitle: String { taskText("还没有进行中的任务", "No active tasks", "진행 중인 작업이 없습니다", "進行中のタスクはありません", "Нет активных задач") }
     var taskEmptyHint: String { taskText("创建任务后，点击任务即可将它带入专注计时。", "Create a task, then tap it to use it in the focus timer.", "작업을 만든 뒤 탭하면 집중 타이머에 연결됩니다.", "タスクを作成してタップすると集中タイマーに設定できます。", "Создайте задачу и нажмите на неё, чтобы связать с таймером.") }

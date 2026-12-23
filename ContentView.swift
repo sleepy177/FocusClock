@@ -2053,6 +2053,7 @@ private struct MoriDetailSpaceView: View {
     @AppStorage("focusclock.mori.ai.chatConsentEndpoint.v1") private var consentedAIEndpoint: String = ""
     @State private var showAIConsent = false
     @State private var pendingAIAction: PendingAIAction?
+    @State private var isStackingHealthCards = false
     @State private var isAbsorbingHealthCards = false
 
     private enum PendingAIAction {
@@ -2347,25 +2348,25 @@ private struct MoriDetailSpaceView: View {
                     value: healthAccessRequested ? localized(zh: "已连接", en: "Connected", ko: "연결됨", ja: "接続済み", ru: "Подключено") : "••••",
                     detail: healthAccessRequested ? localized(zh: "设备数据", en: "Device data", ko: "기기 데이터", ja: "デバイスデータ", ru: "Данные устройства") : localized(zh: "授权后查看", en: "Unlock with access", ko: "권한 필요", ja: "許可が必要", ru: "Нужен доступ")
                 )
-                .modifier(MoriSuctionEffect(active: isAbsorbingHealthCards, x: 74, y: -158, delay: 0.00))
+                .modifier(MoriStackSuctionEffect(stacking: isStackingHealthCards, absorbing: isAbsorbingHealthCards, x: 74, y: -158, delay: 0.00))
                 healthMetricTile(
                     title: localized(zh: "心率", en: "Heart", ko: "심박수", ja: "心拍", ru: "Пульс"),
                     value: healthAccessRequested ? value("resting-heart-rate", fallback: "— bpm") : "••••",
                     detail: healthAccessRequested ? detail("resting-heart-rate") : localized(zh: "静息心率", en: "Resting heart rate", ko: "안정 시 심박수", ja: "安静時心拍数", ru: "Пульс в покое")
                 )
-                .modifier(MoriSuctionEffect(active: isAbsorbingHealthCards, x: -74, y: -158, delay: 0.10))
+                .modifier(MoriStackSuctionEffect(stacking: isStackingHealthCards, absorbing: isAbsorbingHealthCards, x: -74, y: -158, delay: 0.10))
                 healthMetricTile(
                     title: localized(zh: "睡眠时长", en: "Sleep time", ko: "수면 시간", ja: "睡眠時間", ru: "Сон"),
                     value: healthAccessRequested ? value("sleep", "— h") : "••••",
                     detail: healthAccessRequested ? detail("sleep") : localized(zh: "昨夜睡眠", en: "Last night", ko: "지난밤", ja: "昨夜", ru: "Прошлая ночь")
                 )
-                .modifier(MoriSuctionEffect(active: isAbsorbingHealthCards, x: 74, y: -270, delay: 0.20))
+                .modifier(MoriStackSuctionEffect(stacking: isStackingHealthCards, absorbing: isAbsorbingHealthCards, x: 74, y: -270, delay: 0.20))
                 healthMetricTile(
                     title: "HRV",
                     value: healthAccessRequested ? value("hrv", "— ms") : "••••",
                     detail: healthAccessRequested ? detail("hrv") : localized(zh: "心率变异性", en: "Heart rate variability", ko: "심박 변이도", ja: "心拍変動", ru: "Вариабельность пульса")
                 )
-                .modifier(MoriSuctionEffect(active: isAbsorbingHealthCards, x: -74, y: -270, delay: 0.30))
+                .modifier(MoriStackSuctionEffect(stacking: isStackingHealthCards, absorbing: isAbsorbingHealthCards, x: -74, y: -270, delay: 0.30))
             }
             .zIndex(1)
             .blur(radius: healthAccessRequested ? 0 : 4)
@@ -2487,8 +2488,9 @@ private struct MoriDetailSpaceView: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, minHeight: 76, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: 96, alignment: .leading)
         .padding(11)
-        .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, cornerRadius: 13)
+        .background(Color.primary.opacity(0.025), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
         .phaseAnimator([false, true]) { content, phase in
             content
                 .offset(y: phase ? -1.8 : 1.8)
@@ -2547,14 +2549,21 @@ private struct MoriDetailSpaceView: View {
         conversation.append(MoriChatMessage(role: "user", content: message))
         draftMessage = ""
         onSendMessage(message)
-        withAnimation(.spring(response: 0.48, dampingFraction: 0.76)) {
-            isAbsorbingHealthCards = true
+        // First gather the four independent metrics into one compact stack,
+        // then send that stack through Mori's gravitational vortex.
+        withAnimation(.spring(response: 0.42, dampingFraction: 0.74)) {
+            isStackingHealthCards = true
         }
-        // Let the four cards finish their vortex flight before the network
-        // request enters the thinking phase and the conversation takes over.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.02) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.46) {
+            withAnimation(.spring(response: 0.52, dampingFraction: 0.72)) {
+                isStackingHealthCards = false
+                isAbsorbingHealthCards = true
+            }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.34) {
             withAnimation(.easeInOut(duration: 0.24)) {
                 isAbsorbingHealthCards = false
+                isStackingHealthCards = false
             }
             onSubmitConversation()
         }
@@ -2562,13 +2571,13 @@ private struct MoriDetailSpaceView: View {
 
 }
 
-private struct MoriSuctionEffect: ViewModifier {
-    let active: Bool
+private struct MoriStackSuctionEffect: ViewModifier {
+    let stacking: Bool
+    let absorbing: Bool
     let x: CGFloat
     let y: CGFloat
     let delay: Double
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
+    @Environment(\\.accessibilityReduceMotion) private var reduceMotion
     @State private var suctionProgress: Float = 0
 
     func body(content: Content) -> some View {
@@ -2583,19 +2592,32 @@ private struct MoriSuctionEffect: ViewModifier {
                     maxSampleOffset: CGSize(width: 180, height: 180)
                 )
             }
-            .rotation3DEffect(.degrees(active ? (x > 0 ? 48 : -48) : 0), axis: (x: 0.15, y: 1, z: 0))
-            .rotationEffect(.degrees(active ? (x > 0 ? 24 : -24) : 0))
-            .scaleEffect(active ? 0.035 : 1, anchor: .center)
-            .offset(x: active ? x : 0, y: active ? y : 0)
-            .blur(radius: active ? 13 : 0)
-            .opacity(active ? 0 : 1)
+            .rotation3DEffect(
+                .degrees(stacking ? (x > 0 ? -18 : 18) : (absorbing ? (x > 0 ? 48 : -48) : 0)),
+                axis: (x: 0.15, y: 1, z: 0)
+            )
+            .rotationEffect(.degrees(stacking ? (x > 0 ? -7 : 7) : (absorbing ? (x > 0 ? 24 : -24) : 0)))
+            .scaleEffect(stacking ? 0.72 : (absorbing ? 0.035 : 1), anchor: .center)
+            .offset(
+                x: stacking ? (x > 0 ? 58 : -58) : (absorbing ? x : 0),
+                y: stacking ? (y < -200 ? 38 : -38) : (absorbing ? y : 0)
+            )
+            .blur(radius: stacking ? 1.5 : (absorbing ? 13 : 0))
+            .opacity(absorbing ? 0 : 1)
+            .zIndex(stacking ? (delay == 0.30 ? 4 : delay == 0.20 ? 3 : delay == 0.10 ? 2 : 1) : 0)
+            .animation(
+                reduceMotion
+                    ? .easeOut(duration: 0.22)
+                    : .spring(response: stacking ? 0.46 : 0.62, dampingFraction: stacking ? 0.72 : 0.78).delay(delay * 0.35),
+                value: stacking
+            )
             .animation(
                 reduceMotion
                     ? .easeOut(duration: 0.25)
                     : .timingCurve(0.18, 0.72, 0.22, 1, duration: 0.78).delay(delay),
-                value: active
+                value: absorbing
             )
-            .onChange(of: active) { _, newValue in
+            .onChange(of: absorbing) { _, newValue in
                 withAnimation(
                     reduceMotion
                         ? .easeOut(duration: 0.25)

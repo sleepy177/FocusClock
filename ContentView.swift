@@ -3781,7 +3781,7 @@ struct ContentView: View {
                     .onEnded { value in
                         guard !showMoriSpace, !moriWaveIsActive, !isDraggingWheel,
                               activeSwipedKey == nil, selectedTab != .readiness,
-                              selectedTab != .tasks,
+                              selectedTab != .tasks, selectedTab != .timeline,
                               timelinePath.isEmpty else { return }
                         let dx = value.translation.width
                         let dy = value.translation.height

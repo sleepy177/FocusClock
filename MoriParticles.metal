@@ -93,6 +93,8 @@ vertex VertexOut moriParticleVertex(
     float gazeYPose = mix(u.chatGazeYFrom, u.chatGazeYTo, chatProgress);
     float bodyPulsePose = mix(u.chatBodyPulseFrom, u.chatBodyPulseTo, chatProgress);
     float particleMode = clamp(scatter, 0.0, 1.0);
+    // Cancellation eases the orb back into a quiet, compact pose.
+    float cancelled = u.chat == 4.0 ? 1.0 : 0.0;
     float actionKick = exp(-4.8 * actionAge) * sin(actionAge * 13.0);
 
     float3 pos = base;

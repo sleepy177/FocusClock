@@ -11,20 +11,32 @@ enum FocusDialGeometry {
     }
 }
 
-/// The original simple frosted circle; digits and status convey the timer.
-/// No track, arc or start/stop line effects compete with the clock.
+/// The original theme-colored timer ring: one track and its elapsed portion
+/// share the same centerline. No additional line or start/end decoration.
 struct FocusDialVisual: View {
     let progress: Double
     let running: Bool
     let accent: Color
     let scheme: ColorScheme
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
-        Circle().fill(.ultraThinMaterial)
-            .overlay(Circle().fill((scheme == .dark ? Color.black : Color.white).opacity(0.32)))
-            .padding(7)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+        let value = FocusDialGeometry.fraction(progress)
+        let smooth = FocusDialGeometry.animatesTick(value, running: running, reduceMotion: reduceMotion)
+        ZStack {
+            Circle().fill(.ultraThinMaterial)
+                .overlay(Circle().fill((scheme == .dark ? Color.black : Color.white).opacity(0.32)))
+            Circle().stroke(accent.opacity(0.18), lineWidth: 14)
+            Circle().trim(from: 0, to: CGFloat(value))
+                .stroke(accent, style: StrokeStyle(lineWidth: 14, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .opacity(value > 0 ? 1 : 0)
+                .animation(smooth ? .easeInOut(duration: 0.35) : nil, value: value)
+        }
+        .padding(7)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 

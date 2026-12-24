@@ -151,6 +151,7 @@ struct TaskBoardView: View {
     let onSelect: (FocusTask) -> Void
     @Binding var activeSwipedKey: String?
     @Binding var createRequested: Bool
+    let ownsPage: Bool
     @State private var editorRoute: TaskEditorRoute?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var taskEditorNamespace
@@ -230,6 +231,9 @@ struct TaskBoardView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onAppear { openRequestedEditor() }
         .onChange(of: createRequested) { _, _ in openRequestedEditor() }
+        .onChange(of: ownsPage) { _, active in
+            if active { openRequestedEditor() }
+        }
         .sheet(item: $editorRoute) { route in
             TaskEditorSheet(
                 l10n: l10n,
@@ -249,7 +253,9 @@ struct TaskBoardView: View {
     }
 
     private func openRequestedEditor() {
-        guard createRequested else { return }
+        // Old wave layers may still be visible but must never consume the
+        // shared command before the current Tasks page mounts.
+        guard ownsPage && createRequested else { return }
         createRequested = false
         editorRoute = TaskEditorRoute()
     }

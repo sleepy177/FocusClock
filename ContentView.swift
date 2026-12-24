@@ -4340,9 +4340,12 @@ struct ContentView: View {
             ZStack {
                 ForEach(layers) { layer in
                     let index = layers.firstIndex(where: { $0.id == layer.id }) ?? 0
-                    let interactive = layer.id == dockWaveStack.activeID && !dockWaveStack.isAnimating
-                    activeTabContent(tab: layer.tab, profile: profile)
+                    let ownsPage = dockWaveStack.owns(layer.id)
+                    let interactive = ownsPage && !dockWaveStack.isAnimating
+                    activeTabContent(tab: layer.tab, profile: profile, ownsPage: ownsPage)
+                        .environment(\.focusDockLayerOwner, ownsPage)
                         .environment(\.focusScrollCoverageSink, { coverage in
+                            guard ownsPage else { return }
                             if dockScrollCoverage[layer.tab] != coverage {
                                 dockScrollCoverage[layer.tab] = coverage
                             }
@@ -4442,7 +4445,7 @@ struct ContentView: View {
         .accessibilityHidden(true)
     }
 
-    private func activeTabContent(tab: DockTab, profile: DeviceLayoutProfile) -> some View {
+    private func activeTabContent(tab: DockTab, profile: DeviceLayoutProfile, ownsPage: Bool) -> some View {
         let content: AnyView
 
         switch tab {
@@ -4470,13 +4473,14 @@ struct ContentView: View {
                         selectTab(.timer)
                     },
                     activeSwipedKey: $activeSwipedKey,
-                    createRequested: $taskEditorRequestedFromMori
+                    createRequested: $taskEditorRequestedFromMori,
+                    ownsPage: ownsPage
                 )
             )
         case .readiness:
             content = AnyView(readinessTabView(profile: profile))
         case .timeline:
-            content = AnyView(timelineOverviewView(profile: profile))
+            content = AnyView(timelineOverviewView(profile: profile, ownsPage: ownsPage))
         case .settings:
             content = AnyView(settingsTabView(profile: profile))
         }
@@ -5009,12 +5013,12 @@ struct ContentView: View {
         .focusContentSurface(colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
     }
 
-    private func insightsBuddyEntryCard() -> some View {
+    private func insightsBuddyEntryCard(ownsPage: Bool) -> some View {
         FocusBuddyView(
             l10n: l10n,
             action: moriBehaviorFrame.action,
             motionIntensity: moriBehaviorFrame.motionIntensity,
-            isActive: scenePhase == .active && selectedTab == .timeline && (!moriSourceHidden || moriSourcePreparing),
+            isActive: ownsPage && scenePhase == .active && selectedTab == .timeline && (!moriSourceHidden || moriSourcePreparing),
             isFocusActive: isRunning && !isBreakMode,
             prefersReducedCadence: true,
             chatPhase: moriChatPhase,
@@ -5023,9 +5027,9 @@ struct ContentView: View {
                 interactWithMori()
                 openMoriSpace()
             },
-            captureTransitionSource: true,
+            captureTransitionSource: ownsPage,
             onFirstFrameReady: {
-                if moriSourcePreparing { moriSourceFrameReady = true }
+                if ownsPage && moriSourcePreparing { moriSourceFrameReady = true }
             }
         )
         .frame(width: 150, height: 134)
@@ -5050,11 +5054,11 @@ struct ContentView: View {
         }
     }
 
-    private func timelineOverviewView(profile: DeviceLayoutProfile) -> some View {
+    private func timelineOverviewView(profile: DeviceLayoutProfile, ownsPage: Bool) -> some View {
         let rangeRecords = filteredStatsRecords
         return ScrollView(.vertical, showsIndicators: false) {
             VStack(spacing: 16) {
-                insightsBuddyEntryCard()
+                insightsBuddyEntryCard(ownsPage: ownsPage)
                 // Card 3: Focus Duration Distribution with Day / Week / Month
                 VStack(spacing: 14) {
                     HStack(spacing: 8) {

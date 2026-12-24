@@ -10,6 +10,12 @@
 核对时分支 HEAD：`df8d6dda400b74c58783c372c4e8a6261f4a3643`  
 稳定分支：`main`（禁止擅自修改、合并或重置）
 
+## 02:53 稳定版 runner 根因及新构建 — 2026-12-25 北京时间
+
+- #684 job 159641479370 原始 logs 终于可读：首次 `simctl bootstatus -b` 在 iOS 数据迁移（Gathering plugins、ContainerMigrator、LaunchServicesMigrator）仍在正常进展时撞 90s wrapper timeout，真实 exit124，**UI target 根本还未编译**，不是业务失败、GPU/SDK 不兼容或截图失败。单位测试因前一步失败 default guard 跳过。已修 `fc53a81` 保证 unit 独立。
+- 最新实际源码及工作流 `6c6adb098e89a61aacbe4cb94876d083fd0d4b26` #691 run `51647680884` queued，包含本轮唯一 active Dock owner 及新增回归/源代码 gate；同时正常 Release package + stable QA 备援。首次 sim 启动与 debug build 分开，编译时并行启动，在单独步骤最长300s 等实际数据迁移完成，成功后才采集真实 native stills；即使 visual 失败也独立运行 unit。现有 #683 原 Xcode27 ARM 重跑仍 queued。不得把 stable iOS26 当 iOS27/实机验收，不发送未审美合格的小包。
+- 下一轮首要查 #691 stable UI 编译、真实直接静帧与单测、#683 ARM retry；如果 direct native still有 PNG，校验ZIP、打开真实图片并按用户图逐项对比，不重复一轮纯代码假验证。不重复无目的触发构建。
+
 ## 02:51 补充 — 2026-12-25 北京时间
 
 - #684 stable Intel QA-only runner 已成功领取，前置/项目生成实际成功，但 `Build local UI validation target` 失败，后续未获得 PNG；unit 因 reordered default success guard 被跳过（不是实际测试断言）。正在收尾，日志端点返回 BlobNotFound，不能猜原因。已修改 `fc53a81`，不论独立视觉目标失败，仍在已生成工程时运行真实 unit tests。保留全部 UI gate。后续拉实际 job 159641479370 原始日志定位 stable 构建/启动具体问题。#683 rerun 新 job 159641004365 queued；#673 light upload 仍未显示 artifact。

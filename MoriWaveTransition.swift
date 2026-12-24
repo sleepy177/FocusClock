@@ -51,6 +51,11 @@ enum MoriWaveDesign {
         return s
     }
     static var duration: Double { style.duration }
+    // Reserve the complete return wave plus bounded renderer preparation,
+    // endpoint and keyboard layout time. Only a stuck close uses this.
+    static var closeWatchdogDuration: Double {
+        max(3.0, duration / style.returnSpeed + 2.4)
+    }
 }
 
 /// Convert an actual window-space renderer frame exactly once, relative to

@@ -100,6 +100,16 @@ def main():
                 return x["input_ids"].to(torch.int32), x["attention_mask"].to(torch.int32)
             sample = trace_inputs(PROTOTYPES[lang]["distraction"][0])
             check = trace_inputs(PROTOTYPES[lang]["outside"][0])
+            # Keep one deterministic source-model fixture per language.
+            # XCTest compares the actual native tokenizer and Core ML output
+            # with these independently generated IDs and FP32 reference.
+            reference_text = PROTOTYPES[lang]["distraction"][0]
+            (assets / f"{lang}-calibration.json").write_text(json.dumps({
+                "text": reference_text,
+                "ids": sample[0][0].tolist(),
+                "mask": sample[1][0].tolist(),
+                "embedding": encode([reference_text])[0],
+            }, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
             with torch.no_grad():
                 trace = torch.jit.trace(wrapper, sample, strict=False, check_inputs=[check])
                 for inputs in (sample, check):
@@ -112,7 +122,10 @@ def main():
                 ct.TensorType(name="attention_mask", shape=(1, LENGTH), dtype=np.int32),
             ], outputs=[ct.TensorType(name="embedding", dtype=np.float32)],
                 convert_to="mlprogram", minimum_deployment_target=ct.target.iOS17,
-                compute_precision=ct.precision.FLOAT16)
+                # A correctly loaded FP16 model misclassified both exact
+                # source prototypes on Intel Core ML. Preserve the source
+                # precision before considering any smaller representation.
+                compute_precision=ct.precision.FLOAT32)
             core.author = "BAAI (FlagEmbedding); converted for FocusClock"
             core.license = "MIT"
             core.short_description = "Local focus-intent semantic encoder; no text generation."
@@ -121,7 +134,7 @@ def main():
             size = sum(p.stat().st_size for p in package.rglob("*") if p.is_file())
             assert size > 20_000_000, f"Unexpected size for {name}: {size}"
             manifest[lang] = {"repo": repo, "revision": revision, "weights_sha256": checksum,
-                              "model_bytes": size, "max_tokens": LENGTH, "precision": "float16"}
+                              "model_bytes": size, "max_tokens": LENGTH, "precision": "float32"}
             print(f"{name}: {size:,} bytes", flush=True)
     (assets / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     (assets / "LICENSE-BGE.txt").write_text(Path("Scripts/LICENSE-BGE.txt").read_text(), encoding="utf-8")

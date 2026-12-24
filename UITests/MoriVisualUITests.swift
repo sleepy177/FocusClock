@@ -13,30 +13,68 @@ final class MoriVisualUITests: XCTestCase {
         add(frame)
     }
 
-    /// Independent product-design audit: actual static native UI frames, not
-    /// simulator video, not mockup artwork, and no online chat or private data.
-    /// It intentionally runs before the longer functional interaction loops.
+    /// Each visual segment has its own bounded test, so a blocked swipe
+    /// cannot suppress the real screenshots of unrelated pages.
     @MainActor
-    func testVisualBaselineForReview() throws {
+    private func visualReviewApp() -> XCUIApplication {
         continueAfterFailure = false
+        executionTimeAllowance = 180
         let app = XCUIApplication()
         app.launchArguments += ["-zilvzhong.v7.language", "zh-Hans", "-focusclock.mori.offline.v1", "YES",
                                 "-focusclock.timer.hasConfiguredInitialDuration.v1", "YES", "-zilvzhong.v7.focusMinutes", "25"]
         app.launch()
+        return app
+    }
+    @MainActor
+    private func reviewControl(_ id: String, in app: XCUIApplication, timeout: TimeInterval = 12) -> XCUIElement {
+        let control = app.descendants(matching: .any).matching(identifier: id).firstMatch
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND hittable == true"), object: control)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: timeout), .completed, "Missing live control: \(id)")
+        return control
+    }
+
+    @MainActor
+    private func settledFrame(_ label: String) {
+        sleep(1)
+        keepFrame(label)
+    }
+
+    @MainActor
+    func testVisual01MoriForReview() throws {
+        let app = visualReviewApp()
+        func waitForControl(_ id: String, timeout: TimeInterval = 12) -> XCUIElement {
+            reviewControl(id, in: app, timeout: timeout)
+        }
         func element(_ id: String) -> XCUIElement {
             app.descendants(matching: .any).matching(identifier: id).firstMatch
         }
-        func waitForControl(_ id: String, timeout: TimeInterval = 12) -> XCUIElement {
-            let control = element(id)
-            let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND hittable == true"), object: control)
-            XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: timeout), .completed, "Missing live control: \(id)")
-            return control
-        }
-        func settledFrame(_ label: String) {
-            sleep(1)
-            keepFrame(label)
-        }
+        waitForControl("dock.4").tap()
+        let orb = waitForControl("mori.insights.orb")
+        settledFrame("10-insights-and-idle-mori")
+        orb.tap()
+        let composer = waitForControl("mori.composer", timeout: 18)
+        settledFrame("12-mori-health-composer")
+        let sendTarget = element("mori.send")
+        XCTAssertTrue(sendTarget.exists)
+        XCTAssertGreaterThanOrEqual(sendTarget.frame.width, 43.5)
+        XCTAssertGreaterThanOrEqual(sendTarget.frame.height, 43.5)
+        composer.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 8))
+        settledFrame("13-mori-keyboard")
+        // Show the actual draft while keeping this audit offline.
+        composer.typeText("Focus QA")
+        settledFrame("14-mori-draft")
+        waitForControl("mori.close").tap()
+        _ = waitForControl("mori.insights.orb")
+        settledFrame("15-mori-return")
+    }
 
+    @MainActor
+    func testVisual02FocusForReview() throws {
+        let app = visualReviewApp()
+        func waitForControl(_ id: String, timeout: TimeInterval = 12) -> XCUIElement {
+            reviewControl(id, in: app, timeout: timeout)
+        }
         let timer = waitForControl("timer.primary", timeout: 20)
         settledFrame("01-focus-idle")
         timer.tap()
@@ -51,6 +89,14 @@ final class MoriVisualUITests: XCTestCase {
         endControl.tap()
         settledFrame("04b-focus-after-end")
 
+    }
+
+    @MainActor
+    func testVisual03TasksForReview() throws {
+        let app = visualReviewApp()
+        func waitForControl(_ id: String, timeout: TimeInterval = 12) -> XCUIElement {
+            reviewControl(id, in: app, timeout: timeout)
+        }
         waitForControl("dock.3").tap()
         let newTask = waitForControl("task.new")
         settledFrame("05-tasks-empty")
@@ -73,12 +119,20 @@ final class MoriVisualUITests: XCTestCase {
         settledFrame("08-notification-rail")
         left.press(forDuration: 0.12, thenDragTo: right)
 
+    }
+
+    @MainActor
+    func testVisual04SettingsInsightsForReview() throws {
+        let app = visualReviewApp()
+        func waitForControl(_ id: String, timeout: TimeInterval = 12) -> XCUIElement {
+            reviewControl(id, in: app, timeout: timeout)
+        }
         waitForControl("dock.5").tap()
         _ = waitForControl("settings.motto")
         settledFrame("09-settings")
         waitForControl("dock.4").tap()
-        let orb = waitForControl("mori.insights.orb")
-        settledFrame("10-insights-and-idle-mori")
+        _ = waitForControl("mori.insights.orb")
+        settledFrame("10a-insights")
         app.swipeUp()
         settledFrame("10b-insights-content-under-floating-chrome")
         app.swipeDown()
@@ -91,22 +145,6 @@ final class MoriVisualUITests: XCTestCase {
         settledFrame("11-insights-day")
         back.tap()
         _ = waitForControl("mori.insights.orb")
-        orb.tap()
-        let composer = waitForControl("mori.composer", timeout: 18)
-        settledFrame("12-mori-health-composer")
-        let sendTarget = element("mori.send")
-        XCTAssertTrue(sendTarget.exists)
-        XCTAssertGreaterThanOrEqual(sendTarget.frame.width, 43.5)
-        XCTAssertGreaterThanOrEqual(sendTarget.frame.height, 43.5)
-        composer.tap()
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 8))
-        settledFrame("13-mori-keyboard")
-        // Show the actual draft while keeping this audit offline.
-        composer.typeText("Focus QA")
-        settledFrame("14-mori-draft")
-        waitForControl("mori.close").tap()
-        _ = waitForControl("mori.insights.orb")
-        settledFrame("15-mori-return")
     }
 
     /// Entirely local: no backend reply, no health data or permission.

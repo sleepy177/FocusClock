@@ -981,9 +981,11 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
     @GestureState private var gestureInProgress = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var rowScenePhase
-    @Namespace private var swipeMorphNS
+    @State private var lastDragX: CGFloat?
 
-    private let actionGap: CGFloat = 10
+    private var actionGap: CGFloat {
+        LiquidSwipeGeometry.spacing(width: measuredRowWidth, height: measuredRowHeight, count: actionCount)
+    }
     private var actionCount: CGFloat { 1 + (onComplete == nil ? 0 : 1) + (onEdit == nil ? 0 : 1) }
     private var layout: LiquidSwipeGeometry {
         LiquidSwipeGeometry(width: measuredRowWidth, height: measuredRowHeight, count: actionCount, gap: actionGap)
@@ -991,7 +993,10 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
     private var openPull: CGFloat { layout.fullReveal }
     private var isOpen: Bool { activeSwipedKey == rowKey }
     private var actionShape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: AppRadius.listRow, style: .continuous)
+        RoundedRectangle(cornerRadius: layout.buttonRadius, style: .continuous)
+    }
+    private var rowShape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: layout.cornerRadius, style: .continuous)
     }
 
     var body: some View {
@@ -1034,24 +1039,28 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                         isConfirmingDelete = false
                         // Sample the in-flight presentation on retouch.
                         gestureOriginPull = visible
+                        pullAmount = visible
+                        lastDragX = dx
                         settleTask?.cancel()
                         motion = nil
                         if activeSwipedKey != rowKey {
                             activeSwipedKey = rowKey
                         }
                     }
-                    pullAmount = min(max((gestureOriginPull ?? 0) - dx, 0), openPull)
+                    pullAmount = layout.drag(from: pullAmount, previousX: lastDragX ?? dx, currentX: dx)
+                    lastDragX = dx
                 }
                 .onEnded { value in
                     let wasHorizontal = swipeIntent == true
                     swipeIntent = nil
                     guard wasHorizontal, let origin = gestureOriginPull else { return }
                     gestureOriginPull = nil
-                    let projected = origin - value.predictedEndTranslation.width
+                    lastDragX = nil
+                    let projected = pullAmount - (value.predictedEndTranslation.width - value.translation.width)
                     // A fast flick may reveal the rail, but a tiny horizontal
                     // movement must never trigger one of its actions.
                     let open = projected > openPull * (origin > openPull * 0.5 ? 0.43 : 0.48)
-                        && (origin > 0 || pullAmount > min(26, openPull * 0.25))
+                        && (origin > 0 || pullAmount > min(20, openPull * 0.22) || value.translation.width < -34)
                     if open { settle(to: openPull) } else { closeRow() }
                 }
         )
@@ -1065,6 +1074,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                 swipeIntent = nil
                 guard gestureOriginPull != nil else { return }
                 gestureOriginPull = nil
+                lastDragX = nil
                 if pullAmount >= openPull * 0.5 { settle(to: openPull) }
                 else { closeRow() }
             }
@@ -1085,6 +1095,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
         let gap = actionGap * fraction
         let width = layout.actionWidth(pull)
         let cardWidth = layout.cardWidth(pull)
+        let featherStart = max(0, 1 - min(22, pull) / cardWidth)
         return HStack(spacing: gap) {
             // A notification-like card travels as a single rigid surface.
             // Its text and glass do not reflow into a tiny, clipped column.
@@ -1092,6 +1103,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
             content()
                 .frame(maxWidth: .infinity)
                 .frame(width: layout.width)
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(minHeight: 64)
                 .background {
                     GeometryReader { proxy in
@@ -1109,11 +1121,17 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                 // visible viewport, so the shrinking surface never paints into
                 // the action rail. Keep the title at the leading edge.
                 .frame(width: cardWidth, alignment: .leading)
-                .clipped()
+                .mask {
+                    LinearGradient(stops: [
+                        .init(color: .white, location: 0),
+                        .init(color: .white, location: featherStart),
+                        .init(color: .white.opacity(1 - min(1, Double(pull / 16))), location: 1)
+                    ], startPoint: .leading, endPoint: .trailing)
+                }
                 .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme,
-                    cornerRadius: AppRadius.listRow, interactive: interactiveContent)
-                .adaptiveGlassID("card_\(rowKey)", in: swipeMorphNS, useLiquidGlass: useLiquidGlass)
-                .contentShape(Rectangle())
+                    cornerRadius: layout.cornerRadius, interactive: interactiveContent)
+                .clipShape(rowShape)
+                .contentShape(rowShape)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("swipe.card.\(rowKey)")
                 .onTapGesture {
@@ -1124,51 +1142,53 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                     if isOpen || pull > 4 || motion != nil { closeRow() } else { onTapCard?() }
                 }
 
-            if fraction > 0.001 {
+            if fraction > 0 && width > 0 {
                 if let onComplete {
                     notificationAction(key: "complete", symbol: "checkmark",
-                        tint: .clear, accessibilityTitle: completeTitle ?? l10n.done,
+                        accessibilityTitle: completeTitle ?? l10n.done,
                         width: width, fraction: fraction) { closeRow(); onComplete() }
                 }
                 if let onEdit {
                     notificationAction(key: "edit", symbol: "pencil",
-                        tint: .clear, accessibilityTitle: editTitle ?? l10n.taskEditAction,
+                        accessibilityTitle: editTitle ?? l10n.taskEditAction,
                         width: width, fraction: fraction) { closeRow(); onEdit() }
                 }
                 notificationAction(key: "delete",
                     symbol: isConfirmingDelete ? "checkmark.circle.fill" : "trash.fill",
-                    tint: .red, accessibilityTitle: isConfirmingDelete ? l10n.confirmDelete : l10n.swipeClear,
+                    accessibilityTitle: isConfirmingDelete ? l10n.confirmDelete : l10n.swipeClear,
                     width: width, fraction: fraction, isDestructive: true) { handleClearTap() }
             }
         }
-        // Native glass surfaces dynamically merge while the gap opens, then
-        // separate once the rail reaches rest. Nothing extends outside the row.
-        .adaptiveGlassContainer(useLiquidGlass: useLiquidGlass, spacing: 8)
+        // Keep each glass silhouette independent. A container would merge the
+        // trailing corners into one rectangular slab when spacing gets small.
         .frame(width: measuredRowWidth, height: measuredRowHeight, alignment: .leading)
-        .background {
-            if !usesNativeSwipeGlass && !reduceMotion && fraction > 0.001 && fraction < 0.999 {
-                ZStack(alignment: .leading) {
-                    ForEach(0..<Int(actionCount), id: \.self) { index in
-                        FocusGooeyBridge(gap: gap, height: measuredRowHeight, strength: sin(.pi * fraction))
-                            .fill(.ultraThinMaterial)
-                            .frame(width: gap + 6, height: measuredRowHeight)
-                            .offset(x: cardWidth + CGFloat(index) * (width + gap) - 3)
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-            }
-        }
-        .clipped()
+        .background { notificationBridges(pull: pull) }
         .opacity(isDeleting ? 0 : 1)
         .scaleEffect(isDeleting ? 0.93 : 1)
         .accessibilityHidden(isDeleting)
     }
 
-    private var usesNativeSwipeGlass: Bool {
-        if #available(iOS 26.0, *), useLiquidGlass { return true }
-        return false
+    @ViewBuilder
+    private func notificationBridges(pull: CGFloat) -> some View {
+        let strength = layout.bridgeStrength(pull)
+        let gap = actionGap * layout.fraction(pull)
+        let width = layout.actionWidth(pull)
+        let height = layout.actionHeight(pull)
+        let inset = min(6, width * 0.20)
+        if !reduceMotion && strength > 0 && height > 1 {
+            ZStack(alignment: .leading) {
+                ForEach(0..<Int(actionCount), id: \.self) { index in
+                    FocusGooeyBridge(strength: strength)
+                        .fill(.ultraThinMaterial)
+                        .frame(width: gap + 2 * inset, height: height)
+                        .opacity(Double(strength))
+                        .offset(x: layout.cardWidth(pull) + CGFloat(index) * (width + gap) - inset)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
     }
 
     private func settle(to target: CGFloat) {
@@ -1187,7 +1207,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
     }
 
     private func notificationAction(
-        key: String, symbol: String, tint: Color, accessibilityTitle: String,
+        key: String, symbol: String, accessibilityTitle: String,
         width: CGFloat, fraction: CGFloat, isDestructive: Bool = false,
         action: @escaping () -> Void
     ) -> some View {
@@ -1196,18 +1216,24 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(isDestructive ? Color.white : Color.primary)
                 .contentTransition(.symbolEffect(.replace))
-                .opacity(min(1, max(0, (width - 14) / 22)))
-                .frame(width: width, height: measuredRowHeight)
+                .opacity(min(1, max(0, (Double(width) - 12) / 18)))
+                // Render a full-size rounded control, then scale BOTH dimensions.
+                // The outer slot reserves the measured height throughout the drag.
+                .frame(width: layout.buttonWidth, height: measuredRowHeight)
                 .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme,
-                    cornerRadius: AppRadius.listRow,
+                    cornerRadius: layout.buttonRadius,
                     tint: isDestructive ? Color(red: 1, green: 0.12, blue: 0.19) : nil,
-                    tintOpacity: isDestructive ? 0.78 : 0.16, interactive: true)
-                .adaptiveGlassID("action_\(rowKey)_\(key)", in: swipeMorphNS, useLiquidGlass: useLiquidGlass)
+                    tintOpacity: isDestructive ? 0.78 : 0.16, interactive: false)
+                .clipShape(actionShape)
+                .contentShape(actionShape)
         }
-        .buttonStyle(.plain)
-        .contentShape(actionShape)
+        .buttonStyle(SpringCapsuleStyle(shape: actionShape, pressedScale: 0.93))
+        .scaleEffect(fraction)
+        .opacity(min(1, Double(width / 14)))
+        .frame(width: width, height: measuredRowHeight)
+        .transition(.identity)
         .allowsHitTesting(isOpen && motion == nil && !gestureInProgress && fraction >= 0.999)
-        .accessibilityHidden(fraction < 0.999)
+        .accessibilityHidden(!isOpen || motion != nil || gestureInProgress || fraction < 0.999)
         .accessibilityLabel(accessibilityTitle)
         .accessibilityIdentifier("swipe.\(key).\(rowKey)")
     }
@@ -1232,9 +1258,10 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
         mediumTrigger += 1
         withAnimation(.timingCurve(0.22, 1.0, 0.36, 1.0, duration: 0.26)) {
             isConfirmingDelete = false
+            // Fade the same open geometry. Collapsing the slot here briefly
+            // repainted the full-width card underneath the delete icon.
             isDeleting = true
             activeSwipedKey = nil
-            pullAmount = 0
             motion = nil
         }
 
@@ -1251,6 +1278,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
         settleTask = nil
         motion = nil
         gestureOriginPull = nil
+        lastDragX = nil
         swipeIntent = nil
         pullAmount = 0
         isConfirmingDelete = false
@@ -1259,6 +1287,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
 
     private func closeRow() {
         gestureOriginPull = nil
+        lastDragX = nil
         swipeIntent = nil
         if activeSwipedKey == rowKey { activeSwipedKey = nil }
         isConfirmingDelete = false
@@ -2083,6 +2112,7 @@ private struct MoriDetailSpaceView: View {
     let isActive: Bool
     let isFocusActive: Bool
     let isPresented: Bool
+    let isClosing: Bool
     let heroVisible: Bool
     let onHeroFrameReady: () -> Void
     let sessionCount: Int
@@ -2162,12 +2192,19 @@ private struct MoriDetailSpaceView: View {
                 .zIndex(2)
             conversationStage
                 .frame(maxHeight: .infinity)
+                .opacity(isClosing ? 0 : 1)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: isClosing)
             // Composer is a sibling, not an overlay: it takes real layout
             // space and SwiftUI's keyboard safe area moves it automatically.
             chatComposer
+                .opacity(isClosing ? 0 : 1)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: isClosing)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .coordinateSpace(name: "mori-suction-space")
+        .onChange(of: isClosing) { _, closing in
+            if closing { chatInputFocused = false }
+        }
         .onChange(of: isPresented) { _, presented in
             if !presented {
                 cancelPendingSuction()
@@ -2552,21 +2589,12 @@ private struct MoriDetailSpaceView: View {
             }
             .padding(.horizontal, 15)
             .padding(.vertical, 8)
-            .scaleEffect(chatInputFocused ? 1.012 : 1)
-            .animation(.spring(response: 0.32, dampingFraction: 0.78), value: chatInputFocused)
             .adaptiveCapsuleSurface(
                 useLiquidGlass: useLiquidGlass,
                 colorScheme: colorScheme,
                 interactive: true
             )
-            .overlay {
-                Capsule().strokeBorder(
-                    Color.white.opacity(colorScheme == .dark ? 0.16 : 0.38),
-                    lineWidth: 0.7
-                )
-                .allowsHitTesting(false)
-            }
-            .focusTapBeam(accent: accentColor, colorful: true)
+            .focusFieldOutline(chatInputFocused, accent: accentColor)
             .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.20 : 0.08), radius: 14, y: 5)
         }
         .padding(.horizontal, 18)
@@ -3216,6 +3244,7 @@ struct ContentView: View {
     @State private var mottoJustSaved: Bool = false
     @State private var mottoResetTask: Task<Void, Never>?
     @FocusState private var mottoFocused: Bool
+    @FocusState private var endpointFocused: Bool
     @State private var customThemeColor: Color = Color(hex: fallbackAccentHex) ?? .blue
     @State private var customBgColor: Color = Color(hex: "#0E2B52") ?? .blue
     @State private var selectedPhotoItem: PhotosPickerItem? = nil
@@ -3427,9 +3456,13 @@ struct ContentView: View {
         }
     }
     private func openStatsDayDetail(_ date: Date) {
+        guard timelinePath.isEmpty, !dockWaveStack.isAnimating else { return }
+        activeSwipedKey = nil
         let day = Calendar.current.startOfDay(for: date)
         selectedStatsDetailDate = day
-        timelinePath.append(.day(day))
+        withAnimation(accessibilityReduceMotion ? nil : .easeInOut(duration: 0.38)) {
+            timelinePath.append(.day(day))
+        }
     }
 
     private var monthlyHourlyBins: [(hour: Int, minutes: Int)] {
@@ -3619,6 +3652,7 @@ struct ContentView: View {
             isActive: scenePhase == .active && (moriSpaceContentVisible || moriTargetPreparing),
             isFocusActive: isRunning && !isBreakMode,
             isPresented: moriSpaceContentVisible,
+            isClosing: moriTransitionDirection == .closing,
             heroVisible: moriSpaceContentVisible,
             onHeroFrameReady: {
                 if moriTargetPreparing { moriTargetFrameReady = true }
@@ -4104,21 +4138,35 @@ struct ContentView: View {
     private var mainContent: some View {
         GeometryReader { outerGeo in
             let profile = DeviceLayoutProfile.resolve(width: outerGeo.size.width, height: outerGeo.size.height, hSize: horizontalSizeClass)
-            ZStack(alignment: .bottom) {
-                backgroundLayer.ignoresSafeArea().allowsHitTesting(false)
+            // Header, Dock and scroll view stay in one stable source screen.
+            // Pushing a date must not resize the page under the zoom animation.
+            NavigationStack(path: $timelinePath) {
                 VStack(spacing: 0) {
-                    if !(selectedTab == .timeline && !timelinePath.isEmpty) {
-                        headerBar.padding(.horizontal, profile.horizontalMargin)
-                            .padding(.top, 10).padding(.bottom, 14)
-                    }
+                    headerBar.padding(.horizontal, profile.horizontalMargin)
+                        .padding(.top, 10).padding(.bottom, 14)
                     dockPages(profile: profile)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    if !(selectedTab == .timeline && !timelinePath.isEmpty) {
-                        bottomDock(profile: profile).id(useLiquidGlass)
-                    }
+                    bottomDock(profile: profile).id(useLiquidGlass)
+                }
+                .background { pageBackdrop }
+                .toolbar(.hidden, for: .navigationBar)
+                .navigationDestination(for: TimelineRoute.self) { route in
+                    timelineDestination(route, profile: profile)
                 }
             }
         }
+    }
+
+    // Each navigation surface owns its opaque base. Glass can sample the
+    // wallpaper without exposing a second set of records during a push/pop.
+    private var pageBackdrop: some View {
+        ZStack {
+            effectiveColorScheme == .dark ? Color.black : Color.white
+            backgroundLayer
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     private func activeTabContent(tab: DockTab, profile: DeviceLayoutProfile) -> some View {
@@ -4157,7 +4205,7 @@ struct ContentView: View {
         case .readiness:
             content = AnyView(readinessTabView(profile: profile))
         case .timeline:
-            content = AnyView(timelineTabView(profile: profile))
+            content = AnyView(timelineOverviewView(profile: profile))
         case .settings:
             content = AnyView(settingsTabView(profile: profile))
         }
@@ -4384,9 +4432,8 @@ struct ContentView: View {
             ZStack {
                 FocusDialVisual(
                     progress: ringProgress,
-                    phase: isPaused ? .paused : (isRunning ? (isBreakMode ? .resting : .focusing) : .ready),
-                    accent: accentColor, scheme: effectiveColorScheme,
-                    visible: selectedTab == .timer
+                    running: isRunning && !isPaused,
+                    accent: accentColor, scheme: effectiveColorScheme
                 )
                 VStack(spacing: 8) {
                     Text(statusSubtitle).font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
@@ -4488,8 +4535,6 @@ struct ContentView: View {
                     .clipShape(Capsule()).contentShape(Capsule())
                 }
                 .buttonStyle(SpringCapsuleStyle())
-                .focusSurfacePulse(accent: .white)
-                .focusTapBeam(accent: accentColor)
                 .accessibilityIdentifier("timer.primary")
                 .adaptiveGlassID("primaryAction", in: actionMorphNamespace, useLiquidGlass: useLiquidGlass)
                 .zIndex(2)
@@ -4720,35 +4765,23 @@ struct ContentView: View {
     }
 
     @ViewBuilder
-    private func transparentNavigationBackground<V: View>(_ view: V) -> some View {
-        if #available(iOS 26.0, *) {
-            view.containerBackground(Color.clear, for: .navigation)
-        } else {
-            view
+    private func timelineDestination(_ route: TimelineRoute, profile: DeviceLayoutProfile) -> some View {
+        switch route {
+        case .readiness:
+            readinessTabView(profile: profile, isPushed: true)
+                .background { pageBackdrop }
+                .navigationTitle(l10n.tabTitle(.readiness))
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar(.visible, for: .navigationBar)
+        case .day(let date):
+            statsDayDetailScreen(date: date, profile: profile)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background { pageBackdrop }
+                .navigationTitle(date.formatted(.dateTime.month(.abbreviated).day().locale(currentLocale)))
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar(.visible, for: .navigationBar)
+                .focusNavigationDestination(Calendar.current.startOfDay(for: date), in: insightsNavigationNamespace, enabled: !accessibilityReduceMotion)
         }
-    }
-
-    private func timelineTabView(profile: DeviceLayoutProfile) -> some View {
-        NavigationStack(path: $timelinePath) {
-            transparentNavigationBackground(timelineOverviewView(profile: profile))
-                .navigationDestination(for: TimelineRoute.self) { route in
-                    switch route {
-                    case .readiness:
-                        transparentNavigationBackground(readinessTabView(profile: profile, isPushed: true))
-                            .navigationTitle(l10n.tabTitle(.readiness))
-                            .navigationBarTitleDisplayMode(.inline)
-                            .toolbar(.visible, for: .navigationBar)
-                    case .day(let date):
-                        transparentNavigationBackground(statsDayDetailScreen(date: date, profile: profile))
-                            .focusNavigationDestination(Calendar.current.startOfDay(for: date), in: insightsNavigationNamespace, enabled: !accessibilityReduceMotion)
-                            .navigationTitle(date.formatted(.dateTime.month(.abbreviated).day().locale(currentLocale)))
-                            .navigationBarTitleDisplayMode(.inline)
-                            .toolbar(.visible, for: .navigationBar)
-                    }
-                }
-                .toolbar(.hidden, for: .navigationBar)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func timelineOverviewView(profile: DeviceLayoutProfile) -> some View {
@@ -4772,10 +4805,11 @@ struct ContentView: View {
                                     .monospacedDigit()
                                     .foregroundStyle(focusReadableAccent(for: accentColor, colorScheme: effectiveColorScheme))
                                     .lineLimit(1)
+                                    .minimumScaleFactor(0.82)
+                                    .frame(minHeight: 44)
+                                    .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                            .focusSurfacePulse(accent: accentColor, cornerRadius: AppRadius.card)
-                            .focusNavigationSource(Calendar.current.startOfDay(for: statsAnchorDate), in: insightsNavigationNamespace, enabled: !accessibilityReduceMotion)
                             .accessibilityHint(l10n.statsDayDetailHint)
                             .accessibilityIdentifier("insights.day.detail")
                         } else {
@@ -4827,7 +4861,15 @@ struct ContentView: View {
                     }
                 }
                 .padding(16)
-                .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
+                .background {
+                    // Match only the glass, never a snapshot of tiny date glyphs.
+                    Color.clear
+                        .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
+                        .focusNavigationSource(Calendar.current.startOfDay(for: statsAnchorDate), in: insightsNavigationNamespace,
+                                               enabled: statsRange == .day && !accessibilityReduceMotion)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
 
                 // Card 4: Monthly Hourly Focus Distribution Bar Chart (番茄 ToDo style)
                 hourlyBarChartCard
@@ -4899,16 +4941,14 @@ struct ContentView: View {
                     .padding(.horizontal, 10)
                     .padding(.vertical, 9)
                     .background {
-                        if selected {
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .fill(Color.primary.opacity(0.045))
-                        }
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(Color.primary.opacity(selected ? 0.045 : 0))
+                            .focusNavigationSource(Calendar.current.startOfDay(for: date), in: insightsNavigationNamespace, enabled: !accessibilityReduceMotion)
                     }
                     .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
                 .buttonStyle(.plain)
                 .focusSurfacePulse(accent: accentColor, cornerRadius: AppRadius.card)
-                .focusNavigationSource(Calendar.current.startOfDay(for: date), in: insightsNavigationNamespace, enabled: !accessibilityReduceMotion)
                 .accessibilityLabel("\(date.formatted(.dateTime.weekday(.wide).month().day().locale(currentLocale))) · \(l10n.formatShortDuration(total)) · \(l10n.taskSessionCount(dayRecords.count))")
             }
         }
@@ -4947,6 +4987,7 @@ struct ContentView: View {
                                     .background {
                                         Circle()
                                             .fill(isSelected ? accentColor : Color.primary.opacity(0.045))
+                                            .focusNavigationSource(Calendar.current.startOfDay(for: date), in: insightsNavigationNamespace, enabled: !accessibilityReduceMotion)
                                     }
                                     .overlay {
                                         Circle().strokeBorder(
@@ -4974,7 +5015,6 @@ struct ContentView: View {
                         }
                         .buttonStyle(.plain)
                         .focusSurfacePulse(accent: accentColor, cornerRadius: AppRadius.card)
-                        .focusNavigationSource(Calendar.current.startOfDay(for: date), in: insightsNavigationNamespace, enabled: !accessibilityReduceMotion)
                         .accessibilityLabel("\(date.formatted(.dateTime.year().month(.wide).day().weekday(.wide).locale(currentLocale))) · \(l10n.taskSessionCount(dayRecords.count)) · \(l10n.formatShortDuration(total))")
                     } else {
                         Color.clear.frame(height: 46)
@@ -5070,6 +5110,7 @@ struct ContentView: View {
 
                 VStack(alignment: .leading, spacing: 12) {
                     Text(l10n.statsDetailSectionTitle)
+                        .accessibilityIdentifier("insights.detail.records")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.primary)
                     if dayRecords.isEmpty {
@@ -5191,7 +5232,7 @@ struct ContentView: View {
                         .padding(.horizontal, 12).padding(.vertical, 10)
                         .background(RoundedRectangle(cornerRadius: AppRadius.inner, style: .continuous).fill(Color.primary.opacity(0.08)))
                         .contentShape(RoundedRectangle(cornerRadius: AppRadius.inner, style: .continuous))
-                        .focusTapBeam(cornerRadius: AppRadius.inner, accent: accentColor, colorful: true)
+                        .focusFieldOutline(mottoFocused, accent: accentColor, cornerRadius: AppRadius.inner)
                         .accessibilityIdentifier("settings.motto")
                     HStack(spacing: 10) {
                         Button { mottoDraft = ""; customMotto = "" } label: {
@@ -5264,6 +5305,7 @@ struct ContentView: View {
                 VStack(alignment: .leading, spacing: 9) {
                     Text(l10n.moriAIEndpointTitle).font(.subheadline.weight(.semibold))
                     TextField(l10n.moriAIEndpointPlaceholder, text: $moriAIEndpoint)
+                        .focused($endpointFocused)
                         .font(.subheadline)
                         .keyboardType(.URL)
                         .textInputAutocapitalization(.never)
@@ -5272,7 +5314,7 @@ struct ContentView: View {
                         .padding(.horizontal, 12)
                         .padding(.vertical, 11)
                         .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.inner, interactive: true)
-                        .focusTapBeam(cornerRadius: AppRadius.inner, accent: accentColor, colorful: true)
+                        .focusFieldOutline(endpointFocused, accent: accentColor, cornerRadius: AppRadius.inner)
                     Text(l10n.moriAIEndpointHint)
                         .font(.caption)
                         .foregroundStyle(.secondary)

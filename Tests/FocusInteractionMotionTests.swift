@@ -3,33 +3,50 @@ import CoreGraphics
 @testable import FocusClock
 
 final class FocusInteractionMotionTests: XCTestCase {
-    func testBeamProjectsEachTouchToItsOwnPerimeterOrigin() {
-        let geometry = FocusBeamGeometry(size: CGSize(width: 300, height: 54), radius: 27)
-        let left = geometry.nearestFraction(to: CGPoint(x: 22, y: 5))
-        let right = geometry.nearestFraction(to: CGPoint(x: 278, y: 49))
-        XCTAssertGreaterThan(FocusBeamGeometry.circularDistance(left, right), 0.22)
-        XCTAssertLessThan(hypot(geometry.point(at: left).x - 22, geometry.point(at: left).y - 5), 11)
-        XCTAssertLessThan(hypot(geometry.point(at: right).x - 278, geometry.point(at: right).y - 49), 11)
-        XCTAssertEqual(geometry.point(at: 0), geometry.point(at: 1))
+    func testOnlyFocusedFieldShowsOutline() {
+        for contrast in [false, true] {
+            let inactive = FocusFieldOutline(focused: false, highContrast: contrast)
+            XCTAssertEqual(inactive.width, 0)
+            XCTAssertEqual(inactive.opacity, 0)
+            let active = FocusFieldOutline(focused: true, highContrast: contrast)
+            XCTAssertEqual(active.width, contrast ? 3 : 2)
+            XCTAssertGreaterThanOrEqual(active.opacity, 0.8)
+            XCTAssertLessThanOrEqual(active.opacity, 1)
+        }
     }
 
-    func testBeamCoverageGrowsBothWaysThenFades() {
-        XCTAssertLessThan(FocusBeamPhase(progress: 0).coverage, 0.02)
-        XCTAssertGreaterThan(FocusBeamPhase(progress: 0.30).coverage, 0.20)
-        XCTAssertEqual(FocusBeamPhase(progress: 0.65).coverage, 0.5, accuracy: 0.001)
-        XCTAssertEqual(FocusBeamPhase(progress: 0.65).opacity, 1, accuracy: 0.001)
-        XCTAssertEqual(FocusBeamPhase(progress: 1).opacity, 0, accuracy: 0.001)
-        XCTAssertEqual(FocusBeamGeometry.circularDistance(0.98, 0.02), 0.04, accuracy: 0.001)
+    func testNotificationButtonsNeverBecomeFullHeightStripes() {
+        for width: CGFloat in [240, 280, 320, 393, 540, 768] {
+            for height: CGFloat in [64, 72, 88, 118] {
+                for count: CGFloat in [1, 2, 3] {
+                    let gap = LiquidSwipeGeometry.spacing(width: width, height: height, count: count)
+                    let row = LiquidSwipeGeometry(width: width, height: height, count: count, gap: gap)
+                    XCTAssertGreaterThanOrEqual(row.buttonWidth + 0.001, 44)
+                    XCTAssertGreaterThanOrEqual(row.buttonRadius, 0.3 * min(row.buttonWidth, height))
+                    XCTAssertEqual(row.actionHeight(row.fullReveal), height, accuracy: 0.001)
+                    XCTAssertEqual(row.bridgeStrength(0), 0)
+                    XCTAssertEqual(row.bridgeStrength(row.fullReveal), 0)
+                    XCTAssertGreaterThan(row.bridgeStrength(row.fullReveal * 0.42), 0.95)
+                    for step in 0...100 {
+                        let t = CGFloat(step) / 100
+                        let pull = row.fullReveal * t
+                        XCTAssertEqual(row.actionHeight(pull), height * t, accuracy: 0.001)
+                        XCTAssertEqual(row.actionWidth(pull), row.buttonWidth * t, accuracy: 0.001)
+                        let span = row.cardWidth(pull) + count * (row.actionWidth(pull) + gap * t)
+                        XCTAssertEqual(span, width, accuracy: 0.001)
+                    }
+                }
+            }
+        }
     }
 
-    func testBeamOriginSurvivesMultilineLayoutChanges() {
-        let first = FocusBeamGeometry(size: CGSize(width: 320, height: 54), radius: 27)
-        let origin = first.nearestFraction(to: CGPoint(x: 295, y: 27))
-        let next = FocusBeamGeometry(size: CGSize(width: 320, height: 90), radius: 45)
-        let point = next.point(at: origin)
-        XCTAssertGreaterThan(point.x, 240)
-        XCTAssertGreaterThanOrEqual(point.y, 0)
-        XCTAssertLessThanOrEqual(point.y, 90)
+    func testOverdragReversesOnFirstPointWithoutJump() {
+        let row = LiquidSwipeGeometry(width: 352, height: 68, count: 3, gap: 7)
+        let open = row.drag(from: 0, previousX: 0, currentX: -310)
+        XCTAssertEqual(open, row.fullReveal)
+        XCTAssertEqual(row.drag(from: open, previousX: -310, currentX: -309), open - 1)
+        XCTAssertEqual(row.drag(from: 37, previousX: -14, currentX: -14), 37)
+        XCTAssertEqual(row.drag(from: 37, previousX: -14, currentX: 88), 0)
     }
 
     func testRapidDockRetargetPreservesTheActuallyVisibleComposition() throws {

@@ -385,7 +385,8 @@ private struct TaskColorSwatch: View {
 
 private struct TaskEditorSheet: View {
     @Environment(\.dismiss) private var dismiss
-    @FocusState private var titleFocused: Bool
+    private enum EditorField: Hashable { case title, category }
+    @FocusState private var editorFocus: EditorField?
 
     let l10n: L10n
     let accentColor: Color
@@ -451,7 +452,8 @@ private struct TaskEditorSheet: View {
                             .font(.body)
                             .foregroundStyle(.primary)
                             .tint(accentColor)
-                            .focused($titleFocused)
+                            .focused($editorFocus, equals: .title)
+                            .onSubmit { editorFocus = .category }
                             .accessibilityIdentifier("task.editor.title")
                             .submitLabel(.next)
                             .textInputAutocapitalization(.sentences)
@@ -466,8 +468,11 @@ private struct TaskEditorSheet: View {
                                     .strokeBorder(Color.primary.opacity(0.045), lineWidth: 0.7)
                             }
                             .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
-                            .focusTapBeam(cornerRadius: 13, accent: accentColor, colorful: true)
+                            .focusFieldOutline(editorFocus == .title, accent: accentColor, cornerRadius: 13)
                         TextField(l10n.taskCategoryPlaceholder, text: $category)
+                            .focused($editorFocus, equals: .category)
+                            .submitLabel(.done)
+                            .onSubmit { editorFocus = nil }
                             .accessibilityIdentifier("task.editor.category")
                             .textFieldStyle(.plain)
                             .font(.subheadline)
@@ -485,7 +490,7 @@ private struct TaskEditorSheet: View {
                                     .strokeBorder(Color.primary.opacity(0.045), lineWidth: 0.7)
                             }
                             .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
-                            .focusTapBeam(cornerRadius: 13, accent: accentColor, colorful: true)
+                            .focusFieldOutline(editorFocus == .category, accent: accentColor, cornerRadius: 13)
                     }
                     .padding(16)
                     .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, cornerRadius: 22)
@@ -631,7 +636,7 @@ private struct TaskEditorSheet: View {
             }
             .onAppear {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-                    titleFocused = true
+                    if editorFocus == nil { editorFocus = .title }
                 }
             }
             .compatHapticSelection(mode)

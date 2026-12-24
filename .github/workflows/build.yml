@@ -152,6 +152,7 @@ jobs:
           wave = pathlib.Path("MoriWaveTransition.swift").read_text()
           rails = pathlib.Path("LiquidSwipeMotion.swift").read_text()
           interaction = pathlib.Path("FocusInteractionMotion.swift").read_text()
+          dial = pathlib.Path("FocusDialMotion.swift").read_text()
           interaction_tests = pathlib.Path("Tests/FocusInteractionMotionTests.swift").read_text()
           visual_tests = pathlib.Path("UITests/MoriVisualUITests.swift").read_text()
           video_tests = pathlib.Path("Tests/MoriVideoRegressionTests.swift").read_text()
@@ -183,12 +184,15 @@ jobs:
               "three-line chat draft": ".lineLimit(1...3)" in app,
               "Mori uses a solid black surface and continuous capsule eyes": "const float3 bodyColor = float3(0.0)" in metal and "stationarySurface" in metal and "isSurfaceEye" in metal and "rimLight =" not in metal,
               "Thinking uses deterministic moving routes, not idle shell texture": "thoughtDot" in metal and "thoughtPosition" in metal and "MoriBlackHoleEffect" not in app,
-              "Tap-origin border light is shared across real editable fields": "nearestFraction(to: value.location)" in interaction and "SpatialTapGesture" in interaction and app.count(".focusTapBeam(") >= 4 and tasks.count(".focusTapBeam(") >= 2 and "testBeamProjectsEachTouchToItsOwnPerimeterOrigin" in interaction_tests,
+              "Single quiet timer ring without extra waves": "FocusDialVisual(" in app and "animatesTick" in dial and "FocusDialWave" not in dial and "TimelineView(" not in dial and ".focusSurfacePulse(" not in app.split("private var actionButtons:", 1)[1].split("timer.primary", 1)[0],
+              "Five editable fields follow keyboard focus instead of tap beams": app.count(".focusFieldOutline(") == 3 and tasks.count(".focusFieldOutline(") == 2 and "FocusTapBeam" not in interaction and ".focusTapBeam(" not in app + tasks and "testOnlyFocusedFieldShowsOutline" in interaction_tests,
+              "Notification actions keep their roundness while opening": ".clipShape(actionShape)" in app and ".clipShape(rowShape)" in app and ".scaleEffect(fraction)" in app and "FocusGooeyBridge(strength:" in app and "testNotificationButtonsNeverBecomeFullHeightStripes" in interaction_tests,
+              "Detail push and pop preserve origin and cover underlying records": app.count(".background { pageBackdrop }") >= 3 and "transparentNavigationBackground" not in app and "insights.detail.records" in visual_tests and "date.frame.midY" in visual_tests,
               "Dock waves preserve the outgoing composition": "FocusDockWaveStack" in app and "FocusDockLayerMask" in wave and ".destinationOut" in wave and "testRapidDockRetargetPreservesTheActuallyVisibleComposition" in interaction_tests,
               "Insight dates and task creation use native matched source geometry": app.count(".focusNavigationSource(") >= 3 and ".focusNavigationDestination(" in app and ".focusNavigationDestination(" in tasks,
               "GPU work bounded by stable pose batches and viewport-wide low-discrepancy destinations": all(x in swift for x in ("surfaceBatch", "motionBatch", "thoughtBatch", "configureDrawableScale")) and "float2(0.754877666, 0.569840296)" in metal and "testDispersedMoriFieldCoversEveryViewportRegion" in video_tests and "testDelayedDrawableStillTraversesDispersedStateInBothDirections" in video_tests and "waitForMoriEndpoint()" in app,
               "Mori renderer ownership waits for actual completed frame": "command.addCompletedHandler" in swift and "waitForMoriFrame { moriOverlayFrameReady" in app and "waitForMoriFrame { moriTargetFrameReady }" in app and "waitForMoriFrame { moriSourceFrameReady }" in app,
-              "Local non-network visual smoke validates beam and draft": "testLocalMotionAcrossTabsAndBeam" in visual_tests,
+              "Local non-network visual smoke validates fields, date return and draft": "testLocalMotionAcrossTabsAndFields" in visual_tests,
               "Reading mode preserves a keyboard-safe composer and ignores programmatic scrolling": "MoriReadingScrollObserver" in app and "phase == .interacting" in app and "mori.composer.handle" in app and "testReadingComposerCollapsesAndRestoresWithDirectionalHysteresis" in video_tests,
               "Mori permission alert on root layer": "Text(l10n.healthPermissionIntroTitle)" in app,
               "health cards remain present before access": "if !healthAccessRequested" in app,
@@ -255,6 +259,44 @@ jobs:
           )
           PY
 
+      # Exercise production drag math on the build host even when the
+      # independent ARM simulator queue is busy. No test data enters the IPA.
+      - name: Verify round action layout and immediate drag reversal
+        timeout-minutes: 3
+        run: |
+          set -euo pipefail
+          xcrun swiftc -parse Tests/*.swift UITests/*.swift
+          mkdir -p "$RUNNER_TEMP/rail-check"
+          cat > "$RUNNER_TEMP/rail-check/main.swift" <<'SWIFT'
+          import Foundation
+          import CoreGraphics
+          var samples = 0
+          for width: CGFloat in [240, 280, 320, 360, 393, 540, 768] {
+              for height: CGFloat in [64, 72, 88, 118] {
+                  for count: CGFloat in [1, 2, 3] {
+                      let gap = LiquidSwipeGeometry.spacing(width: width, height: height, count: count)
+                      let row = LiquidSwipeGeometry(width: width, height: height, count: count, gap: gap)
+                      precondition(row.buttonWidth >= 43.999 && row.buttonRadius > 0)
+                      let end = row.drag(from: 0, previousX: 0, currentX: -1000)
+                      precondition(abs(row.drag(from: end, previousX: -1000, currentX: -999) - (end - 1)) < 0.001)
+                      for step in 0...360 {
+                          let t = CGFloat(step) / 360
+                          let pull = row.fullReveal * t
+                          let extent = row.cardWidth(pull) + count * (row.actionWidth(pull) + gap * t)
+                          precondition(abs(extent - width) < 0.001)
+                          precondition(abs(row.actionHeight(pull) - height * t) < 0.001)
+                          precondition(abs(row.actionWidth(pull) - row.buttonWidth * t) < 0.001)
+                          precondition((0...1).contains(row.bridgeStrength(pull)))
+                          samples += 1
+                      }
+                  }
+              }
+          }
+          print("Verified \(samples) notification layout samples.")
+          SWIFT
+          xcrun swiftc LiquidSwipeMotion.swift "$RUNNER_TEMP/rail-check/main.swift" -o "$RUNNER_TEMP/rail-check/check"
+          "$RUNNER_TEMP/rail-check/check"
+
       - name: Generate Xcode Project
         run: xcodegen generate
 
@@ -307,7 +349,7 @@ jobs:
   unit_tests:
     needs: prepare_models
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build-ipa]')
-    # Keep XCTest and simulator capture on ARM64; the macos-26 queue repeatedly
+    # Keep XCTest on ARM64; the macos-26 queue repeatedly
     # cancelled before assigning a runner. Xcode 27 is the supported ARM64 image
     # with the iOS 27 simulator SDK and suits the intended product target.
     runs-on: xcode-27
@@ -406,6 +448,7 @@ jobs:
           wave = pathlib.Path("MoriWaveTransition.swift").read_text()
           rails = pathlib.Path("LiquidSwipeMotion.swift").read_text()
           interaction = pathlib.Path("FocusInteractionMotion.swift").read_text()
+          dial = pathlib.Path("FocusDialMotion.swift").read_text()
           interaction_tests = pathlib.Path("Tests/FocusInteractionMotionTests.swift").read_text()
           visual_tests = pathlib.Path("UITests/MoriVisualUITests.swift").read_text()
           video_tests = pathlib.Path("Tests/MoriVideoRegressionTests.swift").read_text()
@@ -437,12 +480,15 @@ jobs:
               "three-line chat draft": ".lineLimit(1...3)" in app,
               "Mori uses a solid black surface and continuous capsule eyes": "const float3 bodyColor = float3(0.0)" in metal and "stationarySurface" in metal and "isSurfaceEye" in metal and "rimLight =" not in metal,
               "Thinking uses deterministic moving routes, not idle shell texture": "thoughtDot" in metal and "thoughtPosition" in metal and "MoriBlackHoleEffect" not in app,
-              "Tap-origin border light is shared across real editable fields": "nearestFraction(to: value.location)" in interaction and "SpatialTapGesture" in interaction and app.count(".focusTapBeam(") >= 4 and tasks.count(".focusTapBeam(") >= 2 and "testBeamProjectsEachTouchToItsOwnPerimeterOrigin" in interaction_tests,
+              "Single quiet timer ring without extra waves": "FocusDialVisual(" in app and "animatesTick" in dial and "FocusDialWave" not in dial and "TimelineView(" not in dial and ".focusSurfacePulse(" not in app.split("private var actionButtons:", 1)[1].split("timer.primary", 1)[0],
+              "Five editable fields follow keyboard focus instead of tap beams": app.count(".focusFieldOutline(") == 3 and tasks.count(".focusFieldOutline(") == 2 and "FocusTapBeam" not in interaction and ".focusTapBeam(" not in app + tasks and "testOnlyFocusedFieldShowsOutline" in interaction_tests,
+              "Notification actions keep their roundness while opening": ".clipShape(actionShape)" in app and ".clipShape(rowShape)" in app and ".scaleEffect(fraction)" in app and "FocusGooeyBridge(strength:" in app and "testNotificationButtonsNeverBecomeFullHeightStripes" in interaction_tests,
+              "Detail push and pop preserve origin and cover underlying records": app.count(".background { pageBackdrop }") >= 3 and "transparentNavigationBackground" not in app and "insights.detail.records" in visual_tests and "date.frame.midY" in visual_tests,
               "Dock waves preserve the outgoing composition": "FocusDockWaveStack" in app and "FocusDockLayerMask" in wave and ".destinationOut" in wave and "testRapidDockRetargetPreservesTheActuallyVisibleComposition" in interaction_tests,
               "Insight dates and task creation use native matched source geometry": app.count(".focusNavigationSource(") >= 3 and ".focusNavigationDestination(" in app and ".focusNavigationDestination(" in tasks,
               "GPU work bounded by stable pose batches and viewport-wide low-discrepancy destinations": all(x in swift for x in ("surfaceBatch", "motionBatch", "thoughtBatch", "configureDrawableScale")) and "float2(0.754877666, 0.569840296)" in metal and "testDispersedMoriFieldCoversEveryViewportRegion" in video_tests and "testDelayedDrawableStillTraversesDispersedStateInBothDirections" in video_tests and "waitForMoriEndpoint()" in app,
               "Mori renderer ownership waits for actual completed frame": "command.addCompletedHandler" in swift and "waitForMoriFrame { moriOverlayFrameReady" in app and "waitForMoriFrame { moriTargetFrameReady }" in app and "waitForMoriFrame { moriSourceFrameReady }" in app,
-              "Local non-network visual smoke validates beam and draft": "testLocalMotionAcrossTabsAndBeam" in visual_tests,
+              "Local non-network visual smoke validates fields, date return and draft": "testLocalMotionAcrossTabsAndFields" in visual_tests,
               "Reading mode preserves a keyboard-safe composer and ignores programmatic scrolling": "MoriReadingScrollObserver" in app and "phase == .interacting" in app and "mori.composer.handle" in app and "testReadingComposerCollapsesAndRestoresWithDirectionalHysteresis" in video_tests,
               "Mori permission alert on root layer": "Text(l10n.healthPermissionIntroTitle)" in app,
               "health cards remain present before access": "if !healthAccessRequested" in app,
@@ -563,7 +609,7 @@ jobs:
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
             -derivedDataPath build-tests CODE_SIGNING_ALLOWED=NO
 
-      - name: Test local motion and input beam without AI network
+      - name: Test local motion, detail return and text input without AI network
         if: ${{ !cancelled() && steps.local_ui_build.outcome == 'success' }}
         timeout-minutes: 12
         run: |
@@ -576,7 +622,7 @@ jobs:
             -destination-timeout 120 \
             -derivedDataPath build-tests \
             -parallel-testing-enabled NO \
-            -only-testing:FocusClockUITests/MoriVisualUITests/testLocalMotionAcrossTabsAndBeam \
+            -only-testing:FocusClockUITests/MoriVisualUITests/testLocalMotionAcrossTabsAndFields \
             -resultBundlePath visual-qa/FocusClockLocal.xcresult \
             CODE_SIGNING_ALLOWED=NO
 

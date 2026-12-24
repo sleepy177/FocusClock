@@ -4,9 +4,9 @@ import XCTest
 /// Uses a fresh simulator with no health permissions or personal data.
 final class MoriVisualUITests: XCTestCase {
     /// Entirely local: no backend reply, no health data or permission.
-    /// Two distinct taps exercise the beam while the keyboard is already up.
+    /// Check focus handoff and date navigation with the actual app controls.
     @MainActor
-    func testLocalMotionAcrossTabsAndBeam() throws {
+    func testLocalMotionAcrossTabsAndFields() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments += ["-zilvzhong.v7.language", "zh-Hans", "-focusclock.mori.offline.v1", "YES",
@@ -26,6 +26,12 @@ final class MoriVisualUITests: XCTestCase {
         title.tap()
         title.typeText("Motion QA")
         XCTAssertTrue((title.value as? String)?.contains("Motion QA") == true)
+        let category = element("task.editor.category")
+        XCTAssertTrue(category.waitForExistence(timeout: 8))
+        category.tap()
+        category.typeText("Reading")
+        XCTAssertTrue((category.value as? String)?.contains("Reading") == true)
+        XCTAssertTrue((title.value as? String)?.contains("Motion QA") == true)
         element("task.editor.save").tap()
         XCTAssertTrue(newTask.waitForExistence(timeout: 10))
         element("dock.5").tap()
@@ -41,7 +47,18 @@ final class MoriVisualUITests: XCTestCase {
         let day = app.buttons["日"]
         XCTAssertTrue(day.waitForExistence(timeout: 8))
         day.tap()
-        sleep(1)
+        let date = element("insights.day.detail")
+        let dateReady = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: date)
+        XCTAssertEqual(XCTWaiter.wait(for: [dateReady], timeout: 8), .completed)
+        let startY = date.frame.midY
+        date.tap()
+        XCTAssertTrue(element("insights.detail.records").waitForExistence(timeout: 8))
+        let back = app.navigationBars.buttons.firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 8))
+        back.tap()
+        let returned = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: date)
+        XCTAssertEqual(XCTWaiter.wait(for: [returned], timeout: 8), .completed)
+        XCTAssertEqual(date.frame.midY, startY, accuracy: 4, "Returning must preserve the source position.")
         // Close as soon as the control appears (before the travelling
         // renderer necessarily reaches its destination), then re-enter.
         orb.tap()
@@ -286,6 +303,13 @@ final class MoriVisualUITests: XCTestCase {
         XCTAssertEqual(remove.frame.height, row.frame.height, accuracy: 4)
         XCTAssertEqual(edit.frame.height, row.frame.height, accuracy: 4)
         XCTAssertEqual(complete.frame.height, row.frame.height, accuracy: 4)
+        for action in [complete, edit, remove] {
+            XCTAssertEqual(action.frame.midY, row.frame.midY, accuracy: 3)
+            XCTAssertGreaterThanOrEqual(action.frame.width, 43)
+        }
+        XCTAssertLessThan(row.frame.maxX, complete.frame.minX)
+        XCTAssertLessThan(complete.frame.maxX, edit.frame.minX)
+        XCTAssertLessThan(edit.frame.maxX, remove.frame.minX)
         XCTAssertTrue(dock.isHittable)
         // Reverse the rail rather than invoking full-swipe completion.
         drag(0.12, 0.88)

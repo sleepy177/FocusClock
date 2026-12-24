@@ -35,8 +35,26 @@ struct LiquidSwipeGeometry {
     // proposal to reflow its contents. This measures the trailing-edge displacement.
     func cardTranslation(_ pull: CGFloat) -> CGFloat { -fullReveal * fraction(pull) }
     func cardWidth(_ pull: CGFloat) -> CGFloat { max(1, width + cardTranslation(pull)) }
-    func actionWidth(_ pull: CGFloat) -> CGFloat {
-        max(0, fullReveal / max(1, count) - gap) * fraction(pull)
+    var buttonWidth: CGFloat { max(0, fullReveal / max(1, count) - gap) }
+    func actionWidth(_ pull: CGFloat) -> CGFloat { buttonWidth * fraction(pull) }
+    func actionHeight(_ pull: CGFloat) -> CGFloat { actionSize * fraction(pull) }
+
+    // The reference has ~1/10 row spacing, and the same curvature on both sides.
+    static func spacing(width: CGFloat, height: CGFloat, count: CGFloat) -> CGFloat {
+        let available = width - min(128, max(72, width * 0.38))
+        return max(0, min(10, height * 0.10, available / max(1, count) - 44))
+    }
+    var cornerRadius: CGFloat { min(actionSize * 0.34, minimumVisibleCard * 0.48) }
+    var buttonRadius: CGFloat { min(cornerRadius, buttonWidth * 0.48) }
+
+    // Work incrementally so reversing immediately after overdrag has no dead zone.
+    func drag(from visible: CGFloat, previousX: CGFloat, currentX: CGFloat) -> CGFloat {
+        min(fullReveal, max(0, visible + previousX - currentX))
+    }
+    func bridgeStrength(_ pull: CGFloat) -> CGFloat {
+        let t = fraction(pull)
+        guard t > 0, t < 0.88 else { return 0 }
+        return sin(.pi * t / 0.88)
     }
 }
 

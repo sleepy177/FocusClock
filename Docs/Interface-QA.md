@@ -3,6 +3,25 @@
 Date: 2026-12-23  
 Branch: `work/mori-life-system`
 
+## Visual reset — 2026-12-25 00:18 (Asia/Shanghai)
+
+The user rejected delivered #644 on actual device and reiterated learning Claude and Gemini's aesthetic judgment. #644's successful compiler/121 unit tests were not proof of acceptable visual design. Do not send incremental IPA merely because it compiled. Do not add decoration to disguise visual defects, or remove required interactions.
+
+References (study the principles, not protected brand assets):
+- [Anthropic: Harness design for long-running apps](https://www.anthropic.com/research/harness-design-long-running-apps): inspect actual rendered output and interactions before evaluating coherent identity, originality, implementation and usability. Be skeptical of the generator's self-assessment.
+- [Google Design: Material 3 Expressive research](https://design.google/library/expressive-material-design-google-research): use shape, color, scale, motion and containment to highlight important actions and organize information, not decorate every object.
+- [Google Gemini Neural Expressive](https://blog.google/innovation-and-ai/products/gemini-app/next-evolution-gemini-app/): coordinate type, color, motion and haptic feedback into one visual system. Preserve Zhixu's identity, native SwiftUI/Metal and iOS interaction conventions.
+
+### Visual acceptance contract
+
+1. Quiet, focused identity and clear focal point: timer digits plus one theme-color ring, or the actual content of the page. Glass remains consistent, supporting surfaces recede; no identical high-contrast outlines/shadows on every element, arbitrary gradients, competing highlights or unnecessary labels.
+2. Shared margins, consistent spacing and optical alignment, content grouped by meaning, clear type hierarchy, natural whitespace. First essential control and meaningful content fit the usable screen including smaller devices and large text. Do not crop content to fit decorative chrome.
+3. Notification card and action lobes truly unite/split continuously during reversible drag. Actual content scrolls under sharp fixed controls with progressive material blur, not alpha clipping. Date detail transforms the visible source only; no large glyph or wallpaper snapshot. Mori is built from the same live moving particles even when dense and solid; no separate black disk or pasted overlay.
+4. Readability, target hit areas, keyboard, scrolling, dark/light, Reduce Motion/Transparency, local core features and informed permissions. Motion must clarify the action instead of distracting from it.
+5. Inspect actual rendered screenshots against previous real-device recordings and the user's iOS notification/StressWatch reference. Record defects with specific evidence/state, identify source, fix, recompile and compare. Challenge the latest implementation rather than praise it; keep prior requirements. Static simulator stills are not recordings and do not establish real-device acceptance.
+
+Current QA instrumentation: `6d4e109` independent native XCTest walkthrough for timer, tasks/editor/swipe, settings, insight/day detail, Mori idle/detail/composer/keyboard/return, captures rail before geometry assertions so failures preserve evidence. `768a4f7b1b2a6bd8793db1c216ea6579d66458d1` runs light and dark appearances and saves static stills/xcresult apart from functional tests; no video. Pending build, not yet visually inspected. Review actual screenshots before sending another user-facing package whenever possible; never claim visual acceptance just because screenshots exist.
+
 ## Current source audit
 
 - The task board no longer exposes long-press editing or a task context menu. Existing tasks are selected for focus or deleted; task creation is handled by a creation-only sheet.

@@ -160,6 +160,7 @@ jobs:
           # Guard user-visible interaction contracts that have regressed before.
           interaction_contracts = {
               "vendor wave front and live mask are wired": "DistortionWave(" in wave and "ShaderLibrary.default.waveLens(" in wave and "MoriWaveMask(" in app,
+              "Only the newest live dock page owns anchors, renderer, and task commands": "func owns(_ id: UUID)" in interaction and "focusDockLayerOwner" in interaction and "captureTransitionSource: ownsPage" in app and "guard ownsPage && createRequested" in tasks and "testOnlyNewestDockLayerOwnsSharedCommandsAndRenderer" in interaction_tests,
               "Mori foreground stays whole while only its background reveals radially": "MoriComponentReveal" in wave and app.count(".mask(MoriWaveMask(progress: moriRevealProgress, source: moriSourceFrame))") == 1 and "testMoriForegroundRevealsWholeComponentsAndReverses" in interaction_tests,
               "slide rail remains bounded and interruptible": "LiquidSwipeGeometry" in rails and "motion?.value(at: CACurrentMediaTime())" in app and "testRetouchStartsFromVisiblePositionAndReverses" in video_tests,
               "card content travels without reflow": ".frame(width: layout.width)" in app and "cardTranslation" in rails and "testRailTranslatesConstantWidthCardInsteadOfReflowingIt" in video_tests,
@@ -474,6 +475,7 @@ jobs:
           # Guard user-visible interaction contracts that have regressed before.
           interaction_contracts = {
               "vendor wave front and live mask are wired": "DistortionWave(" in wave and "ShaderLibrary.default.waveLens(" in wave and "MoriWaveMask(" in app,
+              "Only the newest live dock page owns anchors, renderer, and task commands": "func owns(_ id: UUID)" in interaction and "focusDockLayerOwner" in interaction and "captureTransitionSource: ownsPage" in app and "guard ownsPage && createRequested" in tasks and "testOnlyNewestDockLayerOwnsSharedCommandsAndRenderer" in interaction_tests,
               "Mori foreground stays whole while only its background reveals radially": "MoriComponentReveal" in wave and app.count(".mask(MoriWaveMask(progress: moriRevealProgress, source: moriSourceFrame))") == 1 and "testMoriForegroundRevealsWholeComponentsAndReverses" in interaction_tests,
               "slide rail remains bounded and interruptible": "LiquidSwipeGeometry" in rails and "motion?.value(at: CACurrentMediaTime())" in app and "testRetouchStartsFromVisiblePositionAndReverses" in video_tests,
               "card content travels without reflow": ".frame(width: layout.width)" in app and "cardTranslation" in rails and "testRailTranslatesConstantWidthCardInsteadOfReflowingIt" in video_tests,

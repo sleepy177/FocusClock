@@ -4,6 +4,13 @@ import SwiftUI
 @testable import FocusClock
 
 final class FocusInteractionMotionTests: XCTestCase {
+    func testComposerFrostDoesNotTreatKeyboardAsHomeIndicator() {
+        XCTAssertEqual(FocusScrollEdgeCoverage.composerBottomInset(34, keyboardFocused: false), 34)
+        XCTAssertEqual(FocusScrollEdgeCoverage.composerBottomInset(335, keyboardFocused: true), 0)
+        XCTAssertEqual(FocusScrollEdgeCoverage.composerBottomInset(335, keyboardFocused: false), 44)
+        XCTAssertEqual(FocusScrollEdgeCoverage.composerBottomInset(-8, keyboardFocused: false), 0)
+    }
+
     func testScrollFrostOnlyWhenContentActuallyExtendsUnderChrome() {
         let top = FocusScrollEdgeCoverage.resolve(offset: -80, contentHeight: 800,
                                                   viewportHeight: 600, topInset: 80, bottomInset: 60)

@@ -10,6 +10,15 @@
 核对时分支 HEAD：`df8d6dda400b74c58783c372c4e8a6261f4a3643`  
 稳定分支：`main`（禁止擅自修改、合并或重置）
 
+## 06:47 真正任务拉出验证、135单测和 Mori 关闭修复 — 2026-12-25 北京时间
+
+- #723 `f6848b6c250ba01f9e37ca65311f2b77f6b89eb3` run `51672694938` Release真实成功。Unit artifact `17803852759` SHA `4bea581fb1575e975458b525f1a54ead8790368a7645c5a3886987cfb99f1157` 实下载验ZIP、Zstandard XCTest原日志 **135 tests, 0 failures**（两项新色彩测试实际pass）。IPA artifact `17803238463` outer SHA `f9343d2582c575124880f5eeb2ee9ca547a7ed7a126db0c35c04462d6b52f85e` 实际下载双ZIP完整性通过；**135421297 bytes SHA256 7acec3ceb3fc64b35d6d7b86cc6f5796caa0ff8ca686f46fb913bfd5be9f1431**。早8点最优已实测基线，尚未交付。#720 unit artifact `17804510006` SHA `52ed4f85edbb7e8a1c3c3c9bf859ba9381b8a80737aea78fecbeb6de9b3c8a15` 实下载验SHA/日志 **133 tests 0 failures**，IPA已验。
+- #723真实完整 job `159728809452` 浅深实际4+2独立审查各6 tests 3 failures: **实际专注、任务创建/保存/左滑拉出三按钮/右拉、设置洞察往返均pass（双主题）**。真实任务由 #720 空frost host修复不再阻挡 task.new，旧 #713真实错误已复核。此为真实用户操作，不是fixture。Light artifact `17803484851` SHA `208833b045a91db71b8c28f0e864a71ef3bb732b3cccf945b3cd72b358944f95`，dark `17803504144` SHA `7013074531b8d08cdafad3d0646f684aaad67075c113c5f84f6b9e05d9680aa4`，均实下载SHA核验、manifest及实际各22 PNG打开查看。真实任务rail原图浅 `06FFD8AA-9661-4E2C-9E76-742CA7190018.png`、深 `1DFFCC55-597B-4E06-898D-10E93BE519FB.png` 清楚显示左滑后三个等高大圆角动作按钮、红色删除、未见遮住前景文字，光学上中性色玻璃需稍增加层次（后续不要把性能/样式改成过度描边）。独立二次删除确认测试仍超时，不能称手感/中间熔球/删除确认完整验收；下次优先真实验证。
+- #723同源实图显示键盘输入焦点改为单色主题蓝，暗色日期/按钮文字更稳，纯黑Mori静态样式保持，但 `15-mori-return-before-assertion`（浅7BD0000D...，深4938B896...）实际在按关闭12秒后键盘/原mori界面仍显示，说明不只是GPU波浪超时。实际 #723早期关闭单测也失败于UI等待返回；不存在可靠闭环，#713 watchdog未解决触发。打开的健康首行虽然位置达标，键盘后底部超大frost覆盖几乎所有健康卡；实际需要控制safe area物理范围。
+- #720 Direct artifact `17805110046` SHA `d143843e7c625a9913c5711cbb4ed89d97f9711e70f6f4ad44730122dcaef200` 实下载校验，14 routes全返回当前stage `not-active`；#723实际两个fixture图均为focus初始页，说明 route未真正切换，不把图冒充fixture。诊断修复改为DEBUG simulator路由检查 MainActor真实 `UIApplication.shared.applicationState` 而非可能是启动期旧SwiftUI Environment scenePhase快照。Release完全不包含路由。
+- 最新 #729 source `53043042887aecafd3950b8616c240f5a8fa8b0f` run `51680751643` in_progress：`b8790ac` + `1b55f57` 实际定态Mori close控件与输入框同一 header/FocusState hierarchy（44pt明确contentShape，AX id在外部padding之前），按键立即clear focus、同一原生按钮在开/关波浪期间由根层承接，保持单一视觉/AX身份，不删返程GPU动画/早期反向/看门狗；实际close tap是否解决需真实UI。底部frost只允许物理安全区，键盘focused时不添加键盘高度，`54631fa` 新 helper + `a47008f` 真实unit回归，`79f91f1` 实际UI更严格44pt与退出键盘断言，双预检gate强化。两份完整脚本从最终源重新下载20个真实文件运行，46 uniforms均pass。#729未编译/验证时仍选#723已实测包。下一轮检查最新run build/136 unit/return、实际fixture状态，尤其用户08:00交付：若#729全部unit及关键UI证据比#723更强则校验该IPA；否则发真实#723测试包，明确Mori关闭/部分手势未验收、不是App Store包，继续1/1任务。必须附真实Library ID和GitHub artifact备选，不重复旧#644。无模拟器录屏。
+- Work 5h100%、weekly39%，only Dot supportsSendMessage，main 实际保持 `41c4adc73f7888e806444b3792d71ef84c9ee17b`，未声称更换Astra或合并main。
+
 ## 05:48 原生截图对比、真实单测及下一次候选 — 2026-12-25 北京时间
 
 - #696 完整 job `159700499501` 已完成，原始日志实查：Direct setup 是 45s simctl install 超时（已后移并延长）；Light/Dark Mori 关闭后 orb 未返回，task.new 真实 not hittable。Swipe 的 runner 在 AX loaded notification 阶段超时，Rhythm 与 Online 均独立 wrapper exit124，尚无业务断言证明功能错误或成功；不能假称网络或业务已修复。

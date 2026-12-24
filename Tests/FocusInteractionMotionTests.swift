@@ -40,6 +40,31 @@ final class FocusInteractionMotionTests: XCTestCase {
         }
     }
 
+    func testLiquidNeckStaysConnectedUntilRoundedActionsSeparate() {
+        for width: CGFloat in [250, 320, 393, 768] {
+            for count: CGFloat in [1, 3] {
+                let height: CGFloat = 68
+                let gap = LiquidSwipeGeometry.spacing(width: width, height: height, count: count)
+                let row = LiquidSwipeGeometry(width: width, height: height, count: count, gap: gap)
+                XCTAssertEqual(row.bridgeStrength(0), 0)
+                XCTAssertEqual(row.bridgeStrength(row.fullReveal), 0)
+                for progress: CGFloat in [0.20, 0.40, 0.60] {
+                    let pull = row.fullReveal * progress
+                    XCTAssertGreaterThanOrEqual(row.bridgeStrength(pull), 0.95)
+                    XCTAssertGreaterThanOrEqual(row.bridgeOverlap(pull), row.actionWidth(pull) * 0.30)
+                    XCTAssertLessThanOrEqual(row.bridgeOverlap(pull), row.actionWidth(pull) * 0.5)
+                }
+                let almostOpen = row.bridgeStrength(row.fullReveal * 0.90)
+                XCTAssertGreaterThan(almostOpen, 0)
+                XCTAssertLessThan(almostOpen, 0.40)
+                let half = row.fullReveal * 0.5
+                let reversed = row.drag(from: half, previousX: -half, currentX: -half + 1)
+                XCTAssertEqual(reversed, half - 1, accuracy: 0.001)
+                XCTAssertEqual(row.bridgeStrength(reversed), row.bridgeStrength(half), accuracy: 0.03)
+            }
+        }
+    }
+
     func testOverdragReversesOnFirstPointWithoutJump() {
         let row = LiquidSwipeGeometry(width: 352, height: 68, count: 3, gap: 7)
         let open = row.drag(from: 0, previousX: 0, currentX: -310)

@@ -634,6 +634,36 @@ jobs:
           path: visual-qa/
           if-no-files-found: warn
 
+      - name: Test task swipe regression on restarted simulator
+        if: ${{ !cancelled() && steps.local_ui_build.outcome == 'success' }}
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          xcrun simctl shutdown "$SIMULATOR_ID" || true
+          xcrun simctl boot "$SIMULATOR_ID" || true
+          xcrun simctl bootstatus "$SIMULATOR_ID" -b
+          xcrun simctl uninstall "$SIMULATOR_ID" com.focusclock.user.app || true
+          xcrun simctl status_bar "$SIMULATOR_ID" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100 || true
+          mkdir -p visual-swipe
+          xcodebuild test-without-building \
+            -project FocusClock.xcodeproj \
+            -scheme FocusClockVisualQA \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
+            -destination-timeout 120 \
+            -derivedDataPath build-tests \
+            -parallel-testing-enabled NO \
+            -only-testing:FocusClockUITests/MoriVisualUITests/testTaskSwipeRevealsActionsAndRequiresConfirmation \
+            -resultBundlePath visual-swipe/FocusClockSwipeQA.xcresult \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Upload independent swipe diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: FocusClock-Swipe-QA-${{ github.sha }}
+          path: visual-swipe/
+          if-no-files-found: warn
+
       - name: Test optional rhythm suggestions on clean simulator
         if: ${{ !cancelled() && steps.local_ui_build.outcome == 'success' }}
         timeout-minutes: 8
@@ -692,34 +722,4 @@ jobs:
         with:
           name: Mori-Online-QA-${{ github.sha }}
           path: visual-mori/
-          if-no-files-found: warn
-
-      - name: Test task swipe regression on restarted simulator
-        if: ${{ !cancelled() && steps.local_ui_build.outcome == 'success' }}
-        timeout-minutes: 10
-        run: |
-          set -euo pipefail
-          xcrun simctl shutdown "$SIMULATOR_ID" || true
-          xcrun simctl boot "$SIMULATOR_ID" || true
-          xcrun simctl bootstatus "$SIMULATOR_ID" -b
-          xcrun simctl uninstall "$SIMULATOR_ID" com.focusclock.user.app || true
-          xcrun simctl status_bar "$SIMULATOR_ID" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100 || true
-          mkdir -p visual-swipe
-          xcodebuild test-without-building \
-            -project FocusClock.xcodeproj \
-            -scheme FocusClockVisualQA \
-            -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
-            -destination-timeout 120 \
-            -derivedDataPath build-tests \
-            -parallel-testing-enabled NO \
-            -only-testing:FocusClockUITests/MoriVisualUITests/testTaskSwipeRevealsActionsAndRequiresConfirmation \
-            -resultBundlePath visual-swipe/FocusClockSwipeQA.xcresult \
-            CODE_SIGNING_ALLOWED=NO
-
-      - name: Upload independent swipe diagnostics
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: FocusClock-Swipe-QA-${{ github.sha }}
-          path: visual-swipe/
           if-no-files-found: warn

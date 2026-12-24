@@ -3213,8 +3213,12 @@ struct ContentView: View {
     @State private var isRunning: Bool = false
     @State private var isPaused: Bool = false
     @State private var isBreakMode: Bool = false
-    @State private var confirmEndInline: Bool = false
-    @State private var confirmEndTask: Task<Void, Never>?
+    // Confirmation belongs to this foreground session. There is no race
+    // against a timeout while the user is reading the second action.
+    @State private var pendingEndSessionID: UUID?
+    private var confirmEndInline: Bool {
+        pendingEndSessionID != nil && pendingEndSessionID == activeSessionIdentity && (isRunning || isPaused)
+    }
     @State private var confirmDeleteBgTask: Task<Void, Never>?
     @State private var photoLoadTask: Task<Void, Never>?
     @State private var showDurationWheel: Bool = false
@@ -3888,6 +3892,7 @@ struct ContentView: View {
                 saveTasks()
             }
             .onChange(of: selectedTab) { _, _ in
+            pendingEndSessionID = nil
             activeSwipedKey = nil; confirmDeleteBgID = nil; confirmDeleteBgTask?.cancel()
             showDurationWheel = false; isDraggingWheel = false
             timelinePath.removeAll()
@@ -3897,6 +3902,7 @@ struct ContentView: View {
             timelinePath.removeAll()
             }
             .onChange(of: scenePhase) { _, newPhase in
+            if newPhase != .active { pendingEndSessionID = nil }
             if newPhase == .background { settleInterruptedMoriTransition() }
             if newPhase == .active {
             loadDataIfNeeded()
@@ -3912,7 +3918,7 @@ struct ContentView: View {
             .onChange(of: accessibilityReduceMotion) { _, reduced in
                 if reduced { settleInterruptedMoriTransition() }
             }
-            .onDisappear { confirmEndTask?.cancel(); confirmDeleteBgTask?.cancel(); mottoResetTask?.cancel(); photoLoadTask?.cancel(); settleInterruptedMoriTransition() }
+            .onDisappear { pendingEndSessionID = nil; confirmDeleteBgTask?.cancel(); mottoResetTask?.cancel(); photoLoadTask?.cancel(); settleInterruptedMoriTransition() }
             .onChange(of: selectedPhotoItem) { _, newItem in handlePhotoSelection(newItem) }
             .onChange(of: healthKit.snapshot) { _, snap in
             if let snap = snap {
@@ -4465,6 +4471,7 @@ struct ContentView: View {
             .frame(width: size, height: size).frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Circle())
             .onTapGesture {
+                if confirmEndInline { pendingEndSessionID = nil; return }
                 guard mode == .countdown, !isRunning, !isPaused, !isBreakMode else { return }
                 let baseMins = max(1, totalSessionSeconds / 60)
                 wheelHours = baseMins / 60; wheelMinutes = baseMins % 60
@@ -4509,6 +4516,7 @@ struct ContentView: View {
                         .clipShape(Capsule()).contentShape(Capsule())
                     }
                     .buttonStyle(SpringCapsuleStyle())
+                    .accessibilityLabel(confirmEndInline ? l10n.confirmEnd : l10n.end)
                     .accessibilityIdentifier("timer.end")
                     .adaptiveGlassID("secondaryAction", in: actionMorphNamespace, useLiquidGlass: useLiquidGlass)
                     .opacity(secondaryAlpha).offset(x: secondaryOffsetX)
@@ -4545,19 +4553,18 @@ struct ContentView: View {
     }
 
     private func handleEndButtonTap() {
-        if confirmEndInline {
-            confirmEndTask?.cancel()
+        guard scenePhase == .active, selectedTab == .timer, isRunning || isPaused,
+              let session = activeSessionIdentity else { return }
+        if pendingEndSessionID == session {
+            // A countdown may have ended naturally between the two taps.
+            // Refresh elapsed time before storing a manual completion.
+            syncTimerWithClock()
+            guard activeSessionIdentity == session, isRunning || isPaused else { return }
             finishSession(completedNaturally: false)
         } else {
             hapticWarningTrigger += 1
-            withAnimation(.spring(response: 0.28, dampingFraction: 0.78)) { confirmEndInline = true }
-            confirmEndTask?.cancel()
-            confirmEndTask = Task {
-                try? await Task.sleep(nanoseconds: 3_000_000_000)
-                guard !Task.isCancelled else { return }
-                await MainActor.run {
-                    withAnimation(.spring(response: 0.28, dampingFraction: 0.80)) { confirmEndInline = false }
-                }
+            withAnimation(accessibilityReduceMotion ? nil : .easeOut(duration: 0.18)) {
+                pendingEndSessionID = session
             }
         }
     }
@@ -5578,6 +5585,7 @@ struct ContentView: View {
         let snapshot = FocusWidgetSharedStore.load()
         guard snapshot.isRunning || snapshot.isPaused || allowInactive ||
               (snapshot.restoreAfterFocusSeconds != nil && snapshot.sessionCompletedAt == nil) else { return }
+        pendingEndSessionID = nil
         hasStartedSessionBefore = true
         activeSessionIdentity = snapshot.sessionID ?? ((snapshot.isRunning || snapshot.isPaused) ? UUID() : nil)
         mode = ClockMode(rawValue: snapshot.modeRaw) ?? .countdown
@@ -5647,7 +5655,7 @@ struct ContentView: View {
         }
         withAnimation(.compatSnappy(duration: 0.28)) {
             mode = newMode; showDurationWheel = false; isDraggingWheel = false
-            confirmEndInline = false; confirmEndTask?.cancel()
+            pendingEndSessionID = nil
             targetEndDate = nil; sessionStartDate = nil; accumulatedElapsedSeconds = 0
             isBreakMode = false
             if newMode == .countdown {
@@ -5668,7 +5676,7 @@ struct ContentView: View {
     private func startSession() {
         activeSessionIdentity = UUID()
         hasStartedSessionBefore = true
-        confirmEndInline = false; confirmEndTask?.cancel()
+        pendingEndSessionID = nil
         showDurationWheel = false; isDraggingWheel = false
         let now = Date()
         let taskForSession = isBreakMode ? nil : selectedTask
@@ -5694,7 +5702,7 @@ struct ContentView: View {
     }
 
     private func togglePauseResume() {
-        confirmEndInline = false; confirmEndTask?.cancel()
+        pendingEndSessionID = nil
         hapticMediumTrigger += 1
         let now = Date()
         if isRunning, mode == .countdown, let end = targetEndDate, end <= now {
@@ -5719,7 +5727,7 @@ struct ContentView: View {
     }
 
     private func finishSession(completedNaturally: Bool) {
-        confirmEndTask?.cancel()
+        pendingEndSessionID = nil
         let recordedSeconds: Int
         if mode == .countdown { recordedSeconds = completedNaturally ? totalSessionSeconds : max(0, totalSessionSeconds - remainingSeconds) }
         else { recordedSeconds = elapsedSeconds }
@@ -5769,7 +5777,7 @@ struct ContentView: View {
         if wasBreak {
             isBreakMode = false
             withAnimation(.spring(response: 0.44, dampingFraction: 0.78)) {
-                isRunning = false; isPaused = false; confirmEndInline = false
+                isRunning = false; isPaused = false
                 targetEndDate = nil; sessionStartDate = nil; accumulatedElapsedSeconds = 0
                 resetToFocusMinutes()
             }
@@ -5778,7 +5786,7 @@ struct ContentView: View {
         }
 
         withAnimation(.spring(response: 0.44, dampingFraction: 0.78)) {
-            isRunning = false; isPaused = false; confirmEndInline = false
+            isRunning = false; isPaused = false
             targetEndDate = nil; sessionStartDate = nil; accumulatedElapsedSeconds = 0
             if mode == .countdown {
                 let mins = max(1, focusMinutes)

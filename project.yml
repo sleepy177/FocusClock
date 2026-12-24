@@ -11,6 +11,8 @@ schemes:
       targets:
         FocusClock: all
     test:
+      preferredScreenCaptureFormat: screenshots
+      captureScreenshotsAutomatically: false
       targets:
         - FocusClockUITests
 

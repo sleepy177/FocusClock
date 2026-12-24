@@ -3,6 +3,16 @@ import XCTest
 /// UI smoke test of the actual built app, not a scripted recreation of its artwork.
 /// Uses a fresh simulator with no health permissions or personal data.
 final class MoriVisualUITests: XCTestCase {
+    // Keep a few fixed-state QA frames from the clean local simulator.
+    // Never record the screen or capture any online conversation.
+    @MainActor
+    private func keepFrame(_ name: String) {
+        let frame = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        frame.name = name
+        frame.lifetime = .keepAlways
+        add(frame)
+    }
+
     /// Entirely local: no backend reply, no health data or permission.
     /// Check focus handoff and date navigation with the actual app controls.
     @MainActor
@@ -31,6 +41,7 @@ final class MoriVisualUITests: XCTestCase {
         category.tap()
         category.typeText("Reading")
         XCTAssertTrue((category.value as? String)?.contains("Reading") == true)
+        keepFrame("task-category-focus")
         XCTAssertTrue((title.value as? String)?.contains("Motion QA") == true)
         element("task.editor.save").tap()
         XCTAssertTrue(newTask.waitForExistence(timeout: 10))
@@ -55,6 +66,7 @@ final class MoriVisualUITests: XCTestCase {
         XCTAssertTrue(element("insights.detail.records").waitForExistence(timeout: 8))
         let back = app.navigationBars.buttons.firstMatch
         XCTAssertTrue(back.waitForExistence(timeout: 8))
+        keepFrame("insights-day")
         back.tap()
         let returned = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: date)
         XCTAssertEqual(XCTWaiter.wait(for: [returned], timeout: 8), .completed)
@@ -122,12 +134,13 @@ final class MoriVisualUITests: XCTestCase {
         let primary = element("timer.primary")
         let status = element("timer.status")
         XCTAssertTrue(primary.waitForExistence(timeout: 12))
-        func waitForStatus(_ value: String) {
+        func waitForStatus(_ value: String, file: StaticString = #filePath, line: UInt = #line) {
             let predicate = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", value), object: status)
-            XCTAssertEqual(XCTWaiter.wait(for: [predicate], timeout: 8), .completed)
+            XCTAssertEqual(XCTWaiter.wait(for: [predicate], timeout: 8), .completed, "Expected timer status: \(value)", file: file, line: line)
         }
         primary.tap()
         waitForStatus("专注中")
+        keepFrame("timer-running")
         sleep(1)
         primary.tap()
         waitForStatus("已暂停")
@@ -140,8 +153,13 @@ final class MoriVisualUITests: XCTestCase {
         let end = element("timer.end")
         XCTAssertTrue(end.waitForExistence(timeout: 8))
         end.tap()
+        // Slower taps must still confirm this session, without silently
+        // reverting to the first tap after three seconds.
+        sleep(4)
+        XCTAssertEqual(end.label, "确认结束")
         end.tap()
         waitForStatus("准备专注")
+        XCTAssertFalse(end.exists)
     }
 
     @MainActor
@@ -310,11 +328,12 @@ final class MoriVisualUITests: XCTestCase {
         XCTAssertLessThan(row.frame.maxX, complete.frame.minX)
         XCTAssertLessThan(complete.frame.maxX, edit.frame.minX)
         XCTAssertLessThan(edit.frame.maxX, remove.frame.minX)
+        keepFrame("notification-actions")
         XCTAssertTrue(dock.isHittable)
         // Reverse the rail rather than invoking full-swipe completion.
         drag(0.12, 0.88)
         sleep(1)
-        XCTAssertFalse(remove.isHittable)
+        XCTAssertFalse(remove.exists)
         XCTAssertTrue(row.exists)
         drag(0.88, 0.10)
         XCTAssertTrue(remove.waitForExistence(timeout: 8))
@@ -325,6 +344,7 @@ final class MoriVisualUITests: XCTestCase {
         // Deliberately exceed the old 3-second auto-reset window.
         sleep(4)
         XCTAssertEqual(remove.label, "确认删除")
+        keepFrame("notification-delete-confirm")
         remove.tap()
         let deleted = NSPredicate(format: "exists == false")
         expectation(for: deleted, evaluatedWith: row)

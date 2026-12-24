@@ -44,8 +44,11 @@ struct LiquidSwipeGeometry {
         let available = width - min(128, max(72, width * 0.38))
         return max(0, min(10, height * 0.10, available / max(1, count) - 44))
     }
-    var cornerRadius: CGFloat { min(actionSize * 0.34, minimumVisibleCard * 0.48) }
-    var buttonRadius: CGFloat { min(cornerRadius, buttonWidth * 0.48) }
+    // Notification-style controls keep a continuous, generously rounded
+    // silhouette even on a narrow phone. Clamp by the remaining card and
+    // action widths so neither shape degenerates into a clipped rectangle.
+    var cornerRadius: CGFloat { min(actionSize * 0.44, minimumVisibleCard * 0.5) }
+    var buttonRadius: CGFloat { min(cornerRadius, buttonWidth * 0.5) }
 
     // Work incrementally so reversing immediately after overdrag has no dead zone.
     func drag(from visible: CGFloat, previousX: CGFloat, currentX: CGFloat) -> CGFloat {

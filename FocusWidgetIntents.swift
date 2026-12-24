@@ -44,9 +44,7 @@ private enum FocusWidgetIntentController {
         guard FocusWidgetSharedStore.storageDefaults != nil else { return }
         var snapshot = FocusWidgetSharedStore.load()
         let now = Date()
-        let expiredCountdown = snapshot.isRunning &&
-            snapshot.modeRaw == "countdown" &&
-            (snapshot.endDate.map { $0 <= now } ?? false)
+        let expiredCountdown = snapshot.hasExpiredCountdown(at: now)
         if expiredCountdown {
             // Reconcile a naturally expired countdown before allowing a restart.
             // Otherwise the widget could overwrite the finished session snapshot
@@ -70,8 +68,14 @@ private enum FocusWidgetIntentController {
         guard snapshot.isRunning || snapshot.isPaused else { return }
         let now = Date()
 
+        // Fallback controls (and cached widget timelines) can still show
+        // pause/resume after zero. Settle the durable natural completion here
+        // even if the app is not foregrounded, rather than leaving 00:00 stuck.
+        if snapshot.hasExpiredCountdown(at: now) {
+            await finish()
+            return
+        }
         guard snapshot.toggle(at: now) else {
-            // An expired countdown is reconciled by the app so the completed session is recorded.
             FocusWidgetSharedStore.postCommand("sync")
             WidgetCenter.shared.reloadAllTimelines()
             return

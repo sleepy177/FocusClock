@@ -30,8 +30,18 @@ private struct FocusTodayTimelineProvider: TimelineProvider {
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<FocusTodayEntry>) -> Void) {
         let now = Date()
-        let entry = FocusTodayEntry(date: now, snapshot: FocusWidgetSharedStore.load())
-        completion(Timeline(entries: [entry], policy: .after(Calendar.current.date(byAdding: .minute, value: 1, to: now) ?? now.addingTimeInterval(60))))
+        let snapshot = FocusWidgetSharedStore.load()
+        var dates: Set<Date> = [now]
+        if snapshot.isRunning, snapshot.modeRaw == "countdown", let end = snapshot.endDate, end > now {
+            dates.insert(end)
+        }
+        // Midnight must recalculate the completed-time baseline; the system
+        // clock otherwise updates the active display without refresh traffic.
+        if let midnight = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: now)) {
+            dates.insert(midnight)
+        }
+        let entries = dates.sorted().map { FocusTodayEntry(date: $0, snapshot: snapshot) }
+        completion(Timeline(entries: entries, policy: .after(now.addingTimeInterval(15 * 60))))
     }
 }
 
@@ -43,49 +53,46 @@ private struct FocusTodayWidgetView: View {
 
     private var tint: Color { Color(hex: snapshot.colorHex) ?? .blue }
     var body: some View {
-        TimelineView(.periodic(from: date, by: 1)) { context in
-            let now = context.date
-            let liveTotalSeconds = snapshot.todayFocusDuration(at: now)
-            Group {
-                if !FocusWidgetSharedStore.isSharedContainerAvailable {
-                    FocusWidgetFallbackControls()
-                } else if family != .systemSmall {
-                    HStack(alignment: .center, spacing: 14) {
-                        valueBlock(totalSeconds: liveTotalSeconds)
-                        Spacer(minLength: 0)
-                        actionButton(now: now)
-                    }
-                } else {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(snapshot.localized("今日专注", "Today", "오늘 집중", "今日の集中", "Фокус сегодня"))
-                            .font(.caption.weight(.medium))
-                            .foregroundStyle(.secondary)
-                        Spacer(minLength: 0)
-                        valueBlock(totalSeconds: liveTotalSeconds)
-                        actionButton(now: now)
-                        Spacer(minLength: 0)
-                        Text(snapshot.isRunning && (snapshot.isFocusSession ?? true) ? snapshot.localized("正在累计", "Counting", "기록 중", "計測中", "Идёт подсчёт") : snapshot.localized("累计时长", "Total focus", "총 집중 시간", "合計集中時間", "Всего фокуса"))
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
+        let now = date
+        let clock = snapshot.todayClock(at: now)
+        Group {
+            if !FocusWidgetSharedStore.isSharedContainerAvailable {
+                FocusWidgetFallbackControls()
+            } else if family != .systemSmall {
+                HStack(alignment: .center, spacing: 14) {
+                    valueBlock(clock: clock)
+                    Spacer(minLength: 0)
+                    actionButton(now: now)
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(snapshot.localized("今日专注", "Today", "오늘 집중", "今日の集中", "Фокус сегодня"))
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 0)
+                    valueBlock(clock: clock)
+                    actionButton(now: now)
+                    Spacer(minLength: 0)
+                    Text(snapshot.isRunning && !snapshot.hasExpiredCountdown(at: now) && (snapshot.isFocusSession ?? true) ? snapshot.localized("正在累计", "Counting", "기록 중", "計測中", "Идёт подсчёт") : snapshot.localized("累计时长", "Total focus", "총 집중 시간", "合計集中時間", "Всего фокуса"))
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
                 }
             }
-            .padding(16)
-            .containerBackground(for: .widget) {
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .fill(.background)
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 22, style: .continuous)
-                            .strokeBorder(tint.opacity(0.16), lineWidth: 1)
-                    }
-            }
+        }
+        .padding(16)
+        .containerBackground(for: .widget) {
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .fill(.background)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .strokeBorder(tint.opacity(0.16), lineWidth: 1)
+                }
         }
     }
 
     @ViewBuilder
     private func actionButton(now: Date) -> some View {
-        let countdownExpired = snapshot.isRunning && snapshot.modeRaw == "countdown" &&
-            (snapshot.endDate.map { $0 <= now } ?? false)
+        let countdownExpired = snapshot.hasExpiredCountdown(at: now)
         if countdownExpired {
             Button(intent: EndFocusWidgetIntent()) {
                 Label(snapshot.localized("完成并同步", "Complete & sync", "완료 및 동기화", "完了して同期", "Завершить и синхронизировать"), systemImage: "checkmark")
@@ -130,9 +137,18 @@ private struct FocusTodayWidgetView: View {
         }
     }
 
-    private func valueBlock(totalSeconds: Int) -> some View {
+    @ViewBuilder
+    private func clockText(_ clock: FocusTodayClock) -> some View {
+        switch clock {
+        case .fixed(let total): Text(formatDuration(total))
+        case .countdown(let start, let end): Text(timerInterval: start...end, countsDown: false)
+        case .stopwatch(let start): Text(start, style: .timer)
+        }
+    }
+
+    private func valueBlock(clock: FocusTodayClock) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(formatDuration(totalSeconds))
+            clockText(clock)
                 .font(.system(size: family == .systemSmall ? 29 : 36, weight: .bold, design: .rounded))
                 .minimumScaleFactor(0.62)
                 .lineLimit(1)

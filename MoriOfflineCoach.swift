@@ -204,10 +204,19 @@ actor MoriOfflineCoach {
     }
 
     static func directReply(_ question: String, chinese: Bool) -> String? {
-        let normalized = question.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
-            .trimmingCharacters(in: .punctuationCharacters)
-        let identity = chinese ? ["你是什么模型", "你是什么ai", "你是谁", "你是哪个模型", "你能做什么"]
-            : ["what model are you", "who are you", "what can you do", "what ai are you"]
+        let cleaned = question.precomposedStringWithCompatibilityMapping.lowercased()
+            .replacingOccurrences(of: "’", with: "'")
+            .trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+        let words = cleaned.split(whereSeparator: { $0.isWhitespace })
+        let normalized = words.joined(separator: chinese ? "" : " ")
+        let identity = chinese ? ["你是什么模型", "你是什么ai", "你是什么ai模型", "你是谁", "你是哪个模型", "你能做什么", "你用的什么模型", "你是大语言模型吗"]
+            : ["what model are you", "who are you", "what can you do", "what ai are you", "what model are you running", "which model are you", "are you a language model"]
+        let network = chinese ? ["你能联网吗", "你可以联网吗", "你联网了吗", "你可以上网吗", "怎么切换联网模式"]
+            : ["are you online", "can you go online", "can you access the internet", "how do i switch to online mode"]
+        let privacy = chinese ? ["你会上传我的消息吗", "你会收集我的数据吗", "我的消息会上传吗", "你能读取我的健康数据吗", "你会读取我的健康数据吗", "你能看我的健康数据吗", "你会上传健康数据吗"]
+            : ["do you upload my messages", "do you collect my data", "can you see my health data", "do you read my health data", "do you upload health data"]
+        let memory = chinese ? ["你记得我吗", "你能记住我吗", "你有记忆吗", "你记得之前的对话吗"]
+            : ["do you remember me", "can you remember me", "do you have memory", "do you remember our conversation"]
         let greetings = chinese ? ["你好", "嗨", "哈喽", "早上好", "晚上好"]
             : ["hi", "hello", "hey", "good morning", "good evening"]
         let lowMood = chinese ? ["我最近心情不好", "我心情不好", "我最近心情不太好", "我今天很累"]
@@ -215,6 +224,18 @@ actor MoriOfflineCoach {
         if identity.contains(normalized) {
             return chinese ? "我是 Mori。目前处于设备端模式：用本地中英文 BGE 语义模型理解专注、任务和休息问题，再根据你的近期记录给出建议。我不是通用生成式模型，不会自动上传消息。需要更开放的对话，可以主动切换联网模式。"
                 : "I'm Mori in on-device mode. Local bilingual BGE encoders recognize focus, task and break questions, and I use recent records to offer suggestions. I am not a general generative model and never upload local messages. You can explicitly switch to online chat."
+        }
+        if network.contains(normalized) {
+            return chinese ? "现在是设备端模式，不联网。我不会自动切换。你可以在输入框上方的模式菜单选择联网对话，发送前会说明数据用途并由你确认。"
+                : "This is on-device mode, with no network request. I will not switch automatically. You can choose online chat in the menu above the composer and review the data-use disclosure before sending."
+        }
+        if privacy.contains(normalized) {
+            return chinese ? "设备端建议使用本机近七天的专注统计与未完成任务数量，不需要读取健康原始数据或任务名称。健康卡片只在你授权后本地读取；设备端消息不会自动发给联网服务。"
+                : "On-device suggestions use seven-day focus statistics and the unfinished task count, not raw health data or task names. Health cards read locally only after your permission. Local messages are not automatically sent online."
+        }
+        if memory.contains(normalized) {
+            return chinese ? "知序会在本机保留对话记录，也会根据近期专注统计调整建议。但现在的设备端模型不具备连续的通用对话记忆，不能假装记得每一段聊天。"
+                : "Zhixu keeps chat history on this device and can adapt suggestions to recent focus statistics. The on-device model cannot maintain general conversational memory, so I will not pretend to remember every exchange."
         }
         if greetings.contains(normalized) {
             return chinese ? "你好。今天不妨从一件很小、你自己愿意做的事开始。也可以直接问我怎么安排专注、休息或任务。"

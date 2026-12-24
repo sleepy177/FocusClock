@@ -84,6 +84,15 @@ final class MoriOfflineCoachTests: XCTestCase {
         XCTAssertNil(MoriOfflineCoach.directReply("What's the weather today?", chinese: false))
     }
 
+    func testLocalCapabilityQuestionsAllowNaturalWhitespaceAndExplainBoundaries() {
+        XCTAssertTrue(MoriOfflineCoach.directReply("  你是什么 AI 模型？  ", chinese: true)?.contains("BGE") == true)
+        XCTAssertTrue(MoriOfflineCoach.directReply("Can   you go online?", chinese: false)?.contains("will not switch automatically") == true)
+        XCTAssertTrue(MoriOfflineCoach.directReply("你能看我的健康数据吗？", chinese: true)?.contains("不需要读取健康原始数据") == true)
+        XCTAssertTrue(MoriOfflineCoach.directReply("Do you remember me?", chinese: false)?.contains("cannot maintain general conversational memory") == true)
+        XCTAssertNil(MoriOfflineCoach.directReply("帮我安排任务", chinese: true))
+        XCTAssertNil(MoriOfflineCoach.directReply("Will it rain tomorrow?", chinese: false))
+    }
+
     // These actually load and run both packaged models, including in CI.
     func testBothBundledEncodersInferKnownIntent() async throws {
         let coach = MoriOfflineCoach()

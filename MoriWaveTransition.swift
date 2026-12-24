@@ -1,6 +1,28 @@
 import SwiftUI
 import QuartzCore
 
+/// UI lifecycle is separate from the Metal renderer's sampled expansion.
+/// A close tap can reverse a visible opening or dismiss a not-yet-revealed
+/// surface immediately, without starting a second travelling renderer.
+enum MoriSpaceTransitionDirection: Equatable {
+    case opening, closing
+}
+
+enum MoriSpaceCloseAction: Equatable {
+    case ignore, dismissUnrevealed, reverseVisible, animateReturn
+
+    static func resolve(presented: Bool, direction: MoriSpaceTransitionDirection?,
+                        travellingVisible: Bool, reduceMotion: Bool) -> Self {
+        guard presented, direction != .closing else { return .ignore }
+        if reduceMotion { return .dismissUnrevealed }
+        if direction == .opening {
+            return travellingVisible ? .reverseVisible : .dismissUnrevealed
+        }
+        return .animateReturn
+    }
+}
+
+
 /// Native Libraries.dev centre wave. The upstream renderer only samples
 /// SwiftUI rasterizable views. Keep live Metal and the actual glass controls
 /// out of its sampled layers; reveal them with the same wave-front radius.

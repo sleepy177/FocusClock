@@ -1004,8 +1004,11 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                 Color.clear
                     .onAppear { measuredRowWidth = proxy.size.width }
                     .onChange(of: proxy.size.width) { _, value in
+                        guard abs(measuredRowWidth - value) > 0.5 else { return }
                         measuredRowWidth = value
-                        if isOpen && gestureOriginPull == nil { pullAmount = openPull }
+                        // Rotation or split-view resizing invalidates the
+                        // previous rail geometry. Never replay its old motion.
+                        resetSwipeImmediately()
                     }
             }
         }
@@ -1022,11 +1025,15 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                     if swipeIntent == nil {
                         swipeIntent = abs(dx) > abs(dy) * horizontalIntentRatio && abs(dx) > 8
                     }
-                    guard swipeIntent == true else { return }
+                    guard swipeIntent == true, openPull > 1 else { return }
                     if gestureOriginPull == nil {
+                        let visible = motion?.value(at: CACurrentMediaTime()) ?? pullAmount
+                        // A right-facing drag on a completely closed row is
+                        // not an action rail gesture.
+                        guard dx < 0 || visible > 0.5 else { return }
                         isConfirmingDelete = false
                         // Sample the in-flight presentation on retouch.
-                        gestureOriginPull = motion?.value(at: CACurrentMediaTime()) ?? pullAmount
+                        gestureOriginPull = visible
                         settleTask?.cancel()
                         motion = nil
                         if activeSwipedKey != rowKey {
@@ -1068,12 +1075,9 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
             }
         }
         .onChange(of: rowScenePhase) { _, phase in
-            if phase != .active && !isDeleting { closeRow() }
+            if phase != .active && !isDeleting { resetSwipeImmediately() }
         }
-        .onDisappear {
-            isConfirmingDelete = false
-            settleTask?.cancel()
-        }
+        .onDisappear { resetSwipeImmediately() }
     }
 
     private func rowSurface(pull: CGFloat) -> some View {
@@ -1113,11 +1117,11 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("swipe.card.\(rowKey)")
                 .onTapGesture {
-                    if isOpen || pullAmount > 4 { closeRow() } else { onTapCard?() }
+                    if isOpen || pull > 4 || motion != nil { closeRow() } else { onTapCard?() }
                 }
                 .accessibilityAddTraits(onTapCard == nil ? [] : .isButton)
                 .accessibilityAction {
-                    if isOpen || pullAmount > 4 { closeRow() } else { onTapCard?() }
+                    if isOpen || pull > 4 || motion != nil { closeRow() } else { onTapCard?() }
                 }
 
             if fraction > 0.001 {
@@ -1240,6 +1244,17 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                 onConfirmDelete()
             }
         }
+    }
+
+    private func resetSwipeImmediately() {
+        settleTask?.cancel()
+        settleTask = nil
+        motion = nil
+        gestureOriginPull = nil
+        swipeIntent = nil
+        pullAmount = 0
+        isConfirmingDelete = false
+        if activeSwipedKey == rowKey { activeSwipedKey = nil }
     }
 
     private func closeRow() {
@@ -2087,7 +2102,6 @@ private struct MoriDetailSpaceView: View {
     let onSendMessage: (String) -> Void
     let onSubmitConversation: () -> Void
     let onCancelConversation: () -> Void
-    let onClose: () -> Void
     let onCreateTask: () -> Void
 
     @Binding var draftMessage: String
@@ -2126,19 +2140,6 @@ private struct MoriDetailSpaceView: View {
             // Keep controls and the MTKView inside the system safe area.
             // A single compact hero header frees the conversation viewport.
             moriHero
-                .overlay(alignment: .topTrailing) {
-                    Button { onClose() } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(.primary)
-                            .frame(width: 44, height: 44)
-                            .adaptiveCapsuleSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, interactive: true)
-                    }
-                    .buttonStyle(.plain)
-                    .padding(.trailing, 16)
-                    .accessibilityLabel(l10n.moriCloseLabel)
-                    .accessibilityIdentifier("mori.close")
-                }
                 .overlay(alignment: .topLeading) {
                     Button {
                         chatInputFocused = false
@@ -3237,6 +3238,7 @@ struct ContentView: View {
     @State private var moriSourceFrame: CGRect = .zero
     @State private var moriTargetFrame: CGRect = .zero
     @State private var moriWaveIsActive: Bool = false
+    @State private var moriTransitionDirection: MoriSpaceTransitionDirection?
     @State private var moriParticleExpansion: CGFloat = 0
     @State private var moriRevealProgress: Double = 0
     @State private var moriSourceHidden = false
@@ -3656,7 +3658,6 @@ struct ContentView: View {
             onSendMessage: { _ in interactWithMori() },
             onSubmitConversation: { submitMoriConversation() },
             onCancelConversation: { cancelMoriConversation() },
-            onClose: { closeMoriSpace() },
             onCreateTask: {
                 taskEditorRequestedFromMori = true
                 closeMoriSpace()
@@ -3705,6 +3706,7 @@ struct ContentView: View {
     private func openMoriSpace() {
         guard !showMoriSpace, !moriWaveIsActive else { return }
         moriTransitionTask?.cancel()
+        moriTransitionDirection = .opening
         moriSpaceContentVisible = false
         moriParticleExpansion = 0
         moriRevealProgress = 0
@@ -3717,6 +3719,7 @@ struct ContentView: View {
             moriRevealProgress = 1
             moriSourceHidden = true
             moriSpaceContentVisible = true
+            moriTransitionDirection = nil
             return
         }
         moriWaveIsActive = true
@@ -3739,31 +3742,45 @@ struct ContentView: View {
             moriOverlayVisible = false
             moriWaveIsActive = false
             moriTargetPreparing = false
+            moriTransitionDirection = nil
+            moriTransitionTask = nil
         }
     }
 
+    // Closing is always available. While opening, reverse the same travelling
+    // renderer in place: never reset it to the destination and flash a second orb.
     private func closeMoriSpace() {
-        guard showMoriSpace, !moriWaveIsActive else { return }
+        let action = MoriSpaceCloseAction.resolve(
+            presented: showMoriSpace, direction: moriTransitionDirection,
+            travellingVisible: moriOverlayVisible, reduceMotion: accessibilityReduceMotion
+        )
+        guard action != .ignore else { return }
         moriTransitionTask?.cancel()
         cancelMoriConversation()
-        if accessibilityReduceMotion {
-            moriSpaceContentVisible = false
+        if action == .dismissUnrevealed {
             finishMoriClose()
             return
         }
-        moriParticleExpansion = 1
-        moriOverlayVisible = false
-        moriOverlayFrameReady = false
+        let reversing = action == .reverseVisible
+        moriTransitionDirection = .closing
+        moriTargetPreparing = false
         moriSourceFrameReady = false
+        if !reversing {
+            moriParticleExpansion = 1
+            moriOverlayVisible = false
+            moriOverlayFrameReady = false
+        }
         moriWaveIsActive = true
         moriTransitionTask = Task { @MainActor in
-            await waitForMoriFrame { moriOverlayFrameReady }
-            guard !Task.isCancelled else { return }
+            if !reversing { await waitForMoriFrame { moriOverlayFrameReady } }
+            guard !Task.isCancelled, moriTransitionDirection == .closing else { return }
             moriSpaceContentVisible = false
             moriOverlayVisible = true
             moriOverlayEndpointReady = false
             moriParticleExpansion = 0
             let duration = MoriWaveDesign.duration / MoriWaveDesign.style.returnSpeed
+            // SwiftUI retargets the current presentation value; Metal's
+            // MoriExpansionMotion also retargets without resetting position.
             withAnimation(.linear(duration: duration)) { moriRevealProgress = 0 }
             try? await Task.sleep(for: .seconds(max(0, duration - 0.18)))
             guard !Task.isCancelled else { return }
@@ -3771,12 +3788,39 @@ struct ContentView: View {
             try? await Task.sleep(for: .seconds(0.24))
             await waitForMoriFrame { moriSourceFrameReady }
             await waitForMoriEndpoint()
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, moriTransitionDirection == .closing else { return }
             finishMoriClose()
         }
     }
 
+    // A backgrounded renderer has no drawable. Commit the intended stable
+    // state while offscreen rather than leaving a hidden orb or disabled UI.
+    private func settleInterruptedMoriTransition() {
+        guard let direction = moriTransitionDirection else { return }
+        moriTransitionTask?.cancel()
+        moriTransitionTask = nil
+        if direction == .closing {
+            finishMoriClose()
+        } else {
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) {
+                moriParticleExpansion = 1
+                moriRevealProgress = 1
+                moriSourceHidden = true
+                moriSpaceContentVisible = true
+                moriOverlayVisible = false
+                moriWaveIsActive = false
+                moriTargetPreparing = false
+                moriSourcePreparing = false
+                moriTransitionDirection = nil
+            }
+        }
+    }
+
     private func finishMoriClose() {
+        moriTransitionDirection = nil
+        moriTransitionTask = nil
         moriWaveIsActive = false
         moriOverlayVisible = false
         moriTargetPreparing = false
@@ -3819,6 +3863,7 @@ struct ContentView: View {
             timelinePath.removeAll()
             }
             .onChange(of: scenePhase) { _, newPhase in
+            if newPhase == .background { settleInterruptedMoriTransition() }
             if newPhase == .active {
             loadDataIfNeeded()
             handleWidgetCommand()
@@ -3830,7 +3875,10 @@ struct ContentView: View {
             }
             }
             }
-            .onDisappear { confirmEndTask?.cancel(); confirmDeleteBgTask?.cancel(); mottoResetTask?.cancel(); photoLoadTask?.cancel(); moriTransitionTask?.cancel() }
+            .onChange(of: accessibilityReduceMotion) { _, reduced in
+                if reduced { settleInterruptedMoriTransition() }
+            }
+            .onDisappear { confirmEndTask?.cancel(); confirmDeleteBgTask?.cancel(); mottoResetTask?.cancel(); photoLoadTask?.cancel(); settleInterruptedMoriTransition() }
             .onChange(of: selectedPhotoItem) { _, newItem in handlePhotoSelection(newItem) }
             .onChange(of: healthKit.snapshot) { _, snap in
             if let snap = snap {
@@ -3957,6 +4005,25 @@ struct ContentView: View {
                     .zIndex(3)
                 }
 
+            }
+        }
+        .overlay(alignment: .topTrailing) {
+            // The close control is outside the animated detail mask and
+            // remains interactive even if the renderer is still warming up.
+            if showMoriSpace && moriTransitionDirection != .closing {
+                Button { closeMoriSpace() } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(.primary)
+                        .frame(width: 44, height: 44)
+                        .adaptiveCapsuleSurface(useLiquidGlass: useLiquidGlass,
+                            colorScheme: effectiveColorScheme, interactive: true)
+                }
+                .buttonStyle(.plain)
+                .padding(.trailing, 16)
+                .padding(.top, 4)
+                .accessibilityLabel(l10n.moriCloseLabel)
+                .accessibilityIdentifier("mori.close")
             }
         }
         .onPreferenceChange(MoriSourceFramePreferenceKey.self) { frame in

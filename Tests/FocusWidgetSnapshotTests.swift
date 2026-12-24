@@ -525,4 +525,63 @@ final class FocusWidgetSnapshotTests: XCTestCase {
         XCTAssertNotEqual(next.sessionID, sessionID)
     }
 
+
+    func testTodayClockUsesAbsoluteDatesAndCapsCountdownAtDeadline() {
+        let now = Calendar.current.startOfDay(for: Date()).addingTimeInterval(9 * 3600)
+        var snapshot = FocusWidgetSnapshot.idle
+        snapshot.updatedAt = now
+        snapshot.todayFocusSeconds = 300
+        snapshot.totalSeconds = 600
+        snapshot.start(at: now)
+        let later = now.addingTimeInterval(120)
+        let clock = snapshot.todayClock(at: later)
+        XCTAssertEqual(clock, .countdown(start: now.addingTimeInterval(-300), end: now.addingTimeInterval(600)))
+        XCTAssertFalse(snapshot.hasExpiredCountdown(at: later))
+        XCTAssertTrue(snapshot.hasExpiredCountdown(at: now.addingTimeInterval(600)))
+        XCTAssertEqual(snapshot.todayClock(at: now.addingTimeInterval(601)), .fixed(900))
+        XCTAssertTrue(snapshot.toggle(at: later))
+        XCTAssertEqual(snapshot.todayClock(at: later.addingTimeInterval(120)), .fixed(420))
+    }
+
+    func testTodayClockKeepsRestSessionsStaticAndReanchorsStopwatch() {
+        let now = Calendar.current.startOfDay(for: Date()).addingTimeInterval(11 * 3600)
+        var snapshot = FocusWidgetSnapshot.idle
+        snapshot.updatedAt = now
+        snapshot.todayFocusSeconds = 90
+        snapshot.modeRaw = "stopwatch"
+        snapshot.start(at: now)
+        let later = now.addingTimeInterval(30)
+        XCTAssertEqual(snapshot.todayClock(at: later), .stopwatch(start: now.addingTimeInterval(-90)))
+        snapshot.isFocusSession = false
+        XCTAssertEqual(snapshot.todayClock(at: later), .fixed(90))
+    }
+
+    func testExpiredPauseIntentFinishesInsteadOfLeavingZeroRunning() async throws {
+        let original = FocusWidgetSharedStore.load()
+        FocusWidgetSharedStore.clearPendingCompletions()
+        _ = FocusWidgetSharedStore.consumeCommand()
+        defer {
+            FocusWidgetSharedStore.clearPendingCompletions()
+            _ = FocusWidgetSharedStore.consumeCommand()
+            FocusWidgetSharedStore.save(original)
+        }
+        let now = Date()
+        var expired = FocusWidgetSnapshot.idle
+        expired.totalSeconds = 60
+        expired.start(at: now.addingTimeInterval(-90))
+        let identity = try XCTUnwrap(expired.sessionID)
+        FocusWidgetSharedStore.save(expired)
+        _ = try await ToggleFocusWidgetIntent().perform()
+        let settled = FocusWidgetSharedStore.load()
+        XCTAssertFalse(settled.isRunning)
+        XCTAssertFalse(settled.isPaused)
+        XCTAssertNil(settled.endDate)
+        // The host may consume the event while the intent awaits ActivityKit.
+        if let pending = FocusWidgetSharedStore.loadPendingCompletions().first {
+            XCTAssertEqual(pending.id, identity)
+            XCTAssertTrue(pending.completedNaturally)
+            XCTAssertEqual(pending.snapshot.frozenSeconds, 0)
+        }
+    }
+
 }

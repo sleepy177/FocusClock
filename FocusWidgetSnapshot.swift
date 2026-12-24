@@ -1,5 +1,13 @@
 import Foundation
 
+/// System-rendered clock for today's total. The view uses these absolute dates
+/// instead of requesting a one-second WidgetKit timeline refresh.
+enum FocusTodayClock: Equatable {
+    case fixed(Int)
+    case countdown(start: Date, end: Date)
+    case stopwatch(start: Date)
+}
+
 /// Shared timer snapshot. The app and both Home Screen widgets read and write
 /// the same App Group state; ActivityKit is started directly by the widget intent.
 struct FocusWidgetSnapshot: Codable {
@@ -35,6 +43,10 @@ struct FocusWidgetSnapshot: Codable {
         }
     }
 
+    func hasExpiredCountdown(at now: Date) -> Bool {
+        isRunning && modeRaw == "countdown" && (endDate.map { $0 <= now } ?? false)
+    }
+
     /// Canonical countdown value derived from the shared absolute end date.
     func remainingSeconds(at now: Date) -> Int {
         if isPaused || !isRunning { return max(0, frozenSeconds) }
@@ -66,6 +78,22 @@ struct FocusWidgetSnapshot: Codable {
             active = elapsedSeconds(at: now)
         }
         return completed + active
+    }
+
+    /// The active clock includes already completed time and stops at the
+    /// countdown deadline. At a midnight timeline entry its baseline is
+    /// recalculated using the same day policy as todayFocusDuration.
+    func todayClock(at now: Date) -> FocusTodayClock {
+        let duration = todayFocusDuration(at: now)
+        guard (isFocusSession ?? true), isRunning, !isPaused else { return .fixed(duration) }
+        let origin = now.addingTimeInterval(-TimeInterval(duration))
+        if modeRaw == "countdown", let endDate, endDate > now {
+            return .countdown(start: origin, end: endDate)
+        }
+        if modeRaw == "stopwatch", let startDate, startDate <= now {
+            return .stopwatch(start: origin)
+        }
+        return .fixed(duration)
     }
 
     private func completedFocusSeconds(at now: Date) -> Int {

@@ -49,7 +49,13 @@ private struct FocusStartWidgetView: View {
     private var tint: Color { Color(hex: snapshot.colorHex) ?? .blue }
     private var active: Bool { snapshot.isRunning || snapshot.isPaused }
     private var countdownExpired: Bool {
-        snapshot.isRunning && snapshot.modeRaw == "countdown" && (snapshot.endDate.map { $0 <= max(date, Date()) } ?? false)
+        snapshot.hasExpiredCountdown(at: max(date, Date()))
+    }
+    private var statusTitle: String {
+        if self.countdownExpired { return snapshot.localized("已完成", "Completed", "완료", "完了", "Завершено") }
+        if snapshot.isPaused { return snapshot.localized("已暂停", "Paused", "일시 정지", "一時停止", "Пауза") }
+        if snapshot.isRunning { return snapshot.localized("专注中", "Focusing", "집중 중", "集中中", "В фокусе") }
+        return snapshot.localized("准备开始", "Ready", "시작 준비", "開始できます", "Готово к старту")
     }
 
     var body: some View {
@@ -75,7 +81,7 @@ private struct FocusStartWidgetView: View {
 
     private var smallLayout: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(active ? (snapshot.isPaused ? snapshot.localized("已暂停", "Paused", "일시 정지", "一時停止", "Пауза") : snapshot.localized("专注中", "Focusing", "집중 중", "集中中", "В фокусе")) : snapshot.localized("准备开始", "Ready", "시작 준비", "開始できます", "Готово к старту"))
+            Text(statusTitle)
                 .font(.caption.weight(.medium))
                 .foregroundStyle(active ? focusReadableAccent(for: tint, colorScheme: colorScheme) : .secondary)
             Spacer(minLength: 8)
@@ -92,7 +98,7 @@ private struct FocusStartWidgetView: View {
     private var mediumLayout: some View {
         HStack(spacing: 16) {
             VStack(alignment: .leading, spacing: 7) {
-                Text(active ? (snapshot.isPaused ? snapshot.localized("已暂停", "Paused", "일시 정지", "一時停止", "Пауза") : snapshot.localized("专注中", "Focusing", "집중 중", "集中中", "В фокусе")) : snapshot.localized("准备开始", "Ready", "시작 준비", "開始できます", "Готово к старту"))
+                Text(statusTitle)
                     .font(.caption.weight(.medium))
                     .foregroundStyle(active ? focusReadableAccent(for: tint, colorScheme: colorScheme) : .secondary)
                 timer

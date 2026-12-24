@@ -204,7 +204,7 @@ jobs:
               "widget completion replay uses a stable record ID": "id: completion.id" in app,
               "app records queued widget completion history": "recordWidgetCompletion(_ completion: FocusWidgetPendingCompletion)" in app,
               "multiple widget completions have a regression test": "testPendingWidgetCompletionsRemainQueuedUntilAcknowledged" in widget_tests,
-              "closing Mori cancels an active AI request before the renderer handoff": "cancelMoriConversation()\n        if accessibilityReduceMotion" in app and "waitForMoriFrame" in app,
+              "closing Mori cancels an active AI request before the renderer handoff": "cancelMoriConversation()\n        if action == .dismissUnrevealed" in app and "MoriSpaceCloseAction.resolve(" in app and "waitForMoriFrame" in app,
               "Mori removes an unsent message when suction is cancelled": "conversation.removeLast()" in app,
               "cancelled Mori conversations expose Retry": 'chatPhase == .cancelled && conversation.last?.role == "user"' in app,
               "Mori ambient rhythm only overrides observing": "if individual.activity == .observing {" in behavior,
@@ -449,7 +449,7 @@ jobs:
               "widget completion replay uses a stable record ID": "id: completion.id" in app,
               "app records queued widget completion history": "recordWidgetCompletion(_ completion: FocusWidgetPendingCompletion)" in app,
               "multiple widget completions have a regression test": "testPendingWidgetCompletionsRemainQueuedUntilAcknowledged" in widget_tests,
-              "closing Mori cancels an active AI request before the renderer handoff": "cancelMoriConversation()\n        if accessibilityReduceMotion" in app and "waitForMoriFrame" in app,
+              "closing Mori cancels an active AI request before the renderer handoff": "cancelMoriConversation()\n        if action == .dismissUnrevealed" in app and "MoriSpaceCloseAction.resolve(" in app and "waitForMoriFrame" in app,
               "Mori removes an unsent message when suction is cancelled": "conversation.removeLast()" in app,
               "cancelled Mori conversations expose Retry": 'chatPhase == .cancelled && conversation.last?.role == "user"' in app,
               "Mori ambient rhythm only overrides observing": "if individual.activity == .observing {" in behavior,
@@ -516,16 +516,24 @@ jobs:
             echo "No available iPhone simulator was found on this runner."
             exit 1
           fi
+          mkdir -p unit-qa
           xcodebuild test \
             -project FocusClock.xcodeproj \
             -scheme FocusClock \
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
             -destination-timeout 120 \
             -derivedDataPath build-tests \
+            -resultBundlePath unit-qa/FocusClockUnit.xcresult \
             CODE_SIGNING_ALLOWED=NO \
             -parallel-testing-enabled NO
 
-
+      - name: Upload isolated unit-test diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: FocusClock-Unit-QA-${{ github.sha }}
+          path: unit-qa/
+          if-no-files-found: warn
 
       - name: Build local UI validation target
         id: local_ui_build

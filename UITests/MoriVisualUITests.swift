@@ -42,6 +42,15 @@ final class MoriVisualUITests: XCTestCase {
         XCTAssertTrue(day.waitForExistence(timeout: 8))
         day.tap()
         sleep(1)
+        // Close as soon as the control appears (before the travelling
+        // renderer necessarily reaches its destination), then re-enter.
+        orb.tap()
+        let earlyClose = element("mori.close")
+        XCTAssertTrue(earlyClose.waitForExistence(timeout: 8))
+        XCTAssertTrue(earlyClose.isHittable)
+        earlyClose.tap()
+        let recovered = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: orb)
+        XCTAssertEqual(XCTWaiter.wait(for: [recovered], timeout: 12), .completed)
         orb.tap()
         let composer = element("mori.composer")
         XCTAssertTrue(composer.waitForExistence(timeout: 12))
@@ -87,9 +96,12 @@ final class MoriVisualUITests: XCTestCase {
         close.tap()
         XCTAssertTrue(orb.waitForExistence(timeout: 12))
 
-        // The real timer status drives the new dial motion, not a simulated
-        // animation state. Leave the app idle after the recording.
-        element("dock.0").tap()
+        // The orb exists during return but the source view is not yet
+        // interactive. Wait for the actual Dock hit target, not existence.
+        let timerTab = element("dock.0")
+        let timerReady = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: timerTab)
+        XCTAssertEqual(XCTWaiter.wait(for: [timerReady], timeout: 12), .completed)
+        timerTab.tap()
         let primary = element("timer.primary")
         let status = element("timer.status")
         XCTAssertTrue(primary.waitForExistence(timeout: 12))
@@ -266,8 +278,14 @@ final class MoriVisualUITests: XCTestCase {
         }
         drag(0.88, 0.10)
         XCTAssertTrue(remove.waitForExistence(timeout: 8))
+        let railReady = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: remove)
+        XCTAssertEqual(XCTWaiter.wait(for: [railReady], timeout: 8), .completed)
         XCTAssertTrue(edit.isHittable)
         XCTAssertTrue(complete.isHittable)
+        XCTAssertGreaterThanOrEqual(row.frame.width, 96, "Keep a readable leading title viewport.")
+        XCTAssertEqual(remove.frame.height, row.frame.height, accuracy: 4)
+        XCTAssertEqual(edit.frame.height, row.frame.height, accuracy: 4)
+        XCTAssertEqual(complete.frame.height, row.frame.height, accuracy: 4)
         XCTAssertTrue(dock.isHittable)
         // Reverse the rail rather than invoking full-swipe completion.
         drag(0.12, 0.88)

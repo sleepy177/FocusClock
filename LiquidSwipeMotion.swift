@@ -21,14 +21,18 @@ struct LiquidSwipeGeometry {
     let count: CGFloat
     let gap: CGFloat
     var actionSize: CGFloat { max(1, height) }
+    var minimumVisibleCard: CGFloat {
+        // Three actions stay as tall as the original row, but may be
+        // narrower on phone layouts. Reserve useful leading title space
+        // instead of reducing every tall task to a 72-point sliver.
+        min(max(0, width), max(72, min(128, width * 0.38)))
+    }
     var fullReveal: CGFloat {
-        // Each action is square at rest. Narrow windows still keep the row
-        // within its own bounds; the content retains at least 72 points.
-        min(max(0, width - 72), count * (actionSize + gap))
+        min(max(0, width - minimumVisibleCard), max(0, count) * (actionSize + gap))
     }
     func fraction(_ pull: CGFloat) -> CGFloat { min(1, max(0, pull / max(1, fullReveal))) }
     // The visible width is a viewport for a constant-size card, not a
-    // proposal to reflow its contents. Its leading edge travels by this amount.
+    // proposal to reflow its contents. This measures the trailing-edge displacement.
     func cardTranslation(_ pull: CGFloat) -> CGFloat { -fullReveal * fraction(pull) }
     func cardWidth(_ pull: CGFloat) -> CGFloat { max(1, width + cardTranslation(pull)) }
     func actionWidth(_ pull: CGFloat) -> CGFloat {

@@ -47,7 +47,9 @@ private struct FocusTodayWidgetView: View {
             let now = context.date
             let liveTotalSeconds = snapshot.todayFocusDuration(at: now)
             Group {
-                if family != .systemSmall {
+                if !FocusWidgetSharedStore.isSharedContainerAvailable {
+                    FocusWidgetFallbackControls()
+                } else if family != .systemSmall {
                     HStack(alignment: .center, spacing: 14) {
                         valueBlock(totalSeconds: liveTotalSeconds)
                         Spacer(minLength: 0)

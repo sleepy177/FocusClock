@@ -198,6 +198,21 @@ struct FocusWidgetPendingCompletion: Codable, Identifiable {
 
 enum FocusWidgetSharedStore {
     static let suiteName = "group.com.focusclock.user.app"
+    // UserDefaults(suiteName:) can produce an object even when sideloaded
+    // signing did not grant the shared container. Never pretend that such
+    // isolated defaults are a usable cross-process state channel.
+    static var isSharedContainerAvailable: Bool {
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: suiteName) != nil
+    }
+
+    static var storageDefaults: UserDefaults? {
+        if isSharedContainerAvailable { return UserDefaults(suiteName: suiteName) }
+        // LiveActivityIntent executes in the application process: persist
+        // the real session locally if App Group is absent. Extensions must
+        // not write isolated snapshots that falsely appear to be synchronized.
+        return Bundle.main.bundleURL.pathExtension == "appex" ? nil : .standard
+    }
+
     static let snapshotKey = "focusclock.widget.snapshot.v1"
     static let commandKey = "focusclock.widget.command.v1"
     // One key per finish event avoids cross-process read/modify/write races.
@@ -207,7 +222,7 @@ enum FocusWidgetSharedStore {
     static let pendingCompletionKeyPrefix = "focusclock.widget.pending-completion.v2."
 
     static func enqueuePendingCompletion(_ completion: FocusWidgetPendingCompletion) {
-        guard let defaults = UserDefaults(suiteName: suiteName),
+        guard let defaults = storageDefaults,
               let data = try? JSONEncoder().encode(completion) else { return }
         defaults.set(data, forKey: pendingCompletionKeyPrefix + completion.id.uuidString)
     }
@@ -230,7 +245,7 @@ enum FocusWidgetSharedStore {
     /// Read without removing. Each event has its own key, so a simultaneous
     /// widget finish cannot be overwritten by another event's acknowledgement.
     static func loadPendingCompletions() -> [FocusWidgetPendingCompletion] {
-        guard let defaults = UserDefaults(suiteName: suiteName) else { return [] }
+        guard let defaults = storageDefaults else { return [] }
         migrateLegacyPendingCompletions(in: defaults)
         return defaults.dictionaryRepresentation().keys
             .filter { $0.hasPrefix(pendingCompletionKeyPrefix) }
@@ -250,14 +265,14 @@ enum FocusWidgetSharedStore {
     /// New events use different keys and cannot be lost during acknowledgement.
     static func acknowledgePendingCompletions(_ ids: Set<UUID>) {
         guard !ids.isEmpty,
-              let defaults = UserDefaults(suiteName: suiteName) else { return }
+              let defaults = storageDefaults else { return }
         for id in ids {
             defaults.removeObject(forKey: pendingCompletionKeyPrefix + id.uuidString)
         }
     }
 
     static func clearPendingCompletions() {
-        guard let defaults = UserDefaults(suiteName: suiteName) else { return }
+        guard let defaults = storageDefaults else { return }
         defaults.removeObject(forKey: pendingCompletionsKey)
         for key in defaults.dictionaryRepresentation().keys where key.hasPrefix(pendingCompletionKeyPrefix) {
             defaults.removeObject(forKey: key)
@@ -265,12 +280,12 @@ enum FocusWidgetSharedStore {
     }
 
     static func postCommand(_ action: String) {
-        guard let defaults = UserDefaults(suiteName: suiteName) else { return }
+        guard let defaults = storageDefaults else { return }
         defaults.set(["action": action, "id": UUID().uuidString], forKey: commandKey)
     }
 
     static func consumeCommand() -> String? {
-        guard let defaults = UserDefaults(suiteName: suiteName),
+        guard let defaults = storageDefaults,
               let command = defaults.dictionary(forKey: commandKey),
               let action = command["action"] as? String else { return nil }
         defaults.removeObject(forKey: commandKey)
@@ -278,13 +293,13 @@ enum FocusWidgetSharedStore {
     }
 
     static func save(_ snapshot: FocusWidgetSnapshot) {
-        guard let defaults = UserDefaults(suiteName: suiteName),
+        guard let defaults = storageDefaults,
               let data = try? JSONEncoder().encode(snapshot) else { return }
         defaults.set(data, forKey: snapshotKey)
     }
 
     static func load() -> FocusWidgetSnapshot {
-        guard let defaults = UserDefaults(suiteName: suiteName),
+        guard let defaults = storageDefaults,
               let data = defaults.data(forKey: snapshotKey),
               let snapshot = try? JSONDecoder().decode(FocusWidgetSnapshot.self, from: data) else {
             return .idle

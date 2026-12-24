@@ -199,6 +199,38 @@ final class FocusWidgetSnapshotTests: XCTestCase {
         XCTAssertNil(FocusWidgetSharedStore.consumeCommand())
     }
 
+    @MainActor
+    func testWidgetIntentsOperateOnActualPersistedSession() async throws {
+        let original = FocusWidgetSharedStore.load()
+        FocusWidgetSharedStore.clearPendingCompletions()
+        _ = FocusWidgetSharedStore.consumeCommand()
+        FocusWidgetSharedStore.save(.idle)
+        defer {
+            FocusWidgetSharedStore.clearPendingCompletions()
+            _ = FocusWidgetSharedStore.consumeCommand()
+            FocusWidgetSharedStore.save(original)
+        }
+
+        _ = try await StartFocusWidgetIntent().perform()
+        let started = FocusWidgetSharedStore.load()
+        XCTAssertTrue(started.isRunning)
+        XCTAssertNotNil(started.endDate)
+        XCTAssertNotNil(started.sessionID)
+        XCTAssertEqual(FocusWidgetSharedStore.consumeCommand(), "sync")
+
+        _ = try await ToggleFocusWidgetIntent().perform()
+        let paused = FocusWidgetSharedStore.load()
+        XCTAssertTrue(paused.isPaused)
+        XCTAssertEqual(paused.sessionID, started.sessionID)
+
+        _ = try await ToggleFocusWidgetIntent().perform()
+        XCTAssertTrue(FocusWidgetSharedStore.load().isRunning)
+        _ = try await EndFocusWidgetIntent().perform()
+        XCTAssertFalse(FocusWidgetSharedStore.load().isRunning)
+        XCTAssertFalse(FocusWidgetSharedStore.load().isPaused)
+        XCTAssertEqual(FocusWidgetSharedStore.loadPendingCompletions().first?.id, started.sessionID)
+    }
+
     // Completion events remain durable until their history IDs are saved,
     // and partial acknowledgement never removes later widget actions.
     func testPendingWidgetCompletionsRemainQueuedUntilAcknowledged() {
@@ -257,7 +289,7 @@ final class FocusWidgetSnapshotTests: XCTestCase {
         FocusWidgetSharedStore.clearPendingCompletions()
         defer { FocusWidgetSharedStore.clearPendingCompletions() }
 
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: FocusWidgetSharedStore.suiteName))
+        let defaults = try XCTUnwrap(FocusWidgetSharedStore.storageDefaults)
         let start = Date(timeIntervalSince1970: 1_800_000_000)
         var snapshot = FocusWidgetSnapshot.idle
         snapshot.title = "Legacy queue"

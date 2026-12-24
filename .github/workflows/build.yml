@@ -115,6 +115,13 @@ jobs:
           interaction_contracts = {
               "vendor wave front and live mask are wired": "DistortionWave(" in wave and "ShaderLibrary.default.waveLens(" in wave and "MoriWaveMask(" in app,
               "slide rail remains bounded and interruptible": "LiquidSwipeGeometry" in rails and "motion?.value(at: CACurrentMediaTime())" in app and "testRetouchStartsFromVisiblePositionAndReverses" in video_tests,
+              "card content travels without reflow": ".frame(width: layout.width)" in app and "cardTranslation" in rails and "testRailTranslatesConstantWidthCardInsteadOfReflowingIt" in video_tests,
+              "widget intents execute in the app process": all(f"struct {name}: LiveActivityIntent" in widget_intents for name in ("StartFocusWidgetIntent", "ToggleFocusWidgetIntent", "EndFocusWidgetIntent")),
+              "widget does not fake unavailable shared state": "containerURL(forSecurityApplicationGroupIdentifier:" in widget_snapshot and "FocusWidgetFallbackControls" in home_widget and "FocusWidgetFallbackControls" in today_widget,
+              "health is restored on entry and replies scroll to their beginning": 'proxy.scrollTo("mori-health-top", anchor: .top)' in app and "proxy.scrollTo(last.id, anchor: .top)" in app,
+              "full-screen bloom has an actual fully dispersed interval": "smoothstep(0.025, 0.43, localProgress)" in metal and "smoothstep(0.58, 0.985, localProgress)" in metal,
+              "assistant Markdown regression": "testAssistantMarkdownPreservesChineseAndReadableBullets" in video_tests and "MoriMarkdownDisplay.formatted" in app,
+
               "wave reaches all corners": "testWaveActuallyReachesEveryCornerAndReturnsToSource" in video_tests,
               "Metal bloom advances on frame clock": "expansionMotion.value(at: frameTime)" in swift and "testMetalExpansionAdvancesAcrossTimeAndReturnsWithoutJumping" in chat_tests,
               "Metal bloom shares the wave duration": "expansionTransitionDuration:" in app and "testMetalExpansionUsesTheAuthoredWaveDurationInBothDirections" in chat_tests,
@@ -331,6 +338,13 @@ jobs:
           interaction_contracts = {
               "vendor wave front and live mask are wired": "DistortionWave(" in wave and "ShaderLibrary.default.waveLens(" in wave and "MoriWaveMask(" in app,
               "slide rail remains bounded and interruptible": "LiquidSwipeGeometry" in rails and "motion?.value(at: CACurrentMediaTime())" in app and "testRetouchStartsFromVisiblePositionAndReverses" in video_tests,
+              "card content travels without reflow": ".frame(width: layout.width)" in app and "cardTranslation" in rails and "testRailTranslatesConstantWidthCardInsteadOfReflowingIt" in video_tests,
+              "widget intents execute in the app process": all(f"struct {name}: LiveActivityIntent" in widget_intents for name in ("StartFocusWidgetIntent", "ToggleFocusWidgetIntent", "EndFocusWidgetIntent")),
+              "widget does not fake unavailable shared state": "containerURL(forSecurityApplicationGroupIdentifier:" in widget_snapshot and "FocusWidgetFallbackControls" in home_widget and "FocusWidgetFallbackControls" in today_widget,
+              "health is restored on entry and replies scroll to their beginning": 'proxy.scrollTo("mori-health-top", anchor: .top)' in app and "proxy.scrollTo(last.id, anchor: .top)" in app,
+              "full-screen bloom has an actual fully dispersed interval": "smoothstep(0.025, 0.43, localProgress)" in metal and "smoothstep(0.58, 0.985, localProgress)" in metal,
+              "assistant Markdown regression": "testAssistantMarkdownPreservesChineseAndReadableBullets" in video_tests and "MoriMarkdownDisplay.formatted" in app,
+
               "wave reaches all corners": "testWaveActuallyReachesEveryCornerAndReturnsToSource" in video_tests,
               "Metal bloom advances on frame clock": "expansionMotion.value(at: frameTime)" in swift and "testMetalExpansionAdvancesAcrossTimeAndReturnsWithoutJumping" in chat_tests,
               "Metal bloom shares the wave duration": "expansionTransitionDuration:" in app and "testMetalExpansionUsesTheAuthoredWaveDurationInBothDirections" in chat_tests,

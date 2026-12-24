@@ -23,6 +23,7 @@ final class MoriVisualUITests: XCTestCase {
 
         let close = element("mori.close")
         XCTAssertTrue(close.waitForExistence(timeout: 12))
+        XCTAssertTrue(element("mori.health.grant").waitForExistence(timeout: 8))
         sleep(2)
         let composer = element("mori.composer")
         XCTAssertTrue(composer.waitForExistence(timeout: 8))
@@ -59,8 +60,70 @@ final class MoriVisualUITests: XCTestCase {
         XCTAssertTrue(orb.isHittable)
         orb.tap()
         XCTAssertTrue(close.waitForExistence(timeout: 12))
+        // Previous chat history must no longer hide health cards on re-entry.
+        let health = element("mori.health.grant")
+        XCTAssertTrue(health.waitForExistence(timeout: 8))
+        XCTAssertTrue(health.isHittable)
         sleep(2)
         close.tap()
         sleep(3)
+    }
+
+    @MainActor
+    func testTaskSwipeRevealsActionsAndRequiresConfirmation() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments += ["-zilvzhong.v7.language", "zh-Hans"]
+        app.launch()
+        func element(_ id: String) -> XCUIElement {
+            app.descendants(matching: .any).matching(identifier: id).firstMatch
+        }
+        let dock = element("dock.3")
+        XCTAssertTrue(dock.waitForExistence(timeout: 15))
+        dock.tap()
+        let newTask = element("task.new")
+        XCTAssertTrue(newTask.waitForExistence(timeout: 8))
+        newTask.tap()
+        let title = element("task.editor.title")
+        XCTAssertTrue(title.waitForExistence(timeout: 8))
+        title.tap()
+        title.typeText("Swipe QA")
+        element("task.editor.save").tap()
+
+        let row = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier BEGINSWITH %@", "swipe.card.task_")
+        ).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        let rowKey = String(row.identifier.dropFirst("swipe.card.".count))
+        let remove = element("swipe.delete." + rowKey)
+        let edit = element("swipe.edit." + rowKey)
+        let complete = element("swipe.complete." + rowKey)
+        let y = row.frame.midY
+        let upper = app.frame.minY
+        let screenHeight = app.frame.height
+        func drag(_ from: CGFloat, _ to: CGFloat) {
+            let a = app.coordinate(withNormalizedOffset: CGVector(dx: from, dy: (y - upper) / screenHeight))
+            let b = app.coordinate(withNormalizedOffset: CGVector(dx: to, dy: (y - upper) / screenHeight))
+            a.press(forDuration: 0.08, thenDragTo: b)
+        }
+        drag(0.88, 0.10)
+        XCTAssertTrue(remove.waitForExistence(timeout: 8))
+        XCTAssertTrue(edit.isHittable)
+        XCTAssertTrue(complete.isHittable)
+        XCTAssertTrue(dock.isHittable)
+        // Reverse the rail rather than invoking full-swipe completion.
+        drag(0.12, 0.88)
+        sleep(1)
+        XCTAssertFalse(remove.isHittable)
+        XCTAssertTrue(row.exists)
+        drag(0.88, 0.10)
+        XCTAssertTrue(remove.waitForExistence(timeout: 8))
+        remove.tap()
+        XCTAssertTrue(row.exists, "The first tap must only confirm deletion.")
+        sleep(1)
+        remove.tap()
+        let deleted = NSPredicate(format: "exists == false")
+        expectation(for: deleted, evaluatedWith: row)
+        waitForExpectations(timeout: 8)
     }
 }

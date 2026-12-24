@@ -27,7 +27,10 @@ struct LiquidSwipeGeometry {
         min(max(0, width - 72), count * (actionSize + gap))
     }
     func fraction(_ pull: CGFloat) -> CGFloat { min(1, max(0, pull / max(1, fullReveal))) }
-    func cardWidth(_ pull: CGFloat) -> CGFloat { max(1, width - fullReveal * fraction(pull)) }
+    // The visible width is a viewport for a constant-size card, not a
+    // proposal to reflow its contents. Its leading edge travels by this amount.
+    func cardTranslation(_ pull: CGFloat) -> CGFloat { -fullReveal * fraction(pull) }
+    func cardWidth(_ pull: CGFloat) -> CGFloat { max(1, width + cardTranslation(pull)) }
     func actionWidth(_ pull: CGFloat) -> CGFloat {
         max(0, fullReveal / max(1, count) - gap) * fraction(pull)
     }

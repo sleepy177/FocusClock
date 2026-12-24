@@ -46,6 +46,31 @@ struct MoriChatMessage: Codable, Identifiable, Equatable {
     }
 }
 
+// Assistant output uses a small readable Markdown surface in native Text.
+// Keep original conversation data untouched for persistence / requests.
+enum MoriMarkdownDisplay {
+    static func formatted(_ source: String) -> AttributedString {
+        var inCodeFence = false
+        let lines = source.components(separatedBy: "\n").map { line -> String in
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if trimmed.hasPrefix("```") {
+                inCodeFence.toggle()
+                return line
+            }
+            guard !inCodeFence else { return line }
+            if line.hasPrefix("- ") || line.hasPrefix("* ") {
+                return "• " + String(line.dropFirst(2))
+            }
+            return line
+        }
+        let display = lines.joined(separator: "\n")
+        return (try? AttributedString(
+            markdown: display,
+            options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)
+        )) ?? AttributedString(display)
+    }
+}
+
 enum MoriAIServiceError: LocalizedError {
     case invalidEndpoint
     case invalidResponse

@@ -16,6 +16,16 @@ final class MoriVideoRegressionTests: XCTestCase {
         }
     }
 
+    func testRailTranslatesConstantWidthCardInsteadOfReflowingIt() {
+        let rail = LiquidSwipeGeometry(width: 352, height: 64, count: 3, gap: 10)
+        XCTAssertEqual(rail.cardTranslation(0), 0)
+        for fraction in [CGFloat(0.15), 0.5, 0.85, 1] {
+            let pull = rail.fullReveal * fraction
+            XCTAssertEqual(rail.cardTranslation(pull), -pull, accuracy: 0.001)
+            XCTAssertEqual(rail.cardWidth(pull) - rail.cardTranslation(pull), rail.width, accuracy: 0.001)
+        }
+    }
+
     func testNarrowRailNeverExpandsOutsideContainer() {
         let rail = LiquidSwipeGeometry(width: 250, height: 84, count: 3, gap: 10)
         for fraction in [CGFloat(0), 0.33, 0.8, 1] {
@@ -47,6 +57,12 @@ final class MoriVideoRegressionTests: XCTestCase {
         XCTAssertEqual(start.origin.y, frame.midY, accuracy: 0.001)
         XCTAssertTrue(end.hasCleared)
         XCTAssertGreaterThan(end.radius, hypot(Double(size.width - frame.midX), Double(size.height - frame.midY)))
+    }
+
+    func testAssistantMarkdownPreservesChineseAndReadableBullets() {
+        let source = "**任务一：精听**\n- 时长：90 分钟\n- 备注：反复听"
+        let rendered = String(MoriMarkdownDisplay.formatted(source).characters)
+        XCTAssertEqual(rendered, "任务一：精听\n• 时长：90 分钟\n• 备注：反复听")
     }
 
     func testTaskIntentOnlyOpensEditorForExplicitRequest() {

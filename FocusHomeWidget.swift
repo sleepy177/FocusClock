@@ -54,7 +54,9 @@ private struct FocusStartWidgetView: View {
 
     var body: some View {
         Group {
-            if family != .systemSmall {
+            if !FocusWidgetSharedStore.isSharedContainerAvailable {
+                FocusWidgetFallbackControls()
+            } else if family != .systemSmall {
                 mediumLayout
             } else {
                 smallLayout
@@ -183,5 +185,55 @@ private extension Color {
         let value = hex.trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
         guard value.count == 6, let number = UInt64(value, radix: 16) else { return nil }
         self.init(red: Double((number >> 16) & 0xFF) / 255, green: Double((number >> 8) & 0xFF) / 255, blue: Double(number & 0xFF) / 255)
+    }
+}
+
+/// The App Group can be stripped by free sideload signing. Do not render a
+/// fake timer in that case. These intents still execute in the real app
+/// process using its local persisted timer; state can be seen in the app and
+/// a permitted Live Activity. A normally signed widget stays fully live.
+struct FocusWidgetFallbackControls: View {
+    @Environment(\.colorScheme) private var colorScheme
+    private let snapshot = FocusWidgetSnapshot.idle
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(snapshot.localized("共享数据不可用", "Shared data unavailable", "공유 데이터 사용 불가", "共有データを利用できません", "Общие данные недоступны"))
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.primary)
+            Text(snapshot.localized("在 App 或灵动岛查看计时", "View timer in the app or Dynamic Island", "앱 또는 다이내믹 아일랜드에서 확인", "アプリまたはDynamic Islandで確認", "Таймер в приложении или Dynamic Island"))
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            HStack(spacing: 8) {
+                Button(intent: StartFocusWidgetIntent()) {
+                    Image(systemName: "play.fill")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(focusContrastForeground(for: .blue, colorScheme: colorScheme))
+                        .frame(width: 34, height: 34)
+                        .background(Color.blue, in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(snapshot.localized("开始专注", "Start focus", "집중 시작", "集中を開始", "Начать фокус"))
+                Button(intent: ToggleFocusWidgetIntent()) {
+                    Image(systemName: "playpause.fill")
+                        .font(.system(size: 12, weight: .semibold))
+                        .frame(width: 34, height: 34)
+                        .background(Color.primary.opacity(0.09), in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(snapshot.localized("暂停或继续", "Pause or resume", "일시 정지 또는 계속", "一時停止または再開", "Пауза или продолжить"))
+                Button(intent: EndFocusWidgetIntent()) {
+                    Image(systemName: "stop.fill")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(focusReadableAccent(for: .red, colorScheme: colorScheme))
+                        .frame(width: 34, height: 34)
+                        .background(Color.red.opacity(0.10), in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(snapshot.localized("结束专注", "End focus", "집중 종료", "集中を終了", "Завершить фокус"))
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
 }

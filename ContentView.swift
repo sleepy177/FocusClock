@@ -995,7 +995,10 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                     guard wasHorizontal, let origin = gestureOriginPull else { return }
                     gestureOriginPull = nil
                     let projected = origin - value.predictedEndTranslation.width
-                    let open = projected > openPull * (origin > openPull * 0.5 ? 0.46 : 0.48)
+                    // A fast flick may reveal the rail, but a tiny horizontal
+                    // movement must never trigger one of its actions.
+                    let open = projected > openPull * (origin > openPull * 0.5 ? 0.43 : 0.48)
+                        && (origin > 0 || pullAmount > min(26, openPull * 0.25))
                     if open { settle(to: openPull) } else { closeRow() }
                 }
         )
@@ -1003,15 +1006,18 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
             guard !active, !isDeleting else { return }
             Task { @MainActor in
                 await Task.yield()
-                guard !gestureInProgress, let origin = gestureOriginPull else { return }
+                guard !gestureInProgress else { return }
+                // ScrollView can cancel a vertical recognizer without calling
+                // onEnded. Always clear the intent, even if no pull began.
                 swipeIntent = nil
+                guard gestureOriginPull != nil else { return }
                 gestureOriginPull = nil
-                if origin >= openPull * 0.5 { settle(to: openPull) }
+                if pullAmount >= openPull * 0.5 { settle(to: openPull) }
                 else { closeRow() }
             }
         }
         .onChange(of: activeSwipedKey) { _, value in
-            if value != rowKey && !isDeleting && (pullAmount > 0 || motion != nil || isConfirmingDelete) {
+            if value != rowKey && !isDeleting && (pullAmount > 0 || isConfirmingDelete) {
                 closeRow()
             }
         }
@@ -1027,9 +1033,12 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
         let width = layout.actionWidth(pull)
         let cardWidth = layout.cardWidth(pull)
         return HStack(spacing: gap) {
+            // A notification-like card travels as a single rigid surface.
+            // Its text and glass do not reflow into a tiny, clipped column.
+            // The outer vertical scroll viewport clips only at the screen edge.
             content()
                 .frame(maxWidth: .infinity)
-                .frame(width: cardWidth)
+                .frame(width: layout.width)
                 .frame(minHeight: 64)
                 .background {
                     GeometryReader { proxy in
@@ -1047,7 +1056,10 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                 .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme,
                     cornerRadius: AppRadius.listRow, interactive: interactiveContent)
                 .adaptiveGlassID("card_\(rowKey)", in: swipeMorphNS, useLiquidGlass: useLiquidGlass)
-                .contentShape(actionShape)
+                .frame(width: cardWidth, alignment: .trailing)
+                .contentShape(Rectangle())
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("swipe.card.\(rowKey)")
                 .onTapGesture {
                     if isOpen || pullAmount > 4 { closeRow() } else { onTapCard?() }
                 }
@@ -1058,16 +1070,16 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
 
             if fraction > 0.001 {
                 if let onComplete {
-                    notificationAction(title: completeTitle ?? l10n.done, symbol: "checkmark",
+                    notificationAction(key: "complete", symbol: "checkmark",
                         tint: .clear, accessibilityTitle: completeTitle ?? l10n.done,
                         width: width, fraction: fraction) { closeRow(); onComplete() }
                 }
                 if let onEdit {
-                    notificationAction(title: editTitle ?? l10n.taskEditAction, symbol: "pencil",
+                    notificationAction(key: "edit", symbol: "pencil",
                         tint: .clear, accessibilityTitle: editTitle ?? l10n.taskEditAction,
                         width: width, fraction: fraction) { closeRow(); onEdit() }
                 }
-                notificationAction(title: isConfirmingDelete ? l10n.confirmDelete : l10n.swipeClear,
+                notificationAction(key: "delete",
                     symbol: isConfirmingDelete ? "checkmark.circle.fill" : "trash.fill",
                     tint: .red, accessibilityTitle: isConfirmingDelete ? l10n.confirmDelete : l10n.swipeClear,
                     width: width, fraction: fraction, isDestructive: true) { handleClearTap() }
@@ -1098,7 +1110,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
     }
 
     private func notificationAction(
-        title: String, symbol: String, tint: Color, accessibilityTitle: String,
+        key: String, symbol: String, tint: Color, accessibilityTitle: String,
         width: CGFloat, fraction: CGFloat, isDestructive: Bool = false,
         action: @escaping () -> Void
     ) -> some View {
@@ -1106,19 +1118,21 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
             Image(systemName: symbol)
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(isDestructive ? Color.white : Color.primary)
-                .opacity(min(1, max(0, (fraction - 0.32) * 2)))
+                .contentTransition(.symbolEffect(.replace))
+                .opacity(min(1, max(0, (width - 14) / 22)))
                 .frame(width: width, height: measuredRowHeight)
                 .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme,
                     cornerRadius: AppRadius.listRow,
                     tint: isDestructive ? Color(red: 1, green: 0.12, blue: 0.19) : nil,
                     tintOpacity: isDestructive ? 0.78 : 0.16, interactive: true)
-                .adaptiveGlassID("action_\(rowKey)_\(symbol)", in: swipeMorphNS, useLiquidGlass: useLiquidGlass)
+                .adaptiveGlassID("action_\(rowKey)_\(key)", in: swipeMorphNS, useLiquidGlass: useLiquidGlass)
         }
         .buttonStyle(.plain)
         .contentShape(actionShape)
         .allowsHitTesting(isOpen && motion == nil && !gestureInProgress && fraction >= 0.999)
         .accessibilityHidden(fraction < 0.999)
         .accessibilityLabel(accessibilityTitle)
+        .accessibilityIdentifier("swipe.\(key).\(rowKey)")
     }
 
     private func handleClearTap() {
@@ -1961,7 +1975,7 @@ private struct MoriDetailSpaceView: View {
     let onClose: () -> Void
     let onCreateTask: () -> Void
 
-    @State private var draftMessage: String = ""
+    @Binding var draftMessage: String
     @FocusState private var chatInputFocused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("mori.chat.conversation.v1") private var conversationJSON: String = "[]"
@@ -1973,6 +1987,7 @@ private struct MoriDetailSpaceView: View {
     @State private var isStackingHealthCards = false
     @State private var isAbsorbingHealthCards = false
     @State private var healthCardAbsorptionTask: Task<Void, Never>?
+    @State private var restoredConversation = false
 
     private enum PendingAIAction {
         case send(String)
@@ -2023,6 +2038,7 @@ private struct MoriDetailSpaceView: View {
             if conversation.isEmpty,
                let data = conversationJSON.data(using: .utf8),
                let saved = try? JSONDecoder().decode([MoriChatMessage].self, from: data) {
+                restoredConversation = !saved.isEmpty
                 conversation = saved
             }
         }
@@ -2051,6 +2067,7 @@ private struct MoriDetailSpaceView: View {
         healthCardAbsorptionTask?.cancel()
         healthCardAbsorptionTask = nil
         if hasUnsubmittedMessage {
+            draftMessage = conversation.last?.content ?? draftMessage
             conversation.removeLast()
             if let data = try? JSONEncoder().encode(conversation),
                let json = String(data: data, encoding: .utf8) { conversationJSON = json }
@@ -2110,6 +2127,24 @@ private struct MoriDetailSpaceView: View {
                     healthMetricsSection
                         .padding(.horizontal, 2)
                         .id("mori-health-top")
+                    if !conversation.isEmpty {
+                        HStack {
+                            Spacer()
+                            Button {
+                                withAnimation(.easeInOut(duration: 0.26)) {
+                                    proxy.scrollTo("mori-chat-bottom", anchor: .bottom)
+                                }
+                            } label: {
+                                Image(systemName: "arrow.down")
+                                    .font(.system(size: 14, weight: .semibold))
+                                    .frame(width: 44, height: 44)
+                                    .adaptiveCapsuleSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, interactive: true)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(localized(zh: "查看最新消息", en: "Latest messages", ko: "최신 메시지", ja: "最新のメッセージ", ru: "Последние сообщения"))
+                            .accessibilityIdentifier("mori.latest")
+                        }
+                    }
 
                     conversationMessages
                     conversationStatus
@@ -2125,13 +2160,9 @@ private struct MoriDetailSpaceView: View {
             .scrollDismissesKeyboard(.interactively)
             .scrollClipDisabled(isStackingHealthCards || isAbsorbingHealthCards)
             .scrollDisabled(isStackingHealthCards || isAbsorbingHealthCards)
-            .onAppear {
-                if !conversation.isEmpty { proxy.scrollTo("mori-chat-bottom", anchor: .bottom) }
-            }
+            .onAppear { proxy.scrollTo("mori-health-top", anchor: .top) }
             .onChange(of: isPresented) { _, presented in
-                if presented && !conversation.isEmpty {
-                    proxy.scrollTo("mori-chat-bottom", anchor: .bottom)
-                }
+                if presented { proxy.scrollTo("mori-health-top", anchor: .top) }
             }
             .onChange(of: isPreparingHealthCards) { _, preparing in
                 if preparing {
@@ -2141,13 +2172,23 @@ private struct MoriDetailSpaceView: View {
                 }
             }
             .onChange(of: conversation.count) { _, _ in
+                if restoredConversation {
+                    restoredConversation = false
+                    return
+                }
                 guard !isPreparingHealthCards && !isStackingHealthCards && !isAbsorbingHealthCards else { return }
                 withAnimation(.easeOut(duration: 0.22)) {
-                    proxy.scrollTo("mori-chat-bottom", anchor: .bottom)
+                    if let last = conversation.last, last.role == "assistant" {
+                        // Start long replies at the beginning, not their last
+                        // line. The full bubble remains vertically scrollable.
+                        proxy.scrollTo(last.id, anchor: .top)
+                    } else {
+                        proxy.scrollTo("mori-chat-bottom", anchor: .bottom)
+                    }
                 }
             }
             .onChange(of: chatPhase) { _, phase in
-                if phase == .thinking || phase == .responding {
+                if phase == .thinking {
                     withAnimation(.easeOut(duration: 0.22)) {
                         proxy.scrollTo("mori-chat-bottom", anchor: .bottom)
                     }
@@ -2160,20 +2201,15 @@ private struct MoriDetailSpaceView: View {
                     }
                 }
             }
-            .onChange(of: draftMessage) { _, _ in
-                guard chatInputFocused && !chatBusy else { return }
-                // Keep the composer and the newest conversation content visible
-                // while a multiline draft grows above the keyboard.
-                withAnimation(.easeOut(duration: 0.16)) {
-                    proxy.scrollTo("mori-chat-bottom", anchor: .bottom)
-                }
-            }
+            // The composer already owns its layout space. Do not repeatedly
+            // yank the scroll position when the user types a character.
         }
     }
 
     private var conversationMessages: some View {
         ForEach(conversation) { message in
             MoriChatBubble(message: message, accentColor: accentColor)
+                .id(message.id)
         }
         .animation(.spring(response: 0.46, dampingFraction: 0.82), value: conversation.count)
     }
@@ -2182,7 +2218,6 @@ private struct MoriDetailSpaceView: View {
     private var conversationStatus: some View {
         if chatPhase == .thinking {
             HStack(spacing: 9) {
-                ProgressView().controlSize(.small)
                 Spacer()
                 Button(localized(zh: "取消", en: "Cancel", ko: "취소", ja: "キャンセル", ru: "Отмена"), action: onCancelConversation)
                     .font(.caption.weight(.semibold))
@@ -2250,9 +2285,7 @@ private struct MoriDetailSpaceView: View {
             }
             HStack(alignment: .center, spacing: 10) {
                 TextField(
-                    chatPhase == .thinking
-                        ? localized(zh: "思考中…", en: "Solving…", ko: "생각 중…", ja: "考え中…", ru: "Думаю…")
-                        : l10n.moriChatPlaceholder,
+                    l10n.moriChatPlaceholder,
                     text: $draftMessage,
                     axis: .vertical
                 )
@@ -2347,7 +2380,7 @@ private struct MoriDetailSpaceView: View {
                 .modifier(MoriStackSuctionEffect(stacking: isStackingHealthCards, absorbing: isAbsorbingHealthCards, target: suctionCenter, delay: 0.30))
             }
             .zIndex(1)
-            .accessibilityHidden(!healthAccessRequested)
+            .accessibilityIdentifier("mori.health.metrics")
 
             if !healthAccessRequested {
                 VStack(spacing: 8) {
@@ -2369,6 +2402,7 @@ private struct MoriDetailSpaceView: View {
                             .background(Capsule().fill(accentColor))
                     }
                     .buttonStyle(.plain)
+                    .accessibilityIdentifier("mori.health.grant")
                 }
                 .padding(.vertical, 5)
                 .frame(maxWidth: .infinity)
@@ -2494,6 +2528,7 @@ private struct MoriDetailSpaceView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
                 .blur(radius: healthAccessRequested ? 0 : 3)
+                .accessibilityHidden(!healthAccessRequested)
             Text(detail)
                 .font(.caption2)
                 .foregroundStyle(.secondary)
@@ -2608,10 +2643,7 @@ private struct MoriChatBubble: View {
     private var isUser: Bool { message.role == "user" }
     private var formattedContent: AttributedString {
         guard !isUser else { return AttributedString(message.content) }
-        return (try? AttributedString(
-            markdown: message.content,
-            options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)
-        )) ?? AttributedString(message.content)
+        return MoriMarkdownDisplay.formatted(message.content)
     }
     private var backgroundColor: Color { isUser ? accentColor.opacity(0.13) : Color.primary.opacity(0.065) }
     private var insertion: AnyTransition {
@@ -2624,6 +2656,8 @@ private struct MoriChatBubble: View {
                 .font(.body)
                 .foregroundStyle(Color.primary)
                 .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+                .lineSpacing(3)
                 .accessibilityIdentifier(isUser ? "mori.user.message" : "mori.assistant.message")
                 .padding(.horizontal, 17)
                 .padding(.vertical, 13)
@@ -2668,9 +2702,9 @@ private struct MoriStackSuctionEffect: ViewModifier {
                 x: reduceMotion ? 0 : (stacking || absorbing ? x : 0),
                 y: reduceMotion ? 0 : (stacking ? stackY : (absorbing ? y : 0))
             )
-            .blur(radius: stacking ? 1.5 : (absorbing ? 13 : 0))
-            .opacity(absorbing ? 0 : 1)
-            .zIndex(stacking ? (delay == 0.30 ? 4 : delay == 0.20 ? 3 : delay == 0.10 ? 2 : 1) : 0)
+            .blur(radius: stacking ? 0.6 : (absorbing ? 3.0 : 0))
+            .opacity(reduceMotion && absorbing ? 0 : 1)
+            .zIndex(stacking || absorbing ? (delay == 0.30 ? 4 : delay == 0.20 ? 3 : delay == 0.10 ? 2 : 1) : 0)
             .animation(
                 reduceMotion
                     ? .easeOut(duration: 0.22)
@@ -2709,6 +2743,9 @@ private struct MoriCardWarp: AnimatableModifier {
                 isEnabled: progress > 0.001
             )
         }
+        // Keep the tile readable while it spirals. Fade only near the
+        // singularity rather than dissolving the entire stack in place.
+        .opacity(1 - pow(min(1, max(0, progress)), 2.8))
     }
 }
 
@@ -3028,6 +3065,7 @@ struct ContentView: View {
     @State private var showMoriSpace: Bool = false
     @State private var moriSpaceContentVisible: Bool = false
     @State private var moriConversation: [MoriChatMessage] = []
+    @State private var moriDraftMessage = ""
     @State private var moriChatPhase: MoriChatPhase = .idle
     @State private var moriChatError: String? = nil
     @State private var activeChatRequestID: UUID? = nil
@@ -3431,7 +3469,8 @@ struct ContentView: View {
             onCreateTask: {
                 taskEditorRequestedFromMori = true
                 closeMoriSpace()
-            }
+            },
+            draftMessage: $moriDraftMessage
         )
         .overlay(alignment: .leading) {
             Color.clear
@@ -3531,7 +3570,7 @@ struct ContentView: View {
             .modifier(ActionHapticsModifier(mediumTrigger: hapticMediumTrigger, successTrigger: hapticSuccessTrigger, warningTrigger: hapticWarningTrigger))
             .onChange(of: tasks) { _, _ in
                 syncSelectedTaskAfterTaskMutation()
-                syncHomeWidget()
+                if scenePhase == .active { syncHomeWidget() }
                 saveTasks()
             }
             .onChange(of: selectedTab) { _, _ in
@@ -3549,6 +3588,7 @@ struct ContentView: View {
             handleWidgetCommand()
             syncTimerWithClock()
             syncHomeWidget()
+            reconcileLiveActivityAfterRestore()
             if healthKitEnabled && healthKit.hasRequestedAuthorization {
                 Task { await healthKit.refresh() }
             }
@@ -3572,8 +3612,14 @@ struct ContentView: View {
                 moriAIEndpoint = "https://zhixu-mori-ai.zhixu-mori.workers.dev"
             }
             loadDataIfNeeded()
-            handleWidgetCommand()
-            syncHomeWidget()
+            // A LiveActivityIntent may launch the process in the background
+            // specifically to write the timer. The initial inactive UI must
+            // not replace that snapshot with a stale idle state.
+            if scenePhase == .active {
+                handleWidgetCommand()
+                syncHomeWidget()
+                reconcileLiveActivityAfterRestore()
+            }
             }
             .onReceive(ticker) { _ in
             handleWidgetCommand()
@@ -3667,7 +3713,7 @@ struct ContentView: View {
                             .opacity(moriWaveIsActive ? 1 : 0)
                         }
                     }
-                    .ignoresSafeArea(.container)
+                    .ignoresSafeArea()
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
                     .zIndex(3)
@@ -4281,18 +4327,27 @@ struct ContentView: View {
         .accessibilityIdentifier("mori.insights.orb")
     }
 
+    @ViewBuilder
+    private func transparentNavigationBackground<V: View>(_ view: V) -> some View {
+        if #available(iOS 26.0, *) {
+            view.containerBackground(Color.clear, for: .navigation)
+        } else {
+            view
+        }
+    }
+
     private func timelineTabView(profile: DeviceLayoutProfile) -> some View {
         NavigationStack(path: $timelinePath) {
-            timelineOverviewView(profile: profile)
+            transparentNavigationBackground(timelineOverviewView(profile: profile))
                 .navigationDestination(for: TimelineRoute.self) { route in
                     switch route {
                     case .readiness:
-                        readinessTabView(profile: profile, isPushed: true)
+                        transparentNavigationBackground(readinessTabView(profile: profile, isPushed: true))
                             .navigationTitle(l10n.tabTitle(.readiness))
                             .navigationBarTitleDisplayMode(.inline)
                             .toolbar(.visible, for: .navigationBar)
                     case .day(let date):
-                        statsDayDetailScreen(date: date, profile: profile)
+                        transparentNavigationBackground(statsDayDetailScreen(date: date, profile: profile))
                             .navigationTitle(date.formatted(.dateTime.month(.abbreviated).day().locale(currentLocale)))
                             .navigationBarTitleDisplayMode(.inline)
                             .toolbar(.visible, for: .navigationBar)
@@ -5027,6 +5082,8 @@ struct ContentView: View {
         switch command {
         case "sync":
             restoreTimerFromWidgetSnapshotIfNeeded(force: true)
+            syncTimerWithClock()
+            reconcileLiveActivityAfterRestore()
         case "finish":
             restoreTimerFromWidgetSnapshotIfNeeded(force: true, allowInactive: true)
             finishSession(completedNaturally: false)
@@ -5106,6 +5163,19 @@ struct ContentView: View {
             accumulatedElapsedSeconds = elapsedSeconds
             targetEndDate = nil
         }
+    }
+
+    private func reconcileLiveActivityAfterRestore() {
+        guard scenePhase == .active, isRunning || isPaused else { return }
+        // Recreate the activity in the foreground if permission or an older
+        // intent invocation prevented background Activity.request.
+        FocusLiveActivityManager.update(
+            mode: mode, title: currentSessionTitle, colorHex: activeColorHexString,
+            totalSeconds: totalSessionSeconds, isPaused: isPaused,
+            endDate: targetEndDate, startDate: sessionStartDate,
+            frozenSeconds: mode == .countdown ? remainingSeconds : elapsedSeconds,
+            langRaw: appLanguage.rawValue
+        )
     }
 
     private func syncHomeWidget() {

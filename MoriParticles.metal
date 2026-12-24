@@ -90,7 +90,10 @@ vertex VertexOut moriParticleVertex(
     bool isCore = p.position.w > 1.5;
 
     float breathe = sin(t * (u.energy == 0 ? 0.42 : 0.72) + phase * 0.08);
-    float flow = (sin(t * 0.83 + phase) * 0.052 + cos(t * 0.37 + phase * 1.7) * 0.034) * u.intensity;
+    // At rest the black sphere should have a clean continuous contour.
+    // High-frequency per-dot jitter belongs to the thinking/transition field,
+    // not the idle silhouette; coherent breathing remains visible.
+    float flow = (sin(t * 0.83 + phase) * 0.012 + cos(t * 0.37 + phase * 1.7) * 0.008) * u.intensity;
     float resting = u.action == 1.0 || u.energy == 0.0 ? 1.0 : 0.0;
     float observing = u.action == 2.0 || u.action == 8.0 ? 1.0 : 0.0;
     float stretching = u.action == 3.0 ? 1.0 : 0.0;
@@ -123,7 +126,8 @@ vertex VertexOut moriParticleVertex(
     float3 pos = base;
     // Soft-body deformation: low-frequency breathing, lateral sway and a
     // subtle travelling surface wave keep the single black orb alive at rest.
-    float bodyBreath = breathe * 0.038 * u.intensity;
+    float bodyBreath = sin(t * (u.energy == 0 ? 0.42 : 0.72)) * 0.026 * u.intensity
+        + breathe * 0.006 * u.intensity;
     float chatBodyPulse = bodyPulsePose * (0.84 + 0.16 * sin(t * 2.35 + phase * 0.12));
     float actionPulse = actionKick * (
         stretching * 0.028 + touched * 0.048 + settlePulse * 0.020 + observing * 0.014
@@ -254,8 +258,12 @@ vertex VertexOut moriParticleVertex(
     float progress = clamp(u.expansion, 0.0, 1.0);
     float particleDelay = fract(phase * 0.6180339) * 0.12;
     float localProgress = clamp((progress - particleDelay) / (1.0 - particleDelay), 0.0, 1.0);
-    float bloom = sin(localProgress * 3.14159265);
-    float reassembly = smoothstep(0.52, 1.0, localProgress);
+    // Occupy the entire screen for a short interval at the midpoint.
+    // Multiplying an early reassembly with a sine bloom previously meant
+    // that the field never actually reached all four viewport corners.
+    float release = smoothstep(0.025, 0.43, localProgress);
+    float returnToOrb = smoothstep(0.58, 0.985, localProgress);
+    float bloom = release * (1.0 - returnToOrb);
     float2 sourceAnchor = float2(u.anchorX * 2.0 - 1.0, 1.0 - u.anchorY * 2.0);
     float2 targetAnchor = float2(u.targetX * 2.0 - 1.0, 1.0 - u.targetY * 2.0);
     float anchorProgress = smoothstep(0.16, 0.84, progress);
@@ -268,33 +276,40 @@ vertex VertexOut moriParticleVertex(
 
     // Quasi-random destinations cover the full viewport, but the travel path
     // is a moving gravitational spiral rather than a linear fade into a cloud.
+    // Independent hashes avoid the diagonally correlated dot lattice.
+    // Overscan the square in normalized screen coordinates, then rotate
+    // in physical coordinates so portrait devices do not form a tall oval.
     float2 field = float2(
-        fract(phase * 0.6180339),
-        fract(phase * 0.7548777)
-    ) * 2.20 - 1.10;
-    float2 fieldOffset = field - anchor;
+        fract(sin(phase * 71.297 + 3.17) * 43758.5453),
+        fract(sin(phase * 47.173 + 8.91) * 23421.631)
+    ) * 2.64 - 1.32;
+    float2 physical = float2(max(0.2, u.aspect), 1.0);
+    float2 fieldOffset = (field - anchor) * physical;
     float fieldRadius = length(fieldOffset);
     float2 fieldDirection = fieldOffset / max(fieldRadius, 0.001);
     float2 fieldTangent = float2(-fieldDirection.y, fieldDirection.x);
-    float gravity = 1.0 / (fieldRadius + 0.22);
-    float ripple = sin(fieldRadius * 38.0 - t * 6.1 + phase * 2.2)
-        * (0.022 + 0.020 * bloom) * bloom;
-    float tangentialWave = cos(fieldRadius * 17.0 - t * 3.7 + phase * 1.6)
-        * 0.026 * bloom;
-    float fieldTwist = bloom * (0.52 + min(0.82, gravity * 0.22)
-        + 0.16 * sin(t * 0.62 + phase));
+    float gravity = 1.0 / (fieldRadius + 0.18);
+    float ringPhase = fieldRadius * 24.0 - t * 5.5;
+    float ripple = sin(ringPhase) * (0.016 + 0.018 * bloom) * bloom;
+    float tangentialWave = cos(fieldRadius * 15.0 - t * 3.7 + phase * 1.6)
+        * 0.018 * bloom;
+    // Strong curvature near the hole but low angular displacement at the
+    // edges: keep the outer field on screen instead of turning a square
+    // field into a cropped, elongated column.
+    float edgeWeight = 1.0 - smoothstep(0.22, 0.92, fieldRadius);
+    float fieldTwist = bloom * edgeWeight * (0.30 + min(0.55, gravity * 0.16)
+        + 0.11 * sin(t * 0.62 + phase));
     float2 rippledField = fieldOffset + fieldDirection * ripple
         + fieldTangent * tangentialWave;
     float2 swirledField = float2(
         cos(fieldTwist) * rippledField.x - sin(fieldTwist) * rippledField.y,
         sin(fieldTwist) * rippledField.x + cos(fieldTwist) * rippledField.y
-    ) + anchor;
+    ) / physical + anchor;
 
     const float orbProjectionScale = 1.94;
-    float2 orbPosition = anchor + rotated * u.baseScale * orbProjectionScale;
-    float2 destinationPosition = swirledField;
-    projected = mix(orbPosition, destinationPosition, bloom);
-    projected = mix(projected, anchor + rotated * u.targetScale * orbProjectionScale, reassembly);
+    float orbScale = mix(u.baseScale, u.targetScale, anchorProgress);
+    float2 orbPosition = anchor + rotated * orbScale * orbProjectionScale;
+    projected = mix(orbPosition, swirledField, bloom);
 
     // On the 112pt local renderer, the thinking cloud must have a feathered
     // circular envelope, not be hard-clipped at the square MTKView edges.
@@ -320,7 +335,8 @@ vertex VertexOut moriParticleVertex(
         // fills interior pinholes at rest, but fully dissolves into the field
         // during thinking and entrance/exit; no second mascot or overlay.
         float coreScale = mix(u.baseScale, u.targetScale, anchorProgress);
-        float radius = 0.79 * coreScale * (1.0 + bodyPulsePose * 0.20);
+        float radius = 0.84 * coreScale * (1.0 + bodyPulsePose * 0.20
+            + 0.018 * sin(t * 0.66) * u.intensity);
         float2 center = anchor + float2(bodyLeanXPose / max(0.2, u.aspect), bodyLeanYPose) * coreScale * 0.85;
         VertexOut core;
         core.position = float4(center + corner * radius * float2(1.0 / max(0.2, u.aspect), 1.0), 0.99, 1.0);
@@ -339,7 +355,7 @@ vertex VertexOut moriParticleVertex(
     // viewportScale already compensates for drawable height. Using scale
     // again made the full-screen handoff dots much smaller / rectangular.
     float detailScale = mix(1.0, 1.05, bloom);
-    float trailStretch = 1.0 + 0.72 * bloom;
+    float trailStretch = 1.0 + 0.52 * bloom;
     float trailAngle = atan2(fieldTangent.y, fieldTangent.x);
     float2 trailCorner = float2(corner.x * trailStretch, corner.y * (1.0 - 0.12 * bloom));
     float2 rotatedCorner = float2(
@@ -363,7 +379,12 @@ vertex VertexOut moriParticleVertex(
     float particleLight = u.darkBackground * max(bloom, particleMode)
         * (0.10 + 0.22 * fract(phase * 0.6180339));
     float3 bodyColor = float3(max(0.035 * silhouetteRim, max(rimLight, particleLight)));
-    float bodyAlpha = mix(0.88, 0.70, particleMode);
+    // Alternating dense and translucent bands make the gravitational wave
+    // visible rather than a uniform snow-like veil. At rest all particles
+    // return to the same pure-black material.
+    float waveBand = 0.5 + 0.5 * cos(ringPhase);
+    float bodyAlpha = mix(0.88, 0.70, particleMode)
+        * mix(1.0, 0.36 + 0.60 * pow(waveBand, 1.5), bloom);
     float eyeDissolve = max(smoothstep(0.12, 0.72, bloom), smoothstep(0.24, 0.92, particleMode));
     out.color = isEye ? float4(mix(float3(1.0), bodyColor, eyeDissolve), 1.0) :
         float4(bodyColor, bodyAlpha);

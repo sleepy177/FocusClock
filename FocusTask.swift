@@ -183,6 +183,7 @@ struct TaskBoardView: View {
                     .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, cornerRadius: 20, interactive: true)
                 }
                 .buttonStyle(.plain)
+                .accessibilityIdentifier("task.new")
 
                 if activeTasks.isEmpty {
                     VStack(spacing: 8) {
@@ -446,6 +447,7 @@ private struct TaskEditorSheet: View {
                             .foregroundStyle(.primary)
                             .tint(accentColor)
                             .focused($titleFocused)
+                            .accessibilityIdentifier("task.editor.title")
                             .submitLabel(.next)
                             .textInputAutocapitalization(.sentences)
                             .padding(.horizontal, 13)
@@ -618,9 +620,11 @@ private struct TaskEditorSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(l10n.cancel) { dismiss() }
+                        .accessibilityIdentifier("task.editor.cancel")
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(l10n.save) { saveTask() }
+                        .accessibilityIdentifier("task.editor.save")
                         .fontWeight(.semibold)
                         .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }

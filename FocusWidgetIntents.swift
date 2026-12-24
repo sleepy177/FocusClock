@@ -3,7 +3,7 @@ import ActivityKit
 import Foundation
 import WidgetKit
 
-struct StartFocusWidgetIntent: AppIntent {
+struct StartFocusWidgetIntent: LiveActivityIntent {
     static var title: LocalizedStringResource = "开始专注"
     static var description = IntentDescription("直接从桌面启动计时，并同步灵动岛与 App。")
     static var openAppWhenRun: Bool = false
@@ -14,7 +14,7 @@ struct StartFocusWidgetIntent: AppIntent {
     }
 }
 
-struct ToggleFocusWidgetIntent: AppIntent {
+struct ToggleFocusWidgetIntent: LiveActivityIntent {
     static var title: LocalizedStringResource = "暂停或继续"
     static var description = IntentDescription("直接从桌面暂停或继续计时。")
     static var openAppWhenRun: Bool = false
@@ -25,7 +25,7 @@ struct ToggleFocusWidgetIntent: AppIntent {
     }
 }
 
-struct EndFocusWidgetIntent: AppIntent {
+struct EndFocusWidgetIntent: LiveActivityIntent {
     static var title: LocalizedStringResource = "结束专注"
     static var description = IntentDescription("结束当前专注，并在下次打开 App 时补全记录。")
     static var openAppWhenRun: Bool = false
@@ -36,8 +36,12 @@ struct EndFocusWidgetIntent: AppIntent {
     }
 }
 
+// LiveActivityIntent deliberately executes in the app process, even when
+// initiated by the WidgetKit button while the app is not foregrounded.
+@MainActor
 private enum FocusWidgetIntentController {
     static func start() async {
+        guard FocusWidgetSharedStore.storageDefaults != nil else { return }
         var snapshot = FocusWidgetSharedStore.load()
         let now = Date()
         let expiredCountdown = snapshot.isRunning &&
@@ -61,7 +65,9 @@ private enum FocusWidgetIntentController {
     }
 
     static func toggle() async {
+        guard FocusWidgetSharedStore.storageDefaults != nil else { return }
         var snapshot = FocusWidgetSharedStore.load()
+        guard snapshot.isRunning || snapshot.isPaused else { return }
         let now = Date()
 
         guard snapshot.toggle(at: now) else {
@@ -77,6 +83,7 @@ private enum FocusWidgetIntentController {
     }
 
     static func finish() async {
+        guard FocusWidgetSharedStore.storageDefaults != nil else { return }
         var snapshot = FocusWidgetSharedStore.load()
         guard snapshot.isRunning || snapshot.isPaused else { return }
         let completedNaturally = snapshot.finish(at: Date())
@@ -125,7 +132,7 @@ private enum FocusWidgetActivityBridge {
                 await duplicate.end(nil, dismissalPolicy: .immediate)
             }
         } else if startIfMissing && snapshot.isRunning {
-            let attributes = FocusActivityAttributes(sessionID: UUID().uuidString)
+            let attributes = FocusActivityAttributes(sessionID: snapshot.sessionID?.uuidString ?? UUID().uuidString)
             do {
                 _ = try Activity.request(attributes: attributes, content: content, pushType: nil)
             } catch {

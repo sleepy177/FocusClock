@@ -2313,18 +2313,27 @@ private struct MoriDetailSpaceView: View {
                 .modifier(MoriComponentReveal(progress: revealProgress, start: 0.22, end: 0.82, travel: 13))
             // Frost overlays actual moving messages, but temporarily removes
             // itself for the uninterrupted health-card suction trajectory.
-            FocusFloatingChromeFrost(top: true, coverage: moriScrollCoverage.top)
-                .frame(height: moriHeaderHeight + moriFrostFeather)
-                .frame(maxHeight: .infinity, alignment: .top)
-                .opacity(moriChromeFrostVisible ? 1 : 0)
-                .modifier(MoriComponentReveal(progress: revealProgress, start: 0.32, end: 0.90, travel: 0))
-                .allowsHitTesting(false)
-            FocusFloatingChromeFrost(top: false, coverage: moriScrollCoverage.bottom)
-                .frame(height: moriComposerHeight + moriFrostFeather)
-                .frame(maxHeight: .infinity, alignment: .bottom)
-                .opacity(moriChromeFrostVisible ? 1 : 0)
-                .modifier(MoriComponentReveal(progress: revealProgress, start: 0.32, end: 0.90, travel: 0))
-                .allowsHitTesting(false)
+            // Extend the material itself under the status/home safe areas,
+            // not the foreground controls. Otherwise its opaque edge starts
+            // exactly below the status bar and reads as a hard horizontal cut.
+            GeometryReader { chrome in
+                FocusFloatingChromeFrost(top: true, coverage: moriScrollCoverage.top)
+                    .frame(height: moriHeaderHeight + moriFrostFeather + chrome.safeAreaInsets.top)
+                    .frame(maxHeight: .infinity, alignment: .top)
+                    .ignoresSafeArea(.container, edges: .top)
+            }
+            .opacity(moriChromeFrostVisible ? 1 : 0)
+            .modifier(MoriComponentReveal(progress: revealProgress, start: 0.32, end: 0.90, travel: 0))
+            .allowsHitTesting(false)
+            GeometryReader { chrome in
+                FocusFloatingChromeFrost(top: false, coverage: moriScrollCoverage.bottom)
+                    .frame(height: moriComposerHeight + moriFrostFeather + chrome.safeAreaInsets.bottom)
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+                    .ignoresSafeArea(.container, edges: .bottom)
+            }
+            .opacity(moriChromeFrostVisible ? 1 : 0)
+            .modifier(MoriComponentReveal(progress: revealProgress, start: 0.32, end: 0.90, travel: 0))
+            .allowsHitTesting(false)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay(alignment: .top) {
@@ -2547,8 +2556,15 @@ private struct MoriDetailSpaceView: View {
             }
             .onChange(of: chatInputFocused) { _, focused in
                 if focused {
-                    withAnimation(.easeOut(duration: 0.22)) {
-                        proxy.scrollTo("mori-chat-bottom", anchor: .bottom)
+                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.22)) {
+                        // An empty conversation has no message to reveal.
+                        // Keep health labels below the live orb instead of
+                        // automatically dragging them behind the frosted header.
+                        if conversation.isEmpty {
+                            proxy.scrollTo("mori-health-top", anchor: .top)
+                        } else {
+                            proxy.scrollTo("mori-chat-bottom", anchor: .bottom)
+                        }
                     }
                 }
             }

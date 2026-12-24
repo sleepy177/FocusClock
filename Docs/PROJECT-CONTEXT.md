@@ -10,6 +10,12 @@
 核对时分支 HEAD：`df8d6dda400b74c58783c372c4e8a6261f4a3643`  
 稳定分支：`main`（禁止擅自修改、合并或重置）
 
+## 03:45 当前接续 — 2026-12-25 北京时间
+
+- #691 `6c6adb0` build 和 stable-qa 均在预检明确失败：`Missing required interaction contract: Mori endpoints come from the actual window-space renderer`。原 gate 仍要求 `captureTransitionSource: true`，然而新唯一 owner 实际改为 `captureTransitionSource: ownsPage`，不是 Xcode/Metal 编译失败。已同时修正两份 gate，保留实际 renderer/global 坐标/安全区测试，并增强检验实际 `captureTransitionSource ? globe : .zero`；从新 commit 逐份重新下载全部20个源文件，在本地运行两段完整原 Python gate，均成功（46 aligned Float uniforms；原其他 gate 未削弱）。
+- 最新 `3895d8b4cbbaca07463f71fe70c10d6ce3e766a3` #692 run `51655283401`，prepare_models 成功，实际 Release 和 stable QA runner 已启动。#683 rerun ARM 再次 canceled 无步骤（但同源 Release artifact 仍有效），#673 旧 light artifact 仍未出现。优先获取 #692 的真实 PNG、完整 XCTest 与同源 IPA，避免再次盲触发，失败先读原日志。Work 5h100%、周39%；仅 Dot 可发送，未假称已切换 Astra；main 未变。
+- 08:00 阶段检查点仍有效。不将本地预检通过当实际编译或视觉验收。
+
 ## 02:53 稳定版 runner 根因及新构建 — 2026-12-25 北京时间
 
 - #684 job 159641479370 原始 logs 终于可读：首次 `simctl bootstatus -b` 在 iOS 数据迁移（Gathering plugins、ContainerMigrator、LaunchServicesMigrator）仍在正常进展时撞 90s wrapper timeout，真实 exit124，**UI target 根本还未编译**，不是业务失败、GPU/SDK 不兼容或截图失败。单位测试因前一步失败 default guard 跳过。已修 `fc53a81` 保证 unit 独立。

@@ -8,7 +8,7 @@ struct FocusFieldOutline {
     let focused: Bool
     let highContrast: Bool
     var width: CGFloat { focused ? (highContrast ? 3 : 2) : 0 }
-    var opacity: Double { focused ? (highContrast ? 1 : 0.86) : 0 }
+    var opacity: Double { focused ? 1 : 0 }
 }
 
 private struct FocusFieldStyle: ViewModifier {
@@ -21,7 +21,7 @@ private struct FocusFieldStyle: ViewModifier {
 
     func body(content: Content) -> some View {
         let outline = FocusFieldOutline(focused: focused, highContrast: contrast == .increased)
-        let ink = focusReadableAccent(for: accent, colorScheme: scheme)
+        let ink = focusIndicatorInk(for: accent, colorScheme: scheme, increased: contrast == .increased)
         content
             .tint(accent)
             .overlay {

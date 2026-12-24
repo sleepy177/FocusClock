@@ -295,10 +295,15 @@ extension EnvironmentValues {
 }
 private struct FocusMainScrollMargins: ViewModifier {
     @Environment(\.focusChromeMargins) private var margins
+    @ViewBuilder
     func body(content: Content) -> some View {
-        content.contentMargins(.vertical, EdgeInsets(top: margins.top, leading: 0,
-                                                     bottom: margins.bottom, trailing: 0),
-                               for: .scrollContent)
+        if margins.top > 0 || margins.bottom > 0 {
+            content.contentMargins(.vertical, EdgeInsets(top: margins.top, leading: 0,
+                                                         bottom: margins.bottom, trailing: 0),
+                                   for: .scrollContent)
+        } else {
+            content
+        }
     }
 }
 extension View {
@@ -340,5 +345,42 @@ struct FocusFloatingChromeFrost: View {
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+
+/// A single connected filled path for the actual card, expanding button
+/// lobes and the intervening necks. Boolean union removes the internal seams
+/// between the overlapped paths so light glass shows one continuous contour.
+struct FocusSwipeFusionShape: Shape {
+    let layout: LiquidSwipeGeometry
+    let pull: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        let fraction = layout.fraction(pull)
+        let cardWidth = layout.cardWidth(pull)
+        let width = layout.actionWidth(pull)
+        let height = layout.actionHeight(pull)
+        let gap = layout.gap * fraction
+        let strength = layout.bridgeStrength(pull)
+        let overlap = layout.bridgeOverlap(pull)
+        let card = CGRect(x: rect.minX, y: rect.minY, width: cardWidth, height: rect.height)
+        var merged = RoundedRectangle(cornerRadius: layout.cornerRadius, style: .continuous).path(in: card)
+        guard fraction > 0, width > 0, height > 0 else { return merged }
+        let radius = layout.buttonRadius * fraction
+        for index in 0..<Int(layout.count) {
+            let seamX = rect.minX + cardWidth + CGFloat(index) * (width + gap)
+            let lobe = CGRect(x: seamX + gap, y: rect.midY - height / 2,
+                              width: width, height: height)
+            let rounded = RoundedRectangle(cornerRadius: radius, style: .continuous).path(in: lobe)
+            if strength > 0.001 && overlap > 0 {
+                let neck = CGRect(x: seamX - overlap, y: rect.midY - height / 2,
+                                  width: gap + overlap * 2, height: height)
+                let connection = FocusGooeyBridge(strength: strength).path(in: neck)
+                merged = merged.union(connection)
+            }
+            merged = merged.union(rounded)
+        }
+        return merged
     }
 }

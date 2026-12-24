@@ -16,12 +16,16 @@ final class MoriVisualUITests: XCTestCase {
     /// Each visual segment has its own bounded test, so a blocked swipe
     /// cannot suppress the real screenshots of unrelated pages.
     @MainActor
-    private func visualReviewApp() -> XCUIApplication {
+    private func visualReviewApp(route: String? = nil) -> XCUIApplication {
         continueAfterFailure = false
         executionTimeAllowance = 180
         let app = XCUIApplication()
         app.launchArguments += ["-zilvzhong.v7.language", "zh-Hans", "-focusclock.mori.offline.v1", "YES",
                                 "-focusclock.timer.hasConfiguredInitialDuration.v1", "YES", "-zilvzhong.v7.focusMinutes", "25"]
+        if let route {
+            app.launchEnvironment["FOCUSCLOCK_QA_STATIC_ROUTE"] = route
+            app.launchArguments += ["-focusclock.qa.route", route]
+        }
         app.launch()
         return app
     }
@@ -157,6 +161,35 @@ final class MoriVisualUITests: XCTestCase {
         settledFrame("11-insights-day")
         back.tap()
         _ = waitForControl("mori.insights.orb")
+    }
+
+    /// Deliberate static fixtures use the actual native row renderer.
+    /// These frames are not gesture acceptance; the swipe test below
+    /// independently checks the real drag, reverse and confirmation.
+    @MainActor
+    func testVisual05NotificationFixtureForReview() throws {
+        for route in ["tasks-mid", "tasks-open"] {
+            let app = visualReviewApp(route: route)
+            let row = app.descendants(matching: .any).matching(
+                identifier: "swipe.card.task_DAB0999F-9D5A-4A70-83E9-8DAF6F152735").firstMatch
+            let exists = row.waitForExistence(timeout: 25)
+            settledFrame("fixture-\(route)-before-assertion")
+            XCTAssertTrue(exists, "Expected the unsaved native notification fixture.")
+            XCTAssertTrue(row.label.contains("Reading and reviewing tomorrow's plan"))
+            XCTAssertLessThan(row.frame.width, app.frame.width - 75, "The fixture must render the expanded rail, not its resting card.")
+            settledFrame("fixture-\(route)")
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    func testVisual06CalendarForReview() throws {
+        let app = visualReviewApp(route: "insights-month")
+        let month = app.buttons["月"]
+        let exists = month.waitForExistence(timeout: 25)
+        settledFrame("fixture-insights-month-before-assertion")
+        XCTAssertTrue(exists && month.isSelected, "The actual calendar month route must be selected.")
+        settledFrame("fixture-insights-month")
     }
 
     /// Entirely local: no backend reply, no health data or permission.

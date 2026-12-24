@@ -981,6 +981,23 @@ private extension View {
     }
 }
 
+#if DEBUG && targetEnvironment(simulator)
+/// Static QA may render a deterministic fixture through the actual native
+/// rail at a requested geometry fraction. It is not a gesture test and is
+/// never included in a Release app or used with users' task data.
+private enum FocusStaticQARail {
+    static let taskID = UUID(uuidString: "DAB0999F-9D5A-4A70-83E9-8DAF6F152735")!
+    static func fraction(for rowKey: String) -> CGFloat? {
+        guard rowKey == "task_\(taskID.uuidString)" else { return nil }
+        switch ProcessInfo.processInfo.environment["FOCUSCLOCK_QA_STATIC_ROUTE"] {
+        case "tasks-mid": return 0.46
+        case "tasks-open": return 1
+        default: return nil
+        }
+    }
+}
+#endif
+
 struct LiquidSwipeDeleteRow<RowContent: View>: View {
     let rowKey: String
     let rowAccessibilityLabel: String
@@ -1069,7 +1086,13 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 60, paused: motion == nil)) { _ in
-            rowSurface(pull: motion?.value(at: CACurrentMediaTime()) ?? pullAmount)
+            let livePull = motion?.value(at: CACurrentMediaTime()) ?? pullAmount
+#if DEBUG && targetEnvironment(simulator)
+            let fixturePull = FocusStaticQARail.fraction(for: rowKey).map { openPull * $0 }
+            rowSurface(pull: fixturePull ?? livePull)
+#else
+            rowSurface(pull: livePull)
+#endif
         }
         .frame(maxWidth: .infinity, minHeight: 64)
         .background {
@@ -4041,6 +4064,9 @@ struct ContentView: View {
             .compatHapticSelection(glassAppearanceRaw)
             .modifier(ActionHapticsModifier(mediumTrigger: hapticMediumTrigger, successTrigger: hapticSuccessTrigger, warningTrigger: hapticWarningTrigger))
             .onChange(of: tasks) { _, _ in
+#if DEBUG && targetEnvironment(simulator)
+                if staticQAStarted { return }
+#endif
                 syncSelectedTaskAfterTaskMutation()
                 if scenePhase == .active { syncHomeWidget() }
                 saveTasks()
@@ -4269,11 +4295,17 @@ struct ContentView: View {
     private func prepareStaticQARoute() async {
         guard !staticQAStarted,
               let route = ProcessInfo.processInfo.environment["FOCUSCLOCK_QA_STATIC_ROUTE"],
-              ["focus", "tasks", "settings", "insights-month", "mori"].contains(route) else { return }
+              ["focus", "tasks", "tasks-mid", "tasks-open", "settings", "insights-month", "mori"].contains(route) else { return }
         staticQAStarted = true
         loadDataIfNeeded()
         switch route {
         case "tasks": selectTab(.tasks, animated: false)
+        case "tasks-mid", "tasks-open":
+            // This in-memory fixture is deliberately not saved by the debug
+            // task-change observer and never reaches a widget or network.
+            tasks = [FocusTask(id: FocusStaticQARail.taskID, title: "Reading and reviewing tomorrow's plan",
+                               category: "Reading", priority: .high, estimatedMinutes: 25)]
+            selectTab(.tasks, animated: false)
         case "settings": selectTab(.settings, animated: false)
         case "insights-month":
             statsRange = .month

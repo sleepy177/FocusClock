@@ -51,6 +51,39 @@ struct MoriPresentedExpansion {
     }
 }
 
+/// Stable deterministic sites. All visible surface and eye geometry is
+/// sampled into real point sprites; there is no analytic core primitive.
+enum MoriParticleDesign {
+    static let bodyCount = 36_864
+    static let eyeColumns = 12
+    static let eyeRows = 24
+    static let eyeCenters: [(Float, Float)] = [(-0.17, -1), (0.17, 1)]
+
+    static func bodyPoint(at index: Int) -> SIMD3<Float> {
+        let golden = Float.pi * (3 - sqrt(Float(5)))
+        let y = 1 - (Float(index) / Float(bodyCount - 1)) * 2
+        let radius = sqrt(max(0, 1 - y * y))
+        let theta = golden * Float(index)
+        let organic = 0.972 + 0.010 * sin(Float(index) * 0.31) + 0.008 * cos(Float(index) * 0.073)
+        return SIMD3<Float>(cos(theta) * radius * 0.76 * organic,
+                            y * 0.76 * organic,
+                            sin(theta) * radius * 0.71 * organic)
+    }
+
+    static func eyePoint(column: Int, row: Int, center: Float) -> SIMD3<Float>? {
+        let localX = Float(column) / Float(eyeColumns) * 0.064
+        let localY = Float(row) / Float(eyeRows) * 0.128
+        // Capsule cross section rather than a separate analytic white eye.
+        let endY = max(0, abs(localY) - 0.064)
+        guard localX * localX + endY * endY <= 0.064 * 0.064 else { return nil }
+        let tilt: Float = -0.10
+        let x = center + localX * cos(tilt) - localY * sin(tilt)
+        let y = 0.17 + localX * sin(tilt) + localY * cos(tilt)
+        let z = 0.70 * sqrt(max(0.08, 1 - (x * x) / (0.84 * 0.84) - (y * y) / (0.78 * 0.78)))
+        return SIMD3<Float>(x, y, z + 0.012)
+    }
+}
+
 /// Native Metal morph engine: one continuously rendered particle surface
 /// owns idle, thinking, response, and fullscreen entrance/return motion.
 struct MoriParticleView: UIViewRepresentable {
@@ -209,9 +242,7 @@ struct MoriParticleView: UIViewRepresentable {
             let buffer: MTLBuffer
             let count: Int
         }
-        private var surfaceBatch: ParticleBatch?
-        private var motionBatch: ParticleBatch?
-        private var thoughtBatch: ParticleBatch?
+        private var particleBatch: ParticleBatch?
         private var start = MoriParticleClock.epoch
         private var actionChangedAt = CACurrentMediaTime()
         private var chatPhaseChangedAt = CACurrentMediaTime()
@@ -450,96 +481,37 @@ struct MoriParticleView: UIViewRepresentable {
             depthDescriptor.isDepthWriteEnabled = false
             depthState = device.makeDepthStencilState(descriptor: depthDescriptor)
 
-            // Particle-built Grok Bot-inspired blob identity: one continuous,
-            // softly asymmetric body and two expressive white pill eyes.
-            // The previous leaf/cape/star mascot geometry is intentionally absent.
-            let count = 24_000
-            let golden = Float.pi * (3 - sqrt(Float(5)))
+            // A dense organic shell plus white face sites. Every one of
+            // these points is submitted for idle, thinking, entrance and
+            // return, avoiding the former analytic-core crossfade.
             var values: [Particle] = []
-            values.reserveCapacity(count + 420)
-            // One core instance belongs to the same Metal draw call. It dissolves
-            // into the shell during a bloom; at rest it fills transparent pinholes.
-            values.append(Particle(position: SIMD4<Float>(0, 0, 0, 2), seed: .zero))
-
-            func appendParticle(_ x: Float, _ y: Float, _ z: Float, marker: Float, eyeSide: Float = 0) {
+            values.reserveCapacity(MoriParticleDesign.bodyCount + 3_000)
+            func append(_ point: SIMD3<Float>, marker: Float, eyeSide: Float = 0) {
                 let phase = Float(values.count) * 0.137
                 values.append(Particle(
-                    position: SIMD4<Float>(x, y, z, marker),
+                    position: SIMD4<Float>(point.x, point.y, point.z, marker),
                     seed: SIMD4<Float>(phase, eyeSide, 0, 0)
                 ))
             }
 
-            // A single soft, slightly asymmetric spheroid. The controlled
-            // super-ellipsoid contour reads as a living blob, not a mechanical robot.
-            for i in 0..<count {
-                let y = 1 - (Float(i) / Float(count - 1)) * 2
-                let radius = sqrt(max(0, 1 - y * y))
-                let theta = golden * Float(i)
-                let sx = cos(theta) * radius
-                let sz = sin(theta) * radius
-                let organic = 0.972 + 0.010 * sin(Float(i) * 0.31) + 0.008 * cos(Float(i) * 0.073)
-                let x = sx * 0.76 * organic
-                let yy = y * 0.76 * organic
-                let z = sz * 0.71 * organic
-                appendParticle(x, yy, z, marker: 0)
+            for index in 0..<MoriParticleDesign.bodyCount {
+                append(MoriParticleDesign.bodyPoint(at: index), marker: 0)
             }
-
-            // Two white vertical pill eyes, tilted slightly inward at the top.
-            // They sit above the visual center and remain face-locked while blinking.
-            let eyeTilt: Float = -0.10
-            let eyeCenters: [(Float, Float)] = [(-0.17, -1), (0.17, 1)]
-            for (eyeX, eyeSide) in eyeCenters {
-                for row in -10...10 {
-                    for col in -5...5 {
-                        let u = Float(col) / 5
-                        let v = Float(row) / 10
-                        guard u * u + v * v <= 1 else { continue }
-                        let localX = u * 0.064
-                        let localY = v * 0.128
-                        let rotatedX = localX * cos(eyeTilt) - localY * sin(eyeTilt)
-                        let rotatedY = localX * sin(eyeTilt) + localY * cos(eyeTilt)
-                        let x = eyeX + rotatedX
-                        let y = 0.17 + rotatedY
-                        let z = 0.70 * sqrt(max(0.08, 1 - (x * x) / (0.84 * 0.84) - (y * y) / (0.78 * 0.78)))
-                        appendParticle(x, y, z + 0.012, marker: 1, eyeSide: eyeSide)
+            for (center, side) in MoriParticleDesign.eyeCenters {
+                for row in -MoriParticleDesign.eyeRows...MoriParticleDesign.eyeRows {
+                    for col in -MoriParticleDesign.eyeColumns...MoriParticleDesign.eyeColumns {
+                        if let point = MoriParticleDesign.eyePoint(column: col, row: row, center: center) {
+                            append(point, marker: 1, eyeSide: side)
+                        }
                     }
                 }
             }
-
-            // Analytic eyes use two additional instances of this same rig.
-            // The sampled eye points are reserved for full-screen dissolution.
-            for (eyeX, eyeSide) in eyeCenters {
-                let y: Float = 0.17
-                let z = 0.70 * sqrt(max(0.08, 1 - (eyeX * eyeX) / (0.84 * 0.84) - (y * y) / (0.78 * 0.78)))
-                appendParticle(eyeX, y, z + 0.012, marker: 3, eyeSide: eyeSide)
+            // Body first, eye particles after; source and full-screen
+            // renderers share the same deterministic order and clock.
+            if let buffer = device.makeBuffer(bytes: values, length: MemoryLayout<Particle>.stride * values.count,
+                                               options: .storageModeShared) {
+                particleBatch = ParticleBatch(buffer: buffer, count: values.count)
             }
-            // Core first, travelling particles second, smooth white eyes last.
-            values.sort {
-                func layer(_ p: Particle) -> Int {
-                    if p.position.w > 2.5 { return 3 }
-                    if p.position.w > 1.5 { return 0 }
-                    return p.position.w > 0.5 ? 2 : 1
-                }
-                let a = layer($0), b = layer($1)
-                return a == b ? $0.position.z < $1.position.z : a < b
-            }
-            // Preserve stable particle identities across pose changes, but
-            // never submit thousands of instances whose shader discards them.
-            // Surface: body and both eyes; motion: every third body point plus
-            // every thinking-volume point; settled thinking: the sparse volume.
-            func batch(_ points: [Particle]) -> ParticleBatch? {
-                guard let buffer = device.makeBuffer(bytes: points, length: MemoryLayout<Particle>.stride * points.count, options: .storageModeShared) else { return nil }
-                return ParticleBatch(buffer: buffer, count: points.count)
-            }
-            func stableIndex(_ p: Particle) -> Int { Int((p.seed.x / 0.137).rounded()) }
-            surfaceBatch = batch(values.filter { $0.position.w > 1.5 })
-            motionBatch = batch(values.filter { p in
-                let index = stableIndex(p)
-                return p.position.w > 0.5 || index % 3 == 0 || index % 13 == 0
-            })
-            thoughtBatch = batch(values.filter { p in
-                p.position.w > 1.5 || (p.position.w < 0.5 && stableIndex(p) % 13 == 0)
-            })
         }
 
         private func interpolatedChatPose(at time: CFTimeInterval) -> ChatPose {
@@ -574,12 +546,9 @@ struct MoriParticleView: UIViewRepresentable {
             let fullScreen = expansionBaseScale < 0.9 || expansionTargetScale < 0.9
             let expansion = fullScreen ? presentedExpansion.advance(toward: desiredExpansion, reducedMotion: reduceMotion) : desiredExpansion
             if abs(expansion - expansionMotion.target) > 0.001 { lastCompletedEndpoint = nil }
-            let scatter = interpolatedChatPose(at: frameTime).scatter
-            let settled = expansion <= 0.001 || expansion >= 0.999
-            let local = expansionBaseScale > 0.9 && expansionTargetScale > 0.9
-            let selectedBatch = settled && scatter <= 0.10 ? surfaceBatch
-                : (local && scatter >= 0.80 ? thoughtBatch : motionBatch)
-            guard let selectedBatch else { encoder.endEncoding(); return }
+            // One immutable GPU buffer for all particle identities. Phase
+            // transitions only move, resize and shade its existing sites.
+            guard let selectedBatch = particleBatch else { encoder.endEncoding(); return }
             let actionValue: Float
             switch action {
             case .some(.rest): actionValue = 1
@@ -652,7 +621,7 @@ struct MoriParticleView: UIViewRepresentable {
             if let depthState { encoder.setDepthStencilState(depthState) }
             encoder.setVertexBuffer(selectedBatch.buffer, offset: 0, index: 0)
             encoder.setVertexBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 1)
-            encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6, instanceCount: selectedBatch.count)
+            encoder.drawPrimitives(type: .point, vertexStart: 0, vertexCount: 1, instanceCount: selectedBatch.count)
             encoder.endEncoding()
             if rendererActive, awaitingFirstFrame, frameReadyHandler != nil {
                 awaitingFirstFrame = false

@@ -623,87 +623,6 @@ jobs:
           python3 Scripts/run_bounded_qa.py --seconds 300 -- xcrun simctl bootstatus "$SIMULATOR_ID" -b
           xcrun simctl status_bar "$SIMULATOR_ID" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100 || true
 
-      # The hosted iOS simulator's XCTest launch/gesture service can hang.
-      # Keep direct native stills independent; never substitute these for UI tests.
-      - name: Capture native static pages directly from simulator
-        if: ${{ !cancelled() && steps.static_app_build.outcome == 'success' && steps.static_boot.outcome == 'success' }}
-        timeout-minutes: 16
-        run: |
-          set -euo pipefail
-          mkdir -p static-native-qa
-          python3 - <<'PY'
-          import json, os, pathlib, subprocess, time
-          root = pathlib.Path("static-native-qa")
-          device = os.environ["SIMULATOR_ID"]
-          bundle = "com.focusclock.user.app"
-          app = pathlib.Path("build-tests/Build/Products/Debug-iphonesimulator/FocusClock.app")
-          assert app.is_dir(), "Compiled simulator app missing"
-          report = []
-          def run(*args, timeout=25, env=None, check=True):
-              print("+", " ".join(args), flush=True)
-              return subprocess.run(list(args), timeout=timeout, env=env, check=check,
-                                    text=True, capture_output=True)
-          def sim(*args, **kw):
-              return run("xcrun", "simctl", *args, **kw)
-          try:
-              try:
-                  sim("uninstall", device, bundle, check=False, timeout=20)
-              except subprocess.TimeoutExpired:
-                  print("Uninstall timed out; install will determine readiness.", flush=True)
-              sim("install", device, str(app), timeout=45)
-              data = pathlib.Path(sim("get_app_container", device, bundle, "data").stdout.strip())
-              marker = data / "Library" / "Caches" / "focusclock-static-qa-ready"
-              for appearance in ("light", "dark"):
-                  try:
-                      sim("ui", device, "appearance", appearance)
-                  except Exception as exc:
-                      report.append({"appearance":appearance,"status":"appearance_failed","error":str(exc)})
-                      continue
-                  for route in ("insights-month", "mori", "focus", "tasks", "tasks-mid", "tasks-open", "settings"):
-                      name = f"{appearance}-{route}"
-                      try:
-                          marker.unlink(missing_ok=True)
-                          env = dict(os.environ, SIMCTL_CHILD_FOCUSCLOCK_QA_STATIC_ROUTE=route)
-                          sim("launch", "--terminate-running-process", device, bundle,
-                              "-zilvzhong.v7.language", "zh-Hans",
-                              "-focusclock.mori.offline.v1", "YES",
-                              "-focusclock.timer.hasConfiguredInitialDuration.v1", "YES",
-                              "-zilvzhong.v7.focusMinutes", "25", env=env, timeout=35)
-                          deadline = time.monotonic() + 18
-                          while time.monotonic() < deadline:
-                              if marker.is_file() and marker.read_text().strip() == route:
-                                  break
-                              time.sleep(0.25)
-                          else:
-                              raise RuntimeError("Live screen did not report matching route readiness")
-                          image = root / f"{name}.png"
-                          sim("io", device, "screenshot", str(image), timeout=20)
-                          assert image.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
-                          report.append({"route":route,"appearance":appearance,"status":"captured","file":image.name,
-                                         "fixture":route in ("tasks-mid", "tasks-open")})
-                      except Exception as exc:
-                          report.append({"route":route,"appearance":appearance,"status":"failed","error":str(exc)})
-                          print(f"{name}: {exc}", flush=True)
-                      finally:
-                          (root / "results.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
-          finally:
-              (root / "results.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
-              try: sim("terminate", device, bundle, check=False, timeout=10)
-              except Exception: pass
-              try: sim("ui", device, "appearance", "light", check=False, timeout=10)
-              except Exception: pass
-          assert len(report) == 14 and all(x["status"] == "captured" for x in report), "Some native stills unavailable; inspect results"
-          PY
-
-      - name: Upload directly captured native static pages
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: FocusClock-Static-Native-${{ github.sha }}
-          path: static-native-qa/
-          if-no-files-found: warn
-          retention-days: 7
-
       - name: Run unit tests
         if: ${{ !cancelled() && steps.visual_project.outcome == 'success' }}
         timeout-minutes: 20
@@ -733,6 +652,115 @@ jobs:
           name: FocusClock-Unit-QA-${{ github.sha }}
           path: unit-qa/
           if-no-files-found: warn
+
+      # XCTest may have already installed the exact same-source Debug app.
+      # Reuse it on the clean runner when present; otherwise install the
+      # independent app. Capture runs even when unit tests failed and is not
+      # a substitute for the actual UI gesture suite.
+      - name: Capture native static pages directly from simulator
+        if: ${{ !cancelled() && steps.static_app_build.outcome == 'success' && steps.static_boot.outcome == 'success' }}
+        timeout-minutes: 22
+        run: |
+          set -euo pipefail
+          mkdir -p static-native-qa
+          python3 - <<'PY'
+          import json, os, pathlib, plistlib, subprocess, time
+          root = pathlib.Path("static-native-qa")
+          device = os.environ["SIMULATOR_ID"]
+          bundle = "com.focusclock.user.app"
+          app = pathlib.Path("build-tests/Build/Products/Debug-iphonesimulator/FocusClock.app")
+          report = []
+          stage = "verify_compiled_app"
+          def error_details(exc):
+              def text(value):
+                  if isinstance(value, bytes):
+                      return value.decode(errors="replace")[-2000:]
+                  return str(value or "")[-2000:]
+              return {"error": str(exc), "stdout": text(getattr(exc, "stdout", None)),
+                      "stderr": text(getattr(exc, "stderr", None))}
+          def run(*args, timeout=25, env=None, check=True):
+              print("+", " ".join(args), flush=True)
+              try:
+                  return subprocess.run(list(args), timeout=timeout, env=env, check=check,
+                                        text=True, capture_output=True)
+              except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
+                  print(json.dumps(error_details(exc), ensure_ascii=False), flush=True)
+                  raise
+          def sim(*args, **kw):
+              return run("xcrun", "simctl", *args, **kw)
+          try:
+              assert app.is_dir(), "Compiled simulator app missing"
+              stage = "locate_same_source_installed_app"
+              try:
+                  installed_path = sim("get_app_container", device, bundle, "app", timeout=30).stdout.strip()
+                  assert installed_path
+                  installed = pathlib.Path(installed_path)
+                  assert installed.is_dir()
+                  assert plistlib.loads((installed / "Info.plist").read_bytes())["CFBundleIdentifier"] == bundle
+                  print("Reusing the app installed by this same-source CI run.", flush=True)
+              except (subprocess.TimeoutExpired, subprocess.CalledProcessError, AssertionError, OSError, KeyError, ValueError):
+                  stage = "install_native_debug_app"
+                  sim("install", device, str(app), timeout=150)
+              stage = "locate_data_container"
+              data_path = sim("get_app_container", device, bundle, "data", timeout=45).stdout.strip()
+              assert data_path, "Simulator did not return an app data container"
+              data = pathlib.Path(data_path)
+              assert data.is_dir(), "Simulator data container does not exist"
+              marker = data / "Library" / "Caches" / "focusclock-static-qa-ready"
+              stage = "capture_native_routes"
+              for appearance in ("light", "dark"):
+                  try:
+                      sim("ui", device, "appearance", appearance)
+                  except Exception as exc:
+                      report.append({"appearance":appearance,"status":"appearance_failed", **error_details(exc)})
+                      continue
+                  for route in ("insights-month", "mori", "focus", "tasks", "tasks-mid", "tasks-open", "settings"):
+                      name = f"{appearance}-{route}"
+                      try:
+                          marker.unlink(missing_ok=True)
+                          env = dict(os.environ, SIMCTL_CHILD_FOCUSCLOCK_QA_STATIC_ROUTE=route)
+                          sim("launch", "--terminate-running-process", device, bundle,
+                              "-zilvzhong.v7.language", "zh-Hans",
+                              "-focusclock.mori.offline.v1", "YES",
+                              "-focusclock.timer.hasConfiguredInitialDuration.v1", "YES",
+                              "-zilvzhong.v7.focusMinutes", "25", env=env, timeout=60)
+                          deadline = time.monotonic() + 30
+                          while time.monotonic() < deadline:
+                              if marker.is_file() and marker.read_text().strip() == route:
+                                  break
+                              time.sleep(0.25)
+                          else:
+                              raise RuntimeError("Live screen did not report matching route readiness")
+                          image = root / f"{name}.png"
+                          sim("io", device, "screenshot", str(image), timeout=20)
+                          assert image.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+                          report.append({"route":route,"appearance":appearance,"status":"captured","file":image.name,
+                                         "fixture":route in ("tasks-mid", "tasks-open")})
+                      except Exception as exc:
+                          report.append({"route":route,"appearance":appearance,"status":"failed", **error_details(exc)})
+                          print(f"{name}: {exc}", flush=True)
+                      finally:
+                          (root / "results.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+          except Exception as exc:
+              report.append({"stage":stage,"status":"setup_failed", **error_details(exc)})
+              raise
+          finally:
+              (root / "results.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+              try: sim("terminate", device, bundle, check=False, timeout=10)
+              except Exception: pass
+              try: sim("ui", device, "appearance", "light", check=False, timeout=10)
+              except Exception: pass
+          assert len(report) == 14 and all(x["status"] == "captured" for x in report), "Some native stills unavailable; inspect results"
+          PY
+
+      - name: Upload directly captured native static pages
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: FocusClock-Static-Native-${{ github.sha }}
+          path: static-native-qa/
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Build local UI validation target
         id: local_ui_build

@@ -195,6 +195,24 @@ final class FocusInteractionMotionTests: XCTestCase {
         XCTAssertEqual(row.drag(from: 37, previousX: -14, currentX: 88), 0)
     }
 
+    func testOnlyNewestDockLayerOwnsSharedCommandsAndRenderer() throws {
+        var stack = FocusDockWaveStack()
+        let firstTimeline = try XCTUnwrap(stack.select(.timeline, anchorX: 0.625, at: 1, duration: 0.5))
+        let tasksLayer = try XCTUnwrap(stack.select(.tasks, anchorX: 0.375, at: 1.1, duration: 0.5))
+        let latestTimeline = try XCTUnwrap(stack.select(.timeline, anchorX: 0.625, at: 1.2, duration: 0.5))
+        XCTAssertTrue(stack.layers.contains { $0.id == firstTimeline })
+        XCTAssertTrue(stack.layers.contains { $0.id == tasksLayer })
+        XCTAssertFalse(stack.owns(firstTimeline))
+        XCTAssertFalse(stack.owns(tasksLayer))
+        XCTAssertTrue(stack.owns(latestTimeline))
+        XCTAssertEqual(stack.layers.filter { stack.owns($0.id) }.count, 1)
+        stack.finish(firstTimeline)
+        XCTAssertTrue(stack.owns(latestTimeline), "Old completion cannot steal current page ownership.")
+        stack.finish(latestTimeline)
+        XCTAssertEqual(stack.layers.count, 1)
+        XCTAssertTrue(stack.owns(latestTimeline))
+    }
+
     func testRapidDockRetargetPreservesTheActuallyVisibleComposition() throws {
         var stack = FocusDockWaveStack()
         let old = try XCTUnwrap(stack.select(.tasks, anchorX: 0.375, at: 1, duration: 0.5))

@@ -137,8 +137,9 @@ final class MoriVideoRegressionTests: XCTestCase {
     func testMoriPackedParticleSitesCoverTheBlackDiscWithoutCore() {
         // Check actual deterministic production shell sites and packed point
         // footprint. This is coverage evidence, not a GPU frame approval.
-        let side = 128
-        let radius: Float = 0.0138
+        // Model a 112pt @3x native drawable, not a tiny 128px preview.
+        // Require coverage by the inner opaque 70% of actual sprites.
+        let side = 336
         var covered = Array(repeating: false, count: side * side)
         XCTAssertGreaterThanOrEqual(MoriParticleDesign.bodyCount, 32_000)
         for index in 0..<MoriParticleDesign.bodyCount {
@@ -146,6 +147,7 @@ final class MoriVideoRegressionTests: XCTestCase {
             let scale: Float = 3.88 / (3.4 - point.z)
             let px = point.x * scale
             let py = point.y * scale
+            let radius = MoriParticleDesign.packedBodyRadius(at: point) * 0.70
             let x0 = max(0, Int(floor((px - radius + 1) * Float(side) / 2)))
             let x1 = min(side - 1, Int(floor((px + radius + 1) * Float(side) / 2)))
             let y0 = max(0, Int(floor((py - radius + 1) * Float(side) / 2)))
@@ -173,7 +175,23 @@ final class MoriVideoRegressionTests: XCTestCase {
                 }
             }
         }
-        XCTAssertGreaterThan(Double(filled) / Double(total), 0.99)
+        XCTAssertEqual(filled, total, "No visible interior pinholes at native render density.")
+    }
+
+    func testMagneticReleaseBeginsPackedAndRecapturesEverySite() {
+        var release = MoriMagneticRelease()
+        XCTAssertEqual(release.value(at: 0), 0)
+        release.trigger(at: 1)
+        XCTAssertEqual(release.value(at: 1), 0)
+        XCTAssertEqual(release.value(at: 1.20), 1)
+        XCTAssertGreaterThan(release.value(at: 1.45), 0)
+        XCTAssertLessThan(release.value(at: 1.45), 1)
+        XCTAssertEqual(release.value(at: 1.73), 0)
+        release.trigger(at: 2)
+        let visible = release.value(at: 2.10)
+        release.trigger(at: 2.10)
+        XCTAssertEqual(release.value(at: 2.10), visible, accuracy: 0.001)
+        XCTAssertEqual(release.value(at: 3), 0)
     }
 
     func testMoriEyesAreDenseDeterministicCapsuleParticleSites() {

@@ -74,13 +74,17 @@ final class MoriVisualUITests: XCTestCase {
         // Show the actual draft while keeping this audit offline.
         composer.typeText("Focus QA")
         settledFrame("14-mori-draft")
-        waitForControl("mori.close").tap()
+        let closeControl = waitForControl("mori.close")
+        XCTAssertGreaterThanOrEqual(closeControl.frame.width, 43.5)
+        XCTAssertGreaterThanOrEqual(closeControl.frame.height, 43.5)
+        closeControl.tap()
         let returnedOrb = element("mori.insights.orb")
         let returnReady = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND hittable == true"), object: returnedOrb)
         let returnResult = XCTWaiter.wait(for: [returnReady], timeout: 12)
         settledFrame("15-mori-return-before-assertion")
         XCTAssertEqual(returnResult, .completed, "Mori must return to the original interactive orb even when the keyboard was open.")
         XCTAssertFalse(element("mori.close").exists)
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "Closing Mori must release the software keyboard.")
         settledFrame("15-mori-return")
     }
 

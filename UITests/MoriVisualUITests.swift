@@ -13,6 +13,94 @@ final class MoriVisualUITests: XCTestCase {
         add(frame)
     }
 
+    /// Independent product-design audit: actual static native UI frames, not
+    /// simulator video, not mockup artwork, and no online chat or private data.
+    /// It intentionally runs before the longer functional interaction loops.
+    @MainActor
+    func testVisualBaselineForReview() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments += ["-zilvzhong.v7.language", "zh-Hans", "-focusclock.mori.offline.v1", "YES",
+                                "-focusclock.timer.hasConfiguredInitialDuration.v1", "YES", "-zilvzhong.v7.focusMinutes", "25"]
+        app.launch()
+        func element(_ id: String) -> XCUIElement {
+            app.descendants(matching: .any).matching(identifier: id).firstMatch
+        }
+        func waitForControl(_ id: String, timeout: TimeInterval = 12) -> XCUIElement {
+            let control = element(id)
+            let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND hittable == true"), object: control)
+            XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: timeout), .completed, "Missing live control: \(id)")
+            return control
+        }
+        func settledFrame(_ label: String) {
+            sleep(1)
+            keepFrame(label)
+        }
+
+        let timer = waitForControl("timer.primary", timeout: 20)
+        settledFrame("01-focus-idle")
+        timer.tap()
+        _ = waitForControl("timer.status")
+        settledFrame("02-focus-running")
+        timer.tap()
+        settledFrame("03-focus-paused")
+        // Exercise the real two-step end confirmation; never bypass it.
+        let endControl = waitForControl("timer.end")
+        endControl.tap()
+        settledFrame("04a-focus-end-confirmation")
+        endControl.tap()
+        settledFrame("04b-focus-after-end")
+
+        waitForControl("dock.3").tap()
+        let newTask = waitForControl("task.new")
+        settledFrame("05-tasks-empty")
+        newTask.tap()
+        let taskTitle = waitForControl("task.editor.title")
+        taskTitle.tap()
+        taskTitle.typeText("Reading")
+        settledFrame("06-task-editor-keyboard")
+        waitForControl("task.editor.save").tap()
+        _ = waitForControl("task.new")
+        let row = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier BEGINSWITH %@", "swipe.card.task_")
+        ).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        settledFrame("07-task-list")
+        let y = (row.frame.midY - app.frame.minY) / app.frame.height
+        let right = app.coordinate(withNormalizedOffset: CGVector(dx: 0.88, dy: y))
+        let left = app.coordinate(withNormalizedOffset: CGVector(dx: 0.10, dy: y))
+        right.press(forDuration: 0.12, thenDragTo: left)
+        settledFrame("08-notification-rail")
+        left.press(forDuration: 0.12, thenDragTo: right)
+
+        waitForControl("dock.5").tap()
+        _ = waitForControl("settings.motto")
+        settledFrame("09-settings")
+        waitForControl("dock.4").tap()
+        let orb = waitForControl("mori.insights.orb")
+        settledFrame("10-insights-and-idle-mori")
+        let day = app.buttons["日"]
+        if day.waitForExistence(timeout: 5) { day.tap() }
+        let date = waitForControl("insights.day.detail")
+        date.tap()
+        let back = waitForControl("insights.detail.back")
+        settledFrame("11-insights-day")
+        back.tap()
+        _ = waitForControl("mori.insights.orb")
+        orb.tap()
+        let composer = waitForControl("mori.composer", timeout: 18)
+        settledFrame("12-mori-health-composer")
+        composer.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 8))
+        settledFrame("13-mori-keyboard")
+        // Show the actual draft while keeping this audit offline.
+        composer.typeText("Focus QA")
+        settledFrame("14-mori-draft")
+        waitForControl("mori.close").tap()
+        _ = waitForControl("mori.insights.orb")
+        settledFrame("15-mori-return")
+    }
+
     /// Entirely local: no backend reply, no health data or permission.
     /// Check focus handoff and date navigation with the actual app controls.
     @MainActor
@@ -339,6 +427,7 @@ final class MoriVisualUITests: XCTestCase {
         XCTAssertTrue(remove.waitForExistence(timeout: 8))
         let railReady = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: remove)
         XCTAssertEqual(XCTWaiter.wait(for: [railReady], timeout: 8), .completed)
+        keepFrame("notification-actions-before-assertions")
         XCTAssertTrue(edit.isHittable)
         XCTAssertTrue(complete.isHittable)
         XCTAssertGreaterThanOrEqual(row.frame.width, 96, "Keep a readable leading title viewport.")

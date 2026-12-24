@@ -271,8 +271,14 @@ struct TaskBoardView: View {
     }
 
     private func taskRow(_ task: FocusTask) -> some View {
-        LiquidSwipeDeleteRow(
+        let rowLabel = [task.title, task.isCompleted ? l10n.taskCompleted : "",
+                        task.category.trimmingCharacters(in: .whitespacesAndNewlines),
+                        task.priority == .normal ? "" : l10n.priorityName(task.priority),
+                        l10n.formatMinutes(task.estimatedMinutes)]
+            .filter { !$0.isEmpty }.joined(separator: ", ")
+        return LiquidSwipeDeleteRow(
             rowKey: "task_\(task.id.uuidString)",
+            rowAccessibilityLabel: rowLabel,
             useLiquidGlass: useLiquidGlass,
             colorScheme: colorScheme,
             interactiveContent: true,

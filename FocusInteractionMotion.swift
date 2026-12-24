@@ -122,10 +122,10 @@ struct FocusGooeyBridge: Shape {
 
     func path(in rect: CGRect) -> Path {
         let y = rect.midY
-        let shoulder = rect.height * 0.29
-        let throat = shoulder * 0.48 * strength
+        let shoulder = rect.height * 0.34
+        let throat = shoulder * 0.72 * min(1, max(0, strength))
         let x = rect.midX
-        let bend = rect.width * 0.22
+        let bend = rect.width * 0.30
         var path = Path()
         path.move(to: CGPoint(x: rect.minX, y: y - shoulder))
         path.addCurve(to: CGPoint(x: x, y: y - throat),

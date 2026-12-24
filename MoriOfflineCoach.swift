@@ -104,6 +104,7 @@ actor MoriOfflineCoach {
         let language: String
         let model: MLModel
         let assets: Assets
+        let cpuOnly: Bool
     }
     private var loaded: Loaded?
     enum Failure: LocalizedError {
@@ -111,8 +112,8 @@ actor MoriOfflineCoach {
         var errorDescription: String? { "设备端模型暂不可用。请重新安装完整版本，或在设置中手动切换联网模式。 / Local model unavailable. Reinstall the full build or manually switch mode in Settings." }
     }
 
-    private func load(_ language: String) throws -> Loaded {
-        if let loaded, loaded.language == language { return loaded }
+    private func load(_ language: String, requireCPU: Bool = false) throws -> Loaded {
+        if let loaded, loaded.language == language, !requireCPU || loaded.cpuOnly { return loaded }
         loaded = nil
         let name = language == "zh" ? "BGEZH" : "BGEEN"
         guard let modelURL = Bundle.main.url(forResource: name, withExtension: "mlmodelc"),
@@ -120,24 +121,27 @@ actor MoriOfflineCoach {
         else { throw Failure.missingModel }
         let config = MLModelConfiguration()
         #if targetEnvironment(simulator)
-        config.computeUnits = .cpuOnly
+        var cpuOnly = true
         #else
-        config.computeUnits = .all
+        var cpuOnly = requireCPU
         #endif
+        config.computeUnits = cpuOnly ? .cpuOnly : .all
         let model: MLModel
         do { model = try MLModel(contentsOf: modelURL, configuration: config) }
         catch {
+            guard !cpuOnly else { throw error }
+            cpuOnly = true
             config.computeUnits = .cpuOnly
             model = try MLModel(contentsOf: modelURL, configuration: config)
         }
         let assets = try JSONDecoder().decode(Assets.self, from: Data(contentsOf: assetsURL))
-        let value = Loaded(language: language, model: model, assets: assets)
+        let value = Loaded(language: language, model: model, assets: assets, cpuOnly: cpuOnly)
         loaded = value
         return value
     }
 
-    func classify(_ question: String, language: String) throws -> MoriOfflineIntent {
-        let loaded = try load(language)
+    private func embedding(_ question: String, loaded: Loaded) throws -> [Float] {
+        try Task.checkCancellation()
         let encoded = MoriWordPiece(vocab: loaded.assets.vocab).encode(question)
         let ids = try MLMultiArray(shape: [1, NSNumber(value: MoriWordPiece.length)], dataType: .int32)
         let mask = try MLMultiArray(shape: [1, NSNumber(value: MoriWordPiece.length)], dataType: .int32)
@@ -148,11 +152,31 @@ actor MoriOfflineCoach {
         let input = try MLDictionaryFeatureProvider(dictionary: [
             "input_ids": MLFeatureValue(multiArray: ids), "attention_mask": MLFeatureValue(multiArray: mask)])
         let output = try loaded.model.prediction(from: input)
-        guard let vector = output.featureValue(for: "embedding")?.multiArrayValue else { throw Failure.invalidOutput }
+        guard let vector = output.featureValue(for: "embedding")?.multiArrayValue,
+              let expected = loaded.assets.prototypes.first?.embedding.count,
+              vector.count == expected, expected > 0 else { throw Failure.invalidOutput }
         let values = (0..<vector.count).map { vector[$0].floatValue }
         let norm = sqrt(values.reduce(Float(0)) { $0 + $1 * $1 })
         guard norm.isFinite, norm > 0 else { throw Failure.invalidOutput }
-        let unit = values.map { $0 / norm }
+        try Task.checkCancellation()
+        return values.map { $0 / norm }
+    }
+
+    func classify(_ question: String, language: String) throws -> MoriOfflineIntent {
+        let loaded = try load(language)
+        let unit: [Float]
+        do {
+            unit = try embedding(question, loaded: loaded)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            // Loading successfully on a GPU/Neural Engine does not guarantee
+            // its first prediction succeeds. Retry once on CPU, keeping the
+            // exact same model and input local. Never fall back to the network.
+            guard !loaded.cpuOnly else { throw error }
+            try Task.checkCancellation()
+            unit = try embedding(question, loaded: load(language, requireCPU: true))
+        }
         var scores: [MoriOfflineIntent: Float] = [:]
         for p in loaded.assets.prototypes where p.embedding.count == unit.count {
             let score = zip(p.embedding, unit).reduce(Float(0)) { $0 + $1.0 * $1.1 }

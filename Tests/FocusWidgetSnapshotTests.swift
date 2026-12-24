@@ -497,4 +497,32 @@ final class FocusWidgetSnapshotTests: XCTestCase {
         snapshot.start(at: today)
         XCTAssertEqual(snapshot.todayFocusDuration(at: today.addingTimeInterval(60)), 60)
     }
+    func testOneTimeFocusRestoresUsualWidgetPlanWithoutChangingCompletionEvent() throws {
+        let now = Date(timeIntervalSinceReferenceDate: 800_000_000)
+        var snapshot = FocusWidgetSnapshot.idle
+        snapshot.totalSeconds = 600
+        snapshot.restoreAfterFocusSeconds = 1500
+        snapshot.start(at: now)
+        let sessionID = try XCTUnwrap(snapshot.sessionID)
+        // Round-trip while running to verify the temporary plan is durable.
+        snapshot = try JSONDecoder().decode(FocusWidgetSnapshot.self, from: JSONEncoder().encode(snapshot))
+        XCTAssertEqual(snapshot.restoreAfterFocusSeconds, 1500)
+        XCTAssertTrue(snapshot.finish(at: now.addingTimeInterval(601)))
+        let event = FocusWidgetPendingCompletion(snapshot: snapshot, completedNaturally: true)
+        let idle = snapshot.idleAfterOneTimeFocus()
+        XCTAssertEqual(event.id, sessionID)
+        XCTAssertEqual(event.snapshot.totalSeconds, 600)
+        XCTAssertEqual(event.snapshot.frozenSeconds, 0)
+        XCTAssertEqual(idle.totalSeconds, 1500)
+        XCTAssertEqual(idle.frozenSeconds, 1500)
+        XCTAssertEqual(idle.sessionID, sessionID)
+        XCTAssertEqual(idle.sessionCompletedAt, snapshot.sessionCompletedAt)
+        XCTAssertNil(idle.restoreAfterFocusSeconds)
+        XCTAssertEqual(idle.todayFocusSeconds, snapshot.todayFocusSeconds)
+        var next = idle
+        next.start(at: now.addingTimeInterval(620))
+        XCTAssertEqual(next.totalSeconds, 1500)
+        XCTAssertNotEqual(next.sessionID, sessionID)
+    }
+
 }

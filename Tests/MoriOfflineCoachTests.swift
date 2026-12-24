@@ -39,6 +39,43 @@ final class MoriOfflineCoachTests: XCTestCase {
         XCTAssertTrue(MoriOfflineCoach.advice(.outside, context: empty, chinese: false).contains("not send it online"))
     }
 
+    func testOneTimeRhythmSuggestionRequiresComparableRecentEvidence() {
+        let now = Date(timeIntervalSinceReferenceDate: 800_000_000)
+        let task = UUID()
+        func record(_ seconds: Int, interrupted: Bool?, age: TimeInterval = 0,
+                    plan: Int = 1500, mode: ClockMode = .countdown, taskID: UUID? = nil) -> SessionRecord {
+            SessionRecord(title: "fixture", mode: mode, durationSeconds: seconds,
+                          colorHex: "#0A84FF", completedAt: now.addingTimeInterval(-age),
+                          plannedSeconds: plan, wasInterrupted: interrupted, taskID: taskID)
+        }
+        let recent = [
+            record(720, interrupted: true, taskID: task),
+            record(840, interrupted: true, age: 60, taskID: task),
+            record(1500, interrupted: false, age: 120, taskID: task),
+            record(1500, interrupted: false, age: 180, taskID: task)
+        ]
+        func suggestion(_ records: [SessionRecord], plan: Int = 1500, taskID: UUID? = nil) -> Int? {
+            FocusRhythmSuggestion.shorterMinutes(records: records, plannedSeconds: plan,
+                                                taskID: taskID, now: now)
+        }
+        XCTAssertEqual(suggestion(recent), 10)
+        XCTAssertEqual(suggestion(recent, taskID: task), 10)
+        XCTAssertNil(suggestion(recent, taskID: UUID()))
+        XCTAssertNil(suggestion(Array(recent.prefix(3))))
+        XCTAssertNil(suggestion(recent, plan: 600))
+        XCTAssertNil(suggestion(recent, plan: 3600))
+        let irrelevant = [record(100, interrupted: true, age: 8 * 86400),
+                          record(5, interrupted: true),
+                          record(720, interrupted: nil),
+                          record(720, interrupted: true, mode: .stopwatch),
+                          record(720, interrupted: true, age: -1),
+                          record(1450, interrupted: true)]
+        XCTAssertNil(suggestion(irrelevant))
+        XCTAssertNil(suggestion(Array(recent.suffix(2)) + [
+            record(1450, interrupted: true), record(1490, interrupted: true)]))
+        XCTAssertNil(suggestion(Array(repeating: record(1500, interrupted: false), count: 4)))
+    }
+
     // These actually load and run both packaged models, including in CI.
     func testBothBundledEncodersInferKnownIntent() async throws {
         let coach = MoriOfflineCoach()

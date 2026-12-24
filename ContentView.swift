@@ -384,7 +384,7 @@ struct L10n {
     var moriQuietModeTitle: String { t(zh: "安静模式", en: "Quiet Mode", ko: "조용한 모드", ja: "静音モード", ru: "Тихий режим") }
     var moriQuietModeHint: String { t(zh: "减少自主动作，只保留安静陪伴；专注时始终不会主动打扰。", en: "Reduce autonomous gestures and keep Mori quietly present. Mori never interrupts an active focus session.", ko: "자율 동작을 줄이고 조용히 곁에 머뭅니다. 집중 중에는 방해하지 않습니다.", ja: "自発的な動きを減らし、静かに寄り添います。集中中に邪魔することはありません。", ru: "Меньше самостоятельных движений, больше спокойного присутствия. Во время фокуса Mori не отвлекает.") }
     var moriAutonomousTitle: String { t(zh: "自主动作", en: "Autonomous Gestures", ko: "자율 동작", ja: "自発的な動き", ru: "Самостоятельные жесты") }
-    var moriAutonomousHint: String { t(zh: "允许沐芽在你暂时没有互动时，按自己的节奏观察、呼吸和活动。", en: "Let Mori observe, breathe, and move gently on its own when you're not interacting.", ko: "상호작용하지 않을 때 Mori가 스스로 관찰하고 호흡하며 움직이도록 합니다.", ja: "操作していないとき、Moriが自分のリズムで観察し、呼吸し、動けるようにします。", ru: "Позволяет Mori самостоятельно наблюдать, дышать и мягко двигаться, когда вы не взаимодействуете.") }
+    var moriAutonomousHint: String { t(zh: "允许 Mori 自主轻柔活动，并根据近期设备端专注记录，在开始前提供可忽略的时长建议。", en: "Allow gentle autonomous movement and optional duration suggestions before focus, based on recent on-device records.", ko: "부드러운 자율 동작과 최근 기기 내 기록을 바탕으로 집중 전 선택형 시간 제안을 허용합니다.", ja: "穏やかな自発動作と、端末内の最近の記録に基づく集中前の任意の時間提案を許可します。", ru: "Разрешает мягкие самостоятельные движения и необязательные советы по длительности перед фокусом на основе локальных записей.") }
     var assistantTouchHint: String { t(zh: "轻点沐芽，让它回应你", en: "Tap Mori to interact", ko: "Mori를 탭해 상호작용하세요", ja: "Moriをタップしてふれあいましょう", ru: "Коснитесь Mori, чтобы взаимодействовать") }
     func moriActionDescription(_ action: MoriAction) -> String {
         switch action {
@@ -423,6 +423,12 @@ struct L10n {
         case .moderate: return t(zh: "正常", en: "Moderate", ko: "보통", ja: "普通", ru: "Среднее")
         case .high: return t(zh: "不错", en: "High", ko: "높음", ja: "高め", ru: "Высокое")
         }
+    }
+    func rhythmSuggestionTitle(_ minutes: Int) -> String {
+        t(zh: "近期记录 · 试试 \(minutes) 分钟", en: "Recent sessions · try \(minutes) min", ko: "최근 기록 · \(minutes)분 도전", ja: "最近の記録 · \(minutes)分を試す", ru: "По записям · \(minutes) мин")
+    }
+    var rhythmSuggestionHint: String {
+        t(zh: "参考近期相近时长的专注记录，仅调整下一轮，不改变原计划。", en: "Based on recent similar focus sessions. Changes only the next session, not your usual plan.", ko: "최근 비슷한 집중 기록을 참고합니다. 다음 세션만 조정하며 기존 계획은 유지합니다.", ja: "最近の同程度の集中記録に基づき、次の回だけ調整します。元の計画は変えません。", ru: "По недавним похожим сеансам. Меняет только следующий сеанс, не обычный план.")
     }
     var readinessApplySuggestion: String { t(zh: "按建议开始", en: "Start Suggested", ko: "추천 시작", ja: "提案で開始", ru: "По совету") }
     var readinessUseOriginal: String { t(zh: "按原计划", en: "Use Original", ko: "원래대로", ja: "元の計画", ru: "Как обычно") }
@@ -642,6 +648,42 @@ struct SessionRecord: Identifiable, Codable, Equatable {
         stateRaw = try c.decodeIfPresent(String.self, forKey: .stateRaw)
         taskID = try c.decodeIfPresent(UUID.self, forKey: .taskID)
         taskTitleSnapshot = try c.decodeIfPresent(String.self, forKey: .taskTitleSnapshot)
+    }
+}
+
+/// A conservative, entirely local suggestion, independent of HealthKit and AI.
+/// Only explicit comparable countdown history can trigger it; the user can
+/// keep the original plan by doing nothing.
+enum FocusRhythmSuggestion {
+    static func shorterMinutes(records: [SessionRecord], plannedSeconds: Int,
+                               taskID: UUID?, now: Date = Date()) -> Int? {
+        let plan = plannedSeconds / 60
+        guard plan >= 15 else { return nil }
+        let cutoff = now.addingTimeInterval(-7 * 24 * 60 * 60)
+        let comparable = records.filter { record in
+            guard record.mode == .countdown, record.completedAt >= cutoff,
+                  record.completedAt <= now, let previousPlan = record.plannedSeconds,
+                  previousPlan >= 15 * 60, record.wasInterrupted != nil,
+                  // Ignore accidental starts, zero-length and corrupt data.
+                  record.durationSeconds >= 60, record.durationSeconds <= previousPlan,
+                  abs(Double(previousPlan) - Double(plannedSeconds)) <= 5 * 60
+            else { return false }
+            return true
+        }.sorted { $0.completedAt > $1.completedAt }
+
+        // A selected task gets its own evidence; do not infer a problem with
+        // that task from other tasks. General focus can use a general pattern.
+        let matching = taskID.map { id in comparable.filter { $0.taskID == id } } ?? comparable
+        let recent = Array(matching.prefix(8))
+        guard recent.count >= 4 else { return nil }
+        let stoppedEarly = recent.filter {
+            $0.wasInterrupted == true && $0.durationSeconds <= ($0.plannedSeconds ?? 0) - 120
+        }
+        guard stoppedEarly.count >= 2, stoppedEarly.count * 2 >= recent.count else { return nil }
+        let durations = stoppedEarly.map(\.durationSeconds).sorted()
+        let median = durations[(durations.count - 1) / 2]
+        let rounded = max(5, (median / 300) * 5)
+        return min(15, min(plan - 5, rounded))
     }
 }
 
@@ -4116,6 +4158,28 @@ struct ContentView: View {
         .opacity((isRunning || isPaused) ? 0.78 : 1.0)
     }
 
+    private var rhythmSuggestionMinutes: Int? {
+        guard didLoadData, moriAutonomousEnabled, !moriQuietMode,
+              mode == .countdown, !isRunning, !isPaused, !isBreakMode,
+              !showDurationWheel, totalSessionSeconds == focusMinutes * 60 else { return nil }
+        return FocusRhythmSuggestion.shorterMinutes(records: records,
+            plannedSeconds: totalSessionSeconds, taskID: selectedTask?.id)
+    }
+
+    private func applyRhythmSuggestion(_ minutes: Int) {
+        guard rhythmSuggestionMinutes == minutes else { return }
+        // Deliberately leave focusMinutes and the selected task's estimate
+        // unchanged. The normal finish path restores the usual plan.
+        withAnimation(accessibilityReduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.82)) {
+            totalSessionSeconds = minutes * 60
+            remainingSeconds = totalSessionSeconds
+            wheelHours = minutes / 60
+            wheelMinutes = minutes % 60
+        }
+        hapticMediumTrigger += 1
+        syncHomeWidget()
+    }
+
     private func timerTabView(profile: DeviceLayoutProfile) -> some View {
         ScrollView(showsIndicators: false) {
             VStack(spacing: 18) {
@@ -4151,6 +4215,23 @@ struct ContentView: View {
 
                 actionButtons.frame(maxWidth: profile.timerControlMaxWidth)
 
+                if let minutes = rhythmSuggestionMinutes {
+                    Button { applyRhythmSuggestion(minutes) } label: {
+                        Label(l10n.rhythmSuggestionTitle(minutes), systemImage: "clock.arrow.circlepath")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
+                            .lineLimit(1).minimumScaleFactor(0.75)
+                            .padding(.horizontal, 16)
+                            .frame(minHeight: 44)
+                            .adaptiveCapsuleSurface(useLiquidGlass: useLiquidGlass,
+                                colorScheme: effectiveColorScheme, tint: nil, interactive: true)
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(SpringCapsuleStyle())
+                    .accessibilityHint(l10n.rhythmSuggestionHint)
+                    .accessibilityIdentifier("timer.rhythm.suggestion")
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+                }
 
             }
             .padding(.top, 8)
@@ -4194,6 +4275,7 @@ struct ContentView: View {
                         .transition(.opacity.combined(with: .scale(scale: 0.94)))
                     } else {
                         StandByClockDigits(text: formatClock(displayedSeconds), countsDown: mode == .countdown, isDraggingWheel: isDraggingWheel)
+                            .accessibilityIdentifier("timer.digits")
                             .padding(.horizontal, 18)
                             .transition(.opacity.combined(with: .scale(scale: 0.96)))
                     }
@@ -5336,7 +5418,8 @@ struct ContentView: View {
     private func restoreTimerFromWidgetSnapshotIfNeeded(force: Bool = false, allowInactive: Bool = false) {
         guard force || (!isRunning && !isPaused) else { return }
         let snapshot = FocusWidgetSharedStore.load()
-        guard snapshot.isRunning || snapshot.isPaused || allowInactive else { return }
+        guard snapshot.isRunning || snapshot.isPaused || allowInactive ||
+              (snapshot.restoreAfterFocusSeconds != nil && snapshot.sessionCompletedAt == nil) else { return }
         hasStartedSessionBefore = true
         activeSessionIdentity = snapshot.sessionID ?? ((snapshot.isRunning || snapshot.isPaused) ? UUID() : nil)
         mode = ClockMode(rawValue: snapshot.modeRaw) ?? .countdown
@@ -5389,7 +5472,9 @@ struct ContentView: View {
             isFocusSession: !isBreakMode,
             taskID: (isRunning || isPaused) ? activeSessionTaskID : selectedTask?.id,
             languageRaw: appLanguage.rawValue,
-            sessionID: (isRunning || isPaused) ? activeSessionIdentity : nil
+            sessionID: (isRunning || isPaused) ? activeSessionIdentity : nil,
+            restoreAfterFocusSeconds: mode == .countdown && !isBreakMode && totalSessionSeconds != focusMinutes * 60
+                ? max(60, focusMinutes * 60) : nil
         )
         FocusWidgetSharedStore.save(snapshot)
         WidgetCenter.shared.reloadAllTimelines()

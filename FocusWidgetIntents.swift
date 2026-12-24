@@ -92,7 +92,7 @@ private enum FocusWidgetIntentController {
         FocusWidgetSharedStore.enqueuePendingCompletion(
             FocusWidgetPendingCompletion(snapshot: snapshot, completedNaturally: completedNaturally)
         )
-        FocusWidgetSharedStore.save(snapshot)
+        FocusWidgetSharedStore.save(snapshot.idleAfterOneTimeFocus())
         FocusWidgetSharedStore.postCommand(completedNaturally ? "finishCompleted" : "finish")
         WidgetCenter.shared.reloadAllTimelines()
         await FocusWidgetActivityBridge.endAll()

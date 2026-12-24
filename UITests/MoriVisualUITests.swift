@@ -9,7 +9,19 @@ final class MoriVisualUITests: XCTestCase {
     func testLocalMotionAcrossTabsAndBeam() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments += ["-zilvzhong.v7.language", "zh-Hans", "-focusclock.mori.offline.v1", "YES"]
+        // Synthetic local history establishes a comparable pattern before
+        // the timer starts. No real user records or health data are supplied.
+        let now = Date().timeIntervalSinceReferenceDate
+        let fixtures: [[String: Any]] = [720, 840, 1500, 1500].enumerated().map { index, duration in
+            ["id": UUID().uuidString, "title": "Focus QA", "mode": "countdown",
+             "durationSeconds": duration, "colorHex": "#0A84FF",
+             "completedAt": now - Double(index + 1) * 60, "plannedSeconds": 1500,
+             "wasInterrupted": index < 2]
+        }
+        let history = try JSONSerialization.data(withJSONObject: fixtures)
+        let historyString = try XCTUnwrap(String(data: history, encoding: .utf8))
+        app.launchArguments += ["-zilvzhong.v7.language", "zh-Hans", "-focusclock.mori.offline.v1", "YES",
+                                "-zilvzhong.v7.recordsJSON", historyString, "-zilvzhong.v7.focusMinutes", "25"]
         app.launch()
         func element(_ id: String) -> XCUIElement {
             app.descendants(matching: .any).matching(identifier: id).firstMatch
@@ -17,6 +29,14 @@ final class MoriVisualUITests: XCTestCase {
         let timer = element("dock.0")
         XCTAssertTrue(timer.waitForExistence(timeout: 15))
         XCTAssertTrue(element("timer.primary").waitForExistence(timeout: 8))
+        let suggestion = element("timer.rhythm.suggestion")
+        XCTAssertTrue(suggestion.waitForExistence(timeout: 8))
+        XCTAssertTrue(suggestion.label.contains("10"))
+        suggestion.tap()
+        let digits = element("timer.digits")
+        let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "10:00"), object: digits)
+        XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 8), .completed)
+        XCTAssertFalse(suggestion.exists)
         sleep(1)
         element("dock.3").tap()
         let newTask = element("task.new")

@@ -21,6 +21,9 @@ struct FocusWidgetSnapshot: Codable {
     var sessionCompletedAt: Date? = nil
     /// Stable logical timer identity, shared by the app and widget intents.
     var sessionID: UUID? = nil
+    /// Original plan when the user explicitly chose a shorter one-time round.
+    /// Optional so all previously encoded snapshots remain decodable.
+    var restoreAfterFocusSeconds: Int? = nil
 
     func localized(_ zh: String, _ en: String, _ ko: String, _ ja: String, _ ru: String) -> String {
         switch languageRaw ?? "zh-Hans" {
@@ -160,6 +163,20 @@ struct FocusWidgetSnapshot: Codable {
         startDate = nil
         updatedAt = now
         return completedNaturally
+    }
+
+    /// The completed snapshot must first be queued unchanged for history.
+    /// Only the live idle state returns to the user's usual duration.
+    func idleAfterOneTimeFocus() -> Self {
+        guard !isRunning, !isPaused, modeRaw == "countdown",
+              sessionCompletedAt != nil, let restore = restoreAfterFocusSeconds else { return self }
+        var idle = self
+        idle.totalSeconds = max(60, restore)
+        idle.frozenSeconds = idle.totalSeconds
+        // Keep completion identity until the next start, so a replayed
+        // legacy finish command cannot create a second history record.
+        idle.restoreAfterFocusSeconds = nil
+        return idle
     }
 
     static let idle = FocusWidgetSnapshot(

@@ -132,6 +132,13 @@ final class FocusInteractionMotionTests: XCTestCase {
             XCTAssertTrue(tint.prefersDarkInk)
             XCTAssertGreaterThanOrEqual(tint.contrast(against: 0), 4.5)
         }
+        for scheme: ColorScheme in [.light, .dark] {
+            for glass in [true, false] {
+                let saturated = Color(red: 8.0 / 255, green: 131.0 / 255, blue: 1)
+                XCTAssertEqual(focusSurfaceForeground(for: saturated, useLiquidGlass: glass, colorScheme: scheme), .black)
+                XCTAssertEqual(focusSurfaceForeground(for: nil, useLiquidGlass: glass, colorScheme: scheme), .primary)
+            }
+        }
         let navy = FocusIndicatorColor(red: 0.05, green: 0.12, blue: 0.25)
         XCTAssertFalse(navy.prefersDarkInk)
         XCTAssertGreaterThanOrEqual(navy.contrast(against: 1), 4.5)

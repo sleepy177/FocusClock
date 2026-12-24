@@ -322,11 +322,13 @@ struct TaskBoardView: View {
                                     .foregroundStyle(.primary)
                                     .lineLimit(1)
                                     .strikethrough(task.isCompleted)
+                                    .layoutPriority(1)
 
                                 if task.priority != .normal {
                                     Text(l10n.priorityName(task.priority))
                                         .font(.caption2.weight(.semibold))
                                         .foregroundStyle(task.priority == .high ? Color.orange : Color.secondary)
+                                        .lineLimit(1)
                                         .padding(.horizontal, 6)
                                         .padding(.vertical, 2)
                                         .background(Capsule().fill(task.priority == .high ? Color.orange.opacity(0.12) : Color.primary.opacity(0.06)))
@@ -344,13 +346,15 @@ struct TaskBoardView: View {
                                 }
                                 Text(l10n.formatMinutes(task.estimatedMinutes))
                                     .monospacedDigit()
+                                    .lineLimit(1)
+                                    .layoutPriority(1)
                                 Spacer(minLength: 0)
                             }
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         }
                     }
-                    .padding(.leading, 14)
+                    .padding(.horizontal, 14)
                     .padding(.vertical, 14)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())

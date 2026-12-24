@@ -3241,7 +3241,6 @@ struct ContentView: View {
     @State private var floatingDockHeight: CGFloat = 58
     @State private var dockWaveStack = FocusDockWaveStack()
     @State private var dockWaveTask: Task<Void, Never>?
-    @Namespace private var insightsNavigationNamespace
     @State private var mode: ClockMode = .countdown
     @State private var activeSessionTaskTitle: String = ""
     @State private var activeSessionColorHex: String = fallbackAccentHex
@@ -3277,12 +3276,17 @@ struct ContentView: View {
     }
     private enum TimelineRoute: Hashable {
         case readiness
-        case day(Date)
     }
     @State private var statsRange: StatsRange = .day
     @State private var statsAnchorDate: Date = Date()
     @State private var selectedStatsDetailDate: Date? = nil
     @State private var timelinePath: [TimelineRoute] = []
+    @State private var statsDetailDate: Date?
+    @State private var statsDetailProgress: CGFloat = 0
+    @State private var statsDetailAnimating = false
+    @State private var statsDetailDragging = false
+    @State private var statsDetailAnimationTask: Task<Void, Never>?
+    private var timelineDetailActive: Bool { statsDetailDate != nil || !timelinePath.isEmpty }
     @State private var activeSwipedKey: String? = nil
     @State private var confirmDeleteBgID: String? = nil
     @State private var mottoDraft: String = ""
@@ -3497,16 +3501,48 @@ struct ContentView: View {
                 statsAnchorDate = next
                 selectedStatsDetailDate = nil
                 timelinePath.removeAll()
+                resetStatsDayPresentation()
             }
         }
     }
     private func openStatsDayDetail(_ date: Date) {
-        guard timelinePath.isEmpty, !dockWaveStack.isAnimating else { return }
+        guard !timelineDetailActive, !dockWaveStack.isAnimating else { return }
         activeSwipedKey = nil
         let day = Calendar.current.startOfDay(for: date)
         selectedStatsDetailDate = day
-        withAnimation(accessibilityReduceMotion ? nil : .easeInOut(duration: 0.38)) {
-            timelinePath.append(.day(day))
+        statsDetailProgress = 0
+        statsDetailAnimating = true
+        statsDetailDate = day
+    }
+
+    private func resetStatsDayPresentation() {
+        statsDetailAnimationTask?.cancel()
+        statsDetailAnimationTask = nil
+        statsDetailDate = nil
+        statsDetailProgress = 0
+        statsDetailAnimating = false
+        statsDetailDragging = false
+        activeSwipedKey = nil
+    }
+
+    private func animateStatsDetail(to target: CGFloat, dismiss: Bool = false) {
+        statsDetailAnimationTask?.cancel()
+        statsDetailDragging = false
+        if dismiss { activeSwipedKey = nil }
+        guard !accessibilityReduceMotion else {
+            statsDetailProgress = target
+            statsDetailAnimating = false
+            if dismiss { resetStatsDayPresentation() }
+            return
+        }
+        let duration = max(0.16, 0.40 * Double(abs(target - statsDetailProgress)))
+        statsDetailAnimating = true
+        withAnimation(.easeInOut(duration: duration)) { statsDetailProgress = target }
+        statsDetailAnimationTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(duration))
+            guard !Task.isCancelled else { return }
+            statsDetailAnimating = false
+            if dismiss { resetStatsDayPresentation() }
         }
     }
 
@@ -3937,10 +3973,12 @@ struct ContentView: View {
             activeSwipedKey = nil; confirmDeleteBgID = nil; confirmDeleteBgTask?.cancel()
             showDurationWheel = false; isDraggingWheel = false
             timelinePath.removeAll()
+            resetStatsDayPresentation()
             }
             .onChange(of: statsRange) { _, _ in
             selectedStatsDetailDate = nil
             timelinePath.removeAll()
+            resetStatsDayPresentation()
             }
             .onChange(of: scenePhase) { _, newPhase in
             if newPhase != .active { pendingEndSessionID = nil }
@@ -3957,9 +3995,12 @@ struct ContentView: View {
             }
             }
             .onChange(of: accessibilityReduceMotion) { _, reduced in
-                if reduced { settleInterruptedMoriTransition() }
+                if reduced {
+                    settleInterruptedMoriTransition()
+                    if statsDetailDate != nil { animateStatsDetail(to: 1) }
+                }
             }
-            .onDisappear { pendingEndSessionID = nil; confirmDeleteBgTask?.cancel(); mottoResetTask?.cancel(); photoLoadTask?.cancel(); settleInterruptedMoriTransition() }
+            .onDisappear { pendingEndSessionID = nil; confirmDeleteBgTask?.cancel(); mottoResetTask?.cancel(); photoLoadTask?.cancel(); settleInterruptedMoriTransition(); resetStatsDayPresentation() }
             .onChange(of: selectedPhotoItem) { _, newItem in handlePhotoSelection(newItem) }
             .onChange(of: healthKit.snapshot) { _, snap in
             if let snap = snap {
@@ -4004,7 +4045,7 @@ struct ContentView: View {
                         guard !showMoriSpace, !moriWaveIsActive, !isDraggingWheel,
                               activeSwipedKey == nil, selectedTab != .readiness,
                               selectedTab != .tasks, selectedTab != .timeline,
-                              timelinePath.isEmpty else { return }
+                              !timelineDetailActive else { return }
                         let dx = value.translation.width
                         let dy = value.translation.height
                         // Page navigation is restricted to the outermost edge,
@@ -4019,7 +4060,7 @@ struct ContentView: View {
                         guard tabs.indices.contains(nextIndex) else { return }
                         selectTab(tabs[nextIndex])
                     },
-                including: timelinePath.isEmpty ? .all : .none
+                including: timelineDetailActive ? .none : .all
             )
                 if showMoriSpace {
                     // Only the background and the live detail receive the radial
@@ -4036,7 +4077,7 @@ struct ContentView: View {
                         .accessibilityHidden(!moriSpaceContentVisible)
                         .zIndex(2)
                 }
-                if selectedTab == .timeline && timelinePath.isEmpty {
+                if selectedTab == .timeline && !timelineDetailActive {
                     GeometryReader { full in
                         let bounds = full.frame(in: .global)
                         let sourceFrame = moriSourceFrame == .zero
@@ -4143,7 +4184,7 @@ struct ContentView: View {
         let slots = DockTab.primaryTabs
         let index = slots.firstIndex(of: tab.primaryDockTab) ?? 0
         let anchor = (CGFloat(index) + 0.5) / CGFloat(max(1, slots.count))
-        let duration = animated && !accessibilityReduceMotion && timelinePath.isEmpty
+        let duration = animated && !accessibilityReduceMotion && !timelineDetailActive
             ? FocusDockWaveDesign.duration : 0
         // Navigation changes are a single state transaction. The frame-clock
         // reveal drives masks; no inherited opacity animation or white flash.
@@ -4229,6 +4270,20 @@ struct ContentView: View {
                                 }
                             }
                     }
+                .opacity(1 - Double(statsDetailProgress))
+                .allowsHitTesting(statsDetailDate == nil)
+                .accessibilityHidden(statsDetailDate != nil)
+                .overlayPreferenceValue(FocusInsightAnchorKey.self) { anchors in
+                    GeometryReader { geometry in
+                        if let date = statsDetailDate {
+                            let fallback = CGRect(x: geometry.size.width * 0.5 - 28,
+                                                  y: 90, width: 56, height: 40)
+                            let source = anchors[date].map { geometry[$0] } ?? fallback
+                            statsDayPresentation(date: date, profile: profile,
+                                                 source: source, size: geometry.size)
+                        }
+                    }
+                }
                 .background { pageBackdrop }
                 .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(for: TimelineRoute.self) { route in
@@ -4855,14 +4910,6 @@ struct ContentView: View {
                 .navigationTitle(l10n.tabTitle(.readiness))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar(.visible, for: .navigationBar)
-        case .day(let date):
-            statsDayDetailScreen(date: date, profile: profile)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background { pageBackdrop }
-                .navigationTitle(date.formatted(.dateTime.month(.abbreviated).day().locale(currentLocale)))
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar(.visible, for: .navigationBar)
-                .focusNavigationDestination(Calendar.current.startOfDay(for: date), in: insightsNavigationNamespace, enabled: !accessibilityReduceMotion)
         }
     }
 
@@ -4892,8 +4939,7 @@ struct ContentView: View {
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                            .focusNavigationSource(Calendar.current.startOfDay(for: statsAnchorDate), in: insightsNavigationNamespace,
-                                                   enabled: !accessibilityReduceMotion)
+                            .focusInsightAnchor(Calendar.current.startOfDay(for: statsAnchorDate))
                             .accessibilityHint(l10n.statsDayDetailHint)
                             .accessibilityIdentifier("insights.day.detail")
                         } else {
@@ -5031,7 +5077,7 @@ struct ContentView: View {
                     .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
                 .buttonStyle(.plain)
-                .focusNavigationSource(Calendar.current.startOfDay(for: date), in: insightsNavigationNamespace, enabled: !accessibilityReduceMotion)
+                .focusInsightAnchor(Calendar.current.startOfDay(for: date))
                 .focusSurfacePulse(accent: accentColor, cornerRadius: AppRadius.card)
                 .accessibilityLabel("\(date.formatted(.dateTime.weekday(.wide).month().day().locale(currentLocale))) · \(l10n.formatShortDuration(total)) · \(l10n.taskSessionCount(dayRecords.count))")
             }
@@ -5097,7 +5143,7 @@ struct ContentView: View {
                             .contentShape(Circle())
                         }
                         .buttonStyle(.plain)
-                        .focusNavigationSource(Calendar.current.startOfDay(for: date), in: insightsNavigationNamespace, enabled: !accessibilityReduceMotion)
+                        .focusInsightAnchor(Calendar.current.startOfDay(for: date))
                         .focusSurfacePulse(accent: accentColor, cornerRadius: AppRadius.card)
                         .accessibilityLabel("\(date.formatted(.dateTime.year().month(.wide).day().weekday(.wide).locale(currentLocale))) · \(l10n.taskSessionCount(dayRecords.count)) · \(l10n.formatShortDuration(total))")
                     } else {
@@ -5172,6 +5218,90 @@ struct ContentView: View {
         }
     }
 
+    private func statsDayPresentation(date: Date, profile: DeviceLayoutProfile,
+                                      source: CGRect, size: CGSize) -> some View {
+        let headerHeight: CGFloat = 50
+        let cardWidth = max(1, min(size.width, profile.contentMaxWidth) - 2 * profile.horizontalMargin)
+        let target = CGRect(x: (size.width - cardWidth) / 2, y: headerHeight + 16,
+                            width: cardWidth, height: 78)
+        return ZStack {
+            ZStack {
+                statsDayDetailScreen(date: date, profile: profile)
+                    .contentMargins(.top, headerHeight, for: .scrollContent)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                FocusFloatingChromeFrost(top: true)
+                    .frame(height: headerHeight + 22)
+                    .frame(maxHeight: .infinity, alignment: .top)
+                    .allowsHitTesting(false)
+                FocusFloatingChromeFrost(top: false)
+                    .frame(height: 30)
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+                    .allowsHitTesting(false)
+            }
+            .overlay(alignment: .top) {
+                ZStack {
+                    Text(date.formatted(.dateTime.month(.abbreviated).day().locale(currentLocale)))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                    HStack {
+                        Button {
+                            animateStatsDetail(to: 0, dismiss: true)
+                        } label: {
+                            Image(systemName: "chevron.left")
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(.primary)
+                                .frame(width: 44, height: 44)
+                                .adaptiveCapsuleSurface(useLiquidGlass: useLiquidGlass,
+                                                        colorScheme: effectiveColorScheme, interactive: true)
+                                .contentShape(Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(l10n.secondaryBackLabel)
+                        .accessibilityIdentifier("insights.detail.back")
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, profile.horizontalMargin)
+                }
+                .frame(height: headerHeight)
+            }
+            .modifier(FocusInsightContentReveal(progress: statsDetailProgress))
+            .accessibilityHidden(statsDetailAnimating || statsDetailDragging)
+            .allowsHitTesting(!statsDetailAnimating && !statsDetailDragging)
+
+            if !accessibilityReduceMotion {
+                FocusInsightMorphSurface(progress: statsDetailProgress, source: source, target: target,
+                                         useLiquidGlass: useLiquidGlass, scheme: effectiveColorScheme)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .contentShape(Rectangle())
+        .onAppear { animateStatsDetail(to: 1) }
+        .accessibilityAction(.escape) { animateStatsDetail(to: 0, dismiss: true) }
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 12, coordinateSpace: .local)
+                .onChanged { value in
+                    guard !statsDetailAnimating else { return }
+                    let dx = value.translation.width
+                    let dy = value.translation.height
+                    guard statsDetailDragging || (value.startLocation.x <= 22 &&
+                            dx > 0 && abs(dx) > abs(dy) * 1.35) else { return }
+                    statsDetailDragging = true
+                    var transaction = Transaction(animation: nil)
+                    transaction.disablesAnimations = true
+                    withTransaction(transaction) {
+                        statsDetailProgress = min(1, max(0, 1 - dx / max(1, size.width)))
+                    }
+                }
+                .onEnded { value in
+                    guard statsDetailDragging else { return }
+                    let shouldDismiss = value.translation.width > size.width * 0.27 ||
+                        value.predictedEndTranslation.width > size.width * 0.40
+                    animateStatsDetail(to: shouldDismiss ? 0 : 1, dismiss: shouldDismiss)
+                }
+        )
+    }
+
     private func statsDayDetailScreen(date: Date, profile: DeviceLayoutProfile) -> some View {
         let dayRecords = records(on: date)
         let total = dayRecords.reduce(0) { $0 + $1.durationSeconds }
@@ -5224,7 +5354,6 @@ struct ContentView: View {
         }
         .scrollDisabled(false)
         .scrollBounceBehavior(.always, axes: .vertical)
-        .focusSoftScrollEdges(top: 22, bottom: 28)
     }
 
     private var hourlyBarChartCard: some View {

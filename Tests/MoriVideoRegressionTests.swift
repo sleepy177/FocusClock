@@ -16,6 +16,12 @@ final class MoriVideoRegressionTests: XCTestCase {
         }
     }
 
+    func testMoriCloseWatchdogAllowsTheFullReturnButCannotTrapNavigation() {
+        let normalReturn = MoriWaveDesign.duration / MoriWaveDesign.style.returnSpeed
+        XCTAssertGreaterThanOrEqual(MoriWaveDesign.closeWatchdogDuration, normalReturn + 2.0)
+        XCTAssertLessThan(MoriWaveDesign.closeWatchdogDuration, 8.0)
+    }
+
     func testRailTranslatesConstantWidthCardInsteadOfReflowingIt() {
         let rail = LiquidSwipeGeometry(width: 352, height: 64, count: 3, gap: 10)
         XCTAssertEqual(rail.cardTranslation(0), 0)

@@ -114,13 +114,25 @@ enum MoriAIServiceError: LocalizedError {
     }
 }
 
+/// Chat consent is granted for the configured HTTPS endpoint. Never allow
+/// URLSession to silently replay a message body at a redirected destination.
+final class MoriChatRedirectDelegate: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+    func urlSession(_ session: URLSession, task: URLSessionTask,
+                    willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest,
+                    completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
+}
+
 enum MoriAIService {
+    private static let redirectDelegate = MoriChatRedirectDelegate()
     private static let session: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 40
         configuration.timeoutIntervalForResource = 45
         configuration.waitsForConnectivity = false
-        return URLSession(configuration: configuration)
+        return URLSession(configuration: configuration, delegate: redirectDelegate, delegateQueue: nil)
     }()
 
     private struct RequestBody: Encodable {
@@ -175,11 +187,12 @@ enum MoriAIService {
         }
     }
 
-    static func reply(endpoint: String, messages: [MoriChatMessage]) async throws -> String {
+    static func normalizedChatURL(endpoint: String) throws -> URL {
         let trimmed = endpoint.trimmingCharacters(in: .whitespacesAndNewlines)
         guard var components = URLComponents(string: trimmed),
               components.scheme?.lowercased() == "https",
-              components.host != nil else {
+              let host = components.host, !host.isEmpty,
+              components.user == nil, components.password == nil else {
             throw MoriAIServiceError.invalidEndpoint
         }
 
@@ -192,7 +205,11 @@ enum MoriAIService {
         components.query = nil
         components.fragment = nil
         guard let url = components.url else { throw MoriAIServiceError.invalidEndpoint }
+        return url
+    }
 
+    static func reply(endpoint: String, messages: [MoriChatMessage]) async throws -> String {
+        let url = try normalizedChatURL(endpoint: endpoint)
         let body = try makeRequestBody(messages: messages)
 
         var request = URLRequest(url: url, timeoutInterval: 40)
@@ -222,6 +239,9 @@ enum MoriAIService {
             throw MoriAIServiceError.invalidResponse
         }
 
+        guard !(300..<400).contains(http.statusCode) else {
+            throw MoriAIServiceError.server("Mori AI 服务地址已重定向。为保护对话隐私，消息没有转发，请检查设置中的 HTTPS 服务地址。")
+        }
         let decoded = try? JSONDecoder().decode(ResponseBody.self, from: data)
         guard (200..<300).contains(http.statusCode) else {
             throw MoriAIServiceError.server(decoded?.error ?? "Mori AI 服务请求失败（HTTP \(http.statusCode)）。")

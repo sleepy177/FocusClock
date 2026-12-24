@@ -1170,7 +1170,6 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
         let width = layout.actionWidth(pull)
         let cardWidth = layout.cardWidth(pull)
         let fusion = !reduceMotion && fraction > 0 && fraction < 1 && layout.bridgeStrength(pull) > 0.001
-        let featherStart = max(0, 1 - min(22, pull) / cardWidth)
         return HStack(spacing: gap) {
             // A notification-like card travels as a single rigid surface.
             // Its text and glass do not reflow into a tiny, clipped column.
@@ -1179,8 +1178,13 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                 .frame(width: cardWidth, height: measuredRowHeight)
                 .overlay(alignment: .leading) {
                     content()
-                        .frame(maxWidth: .infinity)
-                        .frame(width: layout.width)
+                        // Let native single-line labels truncate at the actual
+                        // material boundary instead of fading glyphs under
+                        // an artificial gradient mask. The original canvas,
+                        // leading anchor and frozen row height never move.
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(width: cardWidth, alignment: .leading)
+                        .frame(width: layout.width, alignment: .leading)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(minHeight: 64)
                         .background {
@@ -1195,17 +1199,10 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                             }
                         }
                         .frame(height: measuredRowHeight)
-                        // Clip the stable content layout first; apply glass to the actual
-                        // visible viewport, so the shrinking surface never paints into
-                        // the action rail. Keep the title at the leading edge.
+                        // The actual rounded material boundary is the only clip.
+                        // Native text truncation has already kept glyphs inside it.
                         .frame(width: cardWidth, alignment: .leading)
-                        .mask {
-                            LinearGradient(stops: [
-                                .init(color: .white, location: 0),
-                                .init(color: .white, location: featherStart),
-                                .init(color: .white.opacity(1 - min(1, Double(pull / 16))), location: 1)
-                            ], startPoint: .leading, endPoint: .trailing)
-                        }
+
                     // The constant-width drawing may extend beyond the viewport;
                     // it must not contribute a larger VoiceOver or hit-test frame.
                     .accessibilityHidden(true)
@@ -5350,6 +5347,7 @@ struct ContentView: View {
                             Text("\(rec.completedAt.formatted(.dateTime.hour().minute().locale(currentLocale))) · \(l10n.modeLabel(rec.mode))")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
+                                .lineLimit(1)
                             if let taskName = rec.taskTitleSnapshot ?? tasks.first(where: { $0.id == rec.taskID })?.title, taskName != rec.title {
                                 Text(taskName)
                                     .font(.caption2)
@@ -5361,6 +5359,8 @@ struct ContentView: View {
                         Text(l10n.formatShortDuration(rec.durationSeconds))
                             .font(.subheadline.weight(.semibold).monospacedDigit())
                             .foregroundStyle(focusReadableAccent(for: accentColor, colorScheme: effectiveColorScheme))
+                            .lineLimit(1)
+                            .layoutPriority(1)
                     }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 12)

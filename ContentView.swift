@@ -2316,24 +2316,28 @@ private struct MoriDetailSpaceView: View {
             // Extend the material itself under the status/home safe areas,
             // not the foreground controls. Otherwise its opaque edge starts
             // exactly below the status bar and reads as a hard horizontal cut.
-            GeometryReader { chrome in
-                FocusFloatingChromeFrost(top: true, coverage: moriScrollCoverage.top)
-                    .frame(height: moriHeaderHeight + moriFrostFeather + chrome.safeAreaInsets.top)
-                    .frame(maxHeight: .infinity, alignment: .top)
-                    .ignoresSafeArea(.container, edges: .top)
+            if moriScrollCoverage.showsTopMaterial {
+                GeometryReader { chrome in
+                    FocusFloatingChromeFrost(top: true, coverage: moriScrollCoverage.top)
+                        .frame(height: moriHeaderHeight + moriFrostFeather + chrome.safeAreaInsets.top)
+                        .frame(maxHeight: .infinity, alignment: .top)
+                        .ignoresSafeArea(.container, edges: .top)
+                }
+                .opacity(moriChromeFrostVisible ? 1 : 0)
+                .modifier(MoriComponentReveal(progress: revealProgress, start: 0.32, end: 0.90, travel: 0))
+                .allowsHitTesting(false)
             }
-            .opacity(moriChromeFrostVisible ? 1 : 0)
-            .modifier(MoriComponentReveal(progress: revealProgress, start: 0.32, end: 0.90, travel: 0))
-            .allowsHitTesting(false)
-            GeometryReader { chrome in
-                FocusFloatingChromeFrost(top: false, coverage: moriScrollCoverage.bottom)
-                    .frame(height: moriComposerHeight + moriFrostFeather + chrome.safeAreaInsets.bottom)
-                    .frame(maxHeight: .infinity, alignment: .bottom)
-                    .ignoresSafeArea(.container, edges: .bottom)
+            if moriScrollCoverage.showsBottomMaterial {
+                GeometryReader { chrome in
+                    FocusFloatingChromeFrost(top: false, coverage: moriScrollCoverage.bottom)
+                        .frame(height: moriComposerHeight + moriFrostFeather + chrome.safeAreaInsets.bottom)
+                        .frame(maxHeight: .infinity, alignment: .bottom)
+                        .ignoresSafeArea(.container, edges: .bottom)
+                }
+                .opacity(moriChromeFrostVisible ? 1 : 0)
+                .modifier(MoriComponentReveal(progress: revealProgress, start: 0.32, end: 0.90, travel: 0))
+                .allowsHitTesting(false)
             }
-            .opacity(moriChromeFrostVisible ? 1 : 0)
-            .modifier(MoriComponentReveal(progress: revealProgress, start: 0.32, end: 0.90, travel: 0))
-            .allowsHitTesting(false)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay(alignment: .top) {
@@ -4453,16 +4457,20 @@ struct ContentView: View {
                             bottom: floatingDockHeight + outerGeo.safeAreaInsets.bottom))
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .ignoresSafeArea(.container, edges: .vertical)
-                    FocusFloatingChromeFrost(top: true, coverage: coverage.top)
-                        .frame(height: floatingHeaderHeight + outerGeo.safeAreaInsets.top + feather)
-                        .frame(maxHeight: .infinity, alignment: .top)
-                        .ignoresSafeArea(.container, edges: .top)
-                        .allowsHitTesting(false)
-                    FocusFloatingChromeFrost(top: false, coverage: coverage.bottom)
-                        .frame(height: floatingDockHeight + outerGeo.safeAreaInsets.bottom + feather)
-                        .frame(maxHeight: .infinity, alignment: .bottom)
-                        .ignoresSafeArea(.container, edges: .bottom)
-                        .allowsHitTesting(false)
+                    if coverage.showsTopMaterial {
+                        FocusFloatingChromeFrost(top: true, coverage: coverage.top)
+                            .frame(height: floatingHeaderHeight + outerGeo.safeAreaInsets.top + feather)
+                            .frame(maxHeight: .infinity, alignment: .top)
+                            .ignoresSafeArea(.container, edges: .top)
+                            .allowsHitTesting(false)
+                    }
+                    if coverage.showsBottomMaterial {
+                        FocusFloatingChromeFrost(top: false, coverage: coverage.bottom)
+                            .frame(height: floatingDockHeight + outerGeo.safeAreaInsets.bottom + feather)
+                            .frame(maxHeight: .infinity, alignment: .bottom)
+                            .ignoresSafeArea(.container, edges: .bottom)
+                            .allowsHitTesting(false)
+                    }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .overlay(alignment: .top) {
@@ -5462,14 +5470,18 @@ struct ContentView: View {
                     .contentMargins(.top, headerHeight, for: .scrollContent)
                     .modifier(FocusScrollCoverageObserver(onChange: { detailScrollCoverage = $0 }))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                FocusFloatingChromeFrost(top: true, coverage: detailScrollCoverage.top)
-                    .frame(height: headerHeight + feather)
-                    .frame(maxHeight: .infinity, alignment: .top)
-                    .allowsHitTesting(false)
-                FocusFloatingChromeFrost(top: false, coverage: detailScrollCoverage.bottom)
-                    .frame(height: feather)
-                    .frame(maxHeight: .infinity, alignment: .bottom)
-                    .allowsHitTesting(false)
+                if detailScrollCoverage.showsTopMaterial {
+                    FocusFloatingChromeFrost(top: true, coverage: detailScrollCoverage.top)
+                        .frame(height: headerHeight + feather)
+                        .frame(maxHeight: .infinity, alignment: .top)
+                        .allowsHitTesting(false)
+                }
+                if detailScrollCoverage.showsBottomMaterial {
+                    FocusFloatingChromeFrost(top: false, coverage: detailScrollCoverage.bottom)
+                        .frame(height: feather)
+                        .frame(maxHeight: .infinity, alignment: .bottom)
+                        .allowsHitTesting(false)
+                }
             }
             .overlay(alignment: .top) {
                 ZStack {

@@ -79,6 +79,10 @@ final class MoriVisualUITests: XCTestCase {
         waitForControl("dock.4").tap()
         let orb = waitForControl("mori.insights.orb")
         settledFrame("10-insights-and-idle-mori")
+        app.swipeUp()
+        settledFrame("10b-insights-content-under-floating-chrome")
+        app.swipeDown()
+        settledFrame("10c-insights-scroll-return")
         let day = app.buttons["日"]
         if day.waitForExistence(timeout: 5) { day.tap() }
         let date = waitForControl("insights.day.detail")
@@ -90,6 +94,10 @@ final class MoriVisualUITests: XCTestCase {
         orb.tap()
         let composer = waitForControl("mori.composer", timeout: 18)
         settledFrame("12-mori-health-composer")
+        let sendTarget = element("mori.send")
+        XCTAssertTrue(sendTarget.exists)
+        XCTAssertGreaterThanOrEqual(sendTarget.frame.width, 43.5)
+        XCTAssertGreaterThanOrEqual(sendTarget.frame.height, 43.5)
         composer.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 8))
         settledFrame("13-mori-keyboard")

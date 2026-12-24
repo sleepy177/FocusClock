@@ -1,42 +1,30 @@
 import SwiftUI
 import UIKit
 
-/// Chooses black or white foreground content for a solid colored surface.
-func focusContrastForeground(for background: Color, colorScheme: ColorScheme) -> Color {
-    let style: UIUserInterfaceStyle = colorScheme == .dark ? .dark : .light
-    let resolved = UIColor(background).resolvedColor(with: UITraitCollection(userInterfaceStyle: style))
-    var red: CGFloat = 0
-    var green: CGFloat = 0
-    var blue: CGFloat = 0
-    var alpha: CGFloat = 1
-    guard resolved.getRed(&red, green: &green, blue: &blue, alpha: &alpha) else {
-        return colorScheme == .dark ? .white : .black
-    }
-    func linear(_ component: CGFloat) -> Double {
-        let value = Double(min(max(component, 0), 1))
-        return value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
-    }
-    let luminance = 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
-    return luminance > 0.179 ? .black : .white
+/// Resolves a theme color in the current appearance. Do not choose ink
+/// merely from the screen color scheme: native tinted glass can be bright
+/// in dark mode too.
+private func focusRGB(_ color: Color, scheme: ColorScheme) -> FocusIndicatorColor? {
+    let style: UIUserInterfaceStyle = scheme == .dark ? .dark : .light
+    let resolved = UIColor(color).resolvedColor(with: UITraitCollection(userInterfaceStyle: style))
+    var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 1
+    guard resolved.getRed(&red, green: &green, blue: &blue, alpha: &alpha) else { return nil }
+    return FocusIndicatorColor(red: Double(red), green: Double(green), blue: Double(blue))
 }
 
-/// Keeps accent-colored labels only when they meet WCAG AA contrast against the system surface.
+/// Chooses black or white foreground content for a solid colored surface.
+func focusContrastForeground(for background: Color, colorScheme: ColorScheme) -> Color {
+    guard let rgb = focusRGB(background, scheme: colorScheme) else { return .primary }
+    return rgb.prefersDarkInk ? .black : .white
+}
+
+/// Keep accent text readable on representative content materials, not
+/// only on idealized black and white. A small hue-preserving adjustment
+/// is preferable to replacing an otherwise useful accent with black.
 func focusReadableAccent(for accent: Color, colorScheme: ColorScheme) -> Color {
-    let style: UIUserInterfaceStyle = colorScheme == .dark ? .dark : .light
-    let resolved = UIColor(accent).resolvedColor(with: UITraitCollection(userInterfaceStyle: style))
-    var red: CGFloat = 0
-    var green: CGFloat = 0
-    var blue: CGFloat = 0
-    var alpha: CGFloat = 1
-    guard resolved.getRed(&red, green: &green, blue: &blue, alpha: &alpha) else { return .primary }
-    func linear(_ component: CGFloat) -> Double {
-        let value = Double(min(max(component, 0), 1))
-        return value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
-    }
-    let luminance = 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
-    let surfaceLuminance = colorScheme == .dark ? 0.0 : 1.0
-    let contrast = (max(luminance, surfaceLuminance) + 0.05) / (min(luminance, surfaceLuminance) + 0.05)
-    return contrast >= 4.5 ? accent : .primary
+    guard let rgb = focusRGB(accent, scheme: colorScheme) else { return .primary }
+    let ink = rgb.readableText(dark: colorScheme == .dark)
+    return Color(red: ink.red, green: ink.green, blue: ink.blue)
 }
 
 /// Focus outlines are non-text indicators. Keep the selected hue whenever
@@ -64,8 +52,21 @@ struct FocusIndicatorColor {
         // idealized white/black text contrast surface for an input outline.
         let surface: Double = dark ? 0.045 : 0.90
         let minimum: Double = increased ? 4.5 : 3.0
+        return adjusted(against: surface, minimum: minimum, toward: dark ? 1 : 0)
+    }
+
+    var prefersDarkInk: Bool { contrast(against: 0) >= contrast(against: 1) }
+
+    // Observed native content cards are about RGB 236 in light and 56
+    // in dark appearance. Include a small margin for material variation.
+    static func textSurface(dark: Bool) -> Double { dark ? 0.055 : 0.82 }
+
+    func readableText(dark: Bool) -> Self {
+        adjusted(against: Self.textSurface(dark: dark), minimum: 4.5, toward: dark ? 1 : 0)
+    }
+
+    private func adjusted(against surface: Double, minimum: Double, toward neutral: Double) -> Self {
         guard contrast(against: surface) < minimum else { return self }
-        let neutral: Double = dark ? 1 : 0
         func mixed(_ t: Double) -> Self {
             Self(red: red + (neutral - red) * t,
                  green: green + (neutral - green) * t,
@@ -91,11 +92,10 @@ func focusIndicatorInk(for accent: Color, colorScheme: ColorScheme, increased: B
     return Color(red: ink.red, green: ink.green, blue: ink.blue)
 }
 
-/// Uses adaptive primary text on Liquid Glass, and a contrast-selected color on opaque fallback fills.
+/// Untinted glass uses adaptive primary ink. Saturated action tints keep
+/// contrast-selected ink on both native glass and the nearly opaque
+/// fallback; native capture shows that dark mode does not darken them.
 func focusSurfaceForeground(for tint: Color?, useLiquidGlass: Bool, colorScheme: ColorScheme) -> Color {
-    if useLiquidGlass {
-        if #available(iOS 26.0, *) { return .primary }
-    }
     guard let tint else { return .primary }
     return focusContrastForeground(for: tint, colorScheme: colorScheme)
 }

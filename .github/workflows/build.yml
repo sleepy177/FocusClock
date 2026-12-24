@@ -293,7 +293,16 @@ jobs:
                   }
               }
           }
-          print("Verified \(samples) notification layout samples.")
+          for v: CGFloat in [-600, 0, 600] {
+              let spring = LiquidSwipeMotion(from: 72, to: 140, start: 0, duration: 0.34,
+                                             initialVelocity: v, upperBound: 140)
+              precondition(abs((spring.value(at: 0.000001) - 72) / 0.000001 - v) < 0.15)
+              for frame in 0...120 {
+                  precondition((0...140).contains(spring.value(at: Double(frame) / 240)))
+              }
+              precondition(spring.value(at: 0.34) == 140)
+          }
+          print("Verified \(samples) notification layout samples and spring release velocities.")
           SWIFT
           xcrun swiftc LiquidSwipeMotion.swift "$RUNNER_TEMP/rail-check/main.swift" -o "$RUNNER_TEMP/rail-check/check"
           "$RUNNER_TEMP/rail-check/check"

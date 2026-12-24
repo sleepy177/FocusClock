@@ -303,6 +303,10 @@ struct FocusScrollEdgeCoverage: Equatable {
     var top: CGFloat = 0
     var bottom: CGFloat = 0
     static let full = Self(top: 1, bottom: 1)
+    // A zero-coverage chrome effect should not exist in the view tree.
+    // Even an invisible overlay can obscure native accessibility hit tests.
+    var showsTopMaterial: Bool { top > 0 }
+    var showsBottomMaterial: Bool { bottom > 0 }
 
     static func resolve(offset: CGFloat, contentHeight: CGFloat, viewportHeight: CGFloat,
                         topInset: CGFloat, bottomInset: CGFloat) -> Self {

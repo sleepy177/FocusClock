@@ -171,7 +171,7 @@ jobs:
               "assistant Markdown regression": "testAssistantMarkdownPreservesChineseAndReadableBullets" in video_tests and "MoriMarkdownDisplay.formatted" in app,
 
               "wave reaches all corners": "testWaveActuallyReachesEveryCornerAndReturnsToSource" in video_tests,
-              "Mori endpoints come from the actual window-space renderer": "captureTransitionSource: true" in app and "proxy.frame(in: .global)" in app and "MoriWaveGeometry.localFrame" in wave and "testSharedRendererFramesAccountForSafeAreaExactlyOnce" in video_tests,
+              "Mori endpoints come from the actual window-space renderer": "captureTransitionSource: ownsPage" in app and "value: captureTransitionSource ? globe : .zero" in app and "proxy.frame(in: .global)" in app and "MoriWaveGeometry.localFrame" in wave and "testSharedRendererFramesAccountForSafeAreaExactlyOnce" in video_tests,
               "Metal bloom advances on frame clock": "expansionMotion.value(at: frameTime)" in swift and "testMetalExpansionAdvancesAcrossTimeAndReturnsWithoutJumping" in chat_tests,
               "Metal bloom shares the wave duration": "expansionTransitionDuration:" in app and "testMetalExpansionUsesTheAuthoredWaveDurationInBothDirections" in chat_tests,
               "App and widget use logical timer ID": "sessionID: (isRunning || isPaused) ? activeSessionIdentity : nil" in app and "id ?? snapshot.sessionID ?? UUID()" in widget_snapshot and "testLogicalSessionIdentitySurvivesPauseResumeAndDuplicateFinish" in widget_tests,
@@ -486,7 +486,7 @@ jobs:
               "assistant Markdown regression": "testAssistantMarkdownPreservesChineseAndReadableBullets" in video_tests and "MoriMarkdownDisplay.formatted" in app,
 
               "wave reaches all corners": "testWaveActuallyReachesEveryCornerAndReturnsToSource" in video_tests,
-              "Mori endpoints come from the actual window-space renderer": "captureTransitionSource: true" in app and "proxy.frame(in: .global)" in app and "MoriWaveGeometry.localFrame" in wave and "testSharedRendererFramesAccountForSafeAreaExactlyOnce" in video_tests,
+              "Mori endpoints come from the actual window-space renderer": "captureTransitionSource: ownsPage" in app and "value: captureTransitionSource ? globe : .zero" in app and "proxy.frame(in: .global)" in app and "MoriWaveGeometry.localFrame" in wave and "testSharedRendererFramesAccountForSafeAreaExactlyOnce" in video_tests,
               "Metal bloom advances on frame clock": "expansionMotion.value(at: frameTime)" in swift and "testMetalExpansionAdvancesAcrossTimeAndReturnsWithoutJumping" in chat_tests,
               "Metal bloom shares the wave duration": "expansionTransitionDuration:" in app and "testMetalExpansionUsesTheAuthoredWaveDurationInBothDirections" in chat_tests,
               "App and widget use logical timer ID": "sessionID: (isRunning || isPaused) ? activeSessionIdentity : nil" in app and "id ?? snapshot.sessionID ?? UUID()" in widget_snapshot and "testLogicalSessionIdentitySurvivesPauseResumeAndDuplicateFinish" in widget_tests,

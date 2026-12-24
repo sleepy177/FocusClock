@@ -320,6 +320,12 @@ struct FocusScrollEdgeCoverage: Equatable {
         return Self(top: amount(topHidden), bottom: amount(bottomHidden))
     }
 
+    // Keyboard safe-area values can include the entire keyboard.
+    // Only the physical home-indicator inset belongs to the frost.
+    static func composerBottomInset(_ reportedInset: CGFloat, keyboardFocused: Bool) -> CGFloat {
+        keyboardFocused ? 0 : min(44, max(0, reportedInset))
+    }
+
     static func feather(viewportHeight: CGFloat) -> CGFloat {
         min(120, max(44, viewportHeight * 0.13))
     }

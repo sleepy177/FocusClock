@@ -118,7 +118,7 @@ final class MoriVideoRegressionTests: XCTestCase {
         // The GPU still owns actual trajectories; this verifies no layout
         // axes or corners are starved by the adaptive sampling.
         var buckets = Array(repeating: 0, count: 25)
-        for index in 1...24_000 where index % 3 == 0 || index % 13 == 0 {
+        for index in 0..<MoriParticleDesign.bodyCount {
             let site = Float(index) + 0.5
             let x = site * 0.754877666
             let y = site * 0.569840296
@@ -129,8 +129,68 @@ final class MoriVideoRegressionTests: XCTestCase {
             let row = min(4, Int((v + 1) * 2.5))
             buckets[row * 5 + col] += 1
         }
-        XCTAssertGreaterThan(buckets.min() ?? 0, 180)
-        XCTAssertLessThan(buckets.max() ?? Int.max, 450)
+        let expected = Double(MoriParticleDesign.bodyCount) / 25 * pow(2.0 / 2.24, 2)
+        XCTAssertGreaterThan(Double(buckets.min() ?? 0), expected * 0.82)
+        XCTAssertLessThan(Double(buckets.max() ?? Int.max), expected * 1.18)
+    }
+
+    func testMoriPackedParticleSitesCoverTheBlackDiscWithoutCore() {
+        // Check actual deterministic production shell sites and packed point
+        // footprint. This is coverage evidence, not a GPU frame approval.
+        let side = 128
+        let radius: Float = 0.0138
+        var covered = Array(repeating: false, count: side * side)
+        XCTAssertGreaterThanOrEqual(MoriParticleDesign.bodyCount, 32_000)
+        for index in 0..<MoriParticleDesign.bodyCount {
+            let point = MoriParticleDesign.bodyPoint(at: index)
+            let scale: Float = 3.88 / (3.4 - point.z)
+            let px = point.x * scale
+            let py = point.y * scale
+            let x0 = max(0, Int(floor((px - radius + 1) * Float(side) / 2)))
+            let x1 = min(side - 1, Int(floor((px + radius + 1) * Float(side) / 2)))
+            let y0 = max(0, Int(floor((py - radius + 1) * Float(side) / 2)))
+            let y1 = min(side - 1, Int(floor((py + radius + 1) * Float(side) / 2)))
+            guard x0 <= x1, y0 <= y1 else { continue }
+            for y in y0...y1 {
+                for x in x0...x1 {
+                    let cx = (Float(x) + 0.5) * 2 / Float(side) - 1
+                    let cy = (Float(y) + 0.5) * 2 / Float(side) - 1
+                    if hypot(cx - px, cy - py) <= radius {
+                        covered[y * side + x] = true
+                    }
+                }
+            }
+        }
+        var total = 0
+        var filled = 0
+        for y in 0..<side {
+            for x in 0..<side {
+                let cx = (Float(x) + 0.5) * 2 / Float(side) - 1
+                let cy = (Float(y) + 0.5) * 2 / Float(side) - 1
+                if hypot(cx, cy) <= 0.80 {
+                    total += 1
+                    if covered[y * side + x] { filled += 1 }
+                }
+            }
+        }
+        XCTAssertGreaterThan(Double(filled) / Double(total), 0.99)
+    }
+
+    func testMoriEyesAreDenseDeterministicCapsuleParticleSites() {
+        for (center, _) in MoriParticleDesign.eyeCenters {
+            var count = 0
+            for row in -MoriParticleDesign.eyeRows...MoriParticleDesign.eyeRows {
+                for col in -MoriParticleDesign.eyeColumns...MoriParticleDesign.eyeColumns {
+                    if let p = MoriParticleDesign.eyePoint(column: col, row: row, center: center) {
+                        XCTAssertGreaterThan(p.z, 0)
+                        count += 1
+                    }
+                }
+            }
+            XCTAssertGreaterThan(count, 900)
+            XCTAssertNil(MoriParticleDesign.eyePoint(column: MoriParticleDesign.eyeColumns,
+                                                     row: MoriParticleDesign.eyeRows, center: center))
+        }
     }
 
     func testAssistantMarkdownPreservesChineseAndReadableBullets() {

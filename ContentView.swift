@@ -2446,6 +2446,7 @@ private struct MoriDetailSpaceView: View {
                 onFirstFrameReady: onHeroFrameReady
             )
             .frame(width: 142, height: 126)
+            .accessibilityIdentifier("mori.detail.orb")
             .opacity(heroVisible ? 1 : 0)
             .scaleEffect(isAbsorbingHealthCards ? 1.035 : 1)
             .animation(.spring(response: 0.42, dampingFraction: 0.72), value: isAbsorbingHealthCards)
@@ -3443,6 +3444,7 @@ struct ContentView: View {
     @State private var moriSourceFrameReady = false
     @State private var taskEditorRequestedFromMori = false
     @State private var moriTransitionTask: Task<Void, Never>?
+    @State private var moriCloseWatchdog: Task<Void, Never>?
 
 #if canImport(UIKit)
     @State private var bgImageCache: [String: UIImage] = [:]
@@ -3937,6 +3939,8 @@ struct ContentView: View {
     private func openMoriSpace() {
         guard !showMoriSpace, !moriWaveIsActive else { return }
         moriTransitionTask?.cancel()
+        moriCloseWatchdog?.cancel()
+        moriCloseWatchdog = nil
         moriTransitionDirection = .opening
         moriSpaceContentVisible = false
         moriParticleExpansion = 0
@@ -4002,6 +4006,16 @@ struct ContentView: View {
             moriOverlayFrameReady = false
         }
         moriWaveIsActive = true
+        // GPU and keyboard layout callbacks must never leave the user's
+        // navigation trapped. Normal close still hands off the rendered
+        // endpoint; this independent deadline is only a recovery path.
+        moriCloseWatchdog?.cancel()
+        moriCloseWatchdog = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(MoriWaveDesign.closeWatchdogDuration))
+            guard !Task.isCancelled, showMoriSpace, moriTransitionDirection == .closing else { return }
+            moriTransitionTask?.cancel()
+            finishMoriClose()
+        }
         moriTransitionTask = Task { @MainActor in
             if !reversing { await waitForMoriFrame { moriOverlayFrameReady } }
             guard !Task.isCancelled, moriTransitionDirection == .closing else { return }
@@ -4050,6 +4064,8 @@ struct ContentView: View {
     }
 
     private func finishMoriClose() {
+        moriCloseWatchdog?.cancel()
+        moriCloseWatchdog = nil
         moriTransitionDirection = nil
         moriTransitionTask = nil
         moriWaveIsActive = false
@@ -4071,6 +4087,7 @@ struct ContentView: View {
             .ignoresSafeArea(.keyboard, edges: .bottom)
             .opacity(showMoriSpace && !moriWaveIsActive && moriSpaceContentVisible ? 0 : 1)
             .allowsHitTesting(!showMoriSpace && !moriWaveIsActive)
+            .accessibilityHidden(showMoriSpace || moriWaveIsActive)
             .preferredColorScheme(effectivePreferredColorScheme)
             .tint(accentColor)
             .environment(\.locale, currentLocale)
@@ -4257,8 +4274,17 @@ struct ContentView: View {
         .overlay(alignment: .topTrailing) {
             // The close control stays available outside the transitioning
             // foreground even if the renderer is still warming up.
-            if showMoriSpace && moriTransitionDirection != .closing {
-                Button { closeMoriSpace() } label: {
+            if showMoriSpace {
+                Button {
+                    if moriTransitionDirection == .closing {
+                        // A deliberate second close tap can escape a slow
+                        // transition without waiting for its renderer.
+                        moriTransitionTask?.cancel()
+                        finishMoriClose()
+                    } else {
+                        closeMoriSpace()
+                    }
+                } label: {
                     Image(systemName: "xmark")
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(.primary)

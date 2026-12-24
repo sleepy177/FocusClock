@@ -2712,10 +2712,13 @@ private struct MoriDetailSpaceView: View {
                             .multilineTextAlignment(.center)
                         Image(systemName: "chevron.up.chevron.down")
                     }
-                    .font(.caption2)
+                    .font(.caption)
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 12)
                 }
+                // This is the required privacy/mode disclosure, not a
+                // decorative accent label. Keep it legible in both themes.
+                .tint(colorScheme == .dark ? Color.white.opacity(0.80) : Color.black.opacity(0.68))
                 .disabled(chatBusy)
                 .accessibilityIdentifier("mori.mode")
                 .transition(.opacity)
@@ -2731,6 +2734,7 @@ private struct MoriDetailSpaceView: View {
                 TextField(
                     l10n.moriChatPlaceholder,
                     text: $draftMessage,
+                    prompt: Text(l10n.moriChatPlaceholder).foregroundStyle(.secondary),
                     axis: .vertical
                 )
                     .font(.subheadline)
@@ -2766,7 +2770,8 @@ private struct MoriDetailSpaceView: View {
                 interactive: true
             )
             .focusFieldOutline(chatInputFocused, accent: accentColor)
-            .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.20 : 0.08), radius: 14, y: 5)
+            .shadow(color: Color.black.opacity(useLiquidGlass ? 0 : (colorScheme == .dark ? 0.16 : 0.06)),
+                    radius: 8, y: 3)
         }
         .padding(.horizontal, 18)
         .padding(.top, chatInputFocused || chatBusy ? 9 : 0)

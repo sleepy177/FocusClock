@@ -354,7 +354,7 @@ jobs:
     # cancelled before assigning a runner. Xcode 27 is the supported ARM64 image
     # with the iOS 27 simulator SDK and suits the intended product target.
     runs-on: xcode-27
-    timeout-minutes: 75
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -610,6 +610,45 @@ jobs:
             -scheme FocusClockVisualQA \
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
             -derivedDataPath build-tests CODE_SIGNING_ALLOWED=NO
+
+      - name: Capture independent native design audit in light and dark
+        if: ${{ !cancelled() && steps.local_ui_build.outcome == 'success' }}
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          mkdir -p native-design-qa
+          status=0
+          for appearance in light dark; do
+            xcrun simctl uninstall "$SIMULATOR_ID" com.focusclock.user.app || true
+            xcrun simctl ui "$SIMULATOR_ID" appearance "$appearance"
+            result="native-design-qa/$appearance.xcresult"
+            xcodebuild test-without-building \
+              -project FocusClock.xcodeproj \
+              -scheme FocusClockVisualQA \
+              -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
+              -destination-timeout 120 \
+              -derivedDataPath build-tests \
+              -parallel-testing-enabled NO \
+              -only-testing:FocusClockUITests/MoriVisualUITests/testVisualBaselineForReview \
+              -resultBundlePath "$result" \
+              CODE_SIGNING_ALLOWED=NO || status=1
+            # Keep the raw result and extract real, individually reviewable stills.
+            # The extraction utility is supplemental; no video capture is allowed.
+            if [ -d "$result" ]; then
+              mkdir -p "native-design-qa/$appearance-frames"
+              xcrun xcresulttool export attachments --path "$result" --output-path "native-design-qa/$appearance-frames" || true
+            fi
+          done
+          xcrun simctl ui "$SIMULATOR_ID" appearance light
+          exit "$status"
+
+      - name: Upload independent native design stills
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: FocusClock-Design-Stills-${{ github.sha }}
+          path: native-design-qa/
+          if-no-files-found: warn
 
       - name: Test local motion, detail return and text input without AI network
         if: ${{ !cancelled() && steps.local_ui_build.outcome == 'success' }}

@@ -16,6 +16,12 @@ final class FocusInteractionMotionTests: XCTestCase {
         let short = FocusScrollEdgeCoverage.resolve(offset: -80, contentHeight: 300,
                                                     viewportHeight: 600, topInset: 80, bottomInset: 60)
         XCTAssertEqual(short, FocusScrollEdgeCoverage())
+        XCTAssertFalse(short.showsTopMaterial)
+        XCTAssertFalse(short.showsBottomMaterial)
+        XCTAssertFalse(top.showsTopMaterial)
+        XCTAssertTrue(top.showsBottomMaterial)
+        XCTAssertTrue(bottom.showsTopMaterial)
+        XCTAssertFalse(bottom.showsBottomMaterial)
     }
 
     func testScrollFrostTracksReversibleScrollWithShortSmoothRamp() {

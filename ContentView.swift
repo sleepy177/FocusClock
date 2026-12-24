@@ -918,6 +918,7 @@ private struct StandByClockDigits: View {
 
 struct LiquidSwipeDeleteRow<RowContent: View>: View {
     let rowKey: String
+    let rowAccessibilityLabel: String
     let useLiquidGlass: Bool
     let colorScheme: ColorScheme
     let interactiveContent: Bool
@@ -935,6 +936,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
 
     init(
         rowKey: String,
+        rowAccessibilityLabel: String,
         useLiquidGlass: Bool,
         colorScheme: ColorScheme,
         interactiveContent: Bool = false,
@@ -951,6 +953,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
         @ViewBuilder content: @escaping () -> RowContent
     ) {
         self.rowKey = rowKey
+        self.rowAccessibilityLabel = rowAccessibilityLabel
         self.useLiquidGlass = useLiquidGlass
         self.colorScheme = colorScheme
         self.interactiveContent = interactiveContent
@@ -1102,39 +1105,48 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
             // A notification-like card travels as a single rigid surface.
             // Its text and glass do not reflow into a tiny, clipped column.
             // The outer vertical scroll viewport clips only at the screen edge.
-            content()
-                .frame(maxWidth: .infinity)
-                .frame(width: layout.width)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(minHeight: 64)
-                .background {
-                    GeometryReader { proxy in
-                        Color.clear
-                            .onAppear { measuredRowHeight = proxy.size.height }
-                            .onChange(of: proxy.size.height) { _, value in
-                                // Freeze row height while it compresses; text
-                                // wrapping never makes action buttons jump.
-                                if fraction < 0.001 { measuredRowHeight = value }
+            Color.clear
+                .frame(width: cardWidth, height: measuredRowHeight)
+                .overlay(alignment: .leading) {
+                    content()
+                        .frame(maxWidth: .infinity)
+                        .frame(width: layout.width)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(minHeight: 64)
+                        .background {
+                            GeometryReader { proxy in
+                                Color.clear
+                                    .onAppear { measuredRowHeight = proxy.size.height }
+                                    .onChange(of: proxy.size.height) { _, value in
+                                        // Freeze row height while it compresses; text
+                                        // wrapping never makes action buttons jump.
+                                        if fraction < 0.001 { measuredRowHeight = value }
+                                    }
                             }
-                    }
-                }
-                .frame(height: measuredRowHeight)
-                // Clip the stable content layout first; apply glass to the actual
-                // visible viewport, so the shrinking surface never paints into
-                // the action rail. Keep the title at the leading edge.
-                .frame(width: cardWidth, alignment: .leading)
-                .mask {
-                    LinearGradient(stops: [
-                        .init(color: .white, location: 0),
-                        .init(color: .white, location: featherStart),
-                        .init(color: .white.opacity(1 - min(1, Double(pull / 16))), location: 1)
-                    ], startPoint: .leading, endPoint: .trailing)
+                        }
+                        .frame(height: measuredRowHeight)
+                        // Clip the stable content layout first; apply glass to the actual
+                        // visible viewport, so the shrinking surface never paints into
+                        // the action rail. Keep the title at the leading edge.
+                        .frame(width: cardWidth, alignment: .leading)
+                        .mask {
+                            LinearGradient(stops: [
+                                .init(color: .white, location: 0),
+                                .init(color: .white, location: featherStart),
+                                .init(color: .white.opacity(1 - min(1, Double(pull / 16))), location: 1)
+                            ], startPoint: .leading, endPoint: .trailing)
+                        }
+                    // The constant-width drawing may extend beyond the viewport;
+                    // it must not contribute a larger VoiceOver or hit-test frame.
+                    .accessibilityHidden(true)
+                    .allowsHitTesting(false)
                 }
                 .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme,
                     cornerRadius: layout.cornerRadius, interactive: interactiveContent)
                 .clipShape(rowShape)
                 .contentShape(rowShape)
-                .accessibilityElement(children: .combine)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(rowAccessibilityLabel)
                 .accessibilityIdentifier("swipe.card.\(rowKey)")
                 .onTapGesture {
                     if isOpen || pull > 4 || motion != nil { closeRow() } else { onTapCard?() }
@@ -5055,8 +5067,14 @@ struct ContentView: View {
                 .padding(.vertical, 12)
         } else {
             ForEach(dayRecords) { rec in
+                let linkedTask = rec.taskTitleSnapshot ?? tasks.first(where: { $0.id == rec.taskID })?.title
+                let rowLabel = [rec.title, rec.completedAt.formatted(.dateTime.hour().minute().locale(currentLocale)),
+                                l10n.modeLabel(rec.mode), linkedTask != rec.title ? (linkedTask ?? "") : "",
+                                l10n.formatShortDuration(rec.durationSeconds)]
+                    .filter { !$0.isEmpty }.joined(separator: ", ")
                 LiquidSwipeDeleteRow(
                     rowKey: "rec_\(rec.id.uuidString)",
+                    rowAccessibilityLabel: rowLabel,
                     useLiquidGlass: useLiquidGlass,
                     colorScheme: effectiveColorScheme,
                     swipeMinimumDistance: 12,

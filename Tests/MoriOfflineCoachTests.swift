@@ -93,6 +93,33 @@ final class MoriOfflineCoachTests: XCTestCase {
         XCTAssertNil(MoriOfflineCoach.directReply("Will it rain tomorrow?", chinese: false))
     }
 
+    #if DEBUG
+    func testBothNativeEncodersMatchSourceTokenizerAndEmbedding() async throws {
+        struct Calibration: Decodable {
+            let text: String
+            let ids: [Int32]
+            let mask: [Int32]
+            let embedding: [Float]
+        }
+        let coach = MoriOfflineCoach()
+        for language in ["zh", "en"] {
+            let calibrationURL = try XCTUnwrap(Bundle.main.url(
+                forResource: "\(language)-calibration", withExtension: "json", subdirectory: "CoachAssets"))
+            let assetsURL = try XCTUnwrap(Bundle.main.url(
+                forResource: language, withExtension: "json", subdirectory: "CoachAssets"))
+            let fixture = try JSONDecoder().decode(Calibration.self, from: Data(contentsOf: calibrationURL))
+            let assets = try JSONDecoder().decode(MoriOfflineCoach.Assets.self, from: Data(contentsOf: assetsURL))
+            let encoded = MoriWordPiece(vocab: assets.vocab).encode(fixture.text)
+            XCTAssertEqual(encoded.ids, fixture.ids, "\(language) tokenizer IDs differ from source")
+            XCTAssertEqual(encoded.mask, fixture.mask, "\(language) mask differs from source")
+            let actual = try await coach.calibrationEmbedding(fixture.text, language: language)
+            XCTAssertEqual(actual.count, fixture.embedding.count)
+            let cosine = zip(actual, fixture.embedding).reduce(Float(0)) { $0 + $1.0 * $1.1 }
+            XCTAssertGreaterThan(cosine, 0.98, "\(language) Core ML / source embedding cosine: \(cosine)")
+        }
+    }
+    #endif
+
     // These actually load and run both packaged models, including in CI.
     func testBothBundledEncodersInferKnownIntent() async throws {
         let coach = MoriOfflineCoach()

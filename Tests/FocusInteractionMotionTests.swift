@@ -4,6 +4,36 @@ import SwiftUI
 @testable import FocusClock
 
 final class FocusInteractionMotionTests: XCTestCase {
+    func testScrollFrostOnlyWhenContentActuallyExtendsUnderChrome() {
+        let top = FocusScrollEdgeCoverage.resolve(offset: -80, contentHeight: 800,
+                                                  viewportHeight: 600, topInset: 80, bottomInset: 60)
+        XCTAssertEqual(top.top, 0)
+        XCTAssertEqual(top.bottom, 1)
+        let bottom = FocusScrollEdgeCoverage.resolve(offset: 260, contentHeight: 800,
+                                                     viewportHeight: 600, topInset: 80, bottomInset: 60)
+        XCTAssertEqual(bottom.top, 1)
+        XCTAssertEqual(bottom.bottom, 0)
+        let short = FocusScrollEdgeCoverage.resolve(offset: -80, contentHeight: 300,
+                                                    viewportHeight: 600, topInset: 80, bottomInset: 60)
+        XCTAssertEqual(short, FocusScrollEdgeCoverage())
+    }
+
+    func testScrollFrostTracksReversibleScrollWithShortSmoothRamp() {
+        func edge(_ offset: CGFloat) -> CGFloat {
+            FocusScrollEdgeCoverage.resolve(offset: offset, contentHeight: 1000,
+                                            viewportHeight: 600, topInset: 80, bottomInset: 60).top
+        }
+        XCTAssertEqual(edge(-90), 0)
+        XCTAssertEqual(edge(-80), 0)
+        XCTAssertEqual(edge(-68), 0.5)
+        XCTAssertEqual(edge(-56), 1)
+        XCTAssertEqual(edge(-68), 0.5)
+        XCTAssertEqual(edge(-80), 0)
+        XCTAssertLessThan(FocusScrollEdgeCoverage.feather(viewportHeight: 480),
+                          FocusScrollEdgeCoverage.feather(viewportHeight: 900))
+        XCTAssertEqual(FocusScrollEdgeCoverage.feather(viewportHeight: 1500), 120)
+    }
+
     func testOnlyFocusedFieldShowsOutline() {
         for contrast in [false, true] {
             let inactive = FocusFieldOutline(focused: false, highContrast: contrast)

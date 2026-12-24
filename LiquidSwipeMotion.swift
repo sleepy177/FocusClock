@@ -43,3 +43,36 @@ enum MoriTaskIntent {
             || ["create a task", "add a task", "set a task", "schedule a task"].contains(where: value.contains)
     }
 }
+
+
+// Signed, accumulated user scroll motion with hysteresis. Small jitter,
+// overscroll and a reversal cannot toggle the composer back and forth.
+struct MoriReadingMotion {
+    private(set) var isHidden = false
+    private var accumulated: CGFloat = 0
+
+    mutating func observe(_ delta: CGFloat) -> Bool? {
+        guard delta.isFinite, abs(delta) >= 0.5 else { return nil }
+        if (accumulated > 0 && delta < 0) || (accumulated < 0 && delta > 0) {
+            accumulated = 0
+        }
+        accumulated += delta
+        if !isHidden && accumulated >= 44 {
+            accumulated = 0
+            return true
+        }
+        if isHidden && accumulated <= -32 {
+            accumulated = 0
+            return false
+        }
+        return nil
+    }
+
+    mutating func setHidden(_ hidden: Bool) {
+        isHidden = hidden
+        accumulated = 0
+    }
+
+    mutating func endScroll() { accumulated = 0 }
+    mutating func reset() { setHidden(false) }
+}

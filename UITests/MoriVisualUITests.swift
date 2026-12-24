@@ -53,6 +53,16 @@ final class MoriVisualUITests: XCTestCase {
         XCTAssertTrue(reply.waitForExistence(timeout: 50), "Mori should return an actual assistant response.")
         sleep(2)
 
+        let handle = element("mori.composer.handle")
+        XCTAssertTrue(handle.waitForExistence(timeout: 8))
+        handle.tap()
+        sleep(1)
+        XCTAssertFalse(composer.exists, "The reading mode must free the composer layout area.")
+        XCTAssertTrue(handle.isHittable)
+        handle.tap()
+        XCTAssertTrue(composer.waitForExistence(timeout: 8))
+        XCTAssertTrue(composer.isHittable)
+
         XCTAssertTrue(close.isHittable)
         close.tap()
         XCTAssertTrue(orb.waitForExistence(timeout: 12))

@@ -1882,6 +1882,7 @@ private struct FocusBuddyView: View {
     var captureTransitionSource: Bool = false
     private let buddyWidth: CGFloat = 142
     private let buddyHeight: CGFloat = 126
+    @Environment(\.colorScheme) private var buddyColorScheme
 
     var body: some View {
         // There is deliberately one renderer in every phase. The sphere never
@@ -1912,6 +1913,15 @@ private struct FocusBuddyView: View {
             }
         }
         .frame(width: buddyWidth, height: buddyHeight)
+        .background {
+            if buddyColorScheme == .dark && captureTransitionSource {
+                // Soft ambient contrast behind the source in a dark theme.
+                // The detail uses its own neutral dark canvas. No rim on Mori.
+                RadialGradient(colors: [.white.opacity(0.25), .clear],
+                               center: .center, startRadius: 0, endRadius: 64)
+                    .allowsHitTesting(false)
+            }
+        }
         .contentShape(Circle())
         .onTapGesture(perform: interact)
         .accessibilityElement(children: .ignore)
@@ -1942,6 +1952,35 @@ private struct MoriHeroFramePreferenceKey: PreferenceKey {
     static func reduce(value: inout CGRect, nextValue: () -> CGRect) {
         let next = nextValue()
         if next != .zero { value = next }
+    }
+}
+
+/// Only real touch-driven scrolling changes reading mode. Programmatic
+/// scroll-to-reply, geometry relayout, keyboard and the card animation may
+/// move the offset too, but must not hide the composer.
+private struct MoriReadingScrollObserver: ViewModifier {
+    let onDelta: (CGFloat) -> Void
+    let onEnd: () -> Void
+    @State private var userScrolling = false
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content
+                .onScrollPhaseChange { _, phase in
+                    userScrolling = phase == .interacting
+                    if !userScrolling { onEnd() }
+                }
+                .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                    geometry.contentOffset.y + geometry.contentInsets.top
+                } action: { oldValue, newValue in
+                    if userScrolling { onDelta(newValue - oldValue) }
+                }
+        } else {
+            // On iOS 17, the always reachable native drag/tap handle provides
+            // the same reading mode without intercepting the ScrollView.
+            content
+        }
     }
 }
 
@@ -1993,6 +2032,7 @@ private struct MoriDetailSpaceView: View {
     @State private var isAbsorbingHealthCards = false
     @State private var healthCardAbsorptionTask: Task<Void, Never>?
     @State private var restoredConversation = false
+    @State private var readingMotion = MoriReadingMotion()
 
     private enum PendingAIAction {
         case send(String)
@@ -2037,7 +2077,16 @@ private struct MoriDetailSpaceView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .coordinateSpace(name: "mori-suction-space")
         .onChange(of: isPresented) { _, presented in
-            if !presented { cancelPendingSuction() }
+            if !presented {
+                cancelPendingSuction()
+                readingMotion.reset()
+            }
+        }
+        .onChange(of: chatInputFocused) { _, focused in
+            if focused { setComposerHidden(false) }
+        }
+        .onChange(of: chatBusy) { _, busy in
+            if busy { setComposerHidden(false) }
         }
         .onAppear {
             if conversation.isEmpty,
@@ -2093,7 +2142,10 @@ private struct MoriDetailSpaceView: View {
                 motionIntensity: motionIntensity,
                 isActive: isActive,
                 isFocusActive: isFocusActive,
-                chatPhase: chatPhase,
+                // The same Metal rig becomes the moving attraction field
+                // during actual card absorption, then keeps its trajectory
+                // during the network request. The service phase is unchanged.
+                chatPhase: isAbsorbingHealthCards ? .thinking : chatPhase,
                 energyBand: energyBand,
                 onInteract: onInteract,
                 captureTransitionTarget: true
@@ -2103,12 +2155,7 @@ private struct MoriDetailSpaceView: View {
             .scaleEffect(isAbsorbingHealthCards ? 1.035 : 1)
             .animation(.spring(response: 0.42, dampingFraction: 0.72), value: isAbsorbingHealthCards)
 
-            if isAbsorbingHealthCards && !reduceMotion {
-                MoriBlackHoleEffect()
-                    .frame(width: 142, height: 142)
-                    .transition(.opacity.combined(with: .scale(scale: 0.25)))
-                    .allowsHitTesting(false)
-            }
+
         }
         .frame(width: 146, height: 126)
         .background {
@@ -2136,6 +2183,7 @@ private struct MoriDetailSpaceView: View {
                         HStack {
                             Spacer()
                             Button {
+                                setComposerHidden(false)
                                 withAnimation(.easeInOut(duration: 0.26)) {
                                     proxy.scrollTo("mori-chat-bottom", anchor: .bottom)
                                 }
@@ -2165,6 +2213,10 @@ private struct MoriDetailSpaceView: View {
             .scrollDismissesKeyboard(.interactively)
             .scrollClipDisabled(isStackingHealthCards || isAbsorbingHealthCards)
             .scrollDisabled(isStackingHealthCards || isAbsorbingHealthCards)
+            .modifier(MoriReadingScrollObserver(
+                onDelta: updateReadingScroll,
+                onEnd: { readingMotion.endScroll() }
+            ))
             .onAppear { proxy.scrollTo("mori-health-top", anchor: .top) }
             .onChange(of: isPresented) { _, presented in
                 if presented { proxy.scrollTo("mori-health-top", anchor: .top) }
@@ -2267,7 +2319,67 @@ private struct MoriDetailSpaceView: View {
         }
     }
 
+    private var canHideComposer: Bool {
+        isPresented && !chatInputFocused && !chatBusy && !showAIConsent
+    }
+
+    private func setComposerHidden(_ hidden: Bool) {
+        guard !hidden || canHideComposer else { return }
+        withAnimation(reduceMotion ? .easeOut(duration: 0.12) : .spring(response: 0.36, dampingFraction: 0.86)) {
+            readingMotion.setHidden(hidden)
+        }
+    }
+
+    private func updateReadingScroll(_ delta: CGFloat) {
+        guard canHideComposer, !conversation.isEmpty else {
+            readingMotion.endScroll()
+            return
+        }
+        if let hidden = readingMotion.observe(delta) {
+            setComposerHidden(hidden)
+        }
+    }
+
+    private var composerHandle: some View {
+        Button {
+            setComposerHidden(!readingMotion.isHidden)
+        } label: {
+            Capsule()
+                .fill(Color.secondary.opacity(0.48))
+                .frame(width: 32, height: 4)
+                .frame(width: 76, height: 28)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(readingMotion.isHidden
+            ? localized(zh: "显示输入栏", en: "Show message field", ko: "입력창 표시", ja: "入力欄を表示", ru: "Показать поле ввода")
+            : localized(zh: "收起输入栏", en: "Hide message field", ko: "입력창 숨기기", ja: "入力欄を隠す", ru: "Скрыть поле ввода"))
+        .accessibilityIdentifier("mori.composer.handle")
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 12)
+                .onEnded { value in
+                    let dy = value.translation.height
+                    guard abs(dy) > 18, abs(dy) > abs(value.translation.width) else { return }
+                    setComposerHidden(dy > 0)
+                }
+        )
+    }
+
     private var chatComposer: some View {
+        VStack(spacing: 0) {
+            if canHideComposer {
+                composerHandle
+            }
+            if !readingMotion.isHidden || !canHideComposer {
+                composerContents
+                    .transition(.offset(y: reduceMotion ? 0 : 22).combined(with: .opacity))
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .background(colorScheme == .dark ? Color(white: 0.16) : Color(uiColor: .systemBackground))
+    }
+
+    private var composerContents: some View {
         VStack(spacing: 7) {
             // Keep the data-handling note visible at rest, but give the user's
             // draft more room while the keyboard is presented.
@@ -2336,11 +2448,10 @@ private struct MoriDetailSpaceView: View {
             .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.20 : 0.08), radius: 14, y: 5)
         }
         .padding(.horizontal, 18)
-        .padding(.top, 9)
+        .padding(.top, chatInputFocused || chatBusy ? 9 : 0)
         .padding(.bottom, 8)
         .frame(maxWidth: 756)
         .frame(maxWidth: .infinity)
-        .background(Color(uiColor: .systemBackground))
     }
 
     private var healthMetricsSection: some View {
@@ -2754,105 +2865,6 @@ private struct MoriCardWarp: AnimatableModifier {
     }
 }
 
-private struct MoriBlackHoleEffect: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var rotating = false
-    @State private var pulsing = false
-
-    var body: some View {
-        ZStack {
-            Circle()
-                .fill(
-                    RadialGradient(
-                        colors: [
-                            .black,
-                            .black.opacity(0.98),
-                            Color.white.opacity(0.055),
-                            .clear
-                        ],
-                        center: .center,
-                        startRadius: 7,
-                        endRadius: 72
-                    )
-                )
-                .frame(width: 132, height: 132)
-                .scaleEffect(pulsing ? 1.07 : 0.88)
-
-            // A thin, tilted accretion disk makes the singularity readable
-            // without adding a second character or a colored halo to Mori.
-            ForEach(0..<3, id: \.self) { index in
-                Ellipse()
-                    .trim(from: 0.06 + Double(index) * 0.13, to: 0.94 - Double(index) * 0.10)
-                    .stroke(
-                        AngularGradient(
-                            colors: [
-                                .clear,
-                                Color.white.opacity(0.12),
-                                Color.white.opacity(index == 0 ? 0.92 : 0.48),
-                                Color.gray.opacity(0.35),
-                                .clear
-                            ],
-                            center: .center
-                        ),
-                        style: StrokeStyle(
-                            lineWidth: index == 0 ? 2.2 : 1.0,
-                            lineCap: .round
-                        )
-                    )
-                    .frame(width: CGFloat(84 + index * 20), height: CGFloat(42 + index * 10))
-                    .rotationEffect(.degrees(rotating ? 360 : 0))
-                    .rotation3DEffect(
-                        .degrees(index == 1 ? 68 : -54),
-                        axis: (x: 1, y: 0.22, z: 0)
-                    )
-                    .opacity(0.92 - Double(index) * 0.20)
-            }
-
-            // Fine particles spiral inward continuously, then disappear into
-            // the black center. This is the visible gravitational flow.
-            TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: reduceMotion)) { timeline in
-                Canvas { context, size in
-                    let time = timeline.date.timeIntervalSinceReferenceDate
-                    let center = CGPoint(x: size.width * 0.5, y: size.height * 0.5)
-                    for index in 0..<58 {
-                        let seed = Double(index) / 58.0
-                        let phase = 1.0 - ((seed + time * 0.34).truncatingRemainder(dividingBy: 1.0))
-                        let radius = 17.0 + phase * 48.0
-                        let angle = seed * .pi * 2.0 + time * 1.15 + phase * 2.65
-                        let point = CGPoint(
-                            x: center.x + cos(angle) * radius,
-                            y: center.y + sin(angle) * radius * 0.48
-                        )
-                        let dot = CGFloat(1.0 + phase * 1.25)
-                        let rect = CGRect(x: point.x - dot * 0.5, y: point.y - dot * 0.5, width: dot, height: dot)
-                        context.fill(
-                            Path(ellipseIn: rect),
-                            with: .color(.white.opacity(0.18 + (1.0 - phase) * 0.68))
-                        )
-                    }
-                }
-            }
-            .allowsHitTesting(false)
-
-            Circle()
-                .fill(Color.black)
-                .frame(width: 48, height: 48)
-                .overlay(Circle().stroke(Color.white.opacity(0.22), lineWidth: 0.8))
-                .shadow(color: .black.opacity(0.9), radius: 12)
-                .scaleEffect(pulsing ? 1.13 : 0.88)
-        }
-        .compositingGroup()
-        .onAppear {
-            guard !reduceMotion else { return }
-            withAnimation(.linear(duration: 2.4).repeatForever(autoreverses: false)) {
-                rotating = true
-            }
-            withAnimation(.easeInOut(duration: 0.34).repeatForever(autoreverses: true)) {
-                pulsing = true
-            }
-        }
-    }
-}
 private struct ReadinessCard: View {
     let snapshot: ReadinessSnapshot?
     let manualLevel: ReadinessLevel?
@@ -3666,7 +3678,7 @@ struct ContentView: View {
                 if showMoriSpace {
                     // Only the background and the live detail receive the radial
                     // mask. The full-screen Metal wave remains ABOVE both.
-                    Color(uiColor: .systemBackground)
+                    (effectiveColorScheme == .dark ? Color(white: 0.16) : Color(uiColor: .systemBackground))
                         .mask(MoriWaveMask(progress: moriRevealProgress, source: moriSourceFrame))
                         .ignoresSafeArea(.container)
                         .allowsHitTesting(false)

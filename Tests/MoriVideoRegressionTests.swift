@@ -77,6 +77,33 @@ final class MoriVideoRegressionTests: XCTestCase {
         XCTAssertEqual(rendered, "任务一：精听\n• 时长：90 分钟\n• 备注：反复听")
     }
 
+    func testReadingComposerCollapsesAndRestoresWithDirectionalHysteresis() {
+        var motion = MoriReadingMotion()
+        XCTAssertNil(motion.observe(22))
+        XCTAssertNil(motion.observe(-5))
+        XCTAssertNil(motion.observe(32))
+        XCTAssertEqual(motion.observe(12), true)
+        motion.setHidden(true)
+        XCTAssertTrue(motion.isHidden)
+        XCTAssertNil(motion.observe(-12))
+        XCTAssertNil(motion.observe(-12))
+        XCTAssertEqual(motion.observe(-8), false)
+        motion.setHidden(false)
+        XCTAssertFalse(motion.isHidden)
+    }
+
+    func testReadingComposerDoesNotCarryScrollAcrossGesturesOrReentry() {
+        var motion = MoriReadingMotion()
+        XCTAssertNil(motion.observe(40))
+        motion.endScroll()
+        XCTAssertNil(motion.observe(8))
+        motion.setHidden(true)
+        XCTAssertNil(motion.observe(-20))
+        motion.reset()
+        XCTAssertFalse(motion.isHidden)
+        XCTAssertNil(motion.observe(8))
+    }
+
     func testTaskIntentOnlyOpensEditorForExplicitRequest() {
         XCTAssertTrue(MoriTaskIntent.requestsTaskEditor("你帮我设置任务"))
         XCTAssertTrue(MoriTaskIntent.requestsTaskEditor("Create a task"))

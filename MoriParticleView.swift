@@ -209,7 +209,7 @@ struct MoriParticleView: UIViewRepresentable {
                     )
                 case .responding:
                     return ChatPose(
-                        scatter: 0.025, curl: 0.035,
+                        scatter: 0.0, curl: 0.035,
                         eyeHeight: 1.15, eyeWidth: 1.10,
                         gazeX: 0.002, gazeY: 0.002,
                         bodyPulse: 0.046,
@@ -219,7 +219,7 @@ struct MoriParticleView: UIViewRepresentable {
                     )
                 case .failed:
                     return ChatPose(
-                        scatter: 0.085, curl: 0.10,
+                        scatter: 0.0, curl: 0.10,
                         eyeHeight: 0.72, eyeWidth: 0.91,
                         gazeX: -0.014, gazeY: 0.012,
                         bodyPulse: -0.040,
@@ -229,7 +229,7 @@ struct MoriParticleView: UIViewRepresentable {
                     )
                 case .cancelled:
                     return ChatPose(
-                        scatter: 0.035, curl: 0.045,
+                        scatter: 0.0, curl: 0.045,
                         eyeHeight: 0.88, eyeWidth: 0.96,
                         gazeX: 0, gazeY: 0.008,
                         bodyPulse: -0.012,
@@ -241,7 +241,7 @@ struct MoriParticleView: UIViewRepresentable {
                     switch action {
                     case .curiousLook:
                         return ChatPose(
-                            scatter: 0.020, curl: 0.085,
+                            scatter: 0.0, curl: 0.085,
                             eyeHeight: 1.06, eyeWidth: 0.98,
                             gazeX: 0.045, gazeY: 0.022,
                             bodyPulse: 0.018,
@@ -251,7 +251,7 @@ struct MoriParticleView: UIViewRepresentable {
                         )
                     case .observe:
                         return ChatPose(
-                            scatter: 0.016, curl: 0.055,
+                            scatter: 0.0, curl: 0.055,
                             eyeHeight: 1.02, eyeWidth: 0.99,
                             gazeX: 0.018, gazeY: 0.008,
                             bodyPulse: 0.010,
@@ -261,7 +261,7 @@ struct MoriParticleView: UIViewRepresentable {
                         )
                     case .rest:
                         return ChatPose(
-                            scatter: 0.006, curl: 0.010,
+                            scatter: 0.0, curl: 0.010,
                             eyeHeight: 0.93, eyeWidth: 1.015,
                             gazeX: 0, gazeY: -0.008,
                             bodyPulse: -0.018,
@@ -271,7 +271,7 @@ struct MoriParticleView: UIViewRepresentable {
                         )
                     case .stretch:
                         return ChatPose(
-                            scatter: 0.025, curl: 0.025,
+                            scatter: 0.0, curl: 0.025,
                             eyeHeight: 1.04, eyeWidth: 0.98,
                             gazeX: 0, gazeY: 0.014,
                             bodyPulse: 0.025,
@@ -284,7 +284,7 @@ struct MoriParticleView: UIViewRepresentable {
                         // static "pressed" face. Its pose leads smoothly into
                         // the longer curious-look action after the touch settles.
                         return ChatPose(
-                            scatter: 0.030, curl: 0.075,
+                            scatter: 0.0, curl: 0.075,
                             eyeHeight: 1.08, eyeWidth: 1.02,
                             gazeX: 0.034, gazeY: 0.018,
                             bodyPulse: 0.042,
@@ -294,7 +294,7 @@ struct MoriParticleView: UIViewRepresentable {
                         )
                     default:
                         return ChatPose(
-                            scatter: 0.012, curl: 0.018,
+                            scatter: 0.0, curl: 0.018,
                             eyeHeight: 1, eyeWidth: 1,
                             gazeX: 0, gazeY: 0,
                             bodyPulse: 0,
@@ -443,9 +443,20 @@ struct MoriParticleView: UIViewRepresentable {
                 }
             }
 
-            // Back-to-front painter ordering preserves soft volumetric depth while depth writes stay disabled.
+            // Analytic eyes use two additional instances of this same rig.
+            // The sampled eye points are reserved for full-screen dissolution.
+            for (eyeX, eyeSide) in eyeCenters {
+                let y: Float = 0.17
+                let z = 0.70 * sqrt(max(0.08, 1 - (eyeX * eyeX) / (0.84 * 0.84) - (y * y) / (0.78 * 0.78)))
+                appendParticle(eyeX, y, z + 0.012, marker: 3, eyeSide: eyeSide)
+            }
+            // Core first, travelling particles second, smooth white eyes last.
             values.sort {
-                func layer(_ p: Particle) -> Int { p.position.w > 1.5 ? 0 : (p.position.w > 0.5 ? 2 : 1) }
+                func layer(_ p: Particle) -> Int {
+                    if p.position.w > 2.5 { return 3 }
+                    if p.position.w > 1.5 { return 0 }
+                    return p.position.w > 0.5 ? 2 : 1
+                }
                 let a = layer($0), b = layer($1)
                 return a == b ? $0.position.z < $1.position.z : a < b
             }

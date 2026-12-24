@@ -10,6 +10,16 @@
 核对时分支 HEAD：`df8d6dda400b74c58783c372c4e8a6261f4a3643`  
 稳定分支：`main`（禁止擅自修改、合并或重置）
 
+## 01:49 真实回归与前景过渡改进 — 2026-12-25 北京时间
+
+- Work/Codex 5h 已正常重置为100%，周额度39%；账户可发送的 threads 仍仅本 Dot，原已有普通工作聊天不支持发送，所以不假称切换为 Astra；继续本开发分支，最新 main 实查未变。
+- #673 run 51632889835 Release/Metal 构建成功，artifact 17788645290（外层107259895 bytes，未交付）。真实 Unit-QA artifact 17789531134 下载并校验 SHA256，解 zstd xcresult data 查看真实 XCTest 日志：128 tests, 1 failure，**127 通过**；磁性全群释放回收、336px实体粒子覆盖、日历语义强调、实际拖拽速度继承、通知融合 path、渐进模糊 coverage 均通过。唯一失败是 `testRetouchStartsFromVisiblePositionAndReverses`，`1.42-1.12` 浮点略小于 0.3，返回 0.041169 而非 0。已在 `d83b069` 增加 1ns 的时间戳舍入兼容，原始断言不动，并在 build-host preflight 加入真实同样反向端点数值约束。
+- #650 完整原始日志已查：本地详情返回实际 synthesize event 超时后 step 12分钟被杀；后续独立 swipe、rhythm、online 步骤各在启动/重启流程超时，未生成其诊断文件；job cleanup 明确有遗留 xcodebuild。不能虚构业务断言。#655 静态 artifact 17786439444 实际 ZIP 校验解压，仅5个 light.xcresult 启动诊断文件（13KB）；XCTest 卡在实际 app 启动/install，**无任何 PNG**。不可当审美验收。
+- `47cfedc`, `60cb330` #676 run 51637275411 已触发：DEBUG 且仅 simulator 的原生页面路由，使用真实主视图、真实 Mori open 流程及实际完成 marker；CI 直接 simctl launch + 只采静帧，浅/深各 focus/tasks/settings/insights-month/mori，明确无截图计失败。与 XCTest 独立，不能证明手势。Release 根本不编译 debug 路由逻辑。不录视频、不合成截图。
+- `f0896e9`, `1f4fff2`, `760a8d2`：针对用户指出 Mori 拖动/展开遮罩切割，**移除 MoriDetailSpaceView 整个前景 radial mask**，仅实际背景保留波浪揭示，完整健康/对话 scroll stage、悬浮输入、健康按钮、渐进实材质分段真实位移/渐显，从既有同群粒子波浪进度驱动，反向使用相同曲线。取消关闭时整个前景突兀的0.16秒强制淡出；保留独立 hero handoff、full-screen Metal、实际键盘/关闭可用，新增 whole-component reversible curve 测试，CI 强制前景无 radial mask。
+- `2eddac9`, `f2216b6`: bounded subprocess wrapper 对每项 UI xcodebuild 和重启命令独立限时，失败终止自身进程组，保留真实失败和后续独立测试；Linux 实际成功/超时退出124已验证。#681 run 51637584296 queued。
+- 最新实际源码 `9ec67112a14ed6aa0b4679d74d56301f117131e6` #683 run `51637711995` queued，包含全部修复及更强验收。保留现有完整 UI 流程，禁止仅凭新增单测认定真机视觉达标；按实际 CI status 继续。下一步优先 #673/#676/#683 实际截图/测试与通知前景收缩遮罩的真实视觉问题。用户已拒绝频繁试验包，不发常规 IPA，1/1 目标及当日08:00检查点不变。
+
 ## 01:18 真实进展 — 2026-12-25 北京时间
 
 - #668 `c9cd6e52aa6208ea7003c5ec9242b5247ca2c67b` run 51630499299 Release build/Metal/preflight 已成功，artifact 17786886905（外层 ZIP 107256109 bytes），单测等待 ARM simulator runner，**未确认 GPU 视觉**。#664 build success，unit canceled；#655 visual baseline failure，stills 正在上传尚无可用 artifact；#650 task swipe 独立测试 failure 后 rhythm 在运行，swipe diagnostics 尚未列出，需真实证据。

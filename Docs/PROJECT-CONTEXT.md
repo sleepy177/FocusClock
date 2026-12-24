@@ -10,6 +10,11 @@
 核对时分支 HEAD：`df8d6dda400b74c58783c372c4e8a6261f4a3643`  
 稳定分支：`main`（禁止擅自修改、合并或重置）
 
+## 03:50 实际 Release 产物已通过完整性校验 — 2026-12-25 北京时间
+
+- #692 `3895d8b4cbbaca07463f71fe70c10d6ce3e766a3` run `51655283401` 实际两个 runner 的完整源码预检均成功，Release build（含 Metal）及上传成功。真实 artifact `17795119948`，outer SHA256 `5d45f877bc61e9c47854ca72786b3ffb304b12e2b837bf660a77f68683ecef59`。已下载安装包归档并独立验证 outer ZIP、解压、IPA ZIP 无错误，IPA 107260670 bytes / SHA256 `2de35469cbbddac8d85ab8b835265307332a2933acc124a97defb2009a162c55`。未经视觉验收，暂不交付。
+- 同源 stable QA job `159671106952` 已真实通过前置、生成工程，正在 `Build local UI validation target`，等待编译、新300s simulator迁移及实际静帧。#691的旧 gate 问题已在真实 runner 验证修复，而非仅本地预检。下一步获取并打开实际新图与单测，勿重启当前任务。8点按真实结果报告。
+
 ## 03:45 当前接续 — 2026-12-25 北京时间
 
 - #691 `6c6adb0` build 和 stable-qa 均在预检明确失败：`Missing required interaction contract: Mori endpoints come from the actual window-space renderer`。原 gate 仍要求 `captureTransitionSource: true`，然而新唯一 owner 实际改为 `captureTransitionSource: ownsPage`，不是 Xcode/Metal 编译失败。已同时修正两份 gate，保留实际 renderer/global 坐标/安全区测试，并增强检验实际 `captureTransitionSource ? globe : .zero`；从新 commit 逐份重新下载全部20个源文件，在本地运行两段完整原 Python gate，均成功（46 aligned Float uniforms；原其他 gate 未削弱）。

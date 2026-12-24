@@ -2198,6 +2198,7 @@ private struct MoriDetailSpaceView: View {
     let isFocusActive: Bool
     let isPresented: Bool
     let isClosing: Bool
+    let revealProgress: Double
     let heroVisible: Bool
     let onHeroFrameReady: () -> Void
     let sessionCount: Int
@@ -2276,6 +2277,7 @@ private struct MoriDetailSpaceView: View {
                 .disabled(chatBusy)
                 .accessibilityLabel(localized(zh: "健康数据", en: "Health metrics", ko: "건강 데이터", ja: "健康データ", ru: "Данные здоровья"))
                 .accessibilityIdentifier("mori.health.show")
+                .modifier(MoriComponentReveal(progress: revealProgress, start: 0.23, end: 0.69, travel: 5))
             }
             .padding(.top, 4)
     }
@@ -2288,19 +2290,20 @@ private struct MoriDetailSpaceView: View {
         ZStack {
             conversationStage
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .opacity(isClosing ? 0 : 1)
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: isClosing)
+                .modifier(MoriComponentReveal(progress: revealProgress, start: 0.22, end: 0.82, travel: 13))
             // Frost overlays actual moving messages, but temporarily removes
             // itself for the uninterrupted health-card suction trajectory.
             FocusFloatingChromeFrost(top: true, coverage: moriScrollCoverage.top)
                 .frame(height: moriHeaderHeight + moriFrostFeather)
                 .frame(maxHeight: .infinity, alignment: .top)
                 .opacity(moriChromeFrostVisible ? 1 : 0)
+                .modifier(MoriComponentReveal(progress: revealProgress, start: 0.32, end: 0.90, travel: 0))
                 .allowsHitTesting(false)
             FocusFloatingChromeFrost(top: false, coverage: moriScrollCoverage.bottom)
                 .frame(height: moriComposerHeight + moriFrostFeather)
                 .frame(maxHeight: .infinity, alignment: .bottom)
                 .opacity(moriChromeFrostVisible ? 1 : 0)
+                .modifier(MoriComponentReveal(progress: revealProgress, start: 0.32, end: 0.90, travel: 0))
                 .allowsHitTesting(false)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -2325,8 +2328,7 @@ private struct MoriDetailSpaceView: View {
                             .onChange(of: measure.size.height) { _, height in moriComposerHeight = height }
                     }
                 }
-                .opacity(isClosing ? 0 : 1)
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: isClosing)
+                .modifier(MoriComponentReveal(progress: revealProgress, start: 0.46, end: 0.96, travel: 18))
         }
         .coordinateSpace(name: "mori-suction-space")
         .onChange(of: isClosing) { _, closing in
@@ -3811,6 +3813,7 @@ struct ContentView: View {
             isFocusActive: isRunning && !isBreakMode,
             isPresented: moriSpaceContentVisible,
             isClosing: moriTransitionDirection == .closing,
+            revealProgress: moriRevealProgress,
             heroVisible: moriSpaceContentVisible,
             onHeroFrameReady: {
                 if moriTargetPreparing { moriTargetFrameReady = true }
@@ -4145,8 +4148,10 @@ struct ContentView: View {
                 including: timelineDetailActive ? .none : .all
             )
                 if showMoriSpace {
-                    // Only the background and the live detail receive the radial
-                    // mask. The full-screen Metal wave remains ABOVE both.
+                    // The wave reveals only the live background material.
+                    // Complete foreground controls and text move independently
+                    // with the same progress; never slice them with a radial mask.
+                    // The full-screen Metal particle wave remains ABOVE both.
                     moriThemeBackdrop
                         .mask(MoriWaveMask(progress: moriRevealProgress, source: moriSourceFrame))
                         .ignoresSafeArea(.container)
@@ -4154,7 +4159,6 @@ struct ContentView: View {
                         .zIndex(1)
                     moriDetailSpaceView
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .mask(MoriWaveMask(progress: moriRevealProgress, source: moriSourceFrame))
                         .allowsHitTesting(moriSpaceContentVisible && !moriWaveIsActive)
                         .accessibilityHidden(!moriSpaceContentVisible)
                         .zIndex(2)
@@ -4212,8 +4216,8 @@ struct ContentView: View {
             }
         }
         .overlay(alignment: .topTrailing) {
-            // The close control is outside the animated detail mask and
-            // remains interactive even if the renderer is still warming up.
+            // The close control stays available outside the transitioning
+            // foreground even if the renderer is still warming up.
             if showMoriSpace && moriTransitionDirection != .closing {
                 Button { closeMoriSpace() } label: {
                     Image(systemName: "xmark")

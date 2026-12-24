@@ -546,19 +546,12 @@ jobs:
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
             -derivedDataPath build-tests CODE_SIGNING_ALLOWED=NO
 
-      - name: Record local motion and input beam without AI network
+      - name: Test local motion and input beam without AI network
         if: ${{ !cancelled() && steps.local_ui_build.outcome == 'success' }}
         timeout-minutes: 12
         run: |
           set -euo pipefail
           xcrun simctl uninstall "$SIMULATOR_ID" com.focusclock.user.app || true
-          xcrun simctl io "$SIMULATOR_ID" recordVideo --codec=h264 visual-qa/FocusClock-local-motion.mp4 &
-          recorder=$!
-          finish_recording() {
-            kill -INT "$recorder" 2>/dev/null || true
-            wait "$recorder" || true
-          }
-          trap finish_recording EXIT
           xcodebuild test-without-building \
             -project FocusClock.xcodeproj \
             -scheme FocusClockVisualQA \
@@ -567,22 +560,47 @@ jobs:
             -derivedDataPath build-tests \
             -parallel-testing-enabled NO \
             -only-testing:FocusClockUITests/MoriVisualUITests/testLocalMotionAcrossTabsAndBeam \
-            -only-testing:FocusClockUITests/MoriVisualUITests/testOptionalRhythmSuggestion \
             -resultBundlePath visual-qa/FocusClockLocal.xcresult \
             CODE_SIGNING_ALLOWED=NO
-          finish_recording
-          trap - EXIT
-          test -s visual-qa/FocusClock-local-motion.mp4
 
-      - name: Upload local motion recording immediately
+      - name: Upload local UI test diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: FocusClock-Local-Motion-${{ github.sha }}
+          name: FocusClock-Local-QA-${{ github.sha }}
           path: visual-qa/
           if-no-files-found: warn
 
-      - name: Record actual Mori app on iPhone Simulator
+      - name: Test optional rhythm suggestions on clean simulator
+        if: ${{ !cancelled() && steps.local_ui_build.outcome == 'success' }}
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          xcrun simctl shutdown "$SIMULATOR_ID" || true
+          xcrun simctl boot "$SIMULATOR_ID" || true
+          xcrun simctl bootstatus "$SIMULATOR_ID" -b
+          xcrun simctl uninstall "$SIMULATOR_ID" com.focusclock.user.app || true
+          mkdir -p rhythm-qa
+          xcodebuild test-without-building \
+            -project FocusClock.xcodeproj \
+            -scheme FocusClockVisualQA \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
+            -destination-timeout 120 \
+            -derivedDataPath build-tests \
+            -parallel-testing-enabled NO \
+            -only-testing:FocusClockUITests/MoriVisualUITests/testOptionalRhythmSuggestion \
+            -resultBundlePath rhythm-qa/FocusClockRhythm.xcresult \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Upload rhythm test diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: FocusClock-Rhythm-QA-${{ github.sha }}
+          path: rhythm-qa/
+          if-no-files-found: warn
+
+      - name: Test online Mori dialogue and keyboard
         if: ${{ !cancelled() && steps.local_ui_build.outcome == 'success' }}
         timeout-minutes: 10
         run: |
@@ -594,13 +612,6 @@ jobs:
           xcrun simctl uninstall "$SIMULATOR_ID" com.focusclock.user.app || true
           xcrun simctl status_bar "$SIMULATOR_ID" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100 || true
           mkdir -p visual-mori
-          xcrun simctl io "$SIMULATOR_ID" recordVideo --codec=h264 visual-mori/Mori-current-build.mp4 &
-          recorder=$!
-          finish_recording() {
-            kill -INT "$recorder" 2>/dev/null || true
-            wait "$recorder" || true
-          }
-          trap finish_recording EXIT
           xcodebuild test-without-building \
             -project FocusClock.xcodeproj \
             -scheme FocusClockVisualQA \
@@ -611,19 +622,16 @@ jobs:
             -only-testing:FocusClockUITests/MoriVisualUITests/testInsightsMoriKeyboardAndReturn \
             -resultBundlePath visual-mori/MoriVisualQA.xcresult \
             CODE_SIGNING_ALLOWED=NO
-          finish_recording
-          trap - EXIT
-          test -s visual-mori/Mori-current-build.mp4
 
-      - name: Upload simulator recording and visual QA evidence
+      - name: Upload Mori test diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Mori-Simulator-Demo-${{ github.sha }}
+          name: Mori-Online-QA-${{ github.sha }}
           path: visual-mori/
           if-no-files-found: warn
 
-      - name: Record independent task swipe regression on restarted simulator
+      - name: Test task swipe regression on restarted simulator
         if: ${{ !cancelled() && steps.local_ui_build.outcome == 'success' }}
         timeout-minutes: 10
         run: |
@@ -634,13 +642,6 @@ jobs:
           xcrun simctl uninstall "$SIMULATOR_ID" com.focusclock.user.app || true
           xcrun simctl status_bar "$SIMULATOR_ID" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100 || true
           mkdir -p visual-swipe
-          xcrun simctl io "$SIMULATOR_ID" recordVideo --codec=h264 visual-swipe/FocusClock-task-swipe.mp4 &
-          recorder=$!
-          finish_recording() {
-            kill -INT "$recorder" 2>/dev/null || true
-            wait "$recorder" || true
-          }
-          trap finish_recording EXIT
           xcodebuild test-without-building \
             -project FocusClock.xcodeproj \
             -scheme FocusClockVisualQA \
@@ -651,11 +652,8 @@ jobs:
             -only-testing:FocusClockUITests/MoriVisualUITests/testTaskSwipeRevealsActionsAndRequiresConfirmation \
             -resultBundlePath visual-swipe/FocusClockSwipeQA.xcresult \
             CODE_SIGNING_ALLOWED=NO
-          finish_recording
-          trap - EXIT
-          test -s visual-swipe/FocusClock-task-swipe.mp4
 
-      - name: Upload independent swipe recording and diagnostics
+      - name: Upload independent swipe diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:

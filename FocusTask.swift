@@ -467,10 +467,6 @@ private struct TaskEditorSheet: View {
                             }
                             .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
                             .focusTapBeam(cornerRadius: 13, accent: accentColor, colorful: true)
-                        Text(l10n.taskDescriptionHint)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
                         TextField(l10n.taskCategoryPlaceholder, text: $category)
                             .accessibilityIdentifier("task.editor.category")
                             .textFieldStyle(.plain)
@@ -490,10 +486,6 @@ private struct TaskEditorSheet: View {
                             }
                             .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
                             .focusTapBeam(cornerRadius: 13, accent: accentColor, colorful: true)
-                        Text(l10n.taskCategoryHint)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
                     }
                     .padding(16)
                     .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, cornerRadius: 22)

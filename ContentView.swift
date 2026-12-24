@@ -2212,7 +2212,31 @@ private struct MoriHealthMetric: Identifiable {
     let detail: String
 }
 
-private struct MoriDetailSpaceView: View {
+private /// Both phases use the same visible, explicit native interaction shape.
+/// Accessibility identity excludes external alignment padding.
+private struct MoriCloseControl: View {
+    let l10n: L10n
+    let useLiquidGlass: Bool
+    let colorScheme: ColorScheme
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "xmark")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(.primary)
+                .frame(width: 44, height: 44)
+                .adaptiveCapsuleSurface(useLiquidGlass: useLiquidGlass,
+                    colorScheme: colorScheme, interactive: true)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(l10n.moriCloseLabel)
+        .accessibilityIdentifier("mori.close")
+    }
+}
+
+struct MoriDetailSpaceView: View {
     let action: MoriAction
     let accentColor: Color
     let l10n: L10n
@@ -2243,6 +2267,7 @@ private struct MoriDetailSpaceView: View {
     let onSubmitConversation: () -> Void
     let onCancelConversation: () -> Void
     let onCreateTask: () -> Void
+    let onClose: () -> Void
 
     @Binding var draftMessage: String
     @FocusState private var chatInputFocused: Bool
@@ -2303,6 +2328,17 @@ private struct MoriDetailSpaceView: View {
                 .accessibilityIdentifier("mori.health.show")
                 .modifier(MoriComponentReveal(progress: revealProgress, start: 0.23, end: 0.69, travel: 5))
             }
+            .overlay(alignment: .topTrailing) {
+                if isPresented && !isClosing {
+                    MoriCloseControl(l10n: l10n, useLiquidGlass: useLiquidGlass, colorScheme: colorScheme) {
+                        // This control lives in the same focus/keyboard
+                        // hierarchy as the field, not in an outer host.
+                        chatInputFocused = false
+                        onClose()
+                    }
+                    .padding(.trailing, 16)
+                }
+            }
             .padding(.top, 4)
     }
 
@@ -2334,7 +2370,7 @@ private struct MoriDetailSpaceView: View {
             if moriScrollCoverage.showsBottomMaterial {
                 GeometryReader { chrome in
                     FocusFloatingChromeFrost(top: false, coverage: moriScrollCoverage.bottom)
-                        .frame(height: moriComposerHeight + moriFrostFeather + chrome.safeAreaInsets.bottom)
+                        .frame(height: moriComposerHeight + moriFrostFeather + FocusScrollEdgeCoverage.composerBottomInset(chrome.safeAreaInsets.bottom, keyboardFocused: chatInputFocused))
                         .frame(maxHeight: .infinity, alignment: .bottom)
                         .ignoresSafeArea(.container, edges: .bottom)
                 }
@@ -3908,6 +3944,7 @@ struct ContentView: View {
                 taskEditorRequestedFromMori = true
                 closeMoriSpace()
             },
+            onClose: { closeMoriSpace() },
             draftMessage: $moriDraftMessage
         )
         .overlay(alignment: .leading) {
@@ -4289,29 +4326,19 @@ struct ContentView: View {
         .overlay(alignment: .topTrailing) {
             // The close control stays available outside the transitioning
             // foreground even if the renderer is still warming up.
-            if showMoriSpace {
-                Button {
+            if showMoriSpace && (!moriSpaceContentVisible || moriWaveIsActive) {
+                // During travel the detail layer is intentionally noninteractive.
+                // The very same 44pt native control remains above it.
+                MoriCloseControl(l10n: l10n, useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme) {
                     if moriTransitionDirection == .closing {
-                        // A deliberate second close tap can escape a slow
-                        // transition without waiting for its renderer.
                         moriTransitionTask?.cancel()
                         finishMoriClose()
                     } else {
                         closeMoriSpace()
                     }
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(.primary)
-                        .frame(width: 44, height: 44)
-                        .adaptiveCapsuleSurface(useLiquidGlass: useLiquidGlass,
-                            colorScheme: effectiveColorScheme, interactive: true)
                 }
-                .buttonStyle(.plain)
                 .padding(.trailing, 16)
                 .padding(.top, 4)
-                .accessibilityLabel(l10n.moriCloseLabel)
-                .accessibilityIdentifier("mori.close")
             }
         }
         .onPreferenceChange(MoriSourceFramePreferenceKey.self) { frame in
@@ -4362,11 +4389,11 @@ struct ContentView: View {
         }
         markStage("waiting-for-active")
         for _ in 0..<100 {
-            if scenePhase == .active { break }
+            if UIApplication.shared.applicationState == .active { break }
             if Task.isCancelled { markStage("cancelled"); return }
             try? await Task.sleep(for: .milliseconds(50))
         }
-        guard scenePhase == .active else { markStage("not-active"); return }
+        guard UIApplication.shared.applicationState == .active else { markStage("not-active"); return }
         loadDataIfNeeded()
         markStage("selecting-route")
         switch route {
@@ -4385,10 +4412,10 @@ struct ContentView: View {
             selectTab(.timeline, animated: false)
             for _ in 0..<80 {
                 if Task.isCancelled { return }
-                if scenePhase == .active && moriSourceFrame != .zero { break }
+                if UIApplication.shared.applicationState == .active && moriSourceFrame != .zero { break }
                 try? await Task.sleep(for: .milliseconds(50))
             }
-            guard scenePhase == .active, moriSourceFrame != .zero else { return }
+            guard UIApplication.shared.applicationState == .active, moriSourceFrame != .zero else { return }
             openMoriSpace()
             for _ in 0..<100 {
                 if Task.isCancelled { return }
@@ -4402,7 +4429,7 @@ struct ContentView: View {
         // simulator's own cache. No real user data or network involved.
         markStage("settling-view")
         try? await Task.sleep(for: .milliseconds(750))
-        guard !Task.isCancelled, scenePhase == .active else { markStage("interrupted"); return }
+        guard !Task.isCancelled, UIApplication.shared.applicationState == .active else { markStage("interrupted"); return }
         try? route.write(to: cache.appendingPathComponent("focusclock-static-qa-ready"), atomically: true, encoding: .utf8)
         markStage("ready")
     }

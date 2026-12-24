@@ -10,6 +10,10 @@
 核对时分支 HEAD：`df8d6dda400b74c58783c372c4e8a6261f4a3643`  
 稳定分支：`main`（禁止擅自修改、合并或重置）
 
+## 04:01 稳定版 UI 检查仍待定位 — 2026-12-25 北京时间
+
+- #692 job 159671106952 `Build local UI validation target` 已实际 failure，独立 boot/静帧 skipped，当前 `Run unit tests` 确实 in_progress（证明新 guard 起效）。原始 job log endpoint 暂时 404 BlobNotFound，不能猜是编译或 runner timeout。继续该已运行的 unit job，不重启、不把失败静帧称为审美通过。待完整原始 logs 定位 UI target，下一轮可考虑将 generic iphonesimulator App build 与 UI test target build 分开，使真实静帧不被 UI harness 编译阻断，仍保留全部严格 XCTest；先确认真实原因再改。#692 同源 Release IPA 及完整性验证不变。
+
 ## 03:50 实际 Release 产物已通过完整性校验 — 2026-12-25 北京时间
 
 - #692 `3895d8b4cbbaca07463f71fe70c10d6ce3e766a3` run `51655283401` 实际两个 runner 的完整源码预检均成功，Release build（含 Metal）及上传成功。真实 artifact `17795119948`，outer SHA256 `5d45f877bc61e9c47854ca72786b3ffb304b12e2b837bf660a77f68683ecef59`。已下载安装包归档并独立验证 outer ZIP、解压、IPA ZIP 无错误，IPA 107260670 bytes / SHA256 `2de35469cbbddac8d85ab8b835265307332a2933acc124a97defb2009a162c55`。未经视觉验收，暂不交付。

@@ -3221,6 +3221,8 @@ struct ContentView: View {
 
     @State private var didLoadData: Bool = false
     @State private var selectedTab: DockTab = .timer
+    @State private var floatingHeaderHeight: CGFloat = 56
+    @State private var floatingDockHeight: CGFloat = 58
     @State private var dockWaveStack = FocusDockWaveStack()
     @State private var dockWaveTask: Task<Void, Never>?
     @Namespace private var insightsNavigationNamespace
@@ -4167,17 +4169,47 @@ struct ContentView: View {
     private var mainContent: some View {
         GeometryReader { outerGeo in
             let profile = DeviceLayoutProfile.resolve(width: outerGeo.size.width, height: outerGeo.size.height, hSize: horizontalSizeClass)
-            // Header, Dock and scroll view stay in one stable source screen.
-            // Pushing a date must not resize the page under the zoom animation.
+            // The full scroll viewport is behind the floating chrome.
+            // Only the initial/final content positions reserve its measured
+            // height; a moving card can travel under the actual blur layer.
             NavigationStack(path: $timelinePath) {
-                VStack(spacing: 0) {
-                    headerBar.padding(.horizontal, profile.horizontalMargin)
-                        .padding(.top, 10).padding(.bottom, 14)
-                    dockPages(profile: profile)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .focusSoftScrollEdges(top: 24, bottom: 32)
-                    bottomDock(profile: profile).id(useLiquidGlass)
-                }
+                dockPages(profile: profile)
+                    .environment(\.focusChromeMargins, FocusChromeMargins(
+                        top: floatingHeaderHeight + outerGeo.safeAreaInsets.top,
+                        bottom: floatingDockHeight + outerGeo.safeAreaInsets.bottom))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .ignoresSafeArea(.container, edges: .vertical)
+                    .overlay(alignment: .top) {
+                        FocusFloatingChromeFrost(top: true)
+                            .frame(height: floatingHeaderHeight + outerGeo.safeAreaInsets.top + 30)
+                    }
+                    .overlay(alignment: .bottom) {
+                        FocusFloatingChromeFrost(top: false)
+                            .frame(height: floatingDockHeight + outerGeo.safeAreaInsets.bottom + 34)
+                    }
+                    .overlay(alignment: .top) {
+                        headerBar.padding(.horizontal, profile.horizontalMargin)
+                            .padding(.top, 10).padding(.bottom, 14)
+                            .background {
+                                GeometryReader { measure in
+                                    Color.clear
+                                        .onAppear { floatingHeaderHeight = measure.size.height }
+                                        .onChange(of: measure.size.height) { _, h in floatingHeaderHeight = h }
+                                }
+                            }
+                            .padding(.top, outerGeo.safeAreaInsets.top)
+                    }
+                    .overlay(alignment: .bottom) {
+                        bottomDock(profile: profile).id(useLiquidGlass)
+                            .background {
+                                GeometryReader { measure in
+                                    Color.clear
+                                        .onAppear { floatingDockHeight = measure.size.height }
+                                        .onChange(of: measure.size.height) { _, h in floatingDockHeight = h }
+                                }
+                            }
+                            .padding(.bottom, outerGeo.safeAreaInsets.bottom)
+                    }
                 .background { pageBackdrop }
                 .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(for: TimelineRoute.self) { route in
@@ -4229,8 +4261,6 @@ struct ContentView: View {
                     activeSwipedKey: $activeSwipedKey,
                     createRequested: $taskEditorRequestedFromMori
                 )
-                .padding(.top, 8)
-                .padding(.bottom, 12)
             )
         case .readiness:
             content = AnyView(readinessTabView(profile: profile))
@@ -4451,6 +4481,7 @@ struct ContentView: View {
             .frame(maxWidth: .infinity)
         }
         .scrollDisabled(isDraggingWheel)
+        .focusMainScrollMargins()
         .scrollBounceBehavior(.basedOnSize)
         .animation(.easeInOut(duration: 0.4), value: accentColor)
     }
@@ -4671,6 +4702,7 @@ struct ContentView: View {
             .padding(.bottom, isPushed ? 28 : 12)
             .frame(maxWidth: profile.contentMaxWidth).frame(maxWidth: .infinity)
         }
+        .focusMainScrollMargins()
         .scrollBounceBehavior(.basedOnSize)
     }
 
@@ -4913,6 +4945,7 @@ struct ContentView: View {
             .frame(maxWidth: profile.contentMaxWidth).frame(maxWidth: .infinity)
         }
         .scrollDisabled(false)
+        .focusMainScrollMargins()
         .scrollBounceBehavior(.always, axes: .vertical)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
@@ -5462,6 +5495,7 @@ struct ContentView: View {
             .padding(.bottom, 12)
             .frame(maxWidth: profile.contentMaxWidth).frame(maxWidth: .infinity)
         }
+        .focusMainScrollMargins()
         .scrollBounceBehavior(.basedOnSize)
     }
 

@@ -61,11 +61,22 @@ final class MoriVisualUITests: XCTestCase {
         composer.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 8))
         settledFrame("13-mori-keyboard")
+        let detailOrb = element("mori.detail.orb")
+        let firstHealthTitle = app.staticTexts["活动能量"]
+        XCTAssertTrue(detailOrb.exists)
+        XCTAssertTrue(firstHealthTitle.exists)
+        XCTAssertGreaterThanOrEqual(firstHealthTitle.frame.minY, detailOrb.frame.maxY - 4,
+                                    "Opening an empty composer must not put the first health title behind the orb.")
         // Show the actual draft while keeping this audit offline.
         composer.typeText("Focus QA")
         settledFrame("14-mori-draft")
         waitForControl("mori.close").tap()
-        _ = waitForControl("mori.insights.orb")
+        let returnedOrb = element("mori.insights.orb")
+        let returnReady = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND hittable == true"), object: returnedOrb)
+        let returnResult = XCTWaiter.wait(for: [returnReady], timeout: 12)
+        settledFrame("15-mori-return-before-assertion")
+        XCTAssertEqual(returnResult, .completed, "Mori must return to the original interactive orb even when the keyboard was open.")
+        XCTAssertFalse(element("mori.close").exists)
         settledFrame("15-mori-return")
     }
 
@@ -97,6 +108,7 @@ final class MoriVisualUITests: XCTestCase {
         func waitForControl(_ id: String, timeout: TimeInterval = 12) -> XCUIElement {
             reviewControl(id, in: app, timeout: timeout)
         }
+        settledFrame("05-before-task-dock")
         waitForControl("dock.3").tap()
         let newTask = waitForControl("task.new")
         settledFrame("05-tasks-empty")

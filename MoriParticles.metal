@@ -283,13 +283,13 @@ vertex VertexOut moriParticleVertex(
     // One continuous bloom-and-reassembly arc. Each particle has a tiny fixed
     // phase delay, but every particle returns to the same orb at progress 1.
     float progress = clamp(u.expansion, 0.0, 1.0);
-    float particleDelay = fract(phase * 0.6180339) * 0.12;
+    float particleDelay = fract(phase * 0.6180339) * 0.055;
     float localProgress = clamp((progress - particleDelay) / (1.0 - particleDelay), 0.0, 1.0);
     // Occupy the entire screen for a short interval at the midpoint.
     // Multiplying an early reassembly with a sine bloom previously meant
     // that the field never actually reached all four viewport corners.
-    float release = smoothstep(0.025, 0.43, localProgress);
-    float returnToOrb = smoothstep(0.58, 0.985, localProgress);
+    float release = smoothstep(0.015, 0.34, localProgress);
+    float returnToOrb = smoothstep(0.68, 0.99, localProgress);
     float bloom = release * (1.0 - returnToOrb);
     float2 sourceAnchor = float2(u.anchorX * 2.0 - 1.0, 1.0 - u.anchorY * 2.0);
     float2 targetAnchor = float2(u.targetX * 2.0 - 1.0, 1.0 - u.targetY * 2.0);
@@ -301,15 +301,12 @@ vertex VertexOut moriParticleVertex(
         sin(twist) * projected.x + cos(twist) * projected.y
     );
 
-    // Quasi-random destinations cover the full viewport, but the travel path
-    // is a moving gravitational spiral rather than a linear fade into a cloud.
-    // Independent hashes avoid the diagonally correlated dot lattice.
-    // Overscan the square in normalized screen coordinates, then rotate
-    // in physical coordinates so portrait devices do not form a tall oval.
-    float2 field = float2(
-        fract(sin(phase * 71.297 + 3.17) * 43758.5453),
-        fract(sin(phase * 47.173 + 8.91) * 23421.631)
-    ) * 2.64 - 1.32;
+    // Low-discrepancy destinations cover the viewport evenly even after
+    // adaptive instance selection. Unlike independent random hashes, no
+    // sparse corner or dense vertical band appears at full displacement.
+    // The small ripple/twist below animates a position, not a black-hole object.
+    float site = float(stableIndex) + 0.5;
+    float2 field = fract(site * float2(0.754877666, 0.569840296)) * 2.24 - 1.12;
     float2 physical = float2(max(0.2, u.aspect), 1.0);
     float2 fieldOffset = (field - anchor) * physical;
     float fieldRadius = length(fieldOffset);
@@ -323,9 +320,9 @@ vertex VertexOut moriParticleVertex(
     // Strong curvature near the hole but low angular displacement at the
     // edges: keep the outer field on screen instead of turning a square
     // field into a cropped, elongated column.
-    float edgeWeight = 1.0 - smoothstep(0.22, 0.92, fieldRadius);
-    float fieldTwist = bloom * edgeWeight * (0.30 + min(0.55, gravity * 0.16)
-        + 0.11 * sin(t * 0.62 + phase));
+    float edgeWeight = 1.0 - smoothstep(0.17, 0.70, fieldRadius);
+    float fieldTwist = bloom * edgeWeight * (0.22 + min(0.35, gravity * 0.10)
+        + 0.09 * sin(t * 0.62 + phase));
     float2 rippledField = fieldOffset + fieldDirection * ripple
         + fieldTangent * tangentialWave;
     float2 swirledField = float2(
@@ -384,7 +381,7 @@ vertex VertexOut moriParticleVertex(
     // A fully opaque, analytic black silhouette, never a textured mesh.
     // Both the silhouette and capsule eyes use the same pose and projection
     // as the particles, so there is no second view or cross-screen jump.
-    float surfaceBloom = smoothstep(0.025, 0.43, progress) * (1.0 - smoothstep(0.58, 0.985, progress));
+    float surfaceBloom = smoothstep(0.015, 0.34, progress) * (1.0 - smoothstep(0.68, 0.99, progress));
     float coreDissolve = max(smoothstep(0.025, 0.54, surfaceBloom), thoughtProgress);
     if (isCore) {
         float coreScale = orbScale;

@@ -164,7 +164,7 @@ jobs:
               "widget intents execute in the app process": all(f"struct {name}: LiveActivityIntent" in widget_intents for name in ("StartFocusWidgetIntent", "ToggleFocusWidgetIntent", "EndFocusWidgetIntent")),
               "widget does not fake unavailable shared state": "containerURL(forSecurityApplicationGroupIdentifier:" in widget_snapshot and "FocusWidgetFallbackControls" in home_widget and "FocusWidgetFallbackControls" in today_widget,
               "health is restored on entry and replies scroll to their beginning": 'proxy.scrollTo("mori-health-top", anchor: .top)' in app and "proxy.scrollTo(last.id, anchor: .top)" in app,
-              "full-screen bloom has an actual fully dispersed interval": "smoothstep(0.025, 0.43, localProgress)" in metal and "smoothstep(0.58, 0.985, localProgress)" in metal,
+              "full-screen bloom has an actual fully dispersed interval": "smoothstep(0.015, 0.34, localProgress)" in metal and "smoothstep(0.68, 0.99, localProgress)" in metal,
               "assistant Markdown regression": "testAssistantMarkdownPreservesChineseAndReadableBullets" in video_tests and "MoriMarkdownDisplay.formatted" in app,
 
               "wave reaches all corners": "testWaveActuallyReachesEveryCornerAndReturnsToSource" in video_tests,
@@ -186,6 +186,7 @@ jobs:
               "Tap-origin border light is shared across real editable fields": "nearestFraction(to: value.location)" in interaction and "SpatialTapGesture" in interaction and app.count(".focusTapBeam(") >= 4 and tasks.count(".focusTapBeam(") >= 2 and "testBeamProjectsEachTouchToItsOwnPerimeterOrigin" in interaction_tests,
               "Dock waves preserve the outgoing composition": "FocusDockWaveStack" in app and "FocusDockLayerMask" in wave and ".destinationOut" in wave and "testRapidDockRetargetPreservesTheActuallyVisibleComposition" in interaction_tests,
               "Insight dates and task creation use native matched source geometry": app.count(".focusNavigationSource(") >= 3 and ".focusNavigationDestination(" in app and ".focusNavigationDestination(" in tasks,
+              "GPU work bounded by stable pose batches and viewport-wide low-discrepancy destinations": all(x in swift for x in ("surfaceBatch", "motionBatch", "thoughtBatch", "configureDrawableScale")) and "float2(0.754877666, 0.569840296)" in metal and "testDispersedMoriFieldCoversEveryViewportRegion" in video_tests and "testDelayedDrawableStillTraversesDispersedStateInBothDirections" in video_tests and "waitForMoriEndpoint()" in app,
               "Mori renderer ownership waits for actual completed frame": "command.addCompletedHandler" in swift and "waitForMoriFrame { moriOverlayFrameReady" in app and "waitForMoriFrame { moriTargetFrameReady }" in app and "waitForMoriFrame { moriSourceFrameReady }" in app,
               "Local non-network visual smoke validates beam and draft": "testLocalMotionAcrossTabsAndBeam" in visual_tests,
               "Reading mode preserves a keyboard-safe composer and ignores programmatic scrolling": "MoriReadingScrollObserver" in app and "phase == .interacting" in app and "mori.composer.handle" in app and "testReadingComposerCollapsesAndRestoresWithDirectionalHysteresis" in video_tests,
@@ -408,7 +409,7 @@ jobs:
               "widget intents execute in the app process": all(f"struct {name}: LiveActivityIntent" in widget_intents for name in ("StartFocusWidgetIntent", "ToggleFocusWidgetIntent", "EndFocusWidgetIntent")),
               "widget does not fake unavailable shared state": "containerURL(forSecurityApplicationGroupIdentifier:" in widget_snapshot and "FocusWidgetFallbackControls" in home_widget and "FocusWidgetFallbackControls" in today_widget,
               "health is restored on entry and replies scroll to their beginning": 'proxy.scrollTo("mori-health-top", anchor: .top)' in app and "proxy.scrollTo(last.id, anchor: .top)" in app,
-              "full-screen bloom has an actual fully dispersed interval": "smoothstep(0.025, 0.43, localProgress)" in metal and "smoothstep(0.58, 0.985, localProgress)" in metal,
+              "full-screen bloom has an actual fully dispersed interval": "smoothstep(0.015, 0.34, localProgress)" in metal and "smoothstep(0.68, 0.99, localProgress)" in metal,
               "assistant Markdown regression": "testAssistantMarkdownPreservesChineseAndReadableBullets" in video_tests and "MoriMarkdownDisplay.formatted" in app,
 
               "wave reaches all corners": "testWaveActuallyReachesEveryCornerAndReturnsToSource" in video_tests,
@@ -430,6 +431,7 @@ jobs:
               "Tap-origin border light is shared across real editable fields": "nearestFraction(to: value.location)" in interaction and "SpatialTapGesture" in interaction and app.count(".focusTapBeam(") >= 4 and tasks.count(".focusTapBeam(") >= 2 and "testBeamProjectsEachTouchToItsOwnPerimeterOrigin" in interaction_tests,
               "Dock waves preserve the outgoing composition": "FocusDockWaveStack" in app and "FocusDockLayerMask" in wave and ".destinationOut" in wave and "testRapidDockRetargetPreservesTheActuallyVisibleComposition" in interaction_tests,
               "Insight dates and task creation use native matched source geometry": app.count(".focusNavigationSource(") >= 3 and ".focusNavigationDestination(" in app and ".focusNavigationDestination(" in tasks,
+              "GPU work bounded by stable pose batches and viewport-wide low-discrepancy destinations": all(x in swift for x in ("surfaceBatch", "motionBatch", "thoughtBatch", "configureDrawableScale")) and "float2(0.754877666, 0.569840296)" in metal and "testDispersedMoriFieldCoversEveryViewportRegion" in video_tests and "testDelayedDrawableStillTraversesDispersedStateInBothDirections" in video_tests and "waitForMoriEndpoint()" in app,
               "Mori renderer ownership waits for actual completed frame": "command.addCompletedHandler" in swift and "waitForMoriFrame { moriOverlayFrameReady" in app and "waitForMoriFrame { moriTargetFrameReady }" in app and "waitForMoriFrame { moriSourceFrameReady }" in app,
               "Local non-network visual smoke validates beam and draft": "testLocalMotionAcrossTabsAndBeam" in visual_tests,
               "Reading mode preserves a keyboard-safe composer and ignores programmatic scrolling": "MoriReadingScrollObserver" in app and "phase == .interacting" in app and "mori.composer.handle" in app and "testReadingComposerCollapsesAndRestoresWithDirectionalHysteresis" in video_tests,

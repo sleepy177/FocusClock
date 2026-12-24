@@ -71,6 +71,39 @@ final class MoriVideoRegressionTests: XCTestCase {
         XCTAssertGreaterThan(end.radius, hypot(Double(size.width - frame.midX), Double(size.height - frame.midY)))
     }
 
+    func testDelayedDrawableStillTraversesDispersedStateInBothDirections() {
+        var expansion = MoriPresentedExpansion()
+        var opening: [Float] = []
+        for _ in 0..<12 { opening.append(expansion.advance(toward: 1)) }
+        XCTAssertTrue(opening.contains { (Float(0.4)...Float(0.6)).contains($0) })
+        XCTAssertEqual(opening.last ?? 0, 1, accuracy: 0.0001)
+        var closing: [Float] = []
+        for _ in 0..<12 { closing.append(expansion.advance(toward: 0)) }
+        XCTAssertTrue(closing.contains { (Float(0.4)...Float(0.6)).contains($0) })
+        XCTAssertEqual(closing.last ?? 1, 0, accuracy: 0.0001)
+        XCTAssertEqual(expansion.advance(toward: 1, reducedMotion: true), 1)
+    }
+
+    func testDispersedMoriFieldCoversEveryViewportRegion() {
+        // Mirror shader site selection and its low-discrepancy destinations.
+        // The GPU still owns actual trajectories; this verifies no layout
+        // axes or corners are starved by the adaptive sampling.
+        var buckets = Array(repeating: 0, count: 25)
+        for index in 1...24_000 where index % 3 == 0 || index % 47 == 0 {
+            let site = Float(index) + 0.5
+            let x = site * 0.754877666
+            let y = site * 0.569840296
+            let u = (x - floor(x)) * 2.24 - 1.12
+            let v = (y - floor(y)) * 2.24 - 1.12
+            guard abs(u) < 1, abs(v) < 1 else { continue }
+            let col = min(4, Int((u + 1) * 2.5))
+            let row = min(4, Int((v + 1) * 2.5))
+            buckets[row * 5 + col] += 1
+        }
+        XCTAssertGreaterThan(buckets.min() ?? 0, 180)
+        XCTAssertLessThan(buckets.max() ?? Int.max, 400)
+    }
+
     func testAssistantMarkdownPreservesChineseAndReadableBullets() {
         let source = "**任务一：精听**\n- 时长：90 分钟\n- 备注：反复听"
         let rendered = String(MoriMarkdownDisplay.formatted(source).characters)

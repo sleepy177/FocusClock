@@ -38,6 +38,19 @@ struct MoriExpansionMotion {
     }
 }
 
+/// A severely delayed drawable must not jump from the source orb directly to
+/// the target. Normal 60/30-Hz rendering follows the authored time curve;
+/// a slow frame advances by at most one tenth of the life-cycle.
+struct MoriPresentedExpansion {
+    private(set) var value: Float = 0
+    mutating func reset(_ value: Float) { self.value = min(1, max(0, value)) }
+    mutating func advance(toward desired: Float, reducedMotion: Bool = false) -> Float {
+        let target = min(1, max(0, desired))
+        value = reducedMotion ? target : value + min(0.10, max(-0.10, target - value))
+        return value
+    }
+}
+
 /// Native Metal morph engine: one continuously rendered particle surface
 /// owns idle, thinking, response, and fullscreen entrance/return motion.
 struct MoriParticleView: UIViewRepresentable {
@@ -58,6 +71,7 @@ struct MoriParticleView: UIViewRepresentable {
     /// Called on the main queue only after the first newly activated GPU
     /// frame finishes. Source/target ownership must not change on a timer alone.
     var onFirstFrameReady: (() -> Void)? = nil
+    var onTransitionEndpointReady: ((Float) -> Void)? = nil
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
@@ -69,6 +83,7 @@ struct MoriParticleView: UIViewRepresentable {
         view.isPaused = !isActive
         view.enableSetNeedsDisplay = false
         view.preferredFramesPerSecond = 60
+        configureDrawableScale(view)
         view.framebufferOnly = true
         view.isOpaque = false
         view.backgroundColor = .clear
@@ -77,13 +92,31 @@ struct MoriParticleView: UIViewRepresentable {
         view.depthStencilPixelFormat = .depth32Float
         view.delegate = context.coordinator
         context.coordinator.expansionMotion = MoriExpansionMotion(initial: Float(expansion), now: CACurrentMediaTime())
+        context.coordinator.presentedExpansion.reset(Float(expansion))
         context.coordinator.expansionAnchor = SIMD2<Float>(Float(expansionAnchor.x), Float(expansionAnchor.y))
         context.coordinator.expansionTarget = SIMD2<Float>(Float(expansionTarget.x), Float(expansionTarget.y))
         context.coordinator.expansionBaseScale = Float(expansionBaseScale)
         context.coordinator.expansionTargetScale = Float(expansionTargetScale)
         context.coordinator.configure(view: view)
         context.coordinator.setReadinessTracking(active: isActive, handler: onFirstFrameReady)
+        context.coordinator.endpointHandler = onTransitionEndpointReady
         return view
+    }
+
+    /// Keep full-screen particles at a predictable raster budget; the tiny
+    /// local sphere retains the native display scale. Oversampled Retina
+    /// transparent layers were expensive on the simulator and older devices.
+    @MainActor
+    private func configureDrawableScale(_ view: MTKView) {
+        let fullScreen = expansionBaseScale < 0.9 || expansionTargetScale < 0.9
+        let nativeScale = view.window?.screen.scale ?? UIScreen.main.scale
+        #if targetEnvironment(simulator)
+        let budget: CGFloat = 1.5
+        #else
+        let budget: CGFloat = 2.0
+        #endif
+        let scale = fullScreen ? min(nativeScale, budget) : nativeScale
+        if abs(view.contentScaleFactor - scale) > 0.01 { view.contentScaleFactor = scale }
     }
 
     func updateUIView(_ view: MTKView, context: Context) {
@@ -106,7 +139,9 @@ struct MoriParticleView: UIViewRepresentable {
         context.coordinator.expansionBaseScale = Float(max(0.01, min(1, expansionBaseScale)))
         context.coordinator.expansionTargetScale = Float(max(0.01, min(1, expansionTargetScale)))
         context.coordinator.setReadinessTracking(active: isActive, handler: onFirstFrameReady)
+        context.coordinator.endpointHandler = onTransitionEndpointReady
         view.isPaused = !isActive
+        configureDrawableScale(view)
         let isFullScreenTransition = expansionBaseScale < 0.9 || expansionTargetScale < 0.9
         view.preferredFramesPerSecond = isFullScreenTransition && !reduceMotion
             ? 60 : ((isFocusActive || prefersReducedCadence || reduceMotion) ? 30 : 60)
@@ -170,8 +205,13 @@ struct MoriParticleView: UIViewRepresentable {
         private var queue: MTLCommandQueue?
         private var pipeline: MTLRenderPipelineState?
         private var depthState: MTLDepthStencilState?
-        private var particles: MTLBuffer?
-        private var particleCount = 0
+        private struct ParticleBatch {
+            let buffer: MTLBuffer
+            let count: Int
+        }
+        private var surfaceBatch: ParticleBatch?
+        private var motionBatch: ParticleBatch?
+        private var thoughtBatch: ParticleBatch?
         private var start = MoriParticleClock.epoch
         private var actionChangedAt = CACurrentMediaTime()
         private var chatPhaseChangedAt = CACurrentMediaTime()
@@ -360,6 +400,9 @@ struct MoriParticleView: UIViewRepresentable {
         var reduceMotion = false
         var prefersReducedCadence = false
         var expansionMotion = MoriExpansionMotion()
+        var presentedExpansion = MoriPresentedExpansion()
+        var endpointHandler: ((Float) -> Void)?
+        private var lastCompletedEndpoint: Float?
         var darkBackground = false
         var expansionAnchor = SIMD2<Float>(0.5, 0.5)
         var expansionTarget = SIMD2<Float>(0.5, 0.20)
@@ -376,6 +419,8 @@ struct MoriParticleView: UIViewRepresentable {
                 rendererActive = active
                 frameGeneration = UUID()
                 awaitingFirstFrame = active
+                lastCompletedEndpoint = nil
+                if !active { presentedExpansion.reset(expansionMotion.target) }
             }
         }
 
@@ -478,8 +523,23 @@ struct MoriParticleView: UIViewRepresentable {
                 let a = layer($0), b = layer($1)
                 return a == b ? $0.position.z < $1.position.z : a < b
             }
-            particleCount = values.count
-            particles = device.makeBuffer(bytes: values, length: MemoryLayout<Particle>.stride * values.count, options: .storageModeShared)
+            // Preserve stable particle identities across pose changes, but
+            // never submit thousands of instances whose shader discards them.
+            // Surface: body and both eyes; motion: every third body point plus
+            // every thinking-route point; settled thinking: only four routes.
+            func batch(_ points: [Particle]) -> ParticleBatch? {
+                guard let buffer = device.makeBuffer(bytes: points, length: MemoryLayout<Particle>.stride * points.count, options: .storageModeShared) else { return nil }
+                return ParticleBatch(buffer: buffer, count: points.count)
+            }
+            func stableIndex(_ p: Particle) -> Int { Int((p.seed.x / 0.137).rounded()) }
+            surfaceBatch = batch(values.filter { $0.position.w > 1.5 })
+            motionBatch = batch(values.filter { p in
+                let index = stableIndex(p)
+                return p.position.w > 0.5 || index % 3 == 0 || index % 47 == 0
+            })
+            thoughtBatch = batch(values.filter { p in
+                p.position.w > 1.5 || (p.position.w < 0.5 && stableIndex(p) % 47 == 0)
+            })
         }
 
         private func interpolatedChatPose(at time: CFTimeInterval) -> ChatPose {
@@ -503,13 +563,23 @@ struct MoriParticleView: UIViewRepresentable {
         func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
 
         func draw(in view: MTKView) {
-            guard let queue, let pipeline, let particles,
+            guard let queue, let pipeline,
                   let drawable = view.currentDrawable,
                   let pass = view.currentRenderPassDescriptor,
                   let command = queue.makeCommandBuffer(),
                   let encoder = command.makeRenderCommandEncoder(descriptor: pass) else { return }
             let frameTime = CACurrentMediaTime()
             let now = Float(frameTime - start)
+            let desiredExpansion = expansionMotion.value(at: frameTime)
+            let fullScreen = expansionBaseScale < 0.9 || expansionTargetScale < 0.9
+            let expansion = fullScreen ? presentedExpansion.advance(toward: desiredExpansion, reducedMotion: reduceMotion) : desiredExpansion
+            if abs(expansion - expansionMotion.target) > 0.001 { lastCompletedEndpoint = nil }
+            let scatter = interpolatedChatPose(at: frameTime).scatter
+            let settled = expansion <= 0.001 || expansion >= 0.999
+            let local = expansionBaseScale > 0.9 && expansionTargetScale > 0.9
+            let selectedBatch = settled && scatter <= 0.10 ? surfaceBatch
+                : (local && scatter >= 0.80 ? thoughtBatch : motionBatch)
+            guard let selectedBatch else { encoder.endEncoding(); return }
             let actionValue: Float
             switch action {
             case .some(.rest): actionValue = 1
@@ -538,7 +608,7 @@ struct MoriParticleView: UIViewRepresentable {
                 chat: chatValue,
                 energy: energy,
                 aspect: Float(view.drawableSize.width / max(1, view.drawableSize.height)),
-                expansion: expansionMotion.value(at: frameTime),
+                expansion: expansion,
                 anchorX: expansionAnchor.x,
                 anchorY: expansionAnchor.y,
                 baseScale: expansionBaseScale,
@@ -580,9 +650,9 @@ struct MoriParticleView: UIViewRepresentable {
             )
             encoder.setRenderPipelineState(pipeline)
             if let depthState { encoder.setDepthStencilState(depthState) }
-            encoder.setVertexBuffer(particles, offset: 0, index: 0)
+            encoder.setVertexBuffer(selectedBatch.buffer, offset: 0, index: 0)
             encoder.setVertexBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 1)
-            encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6, instanceCount: particleCount)
+            encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6, instanceCount: selectedBatch.count)
             encoder.endEncoding()
             if rendererActive, awaitingFirstFrame, frameReadyHandler != nil {
                 awaitingFirstFrame = false
@@ -592,6 +662,23 @@ struct MoriParticleView: UIViewRepresentable {
                     DispatchQueue.main.async {
                         guard let self, self.rendererActive, self.frameGeneration == generation else { return }
                         self.frameReadyHandler?()
+                    }
+                }
+            }
+            // Destination ownership transfers only after submitting and
+            // completing a frame at the actual endpoint, even if the GPU has
+            // dropped frames during the expansion.
+            let targetEndpoint = expansionMotion.target
+            if fullScreen && endpointHandler != nil && abs(expansion - targetEndpoint) <= 0.001 &&
+                lastCompletedEndpoint != targetEndpoint {
+                lastCompletedEndpoint = targetEndpoint
+                let generation = frameGeneration
+                command.addCompletedHandler { [weak self] completed in
+                    guard completed.status == .completed else { return }
+                    DispatchQueue.main.async {
+                        guard let self, self.rendererActive, self.frameGeneration == generation,
+                              self.expansionMotion.target == targetEndpoint else { return }
+                        self.endpointHandler?(targetEndpoint)
                     }
                 }
             }

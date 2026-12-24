@@ -3144,6 +3144,7 @@ struct ContentView: View {
     @State private var moriSourceHidden = false
     @State private var moriOverlayVisible = false
     @State private var moriOverlayFrameReady = false
+    @State private var moriOverlayEndpointReady = false
     @State private var moriTargetPreparing = false
     @State private var moriTargetFrameReady = false
     @State private var moriSourcePreparing = false
@@ -3591,6 +3592,16 @@ struct ContentView: View {
         }
     }
 
+    /// Back-pressure on slow GPUs: keep the travelling renderer until the
+    /// actual last frame, not merely the nominal wall-clock animation end.
+    @MainActor
+    private func waitForMoriEndpoint() async {
+        for _ in 0..<75 {
+            if moriOverlayEndpointReady || Task.isCancelled { return }
+            try? await Task.sleep(for: .milliseconds(16))
+        }
+    }
+
     /// Keep the current orb visible until the travelling renderer has a frame.
     /// Warm the destination again before that renderer relinquishes visibility.
     private func openMoriSpace() {
@@ -3616,6 +3627,7 @@ struct ContentView: View {
             guard !Task.isCancelled, showMoriSpace else { return }
             moriSourceHidden = true
             moriOverlayVisible = true
+            moriOverlayEndpointReady = false
             moriParticleExpansion = 1
             withAnimation(.linear(duration: MoriWaveDesign.duration)) { moriRevealProgress = 1 }
             try? await Task.sleep(for: .seconds(max(0, MoriWaveDesign.duration - 0.18)))
@@ -3623,6 +3635,7 @@ struct ContentView: View {
             moriTargetPreparing = true
             try? await Task.sleep(for: .seconds(0.24))
             await waitForMoriFrame { moriTargetFrameReady }
+            await waitForMoriEndpoint()
             guard !Task.isCancelled, showMoriSpace else { return }
             moriSpaceContentVisible = true
             moriOverlayVisible = false
@@ -3650,6 +3663,7 @@ struct ContentView: View {
             guard !Task.isCancelled else { return }
             moriSpaceContentVisible = false
             moriOverlayVisible = true
+            moriOverlayEndpointReady = false
             moriParticleExpansion = 0
             let duration = MoriWaveDesign.duration / MoriWaveDesign.style.returnSpeed
             withAnimation(.linear(duration: duration)) { moriRevealProgress = 0 }
@@ -3658,6 +3672,7 @@ struct ContentView: View {
             moriSourcePreparing = true
             try? await Task.sleep(for: .seconds(0.24))
             await waitForMoriFrame { moriSourceFrameReady }
+            await waitForMoriEndpoint()
             guard !Task.isCancelled else { return }
             finishMoriClose()
         }
@@ -3828,6 +3843,11 @@ struct ContentView: View {
                                     : MoriWaveDesign.duration / MoriWaveDesign.style.returnSpeed,
                                 onFirstFrameReady: {
                                     if moriWaveIsActive { moriOverlayFrameReady = true }
+                                },
+                                onTransitionEndpointReady: { endpoint in
+                                    if moriWaveIsActive && abs(endpoint - Float(moriParticleExpansion)) <= 0.001 {
+                                        moriOverlayEndpointReady = true
+                                    }
                                 }
                             )
                             .opacity(moriOverlayVisible ? 1 : 0)

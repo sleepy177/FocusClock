@@ -24,7 +24,10 @@ struct LiquidSwipeMotion {
 
     func value(at time: TimeInterval) -> CGFloat {
         let elapsed = max(0, time - start)
-        guard elapsed < duration else { return to }
+        // At an analytically completed endpoint, subtraction of two absolute
+        // timestamps may round a fraction below duration (e.g. 1.42 - 1.12).
+        // Snap only within nanosecond rounding tolerance, not a visible frame.
+        guard elapsed + 1e-9 < duration else { return to }
         let t = CGFloat(elapsed)
         let omega = CGFloat(11 / max(0.001, duration))
         let offset = from - to

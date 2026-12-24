@@ -134,6 +134,29 @@ final class FocusInteractionMotionTests: XCTestCase {
                              FocusInsightMorphGeometry.contentOpacity(progress: 0.5))
     }
 
+    func testNotificationSettleInheritsReleaseVelocityAndStaysBounded() {
+        for velocity: CGFloat in [-600, 0, 600] {
+            let spring = LiquidSwipeMotion(from: 72, to: 140, start: 1, duration: 0.34,
+                                           initialVelocity: velocity, upperBound: 140)
+            XCTAssertEqual(spring.value(at: 1), 72)
+            let dt = 0.000001
+            let observed = (spring.value(at: 1 + dt) - 72) / CGFloat(dt)
+            XCTAssertEqual(observed, velocity, accuracy: 0.15)
+            for frame in 0...120 {
+                let x = spring.value(at: 1 + Double(frame) / 240)
+                XCTAssertGreaterThanOrEqual(x, 0)
+                XCTAssertLessThanOrEqual(x, 140)
+            }
+            XCTAssertEqual(spring.value(at: 1.34), 140)
+        }
+        let closing = LiquidSwipeMotion(from: 72, to: 0, start: 1, duration: 0.34,
+                                         initialVelocity: 120, upperBound: 140)
+        // A reverse release travels briefly in the measured direction before
+        // the critically damped spring carries it to the chosen rest position.
+        XCTAssertGreaterThan(closing.value(at: 1.0001), 72)
+        XCTAssertEqual(closing.value(at: 1.34), 0)
+    }
+
     func testOverdragReversesOnFirstPointWithoutJump() {
         let row = LiquidSwipeGeometry(width: 352, height: 68, count: 3, gap: 7)
         let open = row.drag(from: 0, previousX: 0, currentX: -310)

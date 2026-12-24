@@ -75,6 +75,29 @@ final class FocusInteractionMotionTests: XCTestCase {
         }
     }
 
+    func testFocusIndicatorKeepsThemeHueAndNonTextContrast() {
+        let systemBlue = FocusIndicatorColor(red: 10.0 / 255, green: 132.0 / 255, blue: 1)
+        let blueInk = systemBlue.accessible(dark: false, increased: false)
+        XCTAssertEqual(blueInk.red, systemBlue.red, accuracy: 0.0001)
+        XCTAssertEqual(blueInk.green, systemBlue.green, accuracy: 0.0001)
+        XCTAssertEqual(blueInk.blue, systemBlue.blue, accuracy: 0.0001)
+        let options = [systemBlue, FocusIndicatorColor(red: 1, green: 0.9, blue: 0.1),
+            FocusIndicatorColor(red: 0.11, green: 0.13, blue: 0.2),
+            FocusIndicatorColor(red: 1, green: 1, blue: 1),
+            FocusIndicatorColor(red: 0, green: 0, blue: 0)]
+        for dark in [false, true] {
+            for increased in [false, true] {
+                for accent in options {
+                    let ink = accent.accessible(dark: dark, increased: increased)
+                    XCTAssertGreaterThanOrEqual(ink.contrast(against: dark ? 0.045 : 0.90),
+                                                increased ? 4.5 : 3.0)
+                    XCTAssertTrue([ink.red, ink.green, ink.blue].allSatisfy { (0...1).contains($0) })
+                }
+            }
+        }
+        XCTAssertEqual(FocusFieldOutline(focused: true, highContrast: false).opacity, 1)
+    }
+
     func testNotificationButtonsNeverBecomeFullHeightStripes() {
         for width: CGFloat in [240, 280, 320, 393, 540, 768] {
             for height: CGFloat in [64, 72, 88, 118] {

@@ -420,6 +420,18 @@ struct FocusFloatingChromeFrost: View {
 /// A single connected filled path for the actual card, expanding button
 /// lobes and the intervening necks. Boolean union removes the internal seams
 /// between the overlapped paths so light glass shows one continuous contour.
+/// Semantic calendar emphasis, independent of decorative styling. A day
+/// with no recorded focus does not compete with selected/recorded days.
+enum FocusCalendarDayRole: Equatable {
+    case ordinary, today, recorded, selected
+
+    static func resolve(selected: Bool, today: Bool, hasRecords: Bool) -> Self {
+        if selected { return .selected }
+        if hasRecords { return .recorded }
+        return today ? .today : .ordinary
+    }
+}
+
 struct FocusSwipeFusionShape: Shape {
     let layout: LiquidSwipeGeometry
     let pull: CGFloat

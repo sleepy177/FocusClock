@@ -104,6 +104,39 @@ final class FocusInteractionMotionTests: XCTestCase {
         XCTAssertEqual(FocusFieldOutline(focused: true, highContrast: false).opacity, 1)
     }
 
+    func testAccentTextIsReadableOnObservedNativeCardTones() {
+        let blue = FocusIndicatorColor(red: 10.0 / 255, green: 132.0 / 255, blue: 1)
+        let colors = [blue, FocusIndicatorColor(red: 1, green: 0.23, blue: 0.19),
+                      FocusIndicatorColor(red: 1, green: 0.9, blue: 0.1),
+                      FocusIndicatorColor(red: 0.15, green: 0.2, blue: 0.35),
+                      FocusIndicatorColor(red: 1, green: 1, blue: 1),
+                      FocusIndicatorColor(red: 0, green: 0, blue: 0)]
+        for dark in [true, false] {
+            for color in colors {
+                let ink = color.readableText(dark: dark)
+                XCTAssertGreaterThanOrEqual(ink.contrast(against: FocusIndicatorColor.textSurface(dark: dark)), 4.5)
+                XCTAssertTrue([ink.red, ink.green, ink.blue].allSatisfy { (0...1).contains($0) })
+            }
+            let ink = blue.readableText(dark: dark)
+            XCTAssertGreaterThan(ink.blue, ink.green)
+            XCTAssertGreaterThan(ink.green, ink.red)
+        }
+    }
+
+    func testBrightNativeGlassActionsSelectDarkInkInAnyAppearance() {
+        // The actual native button, in light and dark mode, stays saturated blue.
+        let captured = [FocusIndicatorColor(red: 10.0 / 255, green: 131.0 / 255, blue: 254.0 / 255),
+                        FocusIndicatorColor(red: 8.0 / 255, green: 131.0 / 255, blue: 1),
+                        FocusIndicatorColor(red: 1, green: 0.23, blue: 0.19)]
+        for tint in captured {
+            XCTAssertTrue(tint.prefersDarkInk)
+            XCTAssertGreaterThanOrEqual(tint.contrast(against: 0), 4.5)
+        }
+        let navy = FocusIndicatorColor(red: 0.05, green: 0.12, blue: 0.25)
+        XCTAssertFalse(navy.prefersDarkInk)
+        XCTAssertGreaterThanOrEqual(navy.contrast(against: 1), 4.5)
+    }
+
     func testNotificationButtonsNeverBecomeFullHeightStripes() {
         for width: CGFloat in [240, 280, 320, 393, 540, 768] {
             for height: CGFloat in [64, 72, 88, 118] {

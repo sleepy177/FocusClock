@@ -595,18 +595,28 @@ jobs:
           mkdir -p visual-qa
           echo "SIMULATOR_ID=$SIMULATOR_ID" >> "$GITHUB_ENV"
           defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool NO
-          python3 Scripts/run_bounded_qa.py --seconds 90 -- xcrun simctl bootstatus "$SIMULATOR_ID" -b
-          xcrun simctl status_bar "$SIMULATOR_ID" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100 || true
+          # Start the clean runtime independently of compile. Initial Intel
+          # boot may legitimately take several minutes for data migration.
+          python3 Scripts/run_bounded_qa.py --seconds 45 -- xcrun simctl boot "$SIMULATOR_ID" || true
           python3 Scripts/run_bounded_qa.py --seconds 660 -- xcodebuild build-for-testing \
             -project FocusClock.xcodeproj \
             -scheme FocusClockVisualQA \
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
             -derivedDataPath build-tests CODE_SIGNING_ALLOWED=NO
 
+      - name: Wait for simulator data migration and boot before native stills
+        id: static_boot
+        if: ${{ !cancelled() && steps.local_ui_build.outcome == 'success' }}
+        timeout-minutes: 6
+        run: |
+          set -euo pipefail
+          python3 Scripts/run_bounded_qa.py --seconds 300 -- xcrun simctl bootstatus "$SIMULATOR_ID" -b
+          xcrun simctl status_bar "$SIMULATOR_ID" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100 || true
+
       # The hosted iOS simulator's XCTest launch/gesture service can hang.
       # Keep direct native stills independent; never substitute these for UI tests.
       - name: Capture native static pages directly from simulator
-        if: ${{ !cancelled() && steps.local_ui_build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.local_ui_build.outcome == 'success' && steps.static_boot.outcome == 'success' }}
         timeout-minutes: 12
         run: |
           set -euo pipefail

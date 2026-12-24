@@ -10,6 +10,12 @@
 核对时分支 HEAD：`df8d6dda400b74c58783c372c4e8a6261f4a3643`  
 稳定分支：`main`（禁止擅自修改、合并或重置）
 
+## 05:04 真正通过 131 单测，通知新版启动 — 2026-12-25 北京时间
+
+- #696 `c070dc8fd5b79aca2f5b11f64fbe3622cd45cd91` Release/Metal实际成功；artifact `17800336777`, outer SHA256 `d6cdc4b7fac1b981a0c777151f77ea2942adf54aa4510ad0b6fc5555b2a45ac4`。真下载并校验两个ZIP完整、IPA135405275 bytes SHA256 `1924813c1fdc3e4f141bf77db87df69a55d3c16d003b514a0ae9678aa200261b`。同源 stable native debug app compile + sim 数据迁移成功，Run unit tests真正成功；下载实际 unit XCResult artifact `17800726491`, ZIP SHA256 `2c34e890ffef418a59561ecc0e6709d722d4d2f3eb94e627f03c89f9d5551bf6` 并解压 zstd 原日志：**131 tests, 0 failures**。原中英文 distraction/outside 真实分类通过（11.402s），新原始 tokenizer/mask 与 source embedding 校准通过（1.392s），FP32修复有真实证据。IPA仍未视觉验收/未交付。
+- native direct capture 的 #696 artifact `17800822655` 实下载并验证 SHA `241b768baf594a2c6f57f7f7564bd791b5339502a1ef3eb52d8439c09ae5b4f6`，ZIP 仅142 bytes、`results.json` 确切为 `[]`，定位失败于每个 route 之前的 setup，**原因尚不能猜**；正在运行的 job `159700499501` 日志 connector 仍不可读，网页 GitHub live job显示需登录看 logs，未要求用户登录、不绕过。XCTest UI harness 正在执行，留其继续。
+- 最新实际 source `015b3f6bc63278e86badcd9405deba677231d513` #703 run `51666417564` queued，包含已实做通知 mask 去除/原生标签和长标题回归、新 mid/open debug static fixture，加上 native app 独立编译、单测先跑，再直接读取同一个干净runner由此源码XCTest安装的 App（失败则150s独立 install，不依赖单测通过）；每个 setup/route stage 与失败的真实 stdout/stderr 被明确写入 results，14张原生静帧严格 gate 不降级，真实 UI suite 保留。已验证 YAML、Python、步骤顺序。#703 是有实际新增源，不是盲重跑 #696；不打断#696活跃UI。优先取得真实静帧和 #703 全量回归、真实IPA；08:00检查点如果未完成，以 #696 131 pass 真实备用测试包及具体未验收项报告，勿冒充真机通过。
+
 ## 04:50 通知内容遮罩移除与真实中途静帧 — 2026-12-25 北京时间
 
 - #696 FP32 两种模型转换与 manifest 校验实通过，CoreML artifact `17798714096` ZIP 227927697 bytes，SHA256 `7a7ce2f215d2538a5e586847098b5d21138e9fa6eb3c1526412fc28aed22a869`，实际 Release build/独立 simulator app build 均正在运行（还未证明模型推理）。保留当前活跃 QA，不打断。

@@ -104,6 +104,34 @@ struct MoriWaveMask: View, Animatable {
     }
 }
 
+/// Reveal complete, live foreground components only when the physical
+/// particle front reaches their portion of the page. No clipping mask is
+/// applied to text, controls or scrolling content. Reverse uses the exact
+/// same curve, with the real hero rendered separately.
+struct MoriComponentReveal: AnimatableModifier {
+    var progress: Double
+    let start: Double
+    let end: Double
+    let travel: CGFloat
+
+    var animatableData: Double {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    static func fraction(progress: Double, start: Double, end: Double) -> Double {
+        let x = min(1, max(0, (progress - start) / max(0.001, end - start)))
+        return x * x * (3 - 2 * x)
+    }
+
+    func body(content: Content) -> some View {
+        let visible = Self.fraction(progress: progress, start: start, end: end)
+        return content
+            .opacity(visible)
+            .offset(y: travel * CGFloat(1 - visible))
+    }
+}
+
 /// Use the actual MIT DistortionWavesKit renderer for its animated lens,
 /// gravity, wave band, rim and sparks. Live app layers are masked separately:
 /// passing MTKView or UIVisualEffectView to layerEffect causes blank frames.

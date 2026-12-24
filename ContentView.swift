@@ -4440,9 +4440,9 @@ struct ContentView: View {
                         .frame(width: geo.size.width, height: geo.size.height)
                         .blur(radius: bgImageBlur).scaleEffect(bgImageBlur > 0 ? 1.06 : 1.0).clipped()
                 }
-            } else { solidGradientBackground }
+            } else { themeCanvas }
 #else
-            solidGradientBackground
+            themeCanvas
 #endif
         }.animation(.easeInOut(duration: 0.4), value: accentColor)
     }
@@ -4457,12 +4457,12 @@ struct ContentView: View {
         }
     }
 
-    private var solidGradientBackground: some View {
-        ZStack {
-            if let custom = Color(hex: bgHex), !bgHex.isEmpty { custom }
-            else { effectiveColorScheme == .dark ? Color.black : Color.white }
-            RadialGradient(colors: [accentColor.opacity(effectiveColorScheme == .dark ? 0.16 : 0.08), Color.clear], center: .top, startRadius: 20, endRadius: 520)
-        }
+    private var themeCanvas: some View {
+        // Preserve an explicitly chosen background color. The default canvas
+        // is quiet and neutral: accent color belongs to actions and data, and
+        // a dark charcoal canvas lets the pure-black Mori silhouette exist.
+        if let custom = Color(hex: bgHex), !bgHex.isEmpty { custom }
+        else { effectiveColorScheme == .dark ? Color(white: 0.115) : Color(white: 0.985) }
     }
 
     private var headerBar: some View {

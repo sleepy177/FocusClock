@@ -502,6 +502,7 @@ jobs:
 
 
       - name: Generate Xcode Project
+        id: visual_project
         run: xcodegen generate
 
 
@@ -527,6 +528,8 @@ jobs:
 
 
       - name: Build local UI validation target
+        id: local_ui_build
+        if: ${{ !cancelled() && steps.visual_project.outcome == 'success' }}
         timeout-minutes: 14
         run: |
           set -euo pipefail
@@ -544,6 +547,7 @@ jobs:
             -derivedDataPath build-tests CODE_SIGNING_ALLOWED=NO
 
       - name: Record local motion and input beam without AI network
+        if: ${{ !cancelled() && steps.local_ui_build.outcome == 'success' }}
         timeout-minutes: 9
         run: |
           set -euo pipefail
@@ -578,6 +582,7 @@ jobs:
           if-no-files-found: warn
 
       - name: Record actual Mori app on iPhone Simulator
+        if: ${{ !cancelled() && steps.local_ui_build.outcome == 'success' }}
         timeout-minutes: 10
         run: |
           set -euo pipefail

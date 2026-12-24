@@ -3,6 +3,7 @@ import hashlib
 import json
 import tempfile
 from pathlib import Path
+from types import MethodType
 
 import coremltools as ct
 import numpy as np
@@ -65,6 +66,17 @@ def main():
             tok = AutoTokenizer.from_pretrained(temp, local_files_only=True, trust_remote_code=False)
             model = AutoModel.from_pretrained(temp, local_files_only=True, trust_remote_code=False,
                                               use_safetensors=True, attn_implementation="eager").eval()
+            # Both pinned encoders are eager BERT. Its default extended
+            # attention mask uses float32.finfo.min; in a float16 ML program
+            # converting that value to -infinity can yield 0 * -inf (NaN)
+            # on unmasked positions. -10000 is finite in FP16 and has the
+            # same effectively-zero softmax contribution for padded tokens.
+            assert model.config.model_type == "bert"
+            def finite_extended_mask(self, attention_mask, input_shape, device=None, dtype=None):
+                assert attention_mask.dim() == 2
+                mask = attention_mask[:, None, None, :].to(dtype=torch.float32)
+                return (1.0 - mask) * -10000.0
+            model.get_extended_attention_mask = MethodType(finite_extended_mask, model)
             wrapper = Encoder(model).eval()
             def encode(texts):
                 x = tok(texts, return_tensors="pt", padding="max_length", truncation=True, max_length=LENGTH)
@@ -81,10 +93,20 @@ def main():
             (assets / f"{lang}.json").write_text(
                 json.dumps({"vocab": vocab, "prototypes": prototypes}, ensure_ascii=False, separators=(",", ":")),
                 encoding="utf-8")
-            ids = torch.zeros((1, LENGTH), dtype=torch.int32)
-            mask = torch.ones_like(ids)
+            # Trace on real padded input, then check that a different prompt
+            # and attention-mask length still match eager model inference.
+            def trace_inputs(text):
+                x = tok([text], return_tensors="pt", padding="max_length", truncation=True, max_length=LENGTH)
+                return x["input_ids"].to(torch.int32), x["attention_mask"].to(torch.int32)
+            sample = trace_inputs(PROTOTYPES[lang]["distraction"][0])
+            check = trace_inputs(PROTOTYPES[lang]["outside"][0])
             with torch.no_grad():
-                trace = torch.jit.trace(wrapper, (ids, mask), strict=False)
+                trace = torch.jit.trace(wrapper, sample, strict=False, check_inputs=[check])
+                for inputs in (sample, check):
+                    eager = wrapper(*inputs)
+                    traced = trace(*inputs)
+                    assert torch.isfinite(traced).all(), "Traced encoder returned non-finite embedding"
+                    torch.testing.assert_close(eager, traced, rtol=1e-4, atol=1e-5)
             core = ct.convert(trace, inputs=[
                 ct.TensorType(name="input_ids", shape=(1, LENGTH), dtype=np.int32),
                 ct.TensorType(name="attention_mask", shape=(1, LENGTH), dtype=np.int32),

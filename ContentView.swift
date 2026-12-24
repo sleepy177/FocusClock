@@ -4819,6 +4819,8 @@ struct ContentView: View {
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
+                            .focusNavigationSource(Calendar.current.startOfDay(for: statsAnchorDate), in: insightsNavigationNamespace,
+                                                   enabled: !accessibilityReduceMotion)
                             .accessibilityHint(l10n.statsDayDetailHint)
                             .accessibilityIdentifier("insights.day.detail")
                         } else {
@@ -4871,11 +4873,10 @@ struct ContentView: View {
                 }
                 .padding(16)
                 .background {
-                    // Match only the glass, never a snapshot of tiny date glyphs.
+                    // The visible date control is the navigation source, not an
+                    // empty background that may have no renderable snapshot.
                     Color.clear
                         .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
-                        .focusNavigationSource(Calendar.current.startOfDay(for: statsAnchorDate), in: insightsNavigationNamespace,
-                                               enabled: statsRange == .day && !accessibilityReduceMotion)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
@@ -4952,11 +4953,11 @@ struct ContentView: View {
                     .background {
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
                             .fill(Color.primary.opacity(selected ? 0.045 : 0))
-                            .focusNavigationSource(Calendar.current.startOfDay(for: date), in: insightsNavigationNamespace, enabled: !accessibilityReduceMotion)
                     }
                     .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
                 .buttonStyle(.plain)
+                .focusNavigationSource(Calendar.current.startOfDay(for: date), in: insightsNavigationNamespace, enabled: !accessibilityReduceMotion)
                 .focusSurfacePulse(accent: accentColor, cornerRadius: AppRadius.card)
                 .accessibilityLabel("\(date.formatted(.dateTime.weekday(.wide).month().day().locale(currentLocale))) · \(l10n.formatShortDuration(total)) · \(l10n.taskSessionCount(dayRecords.count))")
             }
@@ -4996,7 +4997,6 @@ struct ContentView: View {
                                     .background {
                                         Circle()
                                             .fill(isSelected ? accentColor : Color.primary.opacity(0.045))
-                                            .focusNavigationSource(Calendar.current.startOfDay(for: date), in: insightsNavigationNamespace, enabled: !accessibilityReduceMotion)
                                     }
                                     .overlay {
                                         Circle().strokeBorder(
@@ -5023,6 +5023,7 @@ struct ContentView: View {
                             .contentShape(Circle())
                         }
                         .buttonStyle(.plain)
+                        .focusNavigationSource(Calendar.current.startOfDay(for: date), in: insightsNavigationNamespace, enabled: !accessibilityReduceMotion)
                         .focusSurfacePulse(accent: accentColor, cornerRadius: AppRadius.card)
                         .accessibilityLabel("\(date.formatted(.dateTime.year().month(.wide).day().weekday(.wide).locale(currentLocale))) · \(l10n.taskSessionCount(dayRecords.count)) · \(l10n.formatShortDuration(total))")
                     } else {

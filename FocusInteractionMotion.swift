@@ -195,3 +195,84 @@ extension View {
         modifier(FocusSurfacePulse(accent: accent, cornerRadius: cornerRadius))
     }
 }
+
+
+/// A stationary progressive soft edge for custom headers and floating docks.
+/// Separate the soft material and alpha ramp from the scroll itself, so even
+/// when the system's .soft scroll edge style is absent there is no hard cut.
+private struct FocusEdgeFrost: View {
+    let top: Bool
+    private var edge: UnitPoint { top ? .top : .bottom }
+    private var inner: UnitPoint { top ? .bottom : .top }
+
+    var body: some View {
+        ZStack {
+            Rectangle().fill(.ultraThinMaterial)
+                .mask(LinearGradient(stops: [
+                    .init(color: .clear, location: 0),
+                    .init(color: .black.opacity(0.88), location: 0.14),
+                    .init(color: .black.opacity(0.54), location: 0.40),
+                    .init(color: .clear, location: 1)
+                ], startPoint: edge, endPoint: inner))
+            Rectangle().fill(.regularMaterial)
+                .mask(LinearGradient(stops: [
+                    .init(color: .clear, location: 0),
+                    .init(color: .black.opacity(0.55), location: 0.12),
+                    .init(color: .clear, location: 0.58)
+                ], startPoint: edge, endPoint: inner))
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+private struct FocusSoftScrollEdges: ViewModifier {
+    let top: CGFloat
+    let bottom: CGFloat
+    let enabled: Bool
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if enabled && !reduceTransparency {
+            content
+                .mask {
+                    GeometryReader { proxy in
+                        let height = max(1, proxy.size.height)
+                        let head = min(0.25, max(0, top / height))
+                        let foot = min(0.25, max(0, bottom / height))
+                        LinearGradient(stops: [
+                            .init(color: .clear, location: 0),
+                            .init(color: .black.opacity(0.62), location: head * 0.42),
+                            .init(color: .black, location: head),
+                            .init(color: .black, location: 1 - foot),
+                            .init(color: .black.opacity(0.62), location: 1 - foot * 0.42),
+                            .init(color: .clear, location: 1)
+                        ], startPoint: .top, endPoint: .bottom)
+                    }
+                }
+                .overlay(alignment: .top) {
+                    FocusEdgeFrost(top: true).frame(height: top)
+                }
+                .overlay(alignment: .bottom) {
+                    FocusEdgeFrost(top: false).frame(height: bottom)
+                }
+        } else {
+            content
+        }
+    }
+}
+
+extension View {
+    /// Custom native material fallback works on iOS 17 and later, drawing
+    /// no extra strip over a toolbar and never intercepting touch or scroll.
+    @ViewBuilder
+    func focusSoftScrollEdges(top: CGFloat = 24, bottom: CGFloat = 32, enabled: Bool = true) -> some View {
+        if #available(iOS 26.0, *) {
+            self.scrollEdgeEffectHidden(enabled, for: .vertical)
+                .modifier(FocusSoftScrollEdges(top: top, bottom: bottom, enabled: enabled))
+        } else {
+            modifier(FocusSoftScrollEdges(top: top, bottom: bottom, enabled: enabled))
+        }
+    }
+}

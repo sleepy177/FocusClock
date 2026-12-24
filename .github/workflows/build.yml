@@ -160,6 +160,7 @@ jobs:
           # Guard user-visible interaction contracts that have regressed before.
           interaction_contracts = {
               "vendor wave front and live mask are wired": "DistortionWave(" in wave and "ShaderLibrary.default.waveLens(" in wave and "MoriWaveMask(" in app,
+              "Mori foreground stays whole while only its background reveals radially": "MoriComponentReveal" in wave and app.count(".mask(MoriWaveMask(progress: moriRevealProgress, source: moriSourceFrame))") == 1 and "testMoriForegroundRevealsWholeComponentsAndReverses" in interaction_tests,
               "slide rail remains bounded and interruptible": "LiquidSwipeGeometry" in rails and "motion?.value(at: CACurrentMediaTime())" in app and "testRetouchStartsFromVisiblePositionAndReverses" in video_tests,
               "card content travels without reflow": ".frame(width: layout.width)" in app and "cardTranslation" in rails and "testRailTranslatesConstantWidthCardInsteadOfReflowingIt" in video_tests,
               "widget intents execute in the app process": all(f"struct {name}: LiveActivityIntent" in widget_intents for name in ("StartFocusWidgetIntent", "ToggleFocusWidgetIntent", "EndFocusWidgetIntent")),
@@ -467,6 +468,7 @@ jobs:
           # Guard user-visible interaction contracts that have regressed before.
           interaction_contracts = {
               "vendor wave front and live mask are wired": "DistortionWave(" in wave and "ShaderLibrary.default.waveLens(" in wave and "MoriWaveMask(" in app,
+              "Mori foreground stays whole while only its background reveals radially": "MoriComponentReveal" in wave and app.count(".mask(MoriWaveMask(progress: moriRevealProgress, source: moriSourceFrame))") == 1 and "testMoriForegroundRevealsWholeComponentsAndReverses" in interaction_tests,
               "slide rail remains bounded and interruptible": "LiquidSwipeGeometry" in rails and "motion?.value(at: CACurrentMediaTime())" in app and "testRetouchStartsFromVisiblePositionAndReverses" in video_tests,
               "card content travels without reflow": ".frame(width: layout.width)" in app and "cardTranslation" in rails and "testRailTranslatesConstantWidthCardInsteadOfReflowingIt" in video_tests,
               "widget intents execute in the app process": all(f"struct {name}: LiveActivityIntent" in widget_intents for name in ("StartFocusWidgetIntent", "ToggleFocusWidgetIntent", "EndFocusWidgetIntent")),
@@ -708,11 +710,11 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p native-design-qa/light
-          xcrun simctl uninstall "$SIMULATOR_ID" com.focusclock.user.app || true
+          python3 Scripts/run_bounded_qa.py --seconds 30 -- xcrun simctl uninstall "$SIMULATOR_ID" com.focusclock.user.app || true
           xcrun simctl ui "$SIMULATOR_ID" appearance light
           result="native-design-qa/light/review.xcresult"
           status=0
-          xcodebuild test-without-building \
+          python3 Scripts/run_bounded_qa.py --seconds 800 -- xcodebuild test-without-building \
             -project FocusClock.xcodeproj \
             -scheme FocusClockVisualQA \
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
@@ -750,11 +752,11 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p native-design-qa/dark
-          xcrun simctl uninstall "$SIMULATOR_ID" com.focusclock.user.app || true
+          python3 Scripts/run_bounded_qa.py --seconds 30 -- xcrun simctl uninstall "$SIMULATOR_ID" com.focusclock.user.app || true
           xcrun simctl ui "$SIMULATOR_ID" appearance dark
           result="native-design-qa/dark/review.xcresult"
           status=0
-          xcodebuild test-without-building \
+          python3 Scripts/run_bounded_qa.py --seconds 800 -- xcodebuild test-without-building \
             -project FocusClock.xcodeproj \
             -scheme FocusClockVisualQA \
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
@@ -791,8 +793,8 @@ jobs:
         timeout-minutes: 12
         run: |
           set -euo pipefail
-          xcrun simctl uninstall "$SIMULATOR_ID" com.focusclock.user.app || true
-          xcodebuild test-without-building \
+          python3 Scripts/run_bounded_qa.py --seconds 30 -- xcrun simctl uninstall "$SIMULATOR_ID" com.focusclock.user.app || true
+          python3 Scripts/run_bounded_qa.py --seconds 480 -- xcodebuild test-without-building \
             -project FocusClock.xcodeproj \
             -scheme FocusClockVisualQA \
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
@@ -816,13 +818,13 @@ jobs:
         timeout-minutes: 10
         run: |
           set -euo pipefail
-          xcrun simctl shutdown "$SIMULATOR_ID" || true
-          xcrun simctl boot "$SIMULATOR_ID" || true
-          xcrun simctl bootstatus "$SIMULATOR_ID" -b
-          xcrun simctl uninstall "$SIMULATOR_ID" com.focusclock.user.app || true
+          python3 Scripts/run_bounded_qa.py --seconds 35 -- xcrun simctl shutdown "$SIMULATOR_ID" || true
+          python3 Scripts/run_bounded_qa.py --seconds 35 -- xcrun simctl boot "$SIMULATOR_ID" || true
+          python3 Scripts/run_bounded_qa.py --seconds 90 -- xcrun simctl bootstatus "$SIMULATOR_ID" -b
+          python3 Scripts/run_bounded_qa.py --seconds 30 -- xcrun simctl uninstall "$SIMULATOR_ID" com.focusclock.user.app || true
           xcrun simctl status_bar "$SIMULATOR_ID" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100 || true
           mkdir -p visual-swipe
-          xcodebuild test-without-building \
+          python3 Scripts/run_bounded_qa.py --seconds 360 -- xcodebuild test-without-building \
             -project FocusClock.xcodeproj \
             -scheme FocusClockVisualQA \
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
@@ -846,12 +848,12 @@ jobs:
         timeout-minutes: 8
         run: |
           set -euo pipefail
-          xcrun simctl shutdown "$SIMULATOR_ID" || true
-          xcrun simctl boot "$SIMULATOR_ID" || true
-          xcrun simctl bootstatus "$SIMULATOR_ID" -b
-          xcrun simctl uninstall "$SIMULATOR_ID" com.focusclock.user.app || true
+          python3 Scripts/run_bounded_qa.py --seconds 35 -- xcrun simctl shutdown "$SIMULATOR_ID" || true
+          python3 Scripts/run_bounded_qa.py --seconds 35 -- xcrun simctl boot "$SIMULATOR_ID" || true
+          python3 Scripts/run_bounded_qa.py --seconds 90 -- xcrun simctl bootstatus "$SIMULATOR_ID" -b
+          python3 Scripts/run_bounded_qa.py --seconds 30 -- xcrun simctl uninstall "$SIMULATOR_ID" com.focusclock.user.app || true
           mkdir -p rhythm-qa
-          xcodebuild test-without-building \
+          python3 Scripts/run_bounded_qa.py --seconds 300 -- xcodebuild test-without-building \
             -project FocusClock.xcodeproj \
             -scheme FocusClockVisualQA \
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
@@ -876,13 +878,13 @@ jobs:
         run: |
           set -euo pipefail
           # Reset the simulator process state between test invocations.
-          xcrun simctl shutdown "$SIMULATOR_ID" || true
-          xcrun simctl boot "$SIMULATOR_ID" || true
-          xcrun simctl bootstatus "$SIMULATOR_ID" -b
-          xcrun simctl uninstall "$SIMULATOR_ID" com.focusclock.user.app || true
+          python3 Scripts/run_bounded_qa.py --seconds 35 -- xcrun simctl shutdown "$SIMULATOR_ID" || true
+          python3 Scripts/run_bounded_qa.py --seconds 35 -- xcrun simctl boot "$SIMULATOR_ID" || true
+          python3 Scripts/run_bounded_qa.py --seconds 90 -- xcrun simctl bootstatus "$SIMULATOR_ID" -b
+          python3 Scripts/run_bounded_qa.py --seconds 30 -- xcrun simctl uninstall "$SIMULATOR_ID" com.focusclock.user.app || true
           xcrun simctl status_bar "$SIMULATOR_ID" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100 || true
           mkdir -p visual-mori
-          xcodebuild test-without-building \
+          python3 Scripts/run_bounded_qa.py --seconds 400 -- xcodebuild test-without-building \
             -project FocusClock.xcodeproj \
             -scheme FocusClockVisualQA \
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \

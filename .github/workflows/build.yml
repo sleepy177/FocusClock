@@ -682,6 +682,7 @@ jobs:
           retention-days: 7
 
       - name: Run unit tests
+        if: ${{ !cancelled() && steps.visual_project.outcome == 'success' }}
         timeout-minutes: 20
         run: |
           # Warm CoreSimulatorService before selecting/booting a simulator.

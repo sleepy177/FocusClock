@@ -4173,20 +4173,25 @@ struct ContentView: View {
             // Only the initial/final content positions reserve its measured
             // height; a moving card can travel under the actual blur layer.
             NavigationStack(path: $timelinePath) {
-                dockPages(profile: profile)
-                    .environment(\.focusChromeMargins, FocusChromeMargins(
-                        top: floatingHeaderHeight + outerGeo.safeAreaInsets.top,
-                        bottom: floatingDockHeight + outerGeo.safeAreaInsets.bottom))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .ignoresSafeArea(.container, edges: .vertical)
-                    .overlay(alignment: .top) {
-                        FocusFloatingChromeFrost(top: true)
-                            .frame(height: floatingHeaderHeight + outerGeo.safeAreaInsets.top + 30)
-                    }
-                    .overlay(alignment: .bottom) {
-                        FocusFloatingChromeFrost(top: false)
-                            .frame(height: floatingDockHeight + outerGeo.safeAreaInsets.bottom + 34)
-                    }
+                ZStack {
+                    dockPages(profile: profile)
+                        .environment(\.focusChromeMargins, FocusChromeMargins(
+                            top: floatingHeaderHeight + outerGeo.safeAreaInsets.top,
+                            bottom: floatingDockHeight + outerGeo.safeAreaInsets.bottom))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .ignoresSafeArea(.container, edges: .vertical)
+                    FocusFloatingChromeFrost(top: true)
+                        .frame(height: floatingHeaderHeight + outerGeo.safeAreaInsets.top + 30)
+                        .frame(maxHeight: .infinity, alignment: .top)
+                        .ignoresSafeArea(.container, edges: .top)
+                        .allowsHitTesting(false)
+                    FocusFloatingChromeFrost(top: false)
+                        .frame(height: floatingDockHeight + outerGeo.safeAreaInsets.bottom + 34)
+                        .frame(maxHeight: .infinity, alignment: .bottom)
+                        .ignoresSafeArea(.container, edges: .bottom)
+                        .allowsHitTesting(false)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .overlay(alignment: .top) {
                         headerBar.padding(.horizontal, profile.horizontalMargin)
                             .padding(.top, 10).padding(.bottom, 14)
@@ -4197,7 +4202,6 @@ struct ContentView: View {
                                         .onChange(of: measure.size.height) { _, h in floatingHeaderHeight = h }
                                 }
                             }
-                            .padding(.top, outerGeo.safeAreaInsets.top)
                     }
                     .overlay(alignment: .bottom) {
                         bottomDock(profile: profile).id(useLiquidGlass)
@@ -4208,7 +4212,6 @@ struct ContentView: View {
                                         .onChange(of: measure.size.height) { _, h in floatingDockHeight = h }
                                 }
                             }
-                            .padding(.bottom, outerGeo.safeAreaInsets.bottom)
                     }
                 .background { pageBackdrop }
                 .toolbar(.hidden, for: .navigationBar)

@@ -987,9 +987,13 @@ private extension View {
 /// never included in a Release app or used with users' task data.
 private enum FocusStaticQARail {
     static let taskID = UUID(uuidString: "DAB0999F-9D5A-4A70-83E9-8DAF6F152735")!
+    static var route: String? {
+        ProcessInfo.processInfo.environment["FOCUSCLOCK_QA_STATIC_ROUTE"]
+            ?? UserDefaults.standard.string(forKey: "focusclock.qa.route")
+    }
     static func fraction(for rowKey: String) -> CGFloat? {
         guard rowKey == "task_\(taskID.uuidString)" else { return nil }
-        switch ProcessInfo.processInfo.environment["FOCUSCLOCK_QA_STATIC_ROUTE"] {
+        switch route {
         case "tasks-mid": return 0.46
         case "tasks-open": return 1
         default: return nil
@@ -4186,7 +4190,9 @@ struct ContentView: View {
             }
             .task {
 #if DEBUG && targetEnvironment(simulator)
-                await prepareStaticQARoute()
+                // The diagnostic task must survive the layout changes it
+                // itself starts (tab selection and keyboard-safe geometry).
+                Task { @MainActor in await prepareStaticQARoute() }
 #endif
             }
             .simultaneousGesture(
@@ -4345,10 +4351,24 @@ struct ContentView: View {
     @MainActor
     private func prepareStaticQARoute() async {
         guard !staticQAStarted,
-              let route = ProcessInfo.processInfo.environment["FOCUSCLOCK_QA_STATIC_ROUTE"],
-              ["focus", "tasks", "tasks-mid", "tasks-open", "settings", "insights-month", "mori"].contains(route) else { return }
+              let route = FocusStaticQARail.route,
+              ["focus", "tasks", "tasks-mid", "tasks-open", "settings", "insights-month", "mori"].contains(route),
+              let cache = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first else { return }
         staticQAStarted = true
+        try? FileManager.default.createDirectory(at: cache, withIntermediateDirectories: true)
+        func markStage(_ stage: String) {
+            try? "\(route):\(stage)".write(to: cache.appendingPathComponent("focusclock-static-qa-stage"),
+                                             atomically: true, encoding: .utf8)
+        }
+        markStage("waiting-for-active")
+        for _ in 0..<100 {
+            if scenePhase == .active { break }
+            if Task.isCancelled { markStage("cancelled"); return }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        guard scenePhase == .active else { markStage("not-active"); return }
         loadDataIfNeeded()
+        markStage("selecting-route")
         switch route {
         case "tasks": selectTab(.tasks, animated: false)
         case "tasks-mid", "tasks-open":
@@ -4380,11 +4400,11 @@ struct ContentView: View {
         }
         // Wait for settled layout, then acknowledge the route in the clean
         // simulator's own cache. No real user data or network involved.
+        markStage("settling-view")
         try? await Task.sleep(for: .milliseconds(750))
-        guard !Task.isCancelled, scenePhase == .active,
-              let cache = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first else { return }
-        try? FileManager.default.createDirectory(at: cache, withIntermediateDirectories: true)
+        guard !Task.isCancelled, scenePhase == .active else { markStage("interrupted"); return }
         try? route.write(to: cache.appendingPathComponent("focusclock-static-qa-ready"), atomically: true, encoding: .utf8)
+        markStage("ready")
     }
 #endif
 

@@ -64,13 +64,27 @@ final class MoriVisualUITests: XCTestCase {
         let startY = date.frame.midY
         date.tap()
         XCTAssertTrue(element("insights.detail.records").waitForExistence(timeout: 8))
-        let back = app.navigationBars.buttons.firstMatch
+        let back = element("insights.detail.back")
         XCTAssertTrue(back.waitForExistence(timeout: 8))
+        let backReady = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: back)
+        XCTAssertEqual(XCTWaiter.wait(for: [backReady], timeout: 8), .completed)
         keepFrame("insights-day")
         back.tap()
         let returned = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: date)
         XCTAssertEqual(XCTWaiter.wait(for: [returned], timeout: 8), .completed)
         XCTAssertEqual(date.frame.midY, startY, accuracy: 4, "Returning must preserve the source position.")
+        // Reopen and validate the interactive edge preview returns to the
+        // same live date, not a second copy of the underlying page.
+        date.tap()
+        XCTAssertTrue(back.waitForExistence(timeout: 8))
+        let readyAgain = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: back)
+        XCTAssertEqual(XCTWaiter.wait(for: [readyAgain], timeout: 8), .completed)
+        let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.52))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.78, dy: 0.52))
+        edge.press(forDuration: 0.10, thenDragTo: end)
+        let swipeReturned = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: date)
+        XCTAssertEqual(XCTWaiter.wait(for: [swipeReturned], timeout: 8), .completed)
+        XCTAssertEqual(date.frame.midY, startY, accuracy: 4)
         // Close as soon as the control appears (before the travelling
         // renderer necessarily reaches its destination), then re-enter.
         orb.tap()

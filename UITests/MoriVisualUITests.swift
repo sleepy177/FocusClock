@@ -449,7 +449,7 @@ final class MoriVisualUITests: XCTestCase {
         let title = element("task.editor.title")
         XCTAssertTrue(title.waitForExistence(timeout: 8))
         title.tap()
-        title.typeText("Swipe QA")
+        title.typeText("Swipe QA long reading task")
         element("task.editor.save").tap()
 
         let candidate = app.descendants(matching: .any).matching(
@@ -457,6 +457,8 @@ final class MoriVisualUITests: XCTestCase {
         ).firstMatch
         XCTAssertTrue(candidate.waitForExistence(timeout: 10))
         let row = element(candidate.identifier)
+        let originalCardFrame = row.frame
+        XCTAssertTrue(row.label.contains("Swipe QA long reading task"))
         let rowKey = String(row.identifier.dropFirst("swipe.card.".count))
         let remove = element("swipe.delete." + rowKey)
         let edit = element("swipe.edit." + rowKey)
@@ -477,6 +479,9 @@ final class MoriVisualUITests: XCTestCase {
         XCTAssertTrue(edit.isHittable)
         XCTAssertTrue(complete.isHittable)
         XCTAssertGreaterThanOrEqual(row.frame.width, 96, "Keep a readable leading title viewport.")
+        XCTAssertEqual(row.frame.minX, originalCardFrame.minX, accuracy: 2, "Leading card anchor must stay fixed.")
+        XCTAssertEqual(row.frame.height, originalCardFrame.height, accuracy: 3, "Text truncation cannot reflow the rail.")
+        XCTAssertTrue(row.label.contains("Swipe QA long reading task"), "Full title stays accessible when the visible text truncates.")
         XCTAssertEqual(remove.frame.height, row.frame.height, accuracy: 4)
         XCTAssertEqual(edit.frame.height, row.frame.height, accuracy: 4)
         XCTAssertEqual(complete.frame.height, row.frame.height, accuracy: 4)
@@ -494,6 +499,8 @@ final class MoriVisualUITests: XCTestCase {
         sleep(1)
         XCTAssertFalse(remove.exists)
         XCTAssertTrue(row.exists)
+        XCTAssertEqual(row.frame.width, originalCardFrame.width, accuracy: 3, "Return to the original card width.")
+        XCTAssertEqual(row.frame.minX, originalCardFrame.minX, accuracy: 2)
         drag(0.88, 0.10)
         XCTAssertTrue(remove.waitForExistence(timeout: 8))
         remove.tap()

@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   prepare_models:
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build-ipa]')
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build-ipa]') || contains(github.event.head_commit.message, '[stable-qa]')
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -364,11 +364,13 @@ jobs:
 
   unit_tests:
     needs: prepare_models
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build-ipa]')
-    # Keep XCTest on ARM64; the macos-26 queue repeatedly
-    # cancelled before assigning a runner. Xcode 27 is the supported ARM64 image
-    # with the iOS 27 simulator SDK and suits the intended product target.
-    runs-on: xcode-27
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build-ipa]') || contains(github.event.head_commit.message, '[stable-qa]')
+    # The default still exercises the target iOS 27 SDK. A deliberate QA-only
+    # marker uses the existing stable Intel runner if the ARM queue repeatedly
+    # cancels. This does not package another IPA or waive iOS 27 verification.
+    runs-on: ${{ contains(github.event.head_commit.message, '[stable-qa]') && 'macos-26-intel' || 'xcode-27' }}
+    env:
+      EXPECTED_QA_ARCH: ${{ contains(github.event.head_commit.message, '[stable-qa]') && 'x86_64' || 'arm64' }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
@@ -382,7 +384,7 @@ jobs:
         run: |
           echo "Runner architecture: $(uname -m)"
           sw_vers
-          test "$(uname -m)" = "arm64"
+          test "$(uname -m)" = "$EXPECTED_QA_ARCH"
           python3 - <<'PY'
           import subprocess
 
@@ -580,35 +582,6 @@ jobs:
         run: xcodegen generate
 
 
-      - name: Run unit tests
-        timeout-minutes: 20
-        run: |
-          # Warm CoreSimulatorService before selecting/booting a simulator.
-          xcrun simctl list devices available >/dev/null
-          SIMULATOR_ID="$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ { print $2; exit }')"
-          if [ -z "$SIMULATOR_ID" ]; then
-            echo "No available iPhone simulator was found on this runner."
-            exit 1
-          fi
-          mkdir -p unit-qa
-          xcodebuild test \
-            -project FocusClock.xcodeproj \
-            -scheme FocusClock \
-            -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
-            -destination-timeout 120 \
-            -derivedDataPath build-tests \
-            -resultBundlePath unit-qa/FocusClockUnit.xcresult \
-            CODE_SIGNING_ALLOWED=NO \
-            -parallel-testing-enabled NO
-
-      - name: Upload isolated unit-test diagnostics
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: FocusClock-Unit-QA-${{ github.sha }}
-          path: unit-qa/
-          if-no-files-found: warn
-
       - name: Build local UI validation target
         id: local_ui_build
         if: ${{ !cancelled() && steps.visual_project.outcome == 'success' }}
@@ -620,9 +593,9 @@ jobs:
           mkdir -p visual-qa
           echo "SIMULATOR_ID=$SIMULATOR_ID" >> "$GITHUB_ENV"
           defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool NO
-          xcrun simctl bootstatus "$SIMULATOR_ID" -b
+          python3 Scripts/run_bounded_qa.py --seconds 90 -- xcrun simctl bootstatus "$SIMULATOR_ID" -b
           xcrun simctl status_bar "$SIMULATOR_ID" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100 || true
-          xcodebuild build-for-testing \
+          python3 Scripts/run_bounded_qa.py --seconds 660 -- xcodebuild build-for-testing \
             -project FocusClock.xcodeproj \
             -scheme FocusClockVisualQA \
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
@@ -707,6 +680,35 @@ jobs:
           path: static-native-qa/
           if-no-files-found: warn
           retention-days: 7
+
+      - name: Run unit tests
+        timeout-minutes: 20
+        run: |
+          # Warm CoreSimulatorService before selecting/booting a simulator.
+          xcrun simctl list devices available >/dev/null
+          SIMULATOR_ID="$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ { print $2; exit }')"
+          if [ -z "$SIMULATOR_ID" ]; then
+            echo "No available iPhone simulator was found on this runner."
+            exit 1
+          fi
+          mkdir -p unit-qa
+          python3 Scripts/run_bounded_qa.py --seconds 900 -- xcodebuild test \
+            -project FocusClock.xcodeproj \
+            -scheme FocusClock \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
+            -destination-timeout 120 \
+            -derivedDataPath build-tests \
+            -resultBundlePath unit-qa/FocusClockUnit.xcresult \
+            CODE_SIGNING_ALLOWED=NO \
+            -parallel-testing-enabled NO
+
+      - name: Upload isolated unit-test diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: FocusClock-Unit-QA-${{ github.sha }}
+          path: unit-qa/
+          if-no-files-found: warn
 
       - name: Capture independent native design audit (light)
         if: ${{ !cancelled() && steps.local_ui_build.outcome == 'success' }}

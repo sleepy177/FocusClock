@@ -276,3 +276,69 @@ extension View {
         }
     }
 }
+
+
+/// Insets belong to scroll content only, not its physical viewport. That
+/// lets rows travel behind the floating title and Dock without clipping.
+struct FocusChromeMargins: Equatable {
+    var top: CGFloat = 0
+    var bottom: CGFloat = 0
+}
+private struct FocusChromeMarginsKey: EnvironmentKey {
+    static let defaultValue = FocusChromeMargins()
+}
+extension EnvironmentValues {
+    var focusChromeMargins: FocusChromeMargins {
+        get { self[FocusChromeMarginsKey.self] }
+        set { self[FocusChromeMarginsKey.self] = newValue }
+    }
+}
+private struct FocusMainScrollMargins: ViewModifier {
+    @Environment(\.focusChromeMargins) private var margins
+    func body(content: Content) -> some View {
+        content.contentMargins(.vertical, EdgeInsets(top: margins.top, leading: 0,
+                                                     bottom: margins.bottom, trailing: 0),
+                               for: .scrollContent)
+    }
+}
+extension View {
+    func focusMainScrollMargins() -> some View { modifier(FocusMainScrollMargins()) }
+}
+
+/// Fixed, layered backdrop blur above real scrolling content. Unlike a
+/// viewport mask, it does not erase or cut off the rows; the title and
+/// tab controls are separate sharp foreground layers.
+struct FocusFloatingChromeFrost: View {
+    let top: Bool
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorScheme) private var scheme
+    private var edge: UnitPoint { top ? .top : .bottom }
+    private var inner: UnitPoint { top ? .bottom : .top }
+
+    var body: some View {
+        ZStack {
+            if reduceTransparency {
+                Rectangle().fill(scheme == .dark ? Color.black : Color.white)
+                    .mask(LinearGradient(colors: [.black, .black, .clear],
+                                         startPoint: edge, endPoint: inner))
+            } else {
+                Rectangle().fill(.ultraThinMaterial)
+                    .mask(LinearGradient(stops: [
+                        .init(color: .black, location: 0),
+                        .init(color: .black.opacity(0.96), location: 0.45),
+                        .init(color: .black.opacity(0.45), location: 0.72),
+                        .init(color: .clear, location: 1)
+                    ], startPoint: edge, endPoint: inner))
+                Rectangle().fill(.regularMaterial)
+                    .mask(LinearGradient(stops: [
+                        .init(color: .black, location: 0),
+                        .init(color: .black.opacity(0.9), location: 0.30),
+                        .init(color: .black.opacity(0.28), location: 0.62),
+                        .init(color: .clear, location: 0.92)
+                    ], startPoint: edge, endPoint: inner))
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}

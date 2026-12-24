@@ -2212,7 +2212,7 @@ private struct MoriHealthMetric: Identifiable {
     let detail: String
 }
 
-private /// Both phases use the same visible, explicit native interaction shape.
+/// Both phases use the same visible, explicit native interaction shape.
 /// Accessibility identity excludes external alignment padding.
 private struct MoriCloseControl: View {
     let l10n: L10n
@@ -2236,7 +2236,7 @@ private struct MoriCloseControl: View {
     }
 }
 
-struct MoriDetailSpaceView: View {
+private struct MoriDetailSpaceView: View {
     let action: MoriAction
     let accentColor: Color
     let l10n: L10n

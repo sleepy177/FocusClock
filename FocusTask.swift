@@ -204,7 +204,7 @@ struct TaskBoardView: View {
                     }
                     .frame(maxWidth: .infinity)
                     .padding(22)
-                    .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, cornerRadius: 20)
+                    .focusContentSurface(colorScheme: colorScheme, cornerRadius: 20)
                 } else {
                     sectionHeader(l10n.taskActive, count: activeTasks.count)
                     ForEach(activeTasks) { task in
@@ -500,7 +500,7 @@ private struct TaskEditorSheet: View {
                             .focusFieldOutline(editorFocus == .category, accent: accentColor, cornerRadius: 13)
                     }
                     .padding(16)
-                    .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, cornerRadius: 22)
+                    .focusContentSurface(colorScheme: colorScheme, cornerRadius: 22)
 
                     VStack(alignment: .leading, spacing: 12) {
                         Text(l10n.taskModeDuration)
@@ -553,7 +553,7 @@ private struct TaskEditorSheet: View {
                         }
                     }
                     .padding(16)
-                    .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, cornerRadius: 22)
+                    .focusContentSurface(colorScheme: colorScheme, cornerRadius: 22)
 
                     VStack(alignment: .leading, spacing: 12) {
                         Text(l10n.taskProperties)
@@ -583,7 +583,7 @@ private struct TaskEditorSheet: View {
                         }
                     }
                     .padding(16)
-                    .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, cornerRadius: 22)
+                    .focusContentSurface(colorScheme: colorScheme, cornerRadius: 22)
 
                     VStack(alignment: .leading, spacing: 12) {
                         Text(l10n.taskColor)
@@ -603,7 +603,7 @@ private struct TaskEditorSheet: View {
                         }
                     }
                     .padding(16)
-                    .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, cornerRadius: 22)
+                    .focusContentSurface(colorScheme: colorScheme, cornerRadius: 22)
 
                     VStack(alignment: .leading, spacing: 12) {
                         Toggle(l10n.taskSetDueDate, isOn: $hasDueDate)
@@ -614,7 +614,7 @@ private struct TaskEditorSheet: View {
                         }
                     }
                     .padding(16)
-                    .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, cornerRadius: 22)
+                    .focusContentSurface(colorScheme: colorScheme, cornerRadius: 22)
                 }
                 .padding(.horizontal, 18)
                 .padding(.top, 16)

@@ -1,0 +1,325 @@
+name: FocusClock 602 isolated Intel fallback QA
+on:
+  push:
+    branches: [work/mori-602-fallback-qa]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  unit_and_visual_qa:
+    runs-on: macos-26-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: a591ed94c6d7e1c1c85c8c27cfdc88916faeb069
+      - uses: actions/download-artifact@v4
+        with:
+          name: FocusClock-CoreML-a591ed94c6d7e1c1c85c8c27cfdc88916faeb069
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: 51516361186
+          path: OfflineModelSource
+
+      - name: Verify hosted runner and Xcode toolchain
+        timeout-minutes: 3
+        run: |
+          echo "Runner architecture: $(uname -m)"
+          sw_vers
+          test "$(uname -m)" = "x86_64"
+          python3 - <<'PY'
+          import subprocess
+
+          commands = [
+              ["xcodebuild", "-version"],
+              ["xcrun", "--sdk", "iphoneos", "--show-sdk-version"],
+          ]
+          for command in commands:
+              print("+", " ".join(command), flush=True)
+              subprocess.run(command, check=True, timeout=30)
+          PY
+
+      - name: Install XcodeGen from verified upstream release
+        env:
+          XCODEGEN_VERSION: 2.49.1
+          XCODEGEN_SHA256: 85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b
+        run: |
+          ZIP="$RUNNER_TEMP/xcodegen-$XCODEGEN_VERSION.zip"
+          INSTALL_ROOT="$RUNNER_TEMP/xcodegen-unpack"
+          PREFIX="$RUNNER_TEMP/xcodegen-prefix"
+          curl --fail --location --retry 3 --retry-all-errors --connect-timeout 15 --max-time 120 \
+            "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip" \
+            --output "$ZIP"
+          echo "$XCODEGEN_SHA256  $ZIP" | shasum -a 256 -c -
+          mkdir -p "$INSTALL_ROOT" "$PREFIX"
+          unzip -q "$ZIP" -d "$INSTALL_ROOT"
+          PREFIX="$PREFIX" bash "$INSTALL_ROOT/xcodegen/install.sh" "$PREFIX"
+          echo "$PREFIX/bin" >> "$GITHUB_PATH"
+          "$PREFIX/bin/xcodegen" --version
+
+
+      - name: Install and verify Metal Toolchain
+        timeout-minutes: 15
+        run: |
+          xcodebuild -downloadComponent metalToolchain
+          xcrun --find metal
+          xcrun metal -v
+
+
+      - name: Validate native Mori particle renderer and project inputs
+        timeout-minutes: 3
+        run: |
+          test -s MoriParticleView.swift
+          test -s MoriParticles.metal
+          test -s FocusWidgetIntents.swift
+          test -s FocusWidgetSnapshot.swift
+          test -s Tests/MoriLifeSystemTests.swift
+          test -s Tests/MoriChatPhaseTests.swift
+          test -s PrivacyInfo.xcprivacy
+          test -s FocusWidgetPrivacyInfo.xcprivacy
+          grep -q "FocusWidgetPrivacyInfo.xcprivacy" project.yml
+          grep -q "moriParticleVertex" MoriParticles.metal
+          grep -q "moriParticleFragment" MoriParticles.metal
+          grep -q "moriCardSuction" MoriParticles.metal
+          grep -q "moriCardSuction" ContentView.swift
+          grep -q "expansionTarget" MoriParticleView.swift
+          grep -q "targetAnchor" MoriParticles.metal
+          grep -q "LiquidSwipeGeometry" ContentView.swift
+          grep -q "MoriWaveOverlay" ContentView.swift
+          test -s Vendor/DistortionWavesKit/DistortionWaveShaders.metal
+          test -s Vendor/DistortionWavesKit/LICENSE
+          python3 - <<'PY'
+          import pathlib
+          import re
+
+          swift = pathlib.Path("MoriParticleView.swift").read_text()
+          metal = pathlib.Path("MoriParticles.metal").read_text()
+          app = pathlib.Path("ContentView.swift").read_text()
+          tasks = pathlib.Path("FocusTask.swift").read_text()
+          widget_intents = pathlib.Path("FocusWidgetIntents.swift").read_text()
+          widget_snapshot = pathlib.Path("FocusWidgetSnapshot.swift").read_text()
+          home_widget = pathlib.Path("FocusHomeWidget.swift").read_text()
+          today_widget = pathlib.Path("FocusTodayWidget.swift").read_text()
+          behavior = pathlib.Path("MoriLifeSystem.swift").read_text()
+          ai_service = pathlib.Path("MoriAIService.swift").read_text()
+          chat_tests = pathlib.Path("Tests/MoriChatPhaseTests.swift").read_text()
+          mori_tests = pathlib.Path("Tests/MoriLifeSystemTests.swift").read_text()
+          widget_tests = pathlib.Path("Tests/FocusWidgetSnapshotTests.swift").read_text()
+          wave = pathlib.Path("MoriWaveTransition.swift").read_text()
+          rails = pathlib.Path("LiquidSwipeMotion.swift").read_text()
+          interaction = pathlib.Path("FocusInteractionMotion.swift").read_text()
+          interaction_tests = pathlib.Path("Tests/FocusInteractionMotionTests.swift").read_text()
+          visual_tests = pathlib.Path("UITests/MoriVisualUITests.swift").read_text()
+          video_tests = pathlib.Path("Tests/MoriVideoRegressionTests.swift").read_text()
+
+          # Guard user-visible interaction contracts that have regressed before.
+          interaction_contracts = {
+              "vendor wave front and live mask are wired": "DistortionWave(" in wave and "ShaderLibrary.default.waveLens(" in wave and "MoriWaveMask(" in app,
+              "slide rail remains bounded and interruptible": "LiquidSwipeGeometry" in rails and "motion?.value(at: CACurrentMediaTime())" in app and "testRetouchStartsFromVisiblePositionAndReverses" in video_tests,
+              "card content travels without reflow": ".frame(width: layout.width)" in app and "cardTranslation" in rails and "testRailTranslatesConstantWidthCardInsteadOfReflowingIt" in video_tests,
+              "widget intents execute in the app process": all(f"struct {name}: LiveActivityIntent" in widget_intents for name in ("StartFocusWidgetIntent", "ToggleFocusWidgetIntent", "EndFocusWidgetIntent")),
+              "widget does not fake unavailable shared state": "containerURL(forSecurityApplicationGroupIdentifier:" in widget_snapshot and "FocusWidgetFallbackControls" in home_widget and "FocusWidgetFallbackControls" in today_widget,
+              "health is restored on entry and replies scroll to their beginning": 'proxy.scrollTo("mori-health-top", anchor: .top)' in app and "proxy.scrollTo(last.id, anchor: .top)" in app,
+              "full-screen bloom has an actual fully dispersed interval": "smoothstep(0.015, 0.34, localProgress)" in metal and "smoothstep(0.68, 0.99, localProgress)" in metal,
+              "assistant Markdown regression": "testAssistantMarkdownPreservesChineseAndReadableBullets" in video_tests and "MoriMarkdownDisplay.formatted" in app,
+
+              "wave reaches all corners": "testWaveActuallyReachesEveryCornerAndReturnsToSource" in video_tests,
+              "Mori endpoints come from the actual window-space renderer": "captureTransitionSource: true" in app and "proxy.frame(in: .global)" in app and "MoriWaveGeometry.localFrame" in wave and "testSharedRendererFramesAccountForSafeAreaExactlyOnce" in video_tests,
+              "Metal bloom advances on frame clock": "expansionMotion.value(at: frameTime)" in swift and "testMetalExpansionAdvancesAcrossTimeAndReturnsWithoutJumping" in chat_tests,
+              "Metal bloom shares the wave duration": "expansionTransitionDuration:" in app and "testMetalExpansionUsesTheAuthoredWaveDurationInBothDirections" in chat_tests,
+              "App and widget use logical timer ID": "sessionID: (isRunning || isPaused) ? activeSessionIdentity : nil" in app and "id ?? snapshot.sessionID ?? UUID()" in widget_snapshot and "testLogicalSessionIdentitySurvivesPauseResumeAndDuplicateFinish" in widget_tests,
+              "suction binds Metal card-size argument": ".float2(CGPoint(x: geometry.size.width, y: geometry.size.height))" in app,
+              "widget finish immediately updates today's duration": "testWidgetFinishUpdatesTodayTotalBeforeTheAppOpens" in widget_tests,
+              "Live Activity never reuses a cached ended instance": "activityRevision" in app and "private static var currentActivity" not in app,
+              "suction uses measured geometry and animatable shader": "mori-suction-space" in app and "MoriCardWarp: AnimatableModifier" in app,
+              "Mori hero persists across chat stages": "private var moriHero: some View" in app and "private var expandedStage" not in app,
+              "daily insight has no pie chart": "CustomTodayPieChart" not in app,
+              "chat payload enforces Worker limits": "data.count <= 20_000" in ai_service and "testChineseHistoryRespectsWorkerByteLimit" in chat_tests,
+              "composer owns keyboard-safe layout space": "conversationStage\n                .frame(maxHeight: .infinity)" in app and "chatComposer" in app,
+              "three-line chat draft": ".lineLimit(1...3)" in app,
+              "Mori uses a solid black surface and continuous capsule eyes": "const float3 bodyColor = float3(0.0)" in metal and "stationarySurface" in metal and "isSurfaceEye" in metal and "rimLight =" not in metal,
+              "Thinking uses deterministic moving routes, not idle shell texture": "thoughtDot" in metal and "thoughtPosition" in metal and "MoriBlackHoleEffect" not in app,
+              "Tap-origin border light is shared across real editable fields": "nearestFraction(to: value.location)" in interaction and "SpatialTapGesture" in interaction and app.count(".focusTapBeam(") >= 4 and tasks.count(".focusTapBeam(") >= 2 and "testBeamProjectsEachTouchToItsOwnPerimeterOrigin" in interaction_tests,
+              "Dock waves preserve the outgoing composition": "FocusDockWaveStack" in app and "FocusDockLayerMask" in wave and ".destinationOut" in wave and "testRapidDockRetargetPreservesTheActuallyVisibleComposition" in interaction_tests,
+              "Insight dates and task creation use native matched source geometry": app.count(".focusNavigationSource(") >= 3 and ".focusNavigationDestination(" in app and ".focusNavigationDestination(" in tasks,
+              "GPU work bounded by stable pose batches and viewport-wide low-discrepancy destinations": all(x in swift for x in ("surfaceBatch", "motionBatch", "thoughtBatch", "configureDrawableScale")) and "float2(0.754877666, 0.569840296)" in metal and "testDispersedMoriFieldCoversEveryViewportRegion" in video_tests and "testDelayedDrawableStillTraversesDispersedStateInBothDirections" in video_tests and "waitForMoriEndpoint()" in app,
+              "Mori renderer ownership waits for actual completed frame": "command.addCompletedHandler" in swift and "waitForMoriFrame { moriOverlayFrameReady" in app and "waitForMoriFrame { moriTargetFrameReady }" in app and "waitForMoriFrame { moriSourceFrameReady }" in app,
+              "Local non-network visual smoke validates beam and draft": "testLocalMotionAcrossTabsAndBeam" in visual_tests,
+              "Reading mode preserves a keyboard-safe composer and ignores programmatic scrolling": "MoriReadingScrollObserver" in app and "phase == .interacting" in app and "mori.composer.handle" in app and "testReadingComposerCollapsesAndRestoresWithDirectionalHysteresis" in video_tests,
+              "Mori permission alert on root layer": "Text(l10n.healthPermissionIntroTitle)" in app,
+              "health cards remain present before access": "if !healthAccessRequested" in app,
+              "Mori close cancels delayed health-card suction": "healthCardAbsorptionTask?.cancel()" in app,
+              "active task completion swipe action": "onComplete: task.isCompleted ? nil : {" in tasks,
+              "visible destructive swipe tint": "tintOpacity: isDestructive ? 0.78 : 0.16" in app,
+              "task edit swipe action": "onEdit: {" in tasks,
+              "analytic spring uses explicit Float math": "let omega: Float = sqrt(Float(170.0))" in swift,
+              "widget timer intent uses shared snapshot": "FocusWidgetSharedStore.save(snapshot)" in widget_intents,
+              "widget timer updates Live Activity": "FocusWidgetActivityBridge.publish(snapshot" in widget_intents,
+              "widget completion events use independent persistent keys": "pendingCompletionKeyPrefix" in widget_snapshot and "loadPendingCompletions()" in app,
+              "widget completion queue is acknowledged after persistence": "acknowledgePendingCompletions(" in app,
+              "widget completion replay uses a stable record ID": "id: completion.id" in app,
+              "app records queued widget completion history": "recordWidgetCompletion(_ completion: FocusWidgetPendingCompletion)" in app,
+              "multiple widget completions have a regression test": "testPendingWidgetCompletionsRemainQueuedUntilAcknowledged" in widget_tests,
+              "closing Mori cancels an active AI request before the renderer handoff": "cancelMoriConversation()\n        if accessibilityReduceMotion" in app and "waitForMoriFrame" in app,
+              "Mori removes an unsent message when suction is cancelled": "conversation.removeLast()" in app,
+              "cancelled Mori conversations expose Retry": 'chatPhase == .cancelled && conversation.last?.role == "user"' in app,
+              "Mori ambient rhythm only overrides observing": "if individual.activity == .observing {" in behavior,
+              "Mori acknowledges touch with Curious pose geometry": "eyeAngle: 0.105, eyeSpacing: 0.975" in swift,
+              "Mori touch-to-Curious cooldown is continuous": "case .acknowledgeTouch: previousCooldown = 1.4" in behavior and "minimumSettleInterval = 1.4" in behavior,
+              "Mori touch-to-Curious behavior has a regression test": "testTouchAcknowledgementFlowsIntoCuriousLookAfterGestureSettles" in mori_tests,
+          }
+          for contract, passed in interaction_contracts.items():
+              if not passed:
+                  raise SystemExit(f"Missing required interaction contract: {contract}")
+          if ".onLongPressGesture" in tasks:
+              raise SystemExit("Task editor must not return to long-press interaction.")
+
+          expired_start = re.search(r"if expiredCountdown\s*\{([^}]*)\}", widget_intents, re.S)
+          if not expired_start or "await finish()" not in expired_start.group(1):
+              raise SystemExit("An expired widget countdown must finish and sync before it can restart.")
+          for name, source in (("Home", home_widget), ("Today", today_widget)):
+              expired_button = re.search(r"if countdownExpired\s*\{([^}]*)\}", source, re.S)
+              if not expired_button or "EndFocusWidgetIntent()" not in expired_button.group(1):
+                  raise SystemExit(f"{name} widget must reconcile an expired countdown before restart.")
+
+          swift_uniforms = re.search(r"private struct Uniforms\s*\{(.*?)\n        \}", swift, re.S)
+          metal_uniforms = re.search(r"struct Uniforms\s*\{(.*?)\n\};", metal, re.S)
+          if not swift_uniforms or not metal_uniforms:
+              raise SystemExit("Could not locate both Mori Uniforms declarations.")
+
+          swift_fields = re.findall(r"var (\w+): Float", swift_uniforms.group(1))
+          metal_fields = re.findall(r"float (\w+);", metal_uniforms.group(1))
+          if swift_fields != metal_fields:
+              raise SystemExit(
+                  "Mori Uniforms layout mismatch:\n"
+                  f"Swift: {swift_fields}\nMetal: {metal_fields}"
+              )
+          if not re.search(r"float\s+cancelled\s*=", metal):
+              raise SystemExit("Mori Metal shader is missing the cancelled chat-phase declaration.")
+          required_pose_fields = (
+              "chatEyeAngleFrom", "chatEyeSpacingFrom", "chatEyeRaiseFrom",
+              "chatEyeAsymmetryFrom", "chatBodyLeanXFrom", "chatBodyLeanYFrom",
+              "chatBodyRollFrom"
+          )
+          for name in required_pose_fields:
+              if name not in swift or name not in metal:
+                  raise SystemExit(f"Missing interpolated Mori pose field: {name}")
+
+          print(
+              f"Mori Shader preflight passed: {len(swift_fields)} aligned Float uniforms; "
+              "cancelled state and expressive pose fields present."
+          )
+          PY
+
+
+      - name: Generate Xcode Project
+        run: xcodegen generate
+
+
+      - name: Run unit tests
+        timeout-minutes: 20
+        run: |
+          # Warm CoreSimulatorService before selecting/booting a simulator.
+          xcrun simctl list devices available >/dev/null
+          SIMULATOR_ID="$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ { print $2; exit }')"
+          if [ -z "$SIMULATOR_ID" ]; then
+            echo "No available iPhone simulator was found on this runner."
+            exit 1
+          fi
+          xcodebuild test \
+            -project FocusClock.xcodeproj \
+            -scheme FocusClock \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
+            -destination-timeout 120 \
+            -derivedDataPath build-tests \
+            CODE_SIGNING_ALLOWED=NO \
+            -parallel-testing-enabled NO
+
+
+
+      - name: Build local UI validation target
+        timeout-minutes: 14
+        run: |
+          set -euo pipefail
+          SIMULATOR_ID="$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ { print $2; exit }')"
+          test -n "$SIMULATOR_ID"
+          mkdir -p visual-qa
+          echo "SIMULATOR_ID=$SIMULATOR_ID" >> "$GITHUB_ENV"
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool NO
+          xcrun simctl bootstatus "$SIMULATOR_ID" -b
+          xcrun simctl status_bar "$SIMULATOR_ID" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100 || true
+          xcodebuild build-for-testing \
+            -project FocusClock.xcodeproj \
+            -scheme FocusClockVisualQA \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
+            -derivedDataPath build-tests CODE_SIGNING_ALLOWED=NO
+
+      - name: Record local motion and input beam without AI network
+        timeout-minutes: 9
+        run: |
+          set -euo pipefail
+          xcrun simctl uninstall "$SIMULATOR_ID" com.focusclock.user.app || true
+          xcrun simctl io "$SIMULATOR_ID" recordVideo --codec=h264 visual-qa/FocusClock-local-motion.mp4 &
+          recorder=$!
+          finish_recording() {
+            kill -INT "$recorder" 2>/dev/null || true
+            wait "$recorder" || true
+          }
+          trap finish_recording EXIT
+          xcodebuild test-without-building \
+            -project FocusClock.xcodeproj \
+            -scheme FocusClockVisualQA \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
+            -destination-timeout 120 \
+            -derivedDataPath build-tests \
+            -parallel-testing-enabled NO \
+            -only-testing:FocusClockUITests/MoriVisualUITests/testLocalMotionAcrossTabsAndBeam \
+            -resultBundlePath visual-qa/FocusClockLocal.xcresult \
+            CODE_SIGNING_ALLOWED=NO
+          finish_recording
+          trap - EXIT
+          test -s visual-qa/FocusClock-local-motion.mp4
+
+      - name: Upload local motion recording immediately
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: FocusClock-602-Intel-Local-Motion
+          path: visual-qa/
+          if-no-files-found: warn
+
+      - name: Record actual Mori app on iPhone Simulator
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          xcrun simctl uninstall "$SIMULATOR_ID" com.focusclock.user.app || true
+          mkdir -p visual-mori
+          xcrun simctl io "$SIMULATOR_ID" recordVideo --codec=h264 visual-mori/Mori-current-build.mp4 &
+          recorder=$!
+          finish_recording() {
+            kill -INT "$recorder" 2>/dev/null || true
+            wait "$recorder" || true
+          }
+          trap finish_recording EXIT
+          xcodebuild test-without-building \
+            -project FocusClock.xcodeproj \
+            -scheme FocusClockVisualQA \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
+            -destination-timeout 120 \
+            -derivedDataPath build-tests \
+            -parallel-testing-enabled NO \
+            -only-testing:FocusClockUITests/MoriVisualUITests/testInsightsMoriKeyboardAndReturn \
+            -only-testing:FocusClockUITests/MoriVisualUITests/testTaskSwipeRevealsActionsAndRequiresConfirmation \
+            -resultBundlePath visual-mori/MoriVisualQA.xcresult \
+            CODE_SIGNING_ALLOWED=NO
+          finish_recording
+          trap - EXIT
+          test -s visual-mori/Mori-current-build.mp4
+
+      - name: Upload simulator recording and visual QA evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: FocusClock-602-Intel-Visual-QA
+          path: visual-mori/
+          if-no-files-found: warn

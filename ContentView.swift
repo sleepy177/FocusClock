@@ -2359,6 +2359,8 @@ private struct MoriDetailSpaceView: View {
             .scrollDismissesKeyboard(.interactively)
             .scrollClipDisabled(isStackingHealthCards || isAbsorbingHealthCards)
             .scrollDisabled(isStackingHealthCards || isAbsorbingHealthCards)
+            .focusSoftScrollEdges(top: 20, bottom: 28,
+                                  enabled: !isPreparingHealthCards && !isStackingHealthCards && !isAbsorbingHealthCards)
             .modifier(MoriReadingScrollObserver(
                 onDelta: updateReadingScroll,
                 onEnd: { readingMotion.endScroll() }
@@ -4161,6 +4163,7 @@ struct ContentView: View {
                         .padding(.top, 10).padding(.bottom, 14)
                     dockPages(profile: profile)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .focusSoftScrollEdges(top: 24, bottom: 32)
                     bottomDock(profile: profile).id(useLiquidGlass)
                 }
                 .background { pageBackdrop }
@@ -5151,6 +5154,7 @@ struct ContentView: View {
         }
         .scrollDisabled(false)
         .scrollBounceBehavior(.always, axes: .vertical)
+        .focusSoftScrollEdges(top: 22, bottom: 28)
     }
 
     private var hourlyBarChartCard: some View {

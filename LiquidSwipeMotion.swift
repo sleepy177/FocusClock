@@ -54,10 +54,24 @@ struct LiquidSwipeGeometry {
     func drag(from visible: CGFloat, previousX: CGFloat, currentX: CGFloat) -> CGFloat {
         min(fullReveal, max(0, visible + previousX - currentX))
     }
+    // Keep a visible neck attached during most of the finger travel,
+    // then let each lobe separate only as the rail reaches its resting gap.
+    // The same geometry is sampled on either drag direction.
     func bridgeStrength(_ pull: CGFloat) -> CGFloat {
         let t = fraction(pull)
-        guard t > 0, t < 0.88 else { return 0 }
-        return sin(.pi * t / 0.88)
+        guard t > 0, t < 1 else { return 0 }
+        func smooth(_ value: CGFloat) -> CGFloat {
+            let x = min(1, max(0, value))
+            return x * x * (3 - 2 * x)
+        }
+        return smooth(t / 0.20) * smooth((1 - t) / 0.36)
+    }
+    func bridgeOverlap(_ pull: CGFloat) -> CGFloat {
+        let w = actionWidth(pull)
+        let h = actionHeight(pull)
+        // Extend under the actual curved silhouette; a fixed 6pt
+        // overlap often stopped short of a large continuous corner.
+        return min(w * 0.42, max(6, h * 0.32))
     }
 }
 

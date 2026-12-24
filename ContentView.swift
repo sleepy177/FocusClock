@@ -876,6 +876,49 @@ extension View {
     }
 }
 
+/// Data and settings are the content layer; navigation and floating actions
+/// own the more expressive Liquid Glass material. Keep content calm while
+/// preserving contrast over user-selected wallpapers.
+private struct FocusContentSurface: ViewModifier {
+    let scheme: ColorScheme
+    let cornerRadius: CGFloat
+    let tint: Color?
+    let stableCompositing: Bool
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        content.background {
+            ZStack {
+                if reduceTransparency || stableCompositing {
+                    shape.fill(scheme == .dark ? Color(white: 0.15) : Color(white: 0.96))
+                } else {
+                    shape.fill(.regularMaterial)
+                    // A subtle tonal separation, rather than decorative chrome.
+                    shape.fill(Color.primary.opacity(scheme == .dark ? 0.060 : 0.035))
+                }
+                if let tint {
+                    shape.fill(tint.opacity(scheme == .dark ? 0.13 : 0.09))
+                }
+                if contrast == .increased {
+                    shape.strokeBorder(Color.primary.opacity(0.35), lineWidth: 1)
+                }
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+    }
+}
+
+extension View {
+    func focusContentSurface(colorScheme: ColorScheme, cornerRadius: CGFloat = AppRadius.card,
+                             tint: Color? = nil, stableCompositing: Bool = false) -> some View {
+        modifier(FocusContentSurface(scheme: colorScheme, cornerRadius: cornerRadius,
+                                     tint: tint, stableCompositing: stableCompositing))
+    }
+}
+
 struct SpringCapsuleStyle<S: InsettableShape>: ButtonStyle {
     let shape: S
     let pressedScale: CGFloat
@@ -1638,7 +1681,7 @@ private struct InlineDurationWheelCard: View {
             }
         }
         .padding(16)
-        .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, cornerRadius: AppRadius.card)
+        .focusContentSurface(colorScheme: colorScheme, cornerRadius: AppRadius.card)
     }
 }
 
@@ -2882,21 +2925,11 @@ private struct MoriDetailSpaceView: View {
         }
         .frame(maxWidth: .infinity, minHeight: 66, alignment: .leading)
         .padding(12)
-        // A live backdrop material becomes dark inside the masked Metal
-        // transition/compositing group. Use a resolved, adaptive glass-like
-        // surface for these shader-sampled cards, preserving text contrast.
-        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
-        tile.background {
-            shape
-                .fill(colorScheme == .dark ? Color(white: 0.15) : Color(white: 0.96))
-                .overlay {
-                    shape.fill(LinearGradient(
-                        colors: [.white.opacity(colorScheme == .dark ? 0.07 : 0.78), .clear],
-                        startPoint: .topLeading, endPoint: .bottomTrailing
-                    ))
-                }
-                .overlay(shape.strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.75))
-        }
+        // The cards pass through a masked Metal transition. A resolved
+        // neutral content panel remains readable throughout that composition;
+        // there is no fake gloss or additional glass layer on every metric.
+        tile.focusContentSurface(colorScheme: colorScheme, cornerRadius: 18,
+                                 stableCompositing: true)
     }
 
     private func localized(zh: String, en: String, ko: String, ja: String, ru: String) -> String {
@@ -3013,20 +3046,8 @@ private struct MoriChatBubble: View {
                 .accessibilityIdentifier(isUser ? "mori.user.message" : "mori.assistant.message")
                 .padding(.horizontal, 17)
                 .padding(.vertical, 13)
-                // Glass is scoped to the actual bubble, rather than a flat
-                // gray rectangle. A quiet tint differentiates the user's turn.
-                .background {
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .fill(.regularMaterial)
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                                .fill(isUser ? accentColor.opacity(0.11) : Color.clear)
-                        }
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                                .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.16 : 0.09), lineWidth: 0.65)
-                        }
-                }
+                .focusContentSurface(colorScheme: colorScheme, cornerRadius: 22,
+                                     tint: isUser ? accentColor : nil)
             if !isUser { Spacer(minLength: 52) }
         }
         .frame(maxWidth: .infinity)
@@ -3200,7 +3221,7 @@ private struct ReadinessCard: View {
             }
         }
         .padding(18)
-        .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, cornerRadius: AppRadius.card)
+        .focusContentSurface(colorScheme: colorScheme, cornerRadius: AppRadius.card)
     }
 
     private var effectiveLevel: ReadinessLevel? { manualLevel ?? snapshot?.level }
@@ -4778,7 +4799,7 @@ struct ContentView: View {
                     Spacer(minLength: 0)
                 }
                 .padding(16)
-                .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
+                .focusContentSurface(colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
 
                 ReadinessCard(
                     snapshot: healthKitEnabled && healthKit.hasReadableData ? readinessSnapshot : nil,
@@ -4909,7 +4930,7 @@ struct ContentView: View {
             }
         }
         .padding(16)
-        .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
+        .focusContentSurface(colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
     }
 
     private func insightsBuddyEntryCard() -> some View {
@@ -5035,7 +5056,7 @@ struct ContentView: View {
                     // The visible date control is the navigation source, not an
                     // empty background that may have no renderable snapshot.
                     Color.clear
-                        .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
+                        .focusContentSurface(colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
@@ -5362,11 +5383,7 @@ struct ContentView: View {
                     .foregroundStyle(.secondary)
                 }
                 .padding(16)
-                .adaptiveRoundedSurface(
-                    useLiquidGlass: useLiquidGlass,
-                    colorScheme: effectiveColorScheme,
-                    cornerRadius: AppRadius.card
-                )
+                .focusContentSurface(colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
 
                 VStack(alignment: .leading, spacing: 12) {
                     Text(l10n.statsDetailSectionTitle)
@@ -5380,11 +5397,7 @@ struct ContentView: View {
                     }
                 }
                 .padding(16)
-                .adaptiveRoundedSurface(
-                    useLiquidGlass: useLiquidGlass,
-                    colorScheme: effectiveColorScheme,
-                    cornerRadius: AppRadius.card
-                )
+                .focusContentSurface(colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
             }
             .padding(.top, 16)
             .padding(.horizontal, profile.horizontalMargin)
@@ -5461,7 +5474,7 @@ struct ContentView: View {
             }
         }
         .padding(16)
-        .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
+        .focusContentSurface(colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
     }
 
     private func settingsTabView(profile: DeviceLayoutProfile) -> some View {
@@ -5477,7 +5490,7 @@ struct ContentView: View {
                         HStack { Text(l10n.currentMaterial).font(.subheadline); Spacer(); Text(l10n.appearanceLabel(.frosted)).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary) }
                     }
                     Text(l10n.systemFollowHint).font(.caption).foregroundStyle(.secondary)
-                }.padding(16).adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
+                }.padding(16).focusContentSurface(colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
 
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
@@ -5504,7 +5517,7 @@ struct ContentView: View {
                                 .background(Capsule().fill(accentColor)).contentShape(Capsule())
                         }.buttonStyle(SpringCapsuleStyle())
                     }
-                }.padding(16).adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
+                }.padding(16).focusContentSurface(colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
 
                 VStack(alignment: .leading, spacing: 12) {
                     Text(l10n.moriSettingsTitle).font(.subheadline.weight(.semibold))
@@ -5524,7 +5537,7 @@ struct ContentView: View {
                     .disabled(moriQuietMode)
                 }
                 .padding(16)
-                .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
+                .focusContentSurface(colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
 
                 VStack(alignment: .leading, spacing: 9) {
                     Toggle(isOn: $moriOfflineMode) {
@@ -5560,7 +5573,7 @@ struct ContentView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(16)
-                .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
+                .focusContentSurface(colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
 
                 VStack(alignment: .leading, spacing: 9) {
                     Text(l10n.moriAIEndpointTitle).font(.subheadline.weight(.semibold))
@@ -5573,7 +5586,8 @@ struct ContentView: View {
                         .textFieldStyle(.plain)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 11)
-                        .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.inner, interactive: true)
+                        .background(RoundedRectangle(cornerRadius: AppRadius.inner, style: .continuous)
+                            .fill(Color.primary.opacity(0.08)))
                         .focusFieldOutline(endpointFocused, accent: accentColor, cornerRadius: AppRadius.inner)
                     Text(l10n.moriAIEndpointHint)
                         .font(.caption)
@@ -5581,7 +5595,7 @@ struct ContentView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(16)
-                .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
+                .focusContentSurface(colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
 
                 VStack(alignment: .leading, spacing: 6) {
                     Text(l10n.languageSection).font(.subheadline.weight(.semibold)).padding(.horizontal, 16)
@@ -5599,12 +5613,12 @@ struct ContentView: View {
                             }
                         }.padding(.horizontal, 16).padding(.vertical, 6)
                     }
-                }.padding(.vertical, 14).adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
+                }.padding(.vertical, 14).focusContentSurface(colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
 
                 VStack(alignment: .leading, spacing: 6) {
                     Text(l10n.themeColorSection).font(.subheadline.weight(.semibold)).padding(.horizontal, 16)
                     ColorSwatchCapsuleRow(swatches: ColorSwatchOption.themes, selectedHex: $themeHex, customPickerColor: $customThemeColor, accentColor: accentColor, effectiveColorScheme: effectiveColorScheme, l10n: l10n)
-                }.padding(.vertical, 14).adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
+                }.padding(.vertical, 14).focusContentSurface(colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
 
                 VStack(alignment: .leading, spacing: 10) {
                     Text(l10n.bgColorSection).font(.subheadline.weight(.semibold)).padding(.horizontal, 16)
@@ -5654,7 +5668,7 @@ struct ContentView: View {
                             Slider(value: $bgImageBlur, in: 0...35).tint(accentColor)
                         }.padding(.horizontal, 16).padding(.top, 2)
                     }
-                }.padding(.vertical, 14).adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
+                }.padding(.vertical, 14).focusContentSurface(colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
 
                 VStack(spacing: 12) {
                     Toggle(isOn: $soundEnabled) { Text(l10n.completionSound).font(.subheadline.weight(.medium)) }.padding(.horizontal, 16)
@@ -5675,7 +5689,7 @@ struct ContentView: View {
                             }.padding(.horizontal, 16).padding(.vertical, 4)
                         }
                     }
-                }.padding(.vertical, 14).adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
+                }.padding(.vertical, 14).focusContentSurface(colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
                 .compatHapticSelection(selectedSoundID)
             }
             .padding(.top, 8)

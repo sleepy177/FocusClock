@@ -54,6 +54,7 @@ targets:
       - MoriWaveTransition.swift
       - LiquidSwipeMotion.swift
       - FocusInteractionMotion.swift
+      - FocusDialMotion.swift
       - path: Vendor/DistortionWavesKit
         excludes: [LICENSE, UPSTREAM.md]
       - path: Vendor/DistortionWavesKit/LICENSE

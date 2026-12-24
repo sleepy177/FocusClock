@@ -302,7 +302,7 @@ jobs:
     # cancelled before assigning a runner. Xcode 27 is the supported ARM64 image
     # with the iOS 27 simulator SDK and suits the intended product target.
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -548,7 +548,7 @@ jobs:
 
       - name: Record local motion and input beam without AI network
         if: ${{ !cancelled() && steps.local_ui_build.outcome == 'success' }}
-        timeout-minutes: 9
+        timeout-minutes: 12
         run: |
           set -euo pipefail
           xcrun simctl uninstall "$SIMULATOR_ID" com.focusclock.user.app || true
@@ -586,7 +586,12 @@ jobs:
         timeout-minutes: 10
         run: |
           set -euo pipefail
+          # Reset the simulator process state between test invocations.
+          xcrun simctl shutdown "$SIMULATOR_ID" || true
+          xcrun simctl boot "$SIMULATOR_ID" || true
+          xcrun simctl bootstatus "$SIMULATOR_ID" -b
           xcrun simctl uninstall "$SIMULATOR_ID" com.focusclock.user.app || true
+          xcrun simctl status_bar "$SIMULATOR_ID" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100 || true
           mkdir -p visual-mori
           xcrun simctl io "$SIMULATOR_ID" recordVideo --codec=h264 visual-mori/Mori-current-build.mp4 &
           recorder=$!
@@ -603,7 +608,6 @@ jobs:
             -derivedDataPath build-tests \
             -parallel-testing-enabled NO \
             -only-testing:FocusClockUITests/MoriVisualUITests/testInsightsMoriKeyboardAndReturn \
-            -only-testing:FocusClockUITests/MoriVisualUITests/testTaskSwipeRevealsActionsAndRequiresConfirmation \
             -resultBundlePath visual-mori/MoriVisualQA.xcresult \
             CODE_SIGNING_ALLOWED=NO
           finish_recording
@@ -616,4 +620,44 @@ jobs:
         with:
           name: Mori-Simulator-Demo-${{ github.sha }}
           path: visual-mori/
+          if-no-files-found: warn
+
+      - name: Record independent task swipe regression on restarted simulator
+        if: ${{ !cancelled() && steps.local_ui_build.outcome == 'success' }}
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          xcrun simctl shutdown "$SIMULATOR_ID" || true
+          xcrun simctl boot "$SIMULATOR_ID" || true
+          xcrun simctl bootstatus "$SIMULATOR_ID" -b
+          xcrun simctl uninstall "$SIMULATOR_ID" com.focusclock.user.app || true
+          xcrun simctl status_bar "$SIMULATOR_ID" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100 || true
+          mkdir -p visual-swipe
+          xcrun simctl io "$SIMULATOR_ID" recordVideo --codec=h264 visual-swipe/FocusClock-task-swipe.mp4 &
+          recorder=$!
+          finish_recording() {
+            kill -INT "$recorder" 2>/dev/null || true
+            wait "$recorder" || true
+          }
+          trap finish_recording EXIT
+          xcodebuild test-without-building \
+            -project FocusClock.xcodeproj \
+            -scheme FocusClockVisualQA \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
+            -destination-timeout 120 \
+            -derivedDataPath build-tests \
+            -parallel-testing-enabled NO \
+            -only-testing:FocusClockUITests/MoriVisualUITests/testTaskSwipeRevealsActionsAndRequiresConfirmation \
+            -resultBundlePath visual-swipe/FocusClockSwipeQA.xcresult \
+            CODE_SIGNING_ALLOWED=NO
+          finish_recording
+          trap - EXIT
+          test -s visual-swipe/FocusClock-task-swipe.mp4
+
+      - name: Upload independent swipe recording and diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: FocusClock-Swipe-QA-${{ github.sha }}
+          path: visual-swipe/
           if-no-files-found: warn

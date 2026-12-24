@@ -4249,15 +4249,15 @@ struct ContentView: View {
             let candidate = min(geo.size.width * 0.74, geo.size.height - 12)
             let size = min(max(candidate, profile.dialMinSize), profile.dialMaxSize)
             ZStack {
-                Circle().fill(.ultraThinMaterial)
-                    .overlay(Circle().fill((effectiveColorScheme == .dark ? Color.black : Color.white).opacity(0.32)))
-                Circle().stroke(accentColor.opacity(0.18), lineWidth: 14)
-                Circle().trim(from: 0, to: max(0, min(1, ringProgress)))
-                    .stroke(accentColor, style: StrokeStyle(lineWidth: 14, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .animation(.easeInOut(duration: 0.35), value: ringProgress)
+                FocusDialVisual(
+                    progress: ringProgress,
+                    phase: isPaused ? .paused : (isRunning ? (isBreakMode ? .resting : .focusing) : .ready),
+                    accent: accentColor, scheme: effectiveColorScheme,
+                    visible: selectedTab == .timer
+                )
                 VStack(spacing: 8) {
                     Text(statusSubtitle).font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .accessibilityIdentifier("timer.status")
                     if shouldShowFirstSessionPrompt {
                         VStack(spacing: 7) {
                             Text(l10n.firstSessionPromptTitle)
@@ -4329,6 +4329,7 @@ struct ContentView: View {
                         .clipShape(Capsule()).contentShape(Capsule())
                     }
                     .buttonStyle(SpringCapsuleStyle())
+                    .accessibilityIdentifier("timer.end")
                     .adaptiveGlassID("secondaryAction", in: actionMorphNamespace, useLiquidGlass: useLiquidGlass)
                     .opacity(secondaryAlpha).offset(x: secondaryOffsetX)
                     .allowsHitTesting(isActive).accessibilityHidden(!isActive)
@@ -4676,6 +4677,7 @@ struct ContentView: View {
                         }
                     }
                     .pickerStyle(.segmented)
+                    .accessibilityIdentifier("stats.range")
                     .id("\(appLanguage.rawValue)-stats-range")
 
                     switch statsRange {
@@ -4748,21 +4750,10 @@ struct ContentView: View {
                         }
                         .frame(width: 52, alignment: .leading)
 
-                        GeometryReader { proxy in
-                            ZStack(alignment: .leading) {
-                                Capsule()
-                                    .fill(Color.primary.opacity(0.07))
-                                    .frame(height: 9)
-                                if total > 0 {
-                                    Capsule()
-                                        .fill(accentColor)
-                                        .frame(width: max(5, proxy.size.width * CGFloat(total) / CGFloat(maxTotal)), height: 9)
-                                        .animation(.spring(response: 0.34, dampingFraction: 0.82), value: total)
-                                }
-                            }
-                            .frame(maxHeight: .infinity)
-                        }
-                        .frame(height: 20)
+                        FocusInsightBar(ratio: Double(total) / Double(maxTotal),
+                                        direction: .horizontal, tint: accentColor)
+                            .frame(height: 9)
+                            .frame(height: 20)
 
                         Text(total > 0 ? l10n.formatShortDuration(total) : "—")
                             .font(.system(size: 11, weight: .semibold, design: .rounded))
@@ -4993,7 +4984,7 @@ struct ContentView: View {
             if hasData {
                 HStack(alignment: .bottom, spacing: 5) {
                         ForEach(bins, id: \.hour) { bin in
-                            let ratio = CGFloat(bin.minutes) / CGFloat(maxMinutes)
+                            let ratio = Double(bin.minutes) / Double(maxMinutes)
                             let isPeak = bin.minutes > 0 && bin.minutes == maxMinutes
                             VStack(spacing: 6) {
                                 Text(bin.minutes > 0 ? "\(bin.minutes)" : "")
@@ -5001,17 +4992,9 @@ struct ContentView: View {
                                     .monospacedDigit()
                                     .foregroundStyle(isPeak ? focusReadableAccent(for: accentColor, colorScheme: effectiveColorScheme) : Color.secondary)
                                     .frame(height: 14)
-                                ZStack(alignment: .bottom) {
-                                    Capsule()
-                                        .fill(Color.primary.opacity(0.06))
-                                        .frame(maxWidth: 20).frame(height: 112)
-                                    if bin.minutes > 0 {
-                                        Capsule()
-                                            .fill(isPeak ? accentColor : accentColor.opacity(0.42))
-                                            .frame(maxWidth: 20).frame(height: max(4, 112 * ratio))
-                                            .animation(.spring(response: 0.35, dampingFraction: 0.80), value: bin.minutes)
-                                    }
-                                }
+                                FocusInsightBar(ratio: ratio, direction: .vertical,
+                                                tint: isPeak ? accentColor : accentColor.opacity(0.42))
+                                    .frame(maxWidth: 20).frame(height: 112)
                                 Text(l10n.statsHourLabel(bin.hour))
                                     .font(.system(size: 10, weight: .medium))
                                     .foregroundStyle(.secondary)

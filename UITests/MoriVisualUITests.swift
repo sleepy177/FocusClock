@@ -55,6 +55,13 @@ final class MoriVisualUITests: XCTestCase {
         element("dock.4").tap()
         let orb = element("mori.insights.orb")
         XCTAssertTrue(orb.waitForExistence(timeout: 12))
+        let week = app.buttons["周"]
+        XCTAssertTrue(week.waitForExistence(timeout: 8))
+        week.tap()
+        sleep(1)
+        let day = app.buttons["日"]
+        XCTAssertTrue(day.waitForExistence(timeout: 8))
+        day.tap()
         sleep(1)
         orb.tap()
         let composer = element("mori.composer")
@@ -93,6 +100,33 @@ final class MoriVisualUITests: XCTestCase {
         XCTAssertFalse(app.buttons["同意并发送"].exists, "Local messages must not request network consent.")
         close.tap()
         XCTAssertTrue(orb.waitForExistence(timeout: 12))
+
+        // The real timer status drives the new dial motion, not a simulated
+        // animation state. Leave the app idle after the recording.
+        element("dock.0").tap()
+        let primary = element("timer.primary")
+        let status = element("timer.status")
+        XCTAssertTrue(primary.waitForExistence(timeout: 12))
+        func waitForStatus(_ value: String) {
+            let predicate = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", value), object: status)
+            XCTAssertEqual(XCTWaiter.wait(for: [predicate], timeout: 8), .completed)
+        }
+        primary.tap()
+        waitForStatus("专注中")
+        sleep(1)
+        primary.tap()
+        waitForStatus("已暂停")
+        sleep(1)
+        primary.tap()
+        waitForStatus("专注中")
+        sleep(1)
+        primary.tap()
+        waitForStatus("已暂停")
+        let end = element("timer.end")
+        XCTAssertTrue(end.waitForExistence(timeout: 8))
+        end.tap()
+        end.tap()
+        waitForStatus("准备专注")
     }
 
     @MainActor

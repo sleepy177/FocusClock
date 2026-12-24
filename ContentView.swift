@@ -1176,14 +1176,21 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
         let gap = actionGap * layout.fraction(pull)
         let width = layout.actionWidth(pull)
         let height = layout.actionHeight(pull)
-        let inset = min(6, width * 0.20)
-        if !reduceMotion && strength > 0 && height > 1 {
+        let inset = layout.bridgeOverlap(pull)
+        if !reduceMotion && strength > 0.001 && height > 1 {
             ZStack(alignment: .leading) {
                 ForEach(0..<Int(actionCount), id: \.self) { index in
-                    FocusGooeyBridge(strength: strength)
+                    // A real material neck overlaps both curved silhouettes.
+                    // Use the same frosted tint as the row, not a nearly invisible
+                    // transparent line. It remains underneath the content.
+                    let bridge = FocusGooeyBridge(strength: strength)
+                    bridge
                         .fill(.ultraThinMaterial)
+                        .overlay {
+                            bridge.fill((colorScheme == .dark ? Color.black : Color.white).opacity(0.32))
+                        }
                         .frame(width: gap + 2 * inset, height: height)
-                        .opacity(Double(strength))
+                        .opacity(min(1, Double(strength) * 1.45))
                         .offset(x: layout.cardWidth(pull) + CGFloat(index) * (width + gap) - inset)
                 }
             }

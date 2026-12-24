@@ -98,9 +98,19 @@ final class MoriVisualUITests: XCTestCase {
         let composer = element("mori.composer")
         XCTAssertTrue(composer.waitForExistence(timeout: 12))
         XCTAssertTrue(composer.isHittable)
+        let originalComposer = composer.frame
+        let healthButton = element("mori.health.show")
+        XCTAssertTrue(healthButton.isHittable)
+        let originalHealthButton = healthButton.frame
         composer.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)).tap()
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 8))
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 8))
         sleep(1)
+        XCTAssertLessThanOrEqual(composer.frame.maxY, keyboard.frame.minY + 4,
+                                 "Floating composer must remain above the software keyboard.")
+        XCTAssertLessThan(composer.frame.midY, originalComposer.midY)
+        XCTAssertEqual(healthButton.frame.midY, originalHealthButton.midY, accuracy: 4,
+                       "The top chrome must not move with the keyboard.")
         composer.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)).tap()
         composer.typeText("I keep getting distracted")
         XCTAssertTrue((composer.value as? String)?.contains("I keep getting distracted") == true)

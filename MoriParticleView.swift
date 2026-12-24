@@ -64,10 +64,18 @@ enum MoriParticleDesign {
         let y = 1 - (Float(index) / Float(bodyCount - 1)) * 2
         let radius = sqrt(max(0, 1 - y * y))
         let theta = golden * Float(index)
-        let organic = 0.972 + 0.010 * sin(Float(index) * 0.31) + 0.008 * cos(Float(index) * 0.073)
-        return SIMD3<Float>(cos(theta) * radius * 0.76 * organic,
-                            y * 0.76 * organic,
-                            sin(theta) * radius * 0.71 * organic)
+        // Uniform locked shell at rest; individual surface noise belongs
+        // only to the released motion. The same sites form both states.
+        return SIMD3<Float>(cos(theta) * radius * 0.75,
+                            y * 0.75,
+                            sin(theta) * radius * 0.71)
+    }
+
+    // Mirror the Metal packed footprint for pixel coverage regressions.
+    static func packedBodyRadius(at point: SIMD3<Float>) -> Float {
+        let u = min(1, max(0, (hypot(point.x, point.y) / 0.75 - 0.68) / 0.24))
+        let rim = u * u * (3 - 2 * u)
+        return 0.029 * (1 - rim) + 0.018 * rim
     }
 
     static func eyePoint(column: Int, row: Int, center: Float) -> SIMD3<Float>? {
@@ -81,6 +89,28 @@ enum MoriParticleDesign {
         let y = 0.17 + localX * sin(tilt) + localY * cos(tilt)
         let z = 0.70 * sqrt(max(0.08, 1 - (x * x) / (0.84 * 0.84) - (y * y) / (0.78 * 0.78)))
         return SIMD3<Float>(x, y, z + 0.012)
+    }
+}
+
+/// A single authored release-and-recapture envelope for a real movement
+/// event. It finishes even when an expression changes mid-action.
+struct MoriMagneticRelease {
+    private var started: TimeInterval?
+    private var origin: Float = 0
+
+    mutating func trigger(at now: TimeInterval) {
+        origin = value(at: now)
+        started = now
+    }
+    func value(at now: TimeInterval) -> Float {
+        guard let started else { return 0 }
+        let t = Float(max(0, now - started))
+        func smooth(_ x: Float) -> Float {
+            let u = min(1, max(0, x))
+            return u * u * (3 - 2 * u)
+        }
+        if t < 0.18 { return origin + (1 - origin) * smooth(t / 0.18) }
+        return 1 - smooth((t - 0.22) / 0.50)
     }
 }
 
@@ -231,7 +261,7 @@ struct MoriParticleView: UIViewRepresentable {
             var chatBodyRollFrom: Float
             var chatBodyRollTo: Float
             var darkBackground: Float
-            var padding: Float = 0
+            var actionRelease: Float
         }
 
         private var device: MTLDevice?
@@ -245,6 +275,7 @@ struct MoriParticleView: UIViewRepresentable {
         private var particleBatch: ParticleBatch?
         private var start = MoriParticleClock.epoch
         private var actionChangedAt = CACurrentMediaTime()
+        private var actionReleaseMotion = MoriMagneticRelease()
         private var chatPhaseChangedAt = CACurrentMediaTime()
 
         /// The avatar's body, particle field, and eyes share one interpolated pose.
@@ -411,6 +442,9 @@ struct MoriParticleView: UIViewRepresentable {
                 guard oldValue != action else { return }
                 let now = CACurrentMediaTime()
                 actionChangedAt = now
+                if action == .acknowledgeTouch || action == .stretch || action == .settle {
+                    actionReleaseMotion.trigger(at: now)
+                }
                 chatFromPose = interpolatedChatPose(at: now)
                 chatTargetPose = ChatPose.target(for: chatPhase, action: action ?? .quietIdle)
                 chatPhaseChangedAt = now
@@ -615,7 +649,8 @@ struct MoriParticleView: UIViewRepresentable {
                 chatBodyLeanYTo: chatTargetPose.bodyLeanY,
                 chatBodyRollFrom: chatFromPose.bodyRoll,
                 chatBodyRollTo: chatTargetPose.bodyRoll,
-                darkBackground: darkBackground ? 1 : 0
+                darkBackground: darkBackground ? 1 : 0,
+                actionRelease: reduceMotion || fullScreen ? 0 : actionReleaseMotion.value(at: frameTime)
             )
             encoder.setRenderPipelineState(pipeline)
             if let depthState { encoder.setDepthStencilState(depthState) }

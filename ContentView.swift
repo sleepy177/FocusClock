@@ -362,6 +362,9 @@ struct L10n {
     var moriSpaceIntro: String { t(zh: "沐芽会结合你的专注记录、精力与状态变化，逐步理解你的个人节奏。它不会催促或评判你：专注时安静陪伴，你需要时可以向它表达或提问。", en: "Mori uses your focus history and the changes in your energy and readiness to understand your personal rhythm over time. It does not rush or judge you: it stays quiet while you focus and is here when you want to reflect or ask a question.", ko: "Mori는 집중 기록과 에너지 및 컨디션의 변화를 바탕으로 당신만의 리듬을 조금씩 이해합니다. 재촉하거나 평가하지 않으며, 집중할 때는 조용히 곁에 있고 필요할 때 이야기를 나눌 수 있습니다.", ja: "Moriは集中記録やエネルギー、コンディションの変化から、あなた自身のリズムを少しずつ理解します。急かしたり評価したりせず、集中中は静かに寄り添い、必要なときに気持ちや質問を伝えられます。", ru: "Mori постепенно изучает ваш ритм по истории фокус-сессий, уровню энергии и изменениям самочувствия. Он не торопит и не оценивает: спокойно рядом во время фокуса и готов выслушать, когда это нужно.") }
     var moriChatTitle: String { t(zh: "和沐芽聊聊", en: "Talk with Mori", ko: "Mori와 대화하기", ja: "Moriと話す", ru: "Поговорить с Mori") }
     var moriChatPlaceholder: String { t(zh: "输入你想问沐芽的内容…", en: "Ask Mori something…", ko: "Mori에게 물어보세요…", ja: "Moriへの質問を入力…", ru: "Задайте вопрос Mori…") }
+    var moriOfflineTitle: String { t(zh: "设备端建议", en: "On-device suggestions", ko: "기기 내 제안", ja: "端末内の提案", ru: "Советы на устройстве") }
+    var moriOfflineHint: String { t(zh: "离线识别中英文专注、任务与复盘问题，参考近七天专注总量、中断次数和待办数量。不会读取健康数据或上传聊天，不是通用聊天模型。", en: "Offline Chinese/English focus, task and review suggestions use seven-day focus totals, interruptions and pending task count. No health data or chat is uploaded; not a general chat model.", ko: "중국어·영어 집중 및 과제 제안. 최근 7일 집중 기록과 중단·미완료 수만 사용하며 건강 데이터나 대화를 전송하지 않습니다.", ja: "中国語・英語の集中・タスクに対応。過去7日の集中時間、中断数、未完了数を端末内のみで利用し、健康情報や会話は送信しません。", ru: "Офлайн-советы на китайском и английском. Используются итоги за семь дней, число прерываний и задач; сообщения и данные о здоровье не отправляются.") }
+    var moriOfflineNote: String { t(zh: "设备端 · 不上传消息或健康数据", en: "On-device · No messages or health data uploaded", ko: "기기 내 처리 · 데이터 전송 없음", ja: "端末内処理 · データ送信なし", ru: "На устройстве · без отправки данных") }
     var moriChatPreparing: String { t(zh: "聊天消息发送至 AI 服务；健康数据不会发送。", en: "Chat messages go to the AI service; Health data is not sent.", ko: "채팅 메시지만 AI 서비스로 전송되며 건강 데이터는 전송되지 않습니다.", ja: "チャットメッセージのみAIサービスに送信され、健康データは送信されません。", ru: "В ИИ-сервис отправляются только сообщения чата; данные о здоровье не передаются.") }
     var moriAIConsentTitle: String { t(zh: "Mori AI 对话授权", en: "Mori AI chat permission", ko: "Mori AI 대화 권한", ja: "Mori AI チャットの許可", ru: "Разрешение на чат Mori AI") }
     var moriAIConsentGranted: String { t(zh: "已允许向当前 AI 服务发送聊天内容", en: "Chat content is allowed for the current AI service", ko: "현재 AI 서비스로 채팅 내용을 보내도록 허용됨", ja: "現在のAIサービスへのチャット送信を許可済み", ru: "Отправка сообщений в текущий ИИ-сервис разрешена") }
@@ -929,13 +932,13 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
     @State private var measuredRowWidth: CGFloat = 320
     @State private var isConfirmingDelete = false
     @State private var isDeleting = false
-    @State private var confirmationResetTask: Task<Void, Never>?
     @State private var settleTask: Task<Void, Never>?
     @State private var motion: LiquidSwipeMotion?
     @State private var lightTrigger: Int = 0
     @State private var mediumTrigger: Int = 0
     @GestureState private var gestureInProgress = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var rowScenePhase
     @Namespace private var swipeMorphNS
 
     private let actionGap: CGFloat = 10
@@ -979,6 +982,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                     }
                     guard swipeIntent == true else { return }
                     if gestureOriginPull == nil {
+                        isConfirmingDelete = false
                         // Sample the in-flight presentation on retouch.
                         gestureOriginPull = motion?.value(at: CACurrentMediaTime()) ?? pullAmount
                         settleTask?.cancel()
@@ -1021,8 +1025,11 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                 closeRow()
             }
         }
+        .onChange(of: rowScenePhase) { _, phase in
+            if phase != .active && !isDeleting { closeRow() }
+        }
         .onDisappear {
-            confirmationResetTask?.cancel()
+            isConfirmingDelete = false
             settleTask?.cancel()
         }
     }
@@ -1166,19 +1173,13 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
         withAnimation(.spring(response: 0.28, dampingFraction: 0.76)) {
             isConfirmingDelete = true
         }
-        confirmationResetTask?.cancel()
-        confirmationResetTask = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 3_000_000_000)
-            guard !Task.isCancelled, !isDeleting else { return }
-            withAnimation(.spring(response: 0.30, dampingFraction: 0.82)) {
-                isConfirmingDelete = false
-            }
-        }
+        // Confirmation remains armed only while this rail is open. A new
+        // swipe, closure or background transition disarms it. No race with
+        // accessibility/gesture settling or slow deliberate second taps.
     }
 
     private func deleteRow() {
         guard !isDeleting else { return }
-        confirmationResetTask?.cancel()
         mediumTrigger += 1
         withAnimation(.timingCurve(0.22, 1.0, 0.36, 1.0, duration: 0.26)) {
             isConfirmingDelete = false
@@ -1197,7 +1198,6 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
     }
 
     private func closeRow() {
-        confirmationResetTask?.cancel()
         gestureOriginPull = nil
         swipeIntent = nil
         if activeSwipedKey == rowKey { activeSwipedKey = nil }
@@ -2031,6 +2031,7 @@ private struct MoriDetailSpaceView: View {
     let onRequestHealthAccess: () -> Void
     let onDisableHealthAccess: () -> Void
     let aiEndpoint: String
+    let localMode: Bool
     let useLiquidGlass: Bool
     let colorScheme: ColorScheme
     @Binding var conversation: [MoriChatMessage]
@@ -2418,7 +2419,7 @@ private struct MoriDetailSpaceView: View {
             // Keep the data-handling note visible at rest, but give the user's
             // draft more room while the keyboard is presented.
             if !chatInputFocused {
-                Text(l10n.moriChatPreparing)
+                Text(localMode ? l10n.moriOfflineNote : l10n.moriChatPreparing)
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
@@ -2718,6 +2719,7 @@ private struct MoriDetailSpaceView: View {
     private func sendMessage() {
         let message = draftMessage.trimmingCharacters(in: .whitespacesAndNewlines)
         guard MoriAIService.canSend(message), !chatBusy else { return }
+        if localMode { performSend(message); return }
         guard consentedAIEndpoint == aiEndpoint else {
             pendingAIAction = .send(message)
             showAIConsent = true
@@ -2727,7 +2729,14 @@ private struct MoriDetailSpaceView: View {
     }
 
     private func retryLastMessage() {
-        guard !chatBusy, conversation.last?.role == "user" else { return }
+        guard !chatBusy, let latest = conversation.last, latest.role == "user" else { return }
+        if latest.localOnly || localMode {
+            if !latest.localOnly {
+                conversation[conversation.count - 1] = MoriChatMessage(role: "user", content: latest.content, localOnly: true)
+            }
+            onSubmitConversation()
+            return
+        }
         guard consentedAIEndpoint == aiEndpoint else {
             pendingAIAction = .retry
             showAIConsent = true
@@ -2752,7 +2761,7 @@ private struct MoriDetailSpaceView: View {
         guard !chatBusy, MoriAIService.canSend(message) else { return }
         isPreparingHealthCards = true
         chatInputFocused = false
-        conversation.append(MoriChatMessage(role: "user", content: message))
+        conversation.append(MoriChatMessage(role: "user", content: message, localOnly: localMode))
         draftMessage = ""
         onSendMessage(message)
 
@@ -3047,6 +3056,7 @@ struct ContentView: View {
     @AppStorage("zilvzhong.v7.healthKitEnabled") private var healthKitEnabled: Bool = false
     @AppStorage("focusclock.health.permissionIntroSeen.v1") private var healthPermissionIntroSeen: Bool = false
     @State private var showHealthPermissionIntro: Bool = false
+    @AppStorage("focusclock.mori.offline.v1") private var moriOfflineMode = false
     @AppStorage("focusclock.mori.aiEndpoint.v1") private var moriAIEndpoint: String = ""
     @AppStorage("focusclock.mori.ai.chatConsentEndpoint.v1") private var moriAIConsentedEndpoint: String = ""
     @AppStorage("zilvzhong.v7.manualReadiness") private var manualReadinessRaw: String = ""
@@ -3443,15 +3453,29 @@ struct ContentView: View {
         moriChatError = nil
         moriChatPhase = .thinking
         let requestMessages = moriConversation
+        let isLocal = requestMessages.last?.localOnly == true
+        let recent = records.filter { $0.completedAt >= Date().addingTimeInterval(-7 * 24 * 60 * 60) }
+        let offlineContext = MoriOfflineContext(sessionCount: recent.count,
+            totalMinutes: recent.reduce(0) { $0 + $1.durationSeconds } / 60,
+            interruptions: recent.filter { $0.wasInterrupted == true }.count,
+            pendingTasks: tasks.filter { !$0.isCompleted }.count)
+        let preferChinese = l10n.lang == .zhHans
         let endpoint = moriAIEndpoint.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             ? "https://zhixu-mori-ai.zhixu-mori.workers.dev"
             : moriAIEndpoint
 
         activeChatTask = Task { @MainActor in
             do {
-                let response = try await MoriAIService.reply(endpoint: endpoint, messages: requestMessages)
+                let response: String
+                if isLocal {
+                    response = try await MoriOfflineCoach.shared.reply(
+                        question: requestMessages.last?.content ?? "",
+                        context: offlineContext, preferChinese: preferChinese)
+                } else {
+                    response = try await MoriAIService.reply(endpoint: endpoint, messages: requestMessages)
+                }
                 guard activeChatRequestID == requestID else { return }
-                moriConversation.append(MoriChatMessage(role: "assistant", content: response))
+                moriConversation.append(MoriChatMessage(role: "assistant", content: response, localOnly: isLocal))
                 moriChatPhase = .responding
                 try? await Task.sleep(nanoseconds: 420_000_000)
                 guard activeChatRequestID == requestID else { return }
@@ -3522,6 +3546,7 @@ struct ContentView: View {
                 readinessSnapshotJSON = ""
             },
             aiEndpoint: resolvedMoriAIEndpoint,
+            localMode: moriOfflineMode,
             useLiquidGlass: useLiquidGlass,
             colorScheme: effectiveColorScheme,
             conversation: $moriConversation,
@@ -4227,6 +4252,7 @@ struct ContentView: View {
                     .clipShape(Capsule()).contentShape(Capsule())
                 }
                 .buttonStyle(SpringCapsuleStyle())
+                .focusSurfacePulse(accent: .white)
                 .focusTapBeam(accent: accentColor)
                 .accessibilityIdentifier("timer.primary")
                 .adaptiveGlassID("primaryAction", in: actionMorphNamespace, useLiquidGlass: useLiquidGlass)
@@ -4512,6 +4538,7 @@ struct ContentView: View {
                                     .lineLimit(1)
                             }
                             .buttonStyle(.plain)
+                            .focusSurfacePulse(accent: accentColor, cornerRadius: AppRadius.card)
                             .focusNavigationSource(Calendar.current.startOfDay(for: statsAnchorDate), in: insightsNavigationNamespace, enabled: !accessibilityReduceMotion)
                             .accessibilityHint(l10n.statsDayDetailHint)
                             .accessibilityIdentifier("insights.day.detail")
@@ -4654,6 +4681,7 @@ struct ContentView: View {
                     .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
                 .buttonStyle(.plain)
+                .focusSurfacePulse(accent: accentColor, cornerRadius: AppRadius.card)
                 .focusNavigationSource(Calendar.current.startOfDay(for: date), in: insightsNavigationNamespace, enabled: !accessibilityReduceMotion)
                 .accessibilityLabel("\(date.formatted(.dateTime.weekday(.wide).month().day().locale(currentLocale))) · \(l10n.formatShortDuration(total)) · \(l10n.taskSessionCount(dayRecords.count))")
             }
@@ -4719,6 +4747,7 @@ struct ContentView: View {
                             .contentShape(Circle())
                         }
                         .buttonStyle(.plain)
+                        .focusSurfacePulse(accent: accentColor, cornerRadius: AppRadius.card)
                         .focusNavigationSource(Calendar.current.startOfDay(for: date), in: insightsNavigationNamespace, enabled: !accessibilityReduceMotion)
                         .accessibilityLabel("\(date.formatted(.dateTime.year().month(.wide).day().weekday(.wide).locale(currentLocale))) · \(l10n.taskSessionCount(dayRecords.count)) · \(l10n.formatShortDuration(total))")
                     } else {
@@ -4979,6 +5008,15 @@ struct ContentView: View {
                 .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
 
                 VStack(alignment: .leading, spacing: 9) {
+                    Toggle(isOn: $moriOfflineMode) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(l10n.moriOfflineTitle).font(.subheadline.weight(.semibold))
+                            Text(l10n.moriOfflineHint).font(.caption).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .accessibilityIdentifier("mori.offline.toggle")
+                    Divider()
                     Text(l10n.moriAIConsentTitle).font(.subheadline.weight(.semibold))
                     HStack(spacing: 10) {
                         Text(moriAIConsentedEndpoint == resolvedMoriAIEndpoint

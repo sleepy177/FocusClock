@@ -36,6 +36,19 @@ targets:
       - FocusWidgetIntents.swift
       - MoriLifeSystem.swift
       - MoriAIService.swift
+      - MoriOfflineCoach.swift
+      - path: OfflineModelSource/BGEZH.mlpackage
+        type: file
+        buildPhase: sources
+        optional: true
+      - path: OfflineModelSource/BGEEN.mlpackage
+        type: file
+        buildPhase: sources
+        optional: true
+      - path: OfflineModelSource/CoachAssets
+        type: folder
+        buildPhase: resources
+        optional: true
       - MoriParticleView.swift
       - MoriParticles.metal
       - MoriWaveTransition.swift

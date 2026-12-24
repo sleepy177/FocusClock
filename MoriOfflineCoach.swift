@@ -1,0 +1,197 @@
+import Foundation
+import CoreML
+
+enum MoriOfflineIntent: String, Codable, Hashable {
+    case start, distraction, planning, review, outside
+    case breakTime = "break"
+}
+
+struct MoriOfflineContext: Equatable {
+    let sessionCount: Int
+    let totalMinutes: Int
+    let interruptions: Int
+    let pendingTasks: Int
+
+    var nextMinutes: Int {
+        guard sessionCount > 0 else { return 15 }
+        let interruptionRate = Double(interruptions) / Double(sessionCount)
+        if interruptionRate >= 0.5 { return 10 }
+        if interruptionRate >= 0.25 { return 15 }
+        let average = totalMinutes / max(1, sessionCount)
+        return min(40, max(15, (average / 5) * 5))
+    }
+}
+
+/// BERT basic tokenizer + WordPiece. No network calls or text persistence.
+struct MoriWordPiece {
+    let vocab: [String: Int]
+    static let length = 96
+
+    private static func isHan(_ scalar: Unicode.Scalar) -> Bool {
+        let v = scalar.value
+        return (0x3400...0x4DBF).contains(v) || (0x4E00...0x9FFF).contains(v) ||
+            (0x20000...0x2FA1F).contains(v) || (0xF900...0xFAFF).contains(v)
+    }
+
+    static func language(_ text: String) -> String? {
+        if text.unicodeScalars.contains(where: { (0x3040...0x30FF).contains($0.value) || (0xAC00...0xD7AF).contains($0.value) || (0x0400...0x052F).contains($0.value) }) { return nil }
+        if text.unicodeScalars.contains(where: isHan) { return "zh" }
+        return text.unicodeScalars.contains(where: { (65...90).contains($0.value) || (97...122).contains($0.value) }) ? "en" : nil
+    }
+
+    func encode(_ text: String) -> (ids: [Int32], mask: [Int32]) {
+        let unknown = vocab["[UNK]"] ?? 100
+        let normalized = text.lowercased().decomposedStringWithCanonicalMapping
+        var words: [String] = []
+        var current = ""
+        func flush() {
+            if !current.isEmpty { words.append(current); current = "" }
+        }
+        for s in normalized.unicodeScalars {
+            if s.properties.generalCategory == .nonspacingMark || s.value == 0xFFFD || s.value == 0 { continue }
+            if CharacterSet.whitespacesAndNewlines.contains(s) { flush(); continue }
+            if CharacterSet.controlCharacters.contains(s) { continue }
+            let v = s.value
+            let asciiPunctuation = (33...47).contains(v) || (58...64).contains(v) ||
+                (91...96).contains(v) || (123...126).contains(v)
+            if Self.isHan(s) || asciiPunctuation || CharacterSet.punctuationCharacters.contains(s) {
+                flush(); words.append(String(s))
+            } else { current.unicodeScalars.append(s) }
+        }
+        flush()
+        var tokens = [vocab["[CLS]"] ?? 101]
+        for word in words {
+            let chars = Array(word.unicodeScalars)
+            if chars.count > 100 { tokens.append(unknown); continue }
+            var start = 0
+            var pieces: [Int] = []
+            while start < chars.count {
+                var end = chars.count
+                var match: Int?
+                while end > start {
+                    let core = chars[start..<end].map { String($0) }.joined()
+                    match = vocab[(start == 0 ? "" : "##") + core]
+                    if match != nil { break }
+                    end -= 1
+                }
+                guard let match else { pieces = [unknown]; break }
+                pieces.append(match)
+                start = end
+            }
+            tokens += pieces
+            if tokens.count >= Self.length - 1 { break }
+        }
+        tokens = Array(tokens.prefix(Self.length - 1))
+        tokens.append(vocab["[SEP]"] ?? 102)
+        let count = tokens.count
+        tokens += Array(repeating: vocab["[PAD]"] ?? 0, count: Self.length - count)
+        return (tokens.map(Int32.init), Array(repeating: Int32(1), count: count) +
+            Array(repeating: Int32(0), count: Self.length - count))
+    }
+}
+
+actor MoriOfflineCoach {
+    static let shared = MoriOfflineCoach()
+    struct Prototype: Decodable {
+        let intent: MoriOfflineIntent
+        let embedding: [Float]
+    }
+    struct Assets: Decodable {
+        let vocab: [String: Int]
+        let prototypes: [Prototype]
+    }
+    private struct Loaded {
+        let language: String
+        let model: MLModel
+        let assets: Assets
+    }
+    private var loaded: Loaded?
+    enum Failure: LocalizedError {
+        case missingModel, invalidOutput
+        var errorDescription: String? { "设备端模型暂不可用。请重新安装完整版本，或在设置中手动切换联网模式。 / Local model unavailable. Reinstall the full build or manually switch mode in Settings." }
+    }
+
+    private func load(_ language: String) throws -> Loaded {
+        if let loaded, loaded.language == language { return loaded }
+        loaded = nil
+        let name = language == "zh" ? "BGEZH" : "BGEEN"
+        guard let modelURL = Bundle.main.url(forResource: name, withExtension: "mlmodelc"),
+              let assetsURL = Bundle.main.url(forResource: language, withExtension: "json", subdirectory: "CoachAssets")
+        else { throw Failure.missingModel }
+        let config = MLModelConfiguration()
+        #if targetEnvironment(simulator)
+        config.computeUnits = .cpuOnly
+        #else
+        config.computeUnits = .all
+        #endif
+        let model: MLModel
+        do { model = try MLModel(contentsOf: modelURL, configuration: config) }
+        catch {
+            config.computeUnits = .cpuOnly
+            model = try MLModel(contentsOf: modelURL, configuration: config)
+        }
+        let assets = try JSONDecoder().decode(Assets.self, from: Data(contentsOf: assetsURL))
+        let value = Loaded(language: language, model: model, assets: assets)
+        loaded = value
+        return value
+    }
+
+    func classify(_ question: String, language: String) throws -> MoriOfflineIntent {
+        let loaded = try load(language)
+        let encoded = MoriWordPiece(vocab: loaded.assets.vocab).encode(question)
+        let ids = try MLMultiArray(shape: [1, NSNumber(value: MoriWordPiece.length)], dataType: .int32)
+        let mask = try MLMultiArray(shape: [1, NSNumber(value: MoriWordPiece.length)], dataType: .int32)
+        for index in 0..<MoriWordPiece.length {
+            ids[index] = NSNumber(value: encoded.ids[index])
+            mask[index] = NSNumber(value: encoded.mask[index])
+        }
+        let input = try MLDictionaryFeatureProvider(dictionary: [
+            "input_ids": MLFeatureValue(multiArray: ids), "attention_mask": MLFeatureValue(multiArray: mask)])
+        let output = try loaded.model.prediction(from: input)
+        guard let vector = output.featureValue(for: "embedding")?.multiArrayValue else { throw Failure.invalidOutput }
+        let values = (0..<vector.count).map { vector[$0].floatValue }
+        let norm = sqrt(values.reduce(Float(0)) { $0 + $1 * $1 })
+        guard norm.isFinite, norm > 0 else { throw Failure.invalidOutput }
+        let unit = values.map { $0 / norm }
+        var scores: [MoriOfflineIntent: Float] = [:]
+        for p in loaded.assets.prototypes where p.embedding.count == unit.count {
+            let score = zip(p.embedding, unit).reduce(Float(0)) { $0 + $1.0 * $1.1 }
+            scores[p.intent] = max(scores[p.intent] ?? -1, score)
+        }
+        let ranking = scores.sorted { $0.value > $1.value }
+        guard let best = ranking.first, best.value >= 0.55, best.key != .outside else { return .outside }
+        // Abstain rather than invent advice when the model is uncertain.
+        if ranking.count > 1 && best.value - ranking[1].value < 0.025 { return .outside }
+        return best.key
+    }
+
+    func reply(question: String, context: MoriOfflineContext, preferChinese: Bool) throws -> String {
+        try Task.checkCancellation()
+        guard let language = MoriWordPiece.language(question) else {
+            return Self.advice(.outside, context: context, chinese: preferChinese)
+        }
+        let intent = try classify(question, language: language)
+        try Task.checkCancellation()
+        return Self.advice(intent, context: context, chinese: language == "zh")
+    }
+
+    static func advice(_ intent: MoriOfflineIntent, context: MoriOfflineContext, chinese: Bool) -> String {
+        let minutes = context.nextMinutes
+        let result: String
+        switch (intent, chinese) {
+        case (.start, true): result = "先选一个可以立即动手的小步骤，安排 **\(minutes) 分钟**。这一轮只做这一件事，结束后再决定下一步。"
+        case (.start, false): result = "Choose one small action you can start immediately. Set a **\(minutes)-minute** focus session and decide what comes next when it ends."
+        case (.distraction, true): result = "下一轮试试 **\(min(15, minutes)) 分钟**。开始前关闭干扰提醒；想到别的事先记下，而不是立刻切换任务。"
+        case (.distraction, false): result = "Try a **\(min(15, minutes))-minute** session. Silence distracting notifications and jot down unrelated thoughts instead of switching tasks."
+        case (.breakTime, true): result = "先离开正在做的任务，休息约 5 分钟，活动一下。回来后再判断是否适合继续，不必强迫自己连着完成。"
+        case (.breakTime, false): result = "Step away for about five minutes, then decide whether to continue. You do not need to force consecutive sessions."
+        case (.planning, true): result = "目前有 **\(context.pendingTasks) 项**未完成任务。先挑一件重要且能推进的事，拆成一个 \(minutes) 分钟内可以开始的小步骤。"
+        case (.planning, false): result = "You have **\(context.pendingTasks) unfinished tasks**. Pick one important task and make its first step small enough to fit into \(minutes) minutes."
+        case (.review, true): result = "过去七天记录了 **\(context.totalMinutes) 分钟、\(context.sessionCount) 轮**专注，其中 \(context.interruptions) 轮中断。\(context.sessionCount == 0 ? "目前还没有足够的记录，不急着评价自己。" : "下一轮可尝试 \(minutes) 分钟，再根据实际体验调整。")"
+        case (.review, false): result = "Over the last seven days: **\(context.totalMinutes) minutes in \(context.sessionCount) sessions**, with \(context.interruptions) interruptions. \(context.sessionCount == 0 ? "There is not enough history yet to judge a pattern." : "Try \(minutes) minutes next and adjust based on your experience.")"
+        case (.outside, true): result = "我在设备端只能帮助安排专注、休息、任务和复盘。这个问题我不能可靠回答；不会自动发送到联网服务。"
+        case (.outside, false): result = "Offline mode can help with focus, breaks, tasks and reviews only. I cannot reliably answer this question and will not send it online automatically."
+        }
+        return (chinese ? "**设备端建议**\n\n" : "**On-device suggestion**\n\n") + result
+    }
+}

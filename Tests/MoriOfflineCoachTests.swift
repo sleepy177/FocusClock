@@ -1,0 +1,52 @@
+import XCTest
+@testable import FocusClock
+
+final class MoriOfflineCoachTests: XCTestCase {
+    func testWordPiecePreservesBoundariesAndPads() {
+        let tokenizer = MoriWordPiece(vocab: ["[CLS]": 101, "[SEP]": 102, "[UNK]": 100,
+            "[PAD]": 0, "hello": 9, "focus": 10, "##ing": 11, "专": 12, "注": 13, "!": 14])
+        let encoded = tokenizer.encode("Héllo focusing 专注!")
+        XCTAssertEqual(Array(encoded.ids.prefix(8)), [101, 9, 10, 11, 12, 13, 14, 102])
+        XCTAssertEqual(encoded.ids.count, 96)
+        XCTAssertEqual(encoded.mask.reduce(0, +), 8)
+        XCTAssertEqual(encoded.ids.last, 0)
+    }
+
+    func testLocalMessagesPersistAndNeverEnterCloudRequest() throws {
+        let localUser = MoriChatMessage(role: "user", content: "private local question", localOnly: true)
+        let localReply = MoriChatMessage(role: "assistant", content: "private local reply", localOnly: true)
+        let decoded = try JSONDecoder().decode(MoriChatMessage.self, from: JSONEncoder().encode(localUser))
+        XCTAssertTrue(decoded.localOnly)
+        let legacy = try JSONDecoder().decode(MoriChatMessage.self, from: Data(#"{"role":"user","content":"legacy"}"#.utf8))
+        XCTAssertFalse(legacy.localOnly)
+        XCTAssertThrowsError(try MoriAIService.makeRequestBody(messages: [localUser]))
+        let data = try MoriAIService.makeRequestBody(messages: [legacy, localUser, localReply,
+            .init(role: "user", content: "cloud question")])
+        let json = try XCTUnwrap(String(data: data, encoding: .utf8))
+        XCTAssertFalse(json.contains("private local"))
+        XCTAssertTrue(json.contains("cloud question"))
+        XCTAssertTrue(json.contains("legacy"))
+    }
+
+    func testContextUsesRecordsWithoutHealthAndAdaptsNextSession() {
+        let empty = MoriOfflineContext(sessionCount: 0, totalMinutes: 0, interruptions: 0, pendingTasks: 3)
+        let interrupted = MoriOfflineContext(sessionCount: 6, totalMinutes: 100, interruptions: 4, pendingTasks: 3)
+        let steady = MoriOfflineContext(sessionCount: 6, totalMinutes: 180, interruptions: 0, pendingTasks: 3)
+        XCTAssertEqual(empty.nextMinutes, 15)
+        XCTAssertEqual(interrupted.nextMinutes, 10)
+        XCTAssertEqual(steady.nextMinutes, 30)
+        XCTAssertTrue(MoriOfflineCoach.advice(.review, context: interrupted, chinese: true).contains("100"))
+        XCTAssertTrue(MoriOfflineCoach.advice(.outside, context: empty, chinese: false).contains("not send it online"))
+    }
+
+    // These actually load and run both packaged models, including in CI.
+    func testBothBundledEncodersInferKnownIntent() async throws {
+        let coach = MoriOfflineCoach()
+        let chinese = try await coach.classify("我总是分心", language: "zh")
+        XCTAssertEqual(chinese, .distraction)
+        let english = try await coach.classify("I keep getting distracted", language: "en")
+        XCTAssertEqual(english, .distraction)
+        let unsupported = try await coach.classify("What's the weather today?", language: "en")
+        XCTAssertEqual(unsupported, .outside)
+    }
+}

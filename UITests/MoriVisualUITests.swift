@@ -9,7 +9,7 @@ final class MoriVisualUITests: XCTestCase {
     func testLocalMotionAcrossTabsAndBeam() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments += ["-zilvzhong.v7.language", "zh-Hans"]
+        app.launchArguments += ["-zilvzhong.v7.language", "zh-Hans", "-focusclock.mori.offline.v1", "YES"]
         app.launch()
         func element(_ id: String) -> XCUIElement {
             app.descendants(matching: .any).matching(identifier: id).firstMatch
@@ -44,8 +44,8 @@ final class MoriVisualUITests: XCTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 8))
         sleep(1)
         composer.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)).tap()
-        composer.typeText("Local draft")
-        XCTAssertTrue((composer.value as? String)?.contains("Local draft") == true)
+        composer.typeText("I keep getting distracted")
+        XCTAssertTrue((composer.value as? String)?.contains("I keep getting distracted") == true)
         sleep(1)
         let close = element("mori.close")
         XCTAssertTrue(close.isHittable)
@@ -55,7 +55,7 @@ final class MoriVisualUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [orbReady], timeout: 12), .completed)
         orb.tap()
         XCTAssertTrue(composer.waitForExistence(timeout: 12))
-        XCTAssertTrue((composer.value as? String)?.contains("Local draft") == true)
+        XCTAssertTrue((composer.value as? String)?.contains("I keep getting distracted") == true)
         let handle = element("mori.composer.handle")
         XCTAssertTrue(handle.waitForExistence(timeout: 8))
         handle.tap()
@@ -63,7 +63,14 @@ final class MoriVisualUITests: XCTestCase {
         XCTAssertFalse(composer.exists)
         handle.tap()
         XCTAssertTrue(composer.waitForExistence(timeout: 8))
-        XCTAssertTrue((composer.value as? String)?.contains("Local draft") == true)
+        XCTAssertTrue((composer.value as? String)?.contains("I keep getting distracted") == true)
+        // Actual Core ML inference from the bundled model, not a simulated reply.
+        element("mori.send").tap()
+        let reply = element("mori.assistant.message")
+        XCTAssertTrue(reply.waitForExistence(timeout: 45))
+        XCTAssertTrue(reply.label.contains("On-device suggestion"))
+        XCTAssertTrue(reply.label.contains("15") || reply.label.contains("10"))
+        XCTAssertFalse(app.buttons["同意并发送"].exists, "Local messages must not request network consent.")
         close.tap()
         XCTAssertTrue(orb.waitForExistence(timeout: 12))
     }
@@ -165,10 +172,11 @@ final class MoriVisualUITests: XCTestCase {
         title.typeText("Swipe QA")
         element("task.editor.save").tap()
 
-        let row = app.descendants(matching: .any).matching(
+        let candidate = app.descendants(matching: .any).matching(
             NSPredicate(format: "identifier BEGINSWITH %@", "swipe.card.task_")
         ).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        XCTAssertTrue(candidate.waitForExistence(timeout: 10))
+        let row = element(candidate.identifier)
         let rowKey = String(row.identifier.dropFirst("swipe.card.".count))
         let remove = element("swipe.delete." + rowKey)
         let edit = element("swipe.edit." + rowKey)
@@ -195,7 +203,11 @@ final class MoriVisualUITests: XCTestCase {
         XCTAssertTrue(remove.waitForExistence(timeout: 8))
         remove.tap()
         XCTAssertTrue(row.exists, "The first tap must only confirm deletion.")
-        sleep(1)
+        let confirmation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "确认删除"), object: remove)
+        XCTAssertEqual(XCTWaiter.wait(for: [confirmation], timeout: 8), .completed)
+        // Deliberately exceed the old 3-second auto-reset window.
+        sleep(4)
+        XCTAssertEqual(remove.label, "确认删除")
         remove.tap()
         let deleted = NSPredicate(format: "exists == false")
         expectation(for: deleted, evaluatedWith: row)

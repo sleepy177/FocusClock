@@ -35,14 +35,28 @@ struct MoriChatMessage: Codable, Identifiable, Equatable {
     let id: UUID = UUID()
     let role: String
     let content: String
+    let localOnly: Bool
 
-    init(role: String, content: String) {
+    init(role: String, content: String, localOnly: Bool = false) {
         self.role = role
         self.content = content
+        self.localOnly = localOnly
     }
 
-    enum CodingKeys: String, CodingKey {
-        case role, content
+    enum CodingKeys: String, CodingKey { case role, content, localOnly }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        role = try c.decode(String.self, forKey: .role)
+        content = try c.decode(String.self, forKey: .content)
+        localOnly = try c.decodeIfPresent(Bool.self, forKey: .localOnly) ?? false
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(role, forKey: .role)
+        try c.encode(content, forKey: .content)
+        if localOnly { try c.encode(true, forKey: .localOnly) }
     }
 }
 
@@ -127,7 +141,7 @@ enum MoriAIService {
     }
 
     static func makeRequestBody(messages: [MoriChatMessage]) throws -> Data {
-        guard let latest = messages.last, latest.role == "user",
+        guard let latest = messages.last, latest.role == "user", !latest.localOnly,
               !latest.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw MoriAIServiceError.invalidResponse
         }
@@ -136,7 +150,7 @@ enum MoriAIService {
         // Preserve the new user message verbatim. Older history is optional;
         // skip invalid entries and shorten overlong historical text by whole
         // characters so emoji and composed characters remain valid.
-        var recentMessages: [MoriChatMessage] = messages.dropLast().suffix(19).compactMap { message in
+        var recentMessages: [MoriChatMessage] = messages.dropLast().filter { !$0.localOnly }.suffix(19).compactMap { message in
             guard ["user", "assistant"].contains(message.role),
                   !message.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
             var units = 0

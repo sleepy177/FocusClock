@@ -185,6 +185,7 @@ struct TaskBoardView: View {
                     .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, cornerRadius: 20, interactive: true)
                 }
                 .buttonStyle(.plain)
+                .focusSurfacePulse(accent: accentColor, cornerRadius: 20)
                 .focusNavigationSource("task-create", in: taskEditorNamespace, enabled: !reduceMotion)
                 .accessibilityIdentifier("task.new")
 

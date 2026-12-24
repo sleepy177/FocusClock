@@ -270,3 +270,53 @@ struct FocusGooeyBridge: Shape {
         return path
     }
 }
+
+/// Transient glass reflection from the actual touch location. It never intercepts
+/// touches, holds no permanent rendering loop, and leaves the existing beam intact.
+private struct FocusSurfacePulse: ViewModifier {
+    let accent: Color
+    var cornerRadius: CGFloat?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var origin: CGPoint?
+    @State private var started: CFTimeInterval = 0
+    @State private var clearTask: Task<Void, Never>?
+    func body(content: Content) -> some View {
+        content
+            .overlay {
+                if let origin {
+                    TimelineView(.animation(minimumInterval: 1.0 / 60)) { _ in
+                        Canvas { context, size in
+                            let t = min(1, max(0, (CACurrentMediaTime() - started) / (reduceMotion ? 0.22 : 0.52)))
+                            let end = max(1, hypot(size.width, size.height))
+                            let radius = reduceMotion ? end : end * CGFloat(0.08 + 0.92 * (1 - pow(1 - t, 3)))
+                            let alpha = 0.22 * pow(1 - t, 1.5)
+                            let shape = Path(roundedRect: CGRect(origin: .zero, size: size),
+                                cornerRadius: cornerRadius ?? min(size.width, size.height) / 2)
+                            context.fill(shape, with: .radialGradient(
+                                Gradient(colors: [accent.opacity(alpha), accent.opacity(alpha * 0.35), .clear]),
+                                center: origin, startRadius: 0, endRadius: radius))
+                        }
+                    }
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                }
+            }
+            .simultaneousGesture(SpatialTapGesture(coordinateSpace: .local).onEnded { event in
+                clearTask?.cancel()
+                origin = event.location
+                started = CACurrentMediaTime()
+                clearTask = Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(reduceMotion ? 0.22 : 0.52))
+                    guard !Task.isCancelled else { return }
+                    origin = nil
+                }
+            })
+            .onDisappear { clearTask?.cancel(); origin = nil }
+    }
+}
+
+extension View {
+    func focusSurfacePulse(accent: Color, cornerRadius: CGFloat? = nil) -> some View {
+        modifier(FocusSurfacePulse(accent: accent, cornerRadius: cornerRadius))
+    }
+}

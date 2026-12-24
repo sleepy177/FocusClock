@@ -30,6 +30,14 @@ enum MoriWaveDesign {
     static var duration: Double { style.duration }
 }
 
+/// Convert an actual window-space renderer frame exactly once, relative to
+/// the corresponding full-screen overlay or mask viewport.
+enum MoriWaveGeometry {
+    static func localFrame(_ windowFrame: CGRect, in windowViewport: CGRect) -> CGRect {
+        windowFrame.offsetBy(dx: -windowViewport.minX, dy: -windowViewport.minY)
+    }
+}
+
 /// The mask and the upstream Metal lens share their coordinate system and
 /// authored front. At either endpoint the live view is completely hidden or
 /// visible, with no material snapshot or duplicate interactive controls.
@@ -43,7 +51,8 @@ struct MoriWaveMask: View, Animatable {
     var body: some View {
         GeometryReader { geo in
             let p = min(1, max(0, progress))
-            let front = WaveFront(progress: p, source: source, size: geo.size, style: MoriWaveDesign.style)
+            let localSource = MoriWaveGeometry.localFrame(source, in: geo.frame(in: .global))
+            let front = WaveFront(progress: p, source: localSource, size: geo.size, style: MoriWaveDesign.style)
             let radius = max(1, front.radius)
             if p >= 0.999 || front.hasCleared {
                 Color.white

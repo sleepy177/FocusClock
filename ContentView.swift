@@ -1879,6 +1879,7 @@ private struct FocusBuddyView: View {
     var energyBand: MoriEnergyBand = .balanced
     let onInteract: (Int) -> Void
     var captureTransitionTarget: Bool = false
+    var captureTransitionSource: Bool = false
     private let buddyWidth: CGFloat = 142
     private let buddyHeight: CGFloat = 126
 
@@ -1898,12 +1899,16 @@ private struct FocusBuddyView: View {
         .frame(width: 112, height: 112)
         .background {
             GeometryReader { proxy in
-                Color.clear.preference(
-                    key: MoriHeroFramePreferenceKey.self,
-                    value: captureTransitionTarget
-                        ? proxy.frame(in: .named("focusclock-mori-wave"))
-                        : .zero
-                )
+                // Both endpoints are measured on the actual 112pt Metal
+                // renderer, in window coordinates. NavigationStack can host
+                // its content in a separate UIKit subtree; a named ancestor
+                // coordinate space may resolve differently in that subtree.
+                let globe = proxy.frame(in: .global)
+                Color.clear
+                    .preference(key: MoriHeroFramePreferenceKey.self,
+                                value: captureTransitionTarget ? globe : .zero)
+                    .preference(key: MoriSourceFramePreferenceKey.self,
+                                value: captureTransitionSource ? globe : .zero)
             }
         }
         .frame(width: buddyWidth, height: buddyHeight)
@@ -3661,12 +3666,8 @@ struct ContentView: View {
                 if showMoriSpace {
                     // Only the background and the live detail receive the radial
                     // mask. The full-screen Metal wave remains ABOVE both.
-                    GeometryReader { full in
-                        let bounds = full.frame(in: .named("focusclock-mori-wave"))
-                        Color(uiColor: .systemBackground)
-                            .mask(MoriWaveMask(progress: moriRevealProgress,
-                                source: moriSourceFrame.offsetBy(dx: -bounds.minX, dy: -bounds.minY)))
-                    }
+                    Color(uiColor: .systemBackground)
+                        .mask(MoriWaveMask(progress: moriRevealProgress, source: moriSourceFrame))
                         .ignoresSafeArea(.container)
                         .allowsHitTesting(false)
                         .zIndex(1)
@@ -3679,13 +3680,13 @@ struct ContentView: View {
                 }
                 if selectedTab == .timeline && timelinePath.isEmpty {
                     GeometryReader { full in
-                        let bounds = full.frame(in: .named("focusclock-mori-wave"))
+                        let bounds = full.frame(in: .global)
                         let sourceFrame = moriSourceFrame == .zero
                             ? CGRect(x: full.size.width * 0.5 - 56, y: full.size.height * 0.30 - 56, width: 112, height: 112)
-                            : moriSourceFrame.offsetBy(dx: -bounds.minX, dy: -bounds.minY)
+                            : MoriWaveGeometry.localFrame(moriSourceFrame, in: bounds)
                         let destinationFrame = moriTargetFrame == .zero
                             ? CGRect(x: full.size.width * 0.5 - 56, y: 64, width: 112, height: 112)
-                            : moriTargetFrame.offsetBy(dx: -bounds.minX, dy: -bounds.minY)
+                            : MoriWaveGeometry.localFrame(moriTargetFrame, in: bounds)
                         let h = max(1, full.size.height)
                         let w = max(1, full.size.width)
                         let sourceAnchor = CGPoint(x: sourceFrame.midX / w, y: sourceFrame.midY / h)
@@ -3721,7 +3722,6 @@ struct ContentView: View {
 
             }
         }
-        .coordinateSpace(name: "focusclock-mori-wave")
         .onPreferenceChange(MoriSourceFramePreferenceKey.self) { frame in
             if frame != .zero { moriSourceFrame = frame }
         }
@@ -4308,16 +4308,10 @@ struct ContentView: View {
             onInteract: { _ in
                 interactWithMori()
                 openMoriSpace()
-            }
+            },
+            captureTransitionSource: true
         )
         .frame(width: 150, height: 134)
-        .background {
-            Color.clear.frame(width: 112, height: 112)
-                .background(GeometryReader { proxy in
-                    Color.clear.preference(key: MoriSourceFramePreferenceKey.self,
-                        value: proxy.frame(in: .named("focusclock-mori-wave")))
-                })
-        }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 4)
         .opacity(moriSourceHidden ? 0 : 1)

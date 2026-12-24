@@ -46,6 +46,18 @@ final class MoriVideoRegressionTests: XCTestCase {
         XCTAssertEqual(closing.value(at: 1.42), 0, accuracy: 0.001)
     }
 
+    func testSharedRendererFramesAccountForSafeAreaExactlyOnce() {
+        let source = CGRect(x: 142, y: 144, width: 112, height: 112)
+        let target = CGRect(x: 142, y: 66, width: 112, height: 112)
+        let fullWindow = CGRect(x: 0, y: 0, width: 396, height: 852)
+        let detailViewport = CGRect(x: 0, y: 62, width: 396, height: 756)
+        XCTAssertEqual(MoriWaveGeometry.localFrame(source, in: fullWindow), source)
+        XCTAssertEqual(MoriWaveGeometry.localFrame(target, in: fullWindow), target)
+        let local = MoriWaveGeometry.localFrame(source, in: detailViewport)
+        XCTAssertEqual(local.midY + detailViewport.minY, source.midY)
+        XCTAssertEqual(local.midX + detailViewport.minX, source.midX)
+    }
+
     func testWaveActuallyReachesEveryCornerAndReturnsToSource() {
         let frame = CGRect(x: 140, y: 145, width: 112, height: 112)
         let size = CGSize(width: 390, height: 844)

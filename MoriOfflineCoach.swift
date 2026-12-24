@@ -162,6 +162,14 @@ actor MoriOfflineCoach {
         return values.map { $0 / norm }
     }
 
+#if DEBUG
+    /// CI probes use only fixed bundled calibration phrases. Nothing is
+    /// logged from production queries; this entry point is not in Release.
+    func calibrationEmbedding(_ question: String, language: String) throws -> [Float] {
+        try embedding(question, loaded: load(language, requireCPU: true))
+    }
+#endif
+
     func classify(_ question: String, language: String) throws -> MoriOfflineIntent {
         let loaded = try load(language)
         let unit: [Float]

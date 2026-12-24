@@ -304,6 +304,10 @@ jobs:
               }
               precondition(spring.value(at: 0.34) == 140)
           }
+          let inFlight = LiquidSwipeMotion(from: 0, to: 220, start: 1, duration: 0.3).value(at: 1.12)
+          let reversed = LiquidSwipeMotion(from: inFlight, to: 0, start: 1.12, duration: 0.3)
+          precondition(reversed.value(at: 1.12) == inFlight)
+          precondition(reversed.value(at: 1.42) == 0)
           print("Verified \(samples) notification layout samples and spring release velocities.")
           SWIFT
           xcrun swiftc LiquidSwipeMotion.swift "$RUNNER_TEMP/rail-check/main.swift" -o "$RUNNER_TEMP/rail-check/check"

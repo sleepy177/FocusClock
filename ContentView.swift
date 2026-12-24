@@ -1663,7 +1663,7 @@ private struct InlineDurationWheelCard: View {
                 Button { onDone() } label: {
                     Text(l10n.done).font(.subheadline.weight(.semibold)).foregroundStyle(focusReadableAccent(for: accentColor, colorScheme: colorScheme))
                         .padding(.horizontal, 18).padding(.vertical, 10)
-                        .frame(minWidth: 64, minHeight: 38)
+                        .frame(minWidth: 64, minHeight: 44)
                         .background(Capsule().fill(accentColor.opacity(0.16)))
                         .contentShape(Capsule())
                 }
@@ -2232,6 +2232,8 @@ private struct MoriDetailSpaceView: View {
     @State private var healthScrollRequest = 0
     @State private var moriHeaderHeight: CGFloat = 136
     @State private var moriComposerHeight: CGFloat = 104
+    @State private var moriScrollCoverage = FocusScrollEdgeCoverage()
+    private var moriFrostFeather: CGFloat { chatInputFocused ? 48 : 104 }
 
     private enum PendingAIAction {
         case send(String)
@@ -2285,13 +2287,13 @@ private struct MoriDetailSpaceView: View {
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: isClosing)
             // Frost overlays actual moving messages, but temporarily removes
             // itself for the uninterrupted health-card suction trajectory.
-            FocusFloatingChromeFrost(top: true)
-                .frame(height: moriHeaderHeight + 30)
+            FocusFloatingChromeFrost(top: true, coverage: moriScrollCoverage.top)
+                .frame(height: moriHeaderHeight + moriFrostFeather)
                 .frame(maxHeight: .infinity, alignment: .top)
                 .opacity(moriChromeFrostVisible ? 1 : 0)
                 .allowsHitTesting(false)
-            FocusFloatingChromeFrost(top: false)
-                .frame(height: moriComposerHeight + 26)
+            FocusFloatingChromeFrost(top: false, coverage: moriScrollCoverage.bottom)
+                .frame(height: moriComposerHeight + moriFrostFeather)
                 .frame(maxHeight: .infinity, alignment: .bottom)
                 .opacity(moriChromeFrostVisible ? 1 : 0)
                 .allowsHitTesting(false)
@@ -2472,6 +2474,7 @@ private struct MoriDetailSpaceView: View {
             .scrollDisabled(isStackingHealthCards || isAbsorbingHealthCards)
             .contentMargins(.top, moriHeaderHeight, for: .scrollContent)
             .contentMargins(.bottom, moriComposerHeight, for: .scrollContent)
+            .modifier(FocusScrollCoverageObserver(onChange: { moriScrollCoverage = $0 }))
             .modifier(MoriReadingScrollObserver(
                 onDelta: updateReadingScroll,
                 onEnd: { readingMotion.endScroll() }
@@ -2702,6 +2705,8 @@ private struct MoriDetailSpaceView: View {
                         .foregroundStyle(focusContrastForeground(for: accentColor, colorScheme: colorScheme))
                         .frame(width: 36, height: 36)
                         .background(Circle().fill(accentColor))
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .disabled(chatBusy || !MoriAIService.canSend(draftMessage))
@@ -3300,6 +3305,8 @@ struct ContentView: View {
     @State private var selectedTab: DockTab = .timer
     @State private var floatingHeaderHeight: CGFloat = 56
     @State private var floatingDockHeight: CGFloat = 58
+    @State private var dockScrollCoverage: [DockTab: FocusScrollEdgeCoverage] = [:]
+    @State private var detailScrollCoverage = FocusScrollEdgeCoverage()
     @State private var dockWaveStack = FocusDockWaveStack()
     @State private var dockWaveTask: Task<Void, Never>?
     @State private var mode: ClockMode = .countdown
@@ -3572,6 +3579,7 @@ struct ContentView: View {
         let day = Calendar.current.startOfDay(for: date)
         selectedStatsDetailDate = day
         statsDetailProgress = 0
+        detailScrollCoverage = FocusScrollEdgeCoverage()
         statsDetailAnimating = true
         statsDetailDate = day
     }
@@ -4273,6 +4281,11 @@ struct ContentView: View {
                     let index = layers.firstIndex(where: { $0.id == layer.id }) ?? 0
                     let interactive = layer.id == dockWaveStack.activeID && !dockWaveStack.isAnimating
                     activeTabContent(tab: layer.tab, profile: profile)
+                        .environment(\.focusScrollCoverageSink, { coverage in
+                            if dockScrollCoverage[layer.tab] != coverage {
+                                dockScrollCoverage[layer.tab] = coverage
+                            }
+                        })
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .mask {
                             FocusDockLayerMask(layer: layer, coveringLayers: Array(layers.dropFirst(index + 1)), now: now)
@@ -4287,6 +4300,8 @@ struct ContentView: View {
     private var mainContent: some View {
         GeometryReader { outerGeo in
             let profile = DeviceLayoutProfile.resolve(width: outerGeo.size.width, height: outerGeo.size.height, hSize: horizontalSizeClass)
+            let coverage = dockScrollCoverage[selectedTab] ?? FocusScrollEdgeCoverage()
+            let feather = FocusScrollEdgeCoverage.feather(viewportHeight: outerGeo.size.height)
             // The full scroll viewport is behind the floating chrome.
             // Only the initial/final content positions reserve its measured
             // height; a moving card can travel under the actual blur layer.
@@ -4298,13 +4313,13 @@ struct ContentView: View {
                             bottom: floatingDockHeight + outerGeo.safeAreaInsets.bottom))
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .ignoresSafeArea(.container, edges: .vertical)
-                    FocusFloatingChromeFrost(top: true)
-                        .frame(height: floatingHeaderHeight + outerGeo.safeAreaInsets.top + 30)
+                    FocusFloatingChromeFrost(top: true, coverage: coverage.top)
+                        .frame(height: floatingHeaderHeight + outerGeo.safeAreaInsets.top + feather)
                         .frame(maxHeight: .infinity, alignment: .top)
                         .ignoresSafeArea(.container, edges: .top)
                         .allowsHitTesting(false)
-                    FocusFloatingChromeFrost(top: false)
-                        .frame(height: floatingDockHeight + outerGeo.safeAreaInsets.bottom + 34)
+                    FocusFloatingChromeFrost(top: false, coverage: coverage.bottom)
+                        .frame(height: floatingDockHeight + outerGeo.safeAreaInsets.bottom + feather)
                         .frame(maxHeight: .infinity, alignment: .bottom)
                         .ignoresSafeArea(.container, edges: .bottom)
                         .allowsHitTesting(false)
@@ -5282,6 +5297,7 @@ struct ContentView: View {
     private func statsDayPresentation(date: Date, profile: DeviceLayoutProfile,
                                       source: CGRect, size: CGSize) -> some View {
         let headerHeight: CGFloat = 50
+        let feather = FocusScrollEdgeCoverage.feather(viewportHeight: size.height)
         let cardWidth = max(1, min(size.width, profile.contentMaxWidth) - 2 * profile.horizontalMargin)
         let target = CGRect(x: (size.width - cardWidth) / 2, y: headerHeight + 16,
                             width: cardWidth, height: 78)
@@ -5289,13 +5305,14 @@ struct ContentView: View {
             ZStack {
                 statsDayDetailScreen(date: date, profile: profile)
                     .contentMargins(.top, headerHeight, for: .scrollContent)
+                    .modifier(FocusScrollCoverageObserver(onChange: { detailScrollCoverage = $0 }))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                FocusFloatingChromeFrost(top: true)
-                    .frame(height: headerHeight + 22)
+                FocusFloatingChromeFrost(top: true, coverage: detailScrollCoverage.top)
+                    .frame(height: headerHeight + feather)
                     .frame(maxHeight: .infinity, alignment: .top)
                     .allowsHitTesting(false)
-                FocusFloatingChromeFrost(top: false)
-                    .frame(height: 30)
+                FocusFloatingChromeFrost(top: false, coverage: detailScrollCoverage.bottom)
+                    .frame(height: feather)
                     .frame(maxHeight: .infinity, alignment: .bottom)
                     .allowsHitTesting(false)
             }

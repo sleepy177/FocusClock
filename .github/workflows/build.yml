@@ -283,12 +283,21 @@ jobs:
           printf 'commit=%s\nref=%s\nrun_id=%s\n' "$GITHUB_SHA" "$GITHUB_REF" "$GITHUB_RUN_ID" > Build-Info.txt
           shasum -a 256 FocusClock.ipa > FocusClock.ipa.sha256
 
-      - name: Upload IPA and build provenance
+      # User-facing delivery must contain exactly the unsigned IPA.
+      - name: Upload unsigned IPA
         uses: actions/upload-artifact@v4
         with:
           name: FocusClock-IPA-${{ github.sha }}
+          path: FocusClock.ipa
+          if-no-files-found: error
+          retention-days: 14
+
+      # Keep provenance separately for automated verification, not user delivery.
+      - name: Upload build provenance
+        uses: actions/upload-artifact@v4
+        with:
+          name: FocusClock-Provenance-${{ github.sha }}
           path: |
-            FocusClock.ipa
             Build-Info.txt
             FocusClock.ipa.sha256
           if-no-files-found: error

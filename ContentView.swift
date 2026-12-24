@@ -1131,7 +1131,11 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                     // movement must never trigger one of its actions.
                     let open = projected > openPull * (origin > openPull * 0.5 ? 0.43 : 0.48)
                         && (origin > 0 || pullAmount > min(20, openPull * 0.22) || value.translation.width < -34)
-                    if open { settle(to: openPull) } else { closeRow() }
+                    // Preserve physical direction and velocity at release, rather
+                    // than restarting with an arbitrary easing curve.
+                    let releaseVelocity = -value.velocity.width
+                    if open { settle(to: openPull, initialVelocity: releaseVelocity) }
+                    else { closeRow(initialVelocity: releaseVelocity) }
                 }
         )
         .onChange(of: gestureInProgress) { _, active in
@@ -1266,14 +1270,15 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
         .accessibilityHidden(true)
     }
 
-    private func settle(to target: CGFloat) {
+    private func settle(to target: CGFloat, initialVelocity: CGFloat = 0) {
         settleTask?.cancel()
         let now = CACurrentMediaTime()
         let visible = motion?.value(at: now) ?? pullAmount
         pullAmount = target
         if reduceMotion || abs(target - visible) < 0.5 { motion = nil; return }
         let duration = 0.24 + 0.12 * Double(abs(target - visible) / max(1, openPull))
-        motion = LiquidSwipeMotion(from: visible, to: target, start: now, duration: duration)
+        motion = LiquidSwipeMotion(from: visible, to: target, start: now, duration: duration,
+                                  initialVelocity: initialVelocity, upperBound: openPull)
         settleTask = Task { @MainActor in
             try? await Task.sleep(for: .seconds(duration))
             guard !Task.isCancelled else { return }
@@ -1365,13 +1370,13 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
         if activeSwipedKey == rowKey { activeSwipedKey = nil }
     }
 
-    private func closeRow() {
+    private func closeRow(initialVelocity: CGFloat = 0) {
         gestureOriginPull = nil
         lastDragX = nil
         swipeIntent = nil
         if activeSwipedKey == rowKey { activeSwipedKey = nil }
         isConfirmingDelete = false
-        settle(to: 0)
+        settle(to: 0, initialVelocity: initialVelocity)
     }
 
 }

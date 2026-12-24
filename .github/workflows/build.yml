@@ -332,7 +332,7 @@ jobs:
           test -d Payload/FocusClock.app/BGEEN.mlmodelc
           test -f Payload/FocusClock.app/CoachAssets/manifest.json
           zip -r FocusClock.ipa Payload
-          python3 -c 'from pathlib import Path; n=Path("FocusClock.ipa").stat().st_size; print(f"IPA: {n:,} bytes ({n/1000000:.2f} MB)"); assert n > 65_000_000, "Offline assets were not fully packaged"'
+          python3 -c 'from pathlib import Path; n=Path("FocusClock.ipa").stat().st_size; print(f"IPA: {n:,} bytes ({n/1000000:.2f} MB)"); assert n > 65_000_000, "Offline assets were not fully packaged"; assert n <= 500_000_000, "IPA exceeds the approved 500 MB budget"'
           printf 'commit=%s\nref=%s\nrun_id=%s\n' "$GITHUB_SHA" "$GITHUB_REF" "$GITHUB_RUN_ID" > Build-Info.txt
           shasum -a 256 FocusClock.ipa > FocusClock.ipa.sha256
 
@@ -622,44 +622,89 @@ jobs:
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
             -derivedDataPath build-tests CODE_SIGNING_ALLOWED=NO
 
-      - name: Capture independent native design audit in light and dark
+      - name: Capture independent native design audit (light)
         if: ${{ !cancelled() && steps.local_ui_build.outcome == 'success' }}
-        timeout-minutes: 15
+        timeout-minutes: 17
         run: |
           set -euo pipefail
-          mkdir -p native-design-qa
+          mkdir -p native-design-qa/light
+          xcrun simctl uninstall "$SIMULATOR_ID" com.focusclock.user.app || true
+          xcrun simctl ui "$SIMULATOR_ID" appearance light
+          result="native-design-qa/light/review.xcresult"
           status=0
-          for appearance in light dark; do
-            xcrun simctl uninstall "$SIMULATOR_ID" com.focusclock.user.app || true
-            xcrun simctl ui "$SIMULATOR_ID" appearance "$appearance"
-            result="native-design-qa/$appearance.xcresult"
-            xcodebuild test-without-building \
-              -project FocusClock.xcodeproj \
-              -scheme FocusClockVisualQA \
-              -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
-              -destination-timeout 120 \
-              -derivedDataPath build-tests \
-              -parallel-testing-enabled NO \
-              -only-testing:FocusClockUITests/MoriVisualUITests/testVisualBaselineForReview \
-              -resultBundlePath "$result" \
-              CODE_SIGNING_ALLOWED=NO || status=1
-            # Keep the raw result and extract real, individually reviewable stills.
-            # The extraction utility is supplemental; no video capture is allowed.
-            if [ -d "$result" ]; then
-              mkdir -p "native-design-qa/$appearance-frames"
-              xcrun xcresulttool export attachments --path "$result" --output-path "native-design-qa/$appearance-frames" || true
-            fi
-          done
+          xcodebuild test-without-building \
+            -project FocusClock.xcodeproj \
+            -scheme FocusClockVisualQA \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
+            -destination-timeout 120 \
+            -derivedDataPath build-tests \
+            -parallel-testing-enabled NO \
+            -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance 180 \
+            -maximum-test-execution-time-allowance 180 \
+            -only-testing:FocusClockUITests/MoriVisualUITests/testVisual01MoriForReview \
+            -only-testing:FocusClockUITests/MoriVisualUITests/testVisual02FocusForReview \
+            -only-testing:FocusClockUITests/MoriVisualUITests/testVisual03TasksForReview \
+            -only-testing:FocusClockUITests/MoriVisualUITests/testVisual04SettingsInsightsForReview \
+            -resultBundlePath "$result" \
+            CODE_SIGNING_ALLOWED=NO || status=1
+          if [ -d "$result" ]; then
+            mkdir -p "native-design-qa/light/frames"
+            xcrun xcresulttool export attachments --path "$result" --output-path "native-design-qa/light/frames" || true
+          fi
           xcrun simctl ui "$SIMULATOR_ID" appearance light
           exit "$status"
 
-      - name: Upload independent native design stills
+      - name: Upload independent light design stills
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: FocusClock-Design-Stills-${{ github.sha }}
-          path: native-design-qa/
+          name: FocusClock-Design-Stills-light-${{ github.sha }}
+          path: native-design-qa/light/
           if-no-files-found: warn
+          retention-days: 7
+
+      - name: Capture independent native design audit (dark)
+        if: ${{ !cancelled() && steps.local_ui_build.outcome == 'success' }}
+        timeout-minutes: 17
+        run: |
+          set -euo pipefail
+          mkdir -p native-design-qa/dark
+          xcrun simctl uninstall "$SIMULATOR_ID" com.focusclock.user.app || true
+          xcrun simctl ui "$SIMULATOR_ID" appearance dark
+          result="native-design-qa/dark/review.xcresult"
+          status=0
+          xcodebuild test-without-building \
+            -project FocusClock.xcodeproj \
+            -scheme FocusClockVisualQA \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
+            -destination-timeout 120 \
+            -derivedDataPath build-tests \
+            -parallel-testing-enabled NO \
+            -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance 180 \
+            -maximum-test-execution-time-allowance 180 \
+            -only-testing:FocusClockUITests/MoriVisualUITests/testVisual01MoriForReview \
+            -only-testing:FocusClockUITests/MoriVisualUITests/testVisual02FocusForReview \
+            -only-testing:FocusClockUITests/MoriVisualUITests/testVisual03TasksForReview \
+            -only-testing:FocusClockUITests/MoriVisualUITests/testVisual04SettingsInsightsForReview \
+            -resultBundlePath "$result" \
+            CODE_SIGNING_ALLOWED=NO || status=1
+          if [ -d "$result" ]; then
+            mkdir -p "native-design-qa/dark/frames"
+            xcrun xcresulttool export attachments --path "$result" --output-path "native-design-qa/dark/frames" || true
+          fi
+          xcrun simctl ui "$SIMULATOR_ID" appearance light
+          exit "$status"
+
+      - name: Upload independent dark design stills
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: FocusClock-Design-Stills-dark-${{ github.sha }}
+          path: native-design-qa/dark/
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Test local motion, detail return and text input without AI network
         if: ${{ !cancelled() && steps.local_ui_build.outcome == 'success' }}

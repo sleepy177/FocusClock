@@ -37,6 +37,12 @@ Selected reference guides for further visual and interaction audit:
 - [Bevel personality, 1199711133](https://github.com/21ar/open-ui/blob/main/guides/references/1199711133/DESIGN.md): actual poster inspected, restrained panels and a compact visual companion; guide describes subtle idle expressions. Mori remains our single black live particle sphere, not Bevel's colorful orbs. [Bevel metric scroll 1931303281](https://github.com/21ar/open-ui/blob/main/guides/references/1931303281/DESIGN.md) and [Apple Playground scroll 1150888246](https://github.com/21ar/open-ui/blob/main/guides/references/1150888246/DESIGN.md) for scroll continuity and anchored transitions. [StressWatch splash 1277955982](https://github.com/21ar/open-ui/blob/main/guides/references/1277955982/DESIGN.md) for single visual anchor, not the previously provided actual StressWatch blur screenshot. Guide's sampled timings are approximate; no claim of observing full reference recordings.
 - Prioritize real bug/interaction states: trigger, persistent anchor, interim movement, release/commit and cancellation, keyboard/reduced motion, data and controls; use the user's real-device target first, comparable examples second. No video or music assets fetched/embedded.
 
+## Brand restraint — 2026-12-25 00:34
+
+User shared [SOOdesign: 为什么高端品牌都在降低设计感？](https://xhslink.com/o/ATaDhk6G6QJ). Direct RedNote page and title verified, with author comment endorsing understanding why a brand can simplify rather than simply copying the reduction. Full video/transcript was not available; no claim to have watched it. This reinforces a product principle: make the software sufficiently functional, coherent and reliable that decorative explanations can recede. Leave room for the user's content. Do not equate reducing visual clutter with removing meaningful animations, capabilities or necessary helpful instructions. Treat reductions as deliberate changes backed by actual state/interaction evidence, not as a shortcut to looking minimal.
+
+Current CI status: #650 Release build passed, independent local UI running; #652 Release passed but unit/visual job canceled before its visual baseline. #654 Release passed; #655 Release passed, unit_tests running. Prioritize #655 actual design stills and trace failure evidence; do not send another intermediate build purely because its binary exists.
+
 ## Current source audit
 
 - The task board no longer exposes long-press editing or a task context menu. Existing tasks are selected for focus or deleted; task creation is handled by a creation-only sheet.

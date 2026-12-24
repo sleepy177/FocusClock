@@ -722,19 +722,30 @@ jobs:
                       name = f"{appearance}-{route}"
                       try:
                           marker.unlink(missing_ok=True)
+                          stage_marker = marker.with_name("focusclock-static-qa-stage")
+                          stage_marker.unlink(missing_ok=True)
                           env = dict(os.environ, SIMCTL_CHILD_FOCUSCLOCK_QA_STATIC_ROUTE=route)
                           sim("launch", "--terminate-running-process", device, bundle,
+                              "-focusclock.qa.route", route,
                               "-zilvzhong.v7.language", "zh-Hans",
                               "-focusclock.mori.offline.v1", "YES",
                               "-focusclock.timer.hasConfiguredInitialDuration.v1", "YES",
                               "-zilvzhong.v7.focusMinutes", "25", env=env, timeout=60)
+                          # A launch can replace the app's data container.
+                          # Always read back the current one rather than an
+                          # old cache path before accepting matching evidence.
+                          live_data = sim("get_app_container", device, bundle, "data", timeout=45).stdout.strip()
+                          if live_data:
+                              marker = pathlib.Path(live_data) / "Library" / "Caches" / "focusclock-static-qa-ready"
+                          stage_marker = marker.with_name("focusclock-static-qa-stage")
                           deadline = time.monotonic() + 30
                           while time.monotonic() < deadline:
                               if marker.is_file() and marker.read_text().strip() == route:
                                   break
                               time.sleep(0.25)
                           else:
-                              raise RuntimeError("Live screen did not report matching route readiness")
+                              stage_value = stage_marker.read_text().strip() if stage_marker.is_file() else "no-stage-marker"
+                              raise RuntimeError(f"Live screen did not report matching route readiness: {stage_value}")
                           image = root / f"{name}.png"
                           sim("io", device, "screenshot", str(image), timeout=20)
                           assert image.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
@@ -803,6 +814,8 @@ jobs:
             -only-testing:FocusClockUITests/MoriVisualUITests/testVisual02FocusForReview \
             -only-testing:FocusClockUITests/MoriVisualUITests/testVisual03TasksForReview \
             -only-testing:FocusClockUITests/MoriVisualUITests/testVisual04SettingsInsightsForReview \
+            -only-testing:FocusClockUITests/MoriVisualUITests/testVisual05NotificationFixtureForReview \
+            -only-testing:FocusClockUITests/MoriVisualUITests/testVisual06CalendarForReview \
             -resultBundlePath "$result" \
             CODE_SIGNING_ALLOWED=NO || status=1
           if [ -d "$result" ]; then
@@ -845,6 +858,8 @@ jobs:
             -only-testing:FocusClockUITests/MoriVisualUITests/testVisual02FocusForReview \
             -only-testing:FocusClockUITests/MoriVisualUITests/testVisual03TasksForReview \
             -only-testing:FocusClockUITests/MoriVisualUITests/testVisual04SettingsInsightsForReview \
+            -only-testing:FocusClockUITests/MoriVisualUITests/testVisual05NotificationFixtureForReview \
+            -only-testing:FocusClockUITests/MoriVisualUITests/testVisual06CalendarForReview \
             -resultBundlePath "$result" \
             CODE_SIGNING_ALLOWED=NO || status=1
           if [ -d "$result" ]; then

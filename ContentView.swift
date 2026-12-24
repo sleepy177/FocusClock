@@ -2187,6 +2187,8 @@ private struct MoriDetailSpaceView: View {
     @State private var restoredConversation = false
     @State private var readingMotion = MoriReadingMotion()
     @State private var healthScrollRequest = 0
+    @State private var moriHeaderHeight: CGFloat = 136
+    @State private var moriComposerHeight: CGFloat = 104
 
     private enum PendingAIAction {
         case send(String)
@@ -2202,42 +2204,80 @@ private struct MoriDetailSpaceView: View {
         draftMessage.trimmingCharacters(in: .whitespacesAndNewlines).utf16.count > MoriAIService.maximumMessageUnits
     }
 
-    var body: some View {
-        VStack(spacing: 0) {
-            // Keep controls and the MTKView inside the system safe area.
-            // A single compact hero header frees the conversation viewport.
-            moriHero
-                .overlay(alignment: .topLeading) {
-                    Button {
-                        chatInputFocused = false
-                        setComposerHidden(false)
-                        healthScrollRequest += 1
-                    } label: {
-                        Image(systemName: "heart.text.square")
-                            .font(.system(size: 17, weight: .medium))
-                            .foregroundStyle(.primary)
-                            .frame(width: 44, height: 44)
-                            .adaptiveCapsuleSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, interactive: true)
-                    }
-                    .buttonStyle(.plain)
-                    .padding(.leading, 16)
-                    .disabled(chatBusy)
-                    .accessibilityLabel(localized(zh: "健康数据", en: "Health metrics", ko: "건강 데이터", ja: "健康データ", ru: "Данные здоровья"))
-                    .accessibilityIdentifier("mori.health.show")
+    // Real scrolling content occupies the full keyboard-safe viewport.
+    // Measured margins reserve the resting positions of the sharp controls.
+    // The content itself never receives an opacity mask at the edges.
+    private var moriChromeHeader: some View {
+        moriHero
+            .overlay(alignment: .topLeading) {
+                Button {
+                    chatInputFocused = false
+                    setComposerHidden(false)
+                    healthScrollRequest += 1
+                } label: {
+                    Image(systemName: "heart.text.square")
+                        .font(.system(size: 17, weight: .medium))
+                        .foregroundStyle(.primary)
+                        .frame(width: 44, height: 44)
+                        .adaptiveCapsuleSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, interactive: true)
                 }
-                .padding(.top, 4)
-                .zIndex(2)
+                .buttonStyle(.plain)
+                .padding(.leading, 16)
+                .disabled(chatBusy)
+                .accessibilityLabel(localized(zh: "健康数据", en: "Health metrics", ko: "건강 데이터", ja: "健康データ", ru: "Данные здоровья"))
+                .accessibilityIdentifier("mori.health.show")
+            }
+            .padding(.top, 4)
+    }
+
+    private var moriChromeFrostVisible: Bool {
+        !isPreparingHealthCards && !isStackingHealthCards && !isAbsorbingHealthCards && !isClosing
+    }
+
+    var body: some View {
+        ZStack {
             conversationStage
-                .frame(maxHeight: .infinity)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .opacity(isClosing ? 0 : 1)
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: isClosing)
-            // Composer is a sibling, not an overlay: it takes real layout
-            // space and SwiftUI's keyboard safe area moves it automatically.
+            // Frost overlays actual moving messages, but temporarily removes
+            // itself for the uninterrupted health-card suction trajectory.
+            FocusFloatingChromeFrost(top: true)
+                .frame(height: moriHeaderHeight + 30)
+                .frame(maxHeight: .infinity, alignment: .top)
+                .opacity(moriChromeFrostVisible ? 1 : 0)
+                .allowsHitTesting(false)
+            FocusFloatingChromeFrost(top: false)
+                .frame(height: moriComposerHeight + 26)
+                .frame(maxHeight: .infinity, alignment: .bottom)
+                .opacity(moriChromeFrostVisible ? 1 : 0)
+                .allowsHitTesting(false)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .overlay(alignment: .top) {
+            moriChromeHeader
+                .background {
+                    GeometryReader { measure in
+                        Color.clear
+                            .onAppear { moriHeaderHeight = measure.size.height }
+                            .onChange(of: measure.size.height) { _, height in moriHeaderHeight = height }
+                    }
+                }
+        }
+        // The enclosing ZStack respects the keyboard safe area. The floating
+        // composer moves with that boundary while content can scroll below it.
+        .overlay(alignment: .bottom) {
             chatComposer
+                .background {
+                    GeometryReader { measure in
+                        Color.clear
+                            .onAppear { moriComposerHeight = measure.size.height }
+                            .onChange(of: measure.size.height) { _, height in moriComposerHeight = height }
+                    }
+                }
                 .opacity(isClosing ? 0 : 1)
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: isClosing)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .coordinateSpace(name: "mori-suction-space")
         .onChange(of: isClosing) { _, closing in
             if closing { chatInputFocused = false }
@@ -2387,8 +2427,8 @@ private struct MoriDetailSpaceView: View {
             .scrollDismissesKeyboard(.interactively)
             .scrollClipDisabled(isStackingHealthCards || isAbsorbingHealthCards)
             .scrollDisabled(isStackingHealthCards || isAbsorbingHealthCards)
-            .focusSoftScrollEdges(top: 20, bottom: 28,
-                                  enabled: !isPreparingHealthCards && !isStackingHealthCards && !isAbsorbingHealthCards)
+            .contentMargins(.top, moriHeaderHeight, for: .scrollContent)
+            .contentMargins(.bottom, moriComposerHeight, for: .scrollContent)
             .modifier(MoriReadingScrollObserver(
                 onDelta: updateReadingScroll,
                 onEnd: { readingMotion.endScroll() }
@@ -2439,8 +2479,8 @@ private struct MoriDetailSpaceView: View {
                     }
                 }
             }
-            // The composer already owns its layout space. Do not repeatedly
-            // yank the scroll position when the user types a character.
+            // The measured composer margin reserves the last line without
+            // repeatedly yanking the scroll position while the user types.
         }
     }
 

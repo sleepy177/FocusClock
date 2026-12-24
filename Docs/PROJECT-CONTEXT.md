@@ -10,6 +10,12 @@
 核对时分支 HEAD：`df8d6dda400b74c58783c372c4e8a6261f4a3643`  
 稳定分支：`main`（禁止擅自修改、合并或重置）
 
+## 04:50 通知内容遮罩移除与真实中途静帧 — 2026-12-25 北京时间
+
+- #696 FP32 两种模型转换与 manifest 校验实通过，CoreML artifact `17798714096` ZIP 227927697 bytes，SHA256 `7a7ce2f215d2538a5e586847098b5d21138e9fa6eb3c1526412fc28aed22a869`，实际 Release build/独立 simulator app build 均正在运行（还未证明模型推理）。保留当前活跃 QA，不打断。
+- 根据用户明确不应拉动时有遮罩盖住，实际检查旧 `LiquidSwipeDeleteRow.rowSurface` 内容上有22pt 人造渐变 alpha mask。`b778d5e` 去除该 mask，保留固定 leading/card canvas、真实圆角材质边界/连颈 contour 与冻结行高，给文字实际安全宽度用原生单行 truncation，保留原本的语义标签；不是压成细条，不移除球融合。`fa99086` 任务标题和时长 layoutPriority、边距统一，历史记录日期/时长单行；`ac44994` UI 回归长任务名、开合前后实际 frame leading/height/width、完整 VoiceOver label，原二次确认及手势断言保留；`5959de3` 两份 preflight 强制 rowSurface 内无梯度 mask、固定 canvas 和实际 viewport、原 geometry test。
+- `d745966` 添加纯 DEBUG simulator、实际原生任务 row renderer 的固定虚构长任务（未保存、不联网）`tasks-mid` 46% 与 `tasks-open` 100% 几何静帧；`5cbaeb694c3a94dbc8c85b438f8b5f28f23b6131` 让明暗主题各7页实截图，results.json明确 fixture=true，不冒充实际拖拽，真实 UI gesture test 单独保留。两份完整 Python preflight 用真实最新文件本地通过46 uniforms，YAML及静帧脚本语法也通过。此最新源码尚未触发包，待 #696 实际结果及必要更改后统一启动。下一轮查 #696 当前真实 PNG、单测与模型，然后触发有实际新增源的最终构建。08:00 阶段检查点不变。
+
 ## 04:46 真实 XCTest 与设备端模型精度修复 — 2026-12-25 北京时间
 
 - #692 稳定 Intel CI job `159671106952` 完整原始日志已可读：`Build local UI validation target` 冷编译在 ContentView.swift SwiftCompile 时 660s wrapper 超时退出124；非业务/源码断言。独立 `Run unit tests` 真正跑完130 tests，2 个失败断言集中同一 `testBothBundledEncodersInferKnownIntent`：中文和英文精确 distraction 原型的真实 Core ML 预测都返回 outside；其余测试通过。明确通过 `testOnlyNewestDockLayerOwnsSharedCommandsAndRenderer`、两边磁性粒子覆盖/解构重组、通知连颈/释放速度/反向/精确终点、Mori 前景可逆、scroll frost 和日历强调。Unit artifact `17797367513`，outer SHA256 `84c158d68cb2b422a397544ceb40ffdea5ee7be2fa57b7e2ee4d654a5e2ec905`。无真实静图，不称视觉验收。

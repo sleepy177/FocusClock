@@ -1,5 +1,6 @@
 import XCTest
 import CoreGraphics
+import SwiftUI
 @testable import FocusClock
 
 final class FocusInteractionMotionTests: XCTestCase {
@@ -61,6 +62,29 @@ final class FocusInteractionMotionTests: XCTestCase {
                 let reversed = row.drag(from: half, previousX: -half, currentX: -half + 1)
                 XCTAssertEqual(reversed, half - 1, accuracy: 0.001)
                 XCTAssertEqual(row.bridgeStrength(reversed), row.bridgeStrength(half), accuracy: 0.03)
+            }
+        }
+    }
+
+    func testFusedNotificationPathActuallyContainsNecksAndSeparatesAtRest() {
+        for count: CGFloat in [1, 3] {
+            let height: CGFloat = 64
+            let width: CGFloat = 352
+            let gap = LiquidSwipeGeometry.spacing(width: width, height: height, count: count)
+            let row = LiquidSwipeGeometry(width: width, height: height, count: count, gap: gap)
+            let rect = CGRect(x: 0, y: 0, width: width, height: height)
+            let half = row.fullReveal * 0.5
+            let active = FocusSwipeFusionShape(layout: row, pull: half).path(in: rect)
+            let open = FocusSwipeFusionShape(layout: row, pull: row.fullReveal).path(in: rect)
+            XCTAssertFalse(active.contains(CGPoint(x: 1, y: 1)), "Keep rounded card corners.")
+            for index in 0..<Int(count) {
+                let activeSeam = row.cardWidth(half) + CGFloat(index) * (row.actionWidth(half) + gap * 0.5)
+                XCTAssertTrue(active.contains(CGPoint(x: activeSeam + gap * 0.25, y: height / 2)),
+                              "Intermediate glass must be one connected material, not just separate lobes.")
+                let openSeam = row.cardWidth(row.fullReveal) + CGFloat(index) * (row.buttonWidth + gap)
+                XCTAssertFalse(open.contains(CGPoint(x: openSeam + gap / 2, y: height / 2)),
+                               "Fully open controls must remain distinct.")
+                XCTAssertTrue(open.contains(CGPoint(x: openSeam + gap + row.buttonWidth / 2, y: height / 2)))
             }
         }
     }

@@ -10,6 +10,14 @@
 核对时分支 HEAD：`df8d6dda400b74c58783c372c4e8a6261f4a3643`  
 稳定分支：`main`（禁止擅自修改、合并或重置）
 
+## 01:18 真实进展 — 2026-12-25 北京时间
+
+- #668 `c9cd6e52aa6208ea7003c5ec9242b5247ca2c67b` run 51630499299 Release build/Metal/preflight 已成功，artifact 17786886905（外层 ZIP 107256109 bytes），单测等待 ARM simulator runner，**未确认 GPU 视觉**。#664 build success，unit canceled；#655 visual baseline failure，stills 正在上传尚无可用 artifact；#650 task swipe 独立测试 failure 后 rhythm 在运行，swipe diagnostics 尚未列出，需真实证据。
+- 用户要求全应用重新审查，不复犯以前全部问题、主动找 GitHub 原始仓库，500 MB 包体预算以内自由使用；完整 active release gate 和来源筛选写入 Docs/Interface-QA.md（docs-only f995e983）。新核对原始 Apple Landmarks/GlassEffectContainer，MIT MergeableView、VanishKit（拒绝 frozen snapshot）、Gemini3Particles（学习同粒子目标/速度，不复制）、Fierro（非商业许可不可集成）。
+- `8781eaf`, `5b74647`: 独立实图 QA 分拆 Mori、专注、任务、设置/洞察四个 bounded XCTest；Mori 先独立测，不再被任务手势挂死阻挡。浅/深分步骤、独立上传结果，XCTest 180s per-test timeout 明确计为失败，保留所有真实截图和断言、原有完整交互测试，绝不录屏。CI IPA gate 增加 500,000,000 bytes 上限。
+- 针对实机图洞察日历每个空白日期都用蓝边灰圈的杂乱层级：`cbe19ba`、`8ad2c70`、`4e645c1e9e0e2dd9b4581d67bb1c0edbd1544de2` #673 run 51632889835。未记录日只呈日期；记录日轻主题强调及保留次数点、今天小提示、选中日实色高对比，空白日仍可点查看，日期单元用完整矩形热区，前后导航 30pt视觉/44pt实际，新增语义强调测试，保留真实锚点转场。待编译与真图对比。HEAD `e58c5c3d4a28bb44e3439a4431684a77cb26c228` 只是注释归位（后续 docs-only）。
+- 当前仍在开发分支，不发送未经视觉审查试验包。若旧 #655 截图到达可作材质对照，#673 新独立截图审查优先；不可将旧 UI 对照误当最新版本。
+
 ## 总体改版与包体预算 — 2026-12-25 01:15 北京时间
 
 用户要求全应用改版和全量回归，不局限于 Mori；前面指出的每个问题不得重犯。每天复查用户分享的设计参考并主动找原作者、GitHub 原始源码及许可证，筛选有用、适合知序的设计，不能盲目堆效果或下载不明代码。新增明确包体预算：**500 MB 以内可自由使用**，不要求为了缩小安装包剪掉有用的动效、模型、资源；不凑大小、不堆无用内容；真实设备运行性能、耗电和清晰反馈仍必须保障。继续以 1.0 提审准备版为目标，按照最新验收标准执行。

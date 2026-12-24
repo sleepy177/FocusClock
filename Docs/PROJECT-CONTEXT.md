@@ -10,6 +10,14 @@
 核对时分支 HEAD：`df8d6dda400b74c58783c372c4e8a6261f4a3643`  
 稳定分支：`main`（禁止擅自修改、合并或重置）
 
+## 02:48 视觉验收 runner 备援与页面唯一所有权 — 2026-12-25 北京时间
+
+- Work 5h 100%、周39%；账户明确可发送的任务仍只有本 Dot（旧聊天不可直接发），不声称已使用 Astra。main 实查仍 `41c4adc73f7888e806444b3792d71ef84c9ee17b`。
+- #683 `9ec67112a14ed6aa0b4679d74d56301f117131e6` run 51637711995 Release build/Metal/全部前置成功，包括 1.42s 精确弹簧归零；IPA artifact 17790735230, outer ZIP SHA256 c6fa959441b3dc19b61008a0dee2c16c49df03264192b4a438a5de1ddc75318a。未交付；ARM Xcode27 unit job 等 runner 时 canceled（无步骤），不是编译/单测真失败。已只 rerun 该 job（159612552235），等待。#676/#681 Release 均成功、ARM unit canceled。#673 XCTest light step failure、正在上传；暂无其PNG。
+- Xcode26 stable Intel 原始 runner image 文档确认 sim runtime 可用，#683 真实 build log Xcode26.6 / SDK26.5。新增**QA-only** marker `[stable-qa]` 在 `e6bf57a0e8aced4e846773341831584879acd58e`（#684 run 51646407798）：只 prepare models 和 stable macos-26-intel unit/UI/原生 stills，不重复 package IPA；正常 `[build-ipa]` 仍走 Xcode27 ARM unit。优先直接静帧再执行 XCTest，防卡死导致完全没有实图。02:48 #684 stable runner 已真正运行 Build local UI validation target，#683 原 job queued。稳定版 simulator 实图不能冒充 iOS27 或真机，必须打开真实文件。
+- 本轮额外真实源码 `deca7c8`, `5d44e52`, `f263cce`, `668204a2d4985bf627c362ed3d20ab5cc0acb101`（**暂未触发 package 构建**，避免中断现有唯一有进展的 QA）：快速连续切 Dock 可能同时保留多个 outgoing live layer，旧洞察重复活跃 GPU/写入过时 source anchor/滚动覆盖，旧 Tasks 可能提前消费 Mori 新建任务指令。为每层定义唯一 newest owner，旧层保持可见波浪 composition、冻结 GPU，不提供 date/hero source anchors、scroll edge coverage、共享任务创建命令。当前任务页有 owner 后才消费绑定指令，新增重复 timeline retarget/current owner 测试。先让 #684/#683 产生实图与准确测试结果，再归并本轮增量触发新构建；不猜 visual pass。
+- 08:00 阶段检查点不变。若届时实图仍受 runner 阻塞，报告已通过编译/单测/具体失败及未实机验收，不能假称做到。用户不需要夜间常规小包或消息。
+
 ## 01:49 真实回归与前景过渡改进 — 2026-12-25 北京时间
 
 - Work/Codex 5h 已正常重置为100%，周额度39%；账户可发送的 threads 仍仅本 Dot，原已有普通工作聊天不支持发送，所以不假称切换为 Astra；继续本开发分支，最新 main 实查未变。

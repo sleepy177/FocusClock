@@ -293,14 +293,73 @@ extension EnvironmentValues {
         set { self[FocusChromeMarginsKey.self] = newValue }
     }
 }
+/// Native scroll coverage, rather than opacity based on time or the mere
+/// presence of a toolbar. At either resting edge no obscured content means
+/// no frost. Quantize only the short fade ramp to limit view rebuilds.
+struct FocusScrollEdgeCoverage: Equatable {
+    var top: CGFloat = 0
+    var bottom: CGFloat = 0
+    static let full = Self(top: 1, bottom: 1)
+
+    static func resolve(offset: CGFloat, contentHeight: CGFloat, viewportHeight: CGFloat,
+                        topInset: CGFloat, bottomInset: CGFloat) -> Self {
+        func amount(_ distance: CGFloat) -> CGFloat {
+            let t = min(1, max(0, distance / 24))
+            let eased = t * t * (3 - 2 * t)
+            return (eased * 32).rounded() / 32
+        }
+        let topHidden = offset + topInset
+        let bottomHidden = contentHeight + bottomInset - (offset + viewportHeight)
+        return Self(top: amount(topHidden), bottom: amount(bottomHidden))
+    }
+
+    static func feather(viewportHeight: CGFloat) -> CGFloat {
+        min(120, max(44, viewportHeight * 0.13))
+    }
+}
+
+private struct FocusScrollCoverageSinkKey: EnvironmentKey {
+    static let defaultValue: (FocusScrollEdgeCoverage) -> Void = { _ in }
+}
+extension EnvironmentValues {
+    var focusScrollCoverageSink: (FocusScrollEdgeCoverage) -> Void {
+        get { self[FocusScrollCoverageSinkKey.self] }
+        set { self[FocusScrollCoverageSinkKey.self] = newValue }
+    }
+}
+
+struct FocusScrollCoverageObserver: ViewModifier {
+    let onChange: (FocusScrollEdgeCoverage) -> Void
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content.onScrollGeometryChange(for: FocusScrollEdgeCoverage.self) { geometry in
+                FocusScrollEdgeCoverage.resolve(offset: geometry.contentOffset.y,
+                                                contentHeight: geometry.contentSize.height,
+                                                viewportHeight: geometry.containerSize.height,
+                                                topInset: geometry.contentInsets.top,
+                                                bottomInset: geometry.contentInsets.bottom)
+            } action: { _, coverage in
+                onChange(coverage)
+            }
+        } else {
+            // iOS 17 has no public SwiftUI scroll geometry callback.
+            content.onAppear { onChange(.full) }
+        }
+    }
+}
+
 private struct FocusMainScrollMargins: ViewModifier {
     @Environment(\.focusChromeMargins) private var margins
+    @Environment(\.focusScrollCoverageSink) private var onCoverage
     @ViewBuilder
     func body(content: Content) -> some View {
         if margins.top > 0 || margins.bottom > 0 {
             content.contentMargins(.vertical, EdgeInsets(top: margins.top, leading: 0,
                                                          bottom: margins.bottom, trailing: 0),
                                    for: .scrollContent)
+                .modifier(FocusScrollCoverageObserver(onChange: onCoverage))
         } else {
             content
         }
@@ -315,6 +374,12 @@ extension View {
 /// tab controls are separate sharp foreground layers.
 struct FocusFloatingChromeFrost: View {
     let top: Bool
+    let coverage: CGFloat
+
+    init(top: Bool, coverage: CGFloat = 1) {
+        self.top = top
+        self.coverage = coverage
+    }
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorScheme) private var scheme
     private var edge: UnitPoint { top ? .top : .bottom }
@@ -322,7 +387,9 @@ struct FocusFloatingChromeFrost: View {
 
     var body: some View {
         ZStack {
-            if reduceTransparency {
+            if coverage <= 0 {
+                Color.clear
+            } else if reduceTransparency {
                 Rectangle().fill(scheme == .dark ? Color.black : Color.white)
                     .mask(LinearGradient(colors: [.black, .black, .clear],
                                          startPoint: edge, endPoint: inner))
@@ -343,6 +410,7 @@ struct FocusFloatingChromeFrost: View {
                     ], startPoint: edge, endPoint: inner))
             }
         }
+        .opacity(Double(min(1, max(0, coverage))))
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }

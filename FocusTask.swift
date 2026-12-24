@@ -225,6 +225,7 @@ struct TaskBoardView: View {
             .frame(maxWidth: 620)
             .frame(maxWidth: .infinity)
         }
+        .focusMainScrollMargins()
         .scrollBounceBehavior(.basedOnSize)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onAppear { openRequestedEditor() }

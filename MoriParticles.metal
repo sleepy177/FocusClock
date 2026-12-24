@@ -55,10 +55,10 @@ struct Uniforms {
 };
 struct VertexOut {
     float4 position [[position]];
-    float2 uv;
+    float pointSize [[point_size]];
     float4 color;
-    float size;
-    float eye;
+    float trailAngle;
+    float trailAspect;
 };
 
 // Analytic form of the damped spring (k=170, d=18). It keeps the particle
@@ -86,9 +86,7 @@ vertex VertexOut moriParticleVertex(
     float t = u.time;
     float3 base = p.position.xyz;
     float phase = p.seed.x;
-    bool isSurfaceEye = p.position.w > 2.5;
-    bool isEye = (p.position.w > 0.5 && p.position.w < 1.5) || isSurfaceEye;
-    bool isCore = p.position.w > 1.5 && p.position.w < 2.5;
+    bool isEye = p.position.w > 0.5;
 
     float breathe = sin(t * (u.energy == 0 ? 0.42 : 0.72) + phase * 0.08);
     // At rest the black sphere should have a clean continuous contour.
@@ -120,29 +118,12 @@ vertex VertexOut moriParticleVertex(
     float bodyLeanYPose = mix(u.chatBodyLeanYFrom, u.chatBodyLeanYTo, chatProgress);
     float bodyRollPose = mix(u.chatBodyRollFrom, u.chatBodyRollTo, chatProgress);
     float particleMode = clamp(scatter, 0.0, 1.0);
-    // Normal expressive poses never expose particle texture. Only the actual
-    // thinking/absorption pose crosses this threshold; returning phases follow
-    // the same spring back through it.
-    float thoughtProgress = smoothstep(0.10, 0.80, particleMode);
-    // Skip the invisible shell before its costly trajectory math. Idle still
-    // animates the three analytic instances on the same frame clock.
-    bool stationarySurface = particleMode <= 0.10 && (u.expansion <= 0.001 || u.expansion >= 0.999);
-    bool isLocal = u.baseScale > 0.9 && u.targetScale > 0.9;
+    // Every stable site remains in the same GPU buffer and is drawn at
+    // rest, during thought, across the viewport, and upon reassembly.
+    // Packing and separation change continuously; no separate solid disc.
+    float thoughtProgress = smoothstep(0.08, 0.82, particleMode);
     uint stableIndex = uint(round(phase / 0.137));
-    bool settledThought = isLocal && thoughtProgress >= 0.999
-        && (isEye || stableIndex % 13u != 0u);
-    if (!isCore && !isSurfaceEye && (stationarySurface || settledThought)) {
-        VertexOut invisible;
-        invisible.position = float4(2.0, 2.0, 0.0, 1.0);
-        invisible.uv = float2(0.0);
-        invisible.color = float4(0.0);
-        invisible.size = 0.0;
-        invisible.eye = 0.0;
-        return invisible;
-    }
-    float eyeGeometryWidth = 1.0;
-    float eyeGeometryHeight = 1.0;
-    float eyeGeometryAngle = 0.0;
+    float packedFlow = mix(0.12, 1.0, particleMode);
     // Cancellation eases the orb back into a quiet, compact pose.
     float cancelled = u.chat == 4.0 ? 1.0 : 0.0;
     float actionKick = exp(-4.8 * actionAge) * sin(actionAge * 13.0);
@@ -161,9 +142,9 @@ vertex VertexOut moriParticleVertex(
     float surfaceWave = sin(base.y * 5.2 + t * 1.15 + phase * 0.18);
     float lateralSway = sin(t * 0.52) * 0.018 * u.intensity;
     pos += float3(
-        sin(t * 0.61 + phase) * flow + lateralSway * (0.5 + base.y),
-        cos(t * 0.49 + phase * 0.7) * flow + surfaceWave * 0.009 * u.intensity,
-        sin(t * 0.73 + phase * 1.3) * flow
+        sin(t * 0.61 + phase) * flow * packedFlow + lateralSway * (0.5 + base.y),
+        cos(t * 0.49 + phase * 0.7) * flow * packedFlow + surfaceWave * 0.009 * u.intensity,
+        sin(t * 0.73 + phase * 1.3) * flow * packedFlow
     );
     // A small, smooth squash/stretch follows high energy and touch states.
     float squash = 1.0 + active * 0.022 * sin(t * 1.8)
@@ -250,9 +231,6 @@ vertex VertexOut moriParticleVertex(
             * (1.0 + eyeSide * eyeAsymmetryPose * 0.42)
             * (1.0 - blinkWave * 0.985);
         eyeHeight *= 1.0 - expansionExpression * 0.12;
-        eyeGeometryWidth = max(0.1, eyeWidth);
-        eyeGeometryHeight = max(0.025, eyeHeight);
-        eyeGeometryAngle = -0.10 + eyeRotation;
         float browLift = curious * (eyeSide < 0.0 ? 0.018 : -0.008)
             + eyeSide * eyeAsymmetryPose * 0.035;
         pos = float3(
@@ -337,10 +315,10 @@ vertex VertexOut moriParticleVertex(
     // low-discrepancy volume fills the silhouette, and each particle orbits
     // at its own smoothly varying radius. No random spawning or hard swap.
     bool localRenderer = u.baseScale > 0.9 && u.targetScale > 0.9;
-    uint routeIndex = uint(round(phase / 0.137));
-    bool thoughtDot = routeIndex % 13u == 0u && !isEye;
-    if (localRenderer && thoughtDot && thoughtProgress > 0.001) {
-        float slot = float(routeIndex / 13u) + 0.5;
+    // Apply the volume trajectory to every site, including the sites
+    // that previously formed the eyes. No phase-specific particle subset.
+    if (localRenderer && thoughtProgress > 0.001) {
+        float slot = float(stableIndex) + 0.5;
         float radial = pow(fract(slot * 0.754877666), 1.0 / 3.0);
         float z = fract(slot * 0.569840296) * 2.0 - 1.0;
         float phi = fract(slot * 0.618033989) * 6.2831853;
@@ -370,104 +348,48 @@ vertex VertexOut moriParticleVertex(
         }
     }
 
-    float2 corners[6] = {
-        float2(-1,-1), float2(1,-1), float2(-1,1),
-        float2(-1,1), float2(1,-1), float2(1,1)
-    };
-    float2 corner = corners[vertexID];
-    // A fully opaque, analytic black silhouette, never a textured mesh.
-    // Both the silhouette and capsule eyes use the same pose and projection
-    // as the particles, so there is no second view or cross-screen jump.
-    float surfaceBloom = smoothstep(0.015, 0.34, progress) * (1.0 - smoothstep(0.68, 0.99, progress));
-    float coreDissolve = max(smoothstep(0.025, 0.54, surfaceBloom), thoughtProgress);
-    if (isCore) {
-        float coreScale = orbScale;
-        float radius = 0.84 * coreScale * (1.0 + bodyPulsePose * 0.20
-            + 0.025 * sin(t * 0.66) * u.intensity + actionPulse * 0.40);
-        float2 center = anchor + float2(
-            (bodyLeanXPose + lateralSway * 0.5) / max(0.2, u.aspect),
-            bodyLeanYPose) * coreScale * 0.85;
-        float2 local = corner * radius * float2(squash, 1.0 / sqrt(max(0.92, squash)));
-        local = float2(bodyCos * local.x - bodySin * local.y,
-                       bodySin * local.x + bodyCos * local.y);
-        VertexOut core;
-        core.position = float4(center + local * float2(1.0 / max(0.2, u.aspect), 1.0), 0.99, 1.0);
-        core.uv = corner;
-        core.color = float4(0.0, 0.0, 0.0, 1.0 - coreDissolve);
-        core.size = radius;
-        core.eye = 2.0;
-        return core;
-    }
-    if (isSurfaceEye) {
-        float2 eyeExtent = float2(0.064 * eyeGeometryWidth, 0.128 * eyeGeometryHeight)
-            * (2.0 / depth) * orbScale * orbProjectionScale;
-        float angle = eyeGeometryAngle + bodyRoll;
-        float2 offset = corner * eyeExtent;
-        offset = float2(cos(angle) * offset.x - sin(angle) * offset.y,
-                        sin(angle) * offset.x + cos(angle) * offset.y);
-        VertexOut eye;
-        eye.position = float4(orbPosition + offset * float2(1.0 / max(0.2, u.aspect), 1.0), 0.0, 1.0);
-        eye.uv = corner * float2(1.0, 2.0);
-        eye.color = float4(1.0, 1.0, 1.0, 1.0 - coreDissolve);
-        eye.size = eyeExtent.x;
-        eye.eye = 3.0;
-        return eye;
-    }
-    float size = isEye ? 0.0125 * u.viewportScale :
-        (0.0074 + 0.0018 * (0.5 + 0.5 * sin(t * 1.4 + phase))) * u.viewportScale;
-    size *= 1.0 + active * 0.25 + particleMode * 0.18;
-    size *= mix(1.0, 1.24, bloom);
-    size *= mix(1.0, 0.84, particleMode);
-    if (localRenderer && thoughtDot) {
-        size = mix(size, 0.0095 * (0.82 + 0.18 * sin(phase + t)), thoughtProgress);
-    }
-    // viewportScale already compensates for drawable height. Using scale
-    // again made the full-screen handoff dots much smaller / rectangular.
-    float detailScale = mix(1.0, 1.05, bloom);
+    // Pixel-sized point sprites submit one vertex per site. The same
+    // packed black sites reduce their footprint and travel apart when
+    // thinking or entering/exiting the conversation; no analytic sphere,
+    // painted dot overlay, or opacity crossfade between different bodies.
+    const float3 bodyColor = float3(0.0);
+    float drawableHeight = 720.0 / max(0.001, u.viewportScale);
+    float packedRadius = (isEye ? 0.0102 : 0.0138) * orbScale;
+    float thoughtRadius = (0.46 + 0.22 * (0.5 + 0.5 * sin(phase + t * 1.4))) * 2.0 / drawableHeight;
+    float travelRadius = (1.00 + 0.60 * (0.5 + 0.5 * sin(phase * 0.61 + t))) * 2.0 / drawableHeight;
+    float radius = mix(packedRadius, thoughtRadius, thoughtProgress);
+    radius = mix(radius, travelRadius, bloom);
+    radius = max(0.48 * 2.0 / drawableHeight, radius);
     float trailStretch = 1.0 + 0.52 * bloom;
     float trailAngle = atan2(fieldTangent.y, fieldTangent.x);
-    float2 trailCorner = float2(corner.x * trailStretch, corner.y * (1.0 - 0.12 * bloom));
-    float2 rotatedCorner = float2(
-        cos(trailAngle) * trailCorner.x - sin(trailAngle) * trailCorner.y,
-        sin(trailAngle) * trailCorner.x + cos(trailAngle) * trailCorner.y
-    );
-    float2 clip = projected + rotatedCorner * size * detailScale * float2(1.0 / max(0.2, u.aspect), 1.0);
+    float waveBand = 0.5 + 0.5 * cos(ringPhase);
+    float eyeDissolve = max(thoughtProgress, smoothstep(0.08, 0.55, bloom));
+    // The white eye sites are part of the same field and darken as they
+    // move into the dispersed cloud. Black body sites never vanish.
+    float3 color = isEye ? mix(float3(1.0), bodyColor, eyeDissolve) : bodyColor;
+    float density = mix(1.0, 0.65 + 0.28 * sin(phase * 0.43 + t * 1.3), thoughtProgress);
+    density *= mix(1.0, 0.48 + 0.52 * pow(waveBand, 1.4), bloom);
 
     VertexOut out;
     float clipDepth = clamp(0.5 - pos.z * 0.12, 0.0, 1.0);
-    out.position = float4(clip, clipDepth, 1.0);
-    out.uv = corner;
-    out.eye = isEye ? 1.0 : 0.0;
-
-    // Black is the material, not a lighting target. No silver rim,
-    // gray highlight, or idle shell texture in either appearance.
-    const float3 bodyColor = float3(0.0);
-    float waveBand = 0.5 + 0.5 * cos(ringPhase);
-    float travelVisibility = max(smoothstep(0.015, 0.30, bloom),
-                                 smoothstep(0.10, 0.32, particleMode));
-    float density = localRenderer ? (thoughtDot ? 1.0 : 1.0 - thoughtProgress) : 1.0;
-    float bodyAlpha = travelVisibility * density
-        * mix(1.0, 0.38 + 0.58 * pow(waveBand, 1.5), bloom);
-    // Eye particles participate only in the transformation; the two
-    // continuous white capsule surfaces own the resting expression.
-    out.color = float4(bodyColor, isEye ? bodyAlpha * (1.0 - thoughtProgress) : bodyAlpha);
-    out.size = size;
+    out.position = float4(projected, clipDepth, 1.0);
+    out.pointSize = max(1.0, radius * drawableHeight * trailStretch);
+    out.color = float4(color, density);
+    out.trailAngle = trailAngle;
+    out.trailAspect = (1.0 - 0.12 * bloom) / trailStretch;
     return out;
 }
 
-fragment float4 moriParticleFragment(VertexOut in [[stage_in]]) {
-    float r = length(in.uv);
-    if (in.eye > 2.5) {
-        r = length(float2(in.uv.x, max(abs(in.uv.y) - 1.0, 0.0)));
-    }
-    if (in.eye > 1.5) {
-        float aa = max(fwidth(r), 0.001);
-        float alpha = (1.0 - smoothstep(1.0 - aa, 1.0, r)) * in.color.a;
-        if (alpha < 0.01) discard_fragment();
-        return float4(in.color.rgb, alpha);
-    }
-    float alpha = (1.0 - smoothstep(0.45, 1.0, r)) * in.color.a;
-    if (alpha < 0.01) discard_fragment();
+fragment float4 moriParticleFragment(VertexOut in [[stage_in]], float2 pointCoord [[point_coord]]) {
+    float2 uv = pointCoord * 2.0 - 1.0;
+    float ca = cos(in.trailAngle);
+    float sa = sin(in.trailAngle);
+    float2 local = float2(ca * uv.x + sa * uv.y, -sa * uv.x + ca * uv.y);
+    local.y /= max(0.1, in.trailAspect);
+    float r = length(local);
+    float aa = clamp(fwidth(r), 0.012, 0.42);
+    float alpha = (1.0 - smoothstep(max(0.0, 1.0 - aa), 1.0, r)) * in.color.a;
+    if (alpha < 0.005) discard_fragment();
     return float4(in.color.rgb, alpha);
 }
 

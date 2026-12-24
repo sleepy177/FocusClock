@@ -10,9 +10,22 @@
 核对时分支 HEAD：`df8d6dda400b74c58783c372c4e8a6261f4a3643`  
 稳定分支：`main`（禁止擅自修改、合并或重置）
 
+## 1.0 发布候选目标 — 2026-12-25 00:11（北京时间）
+
+用户已委托持续自主开发，**2027-01-01 08:00 北京时间**是交付 App Store 提审准备版的检查点；12-25 08:00 仍检查当日测试包，之后不停工。用户不再频繁查看项目，由开发者自行学习后续分享的设计链接、取舍合适效果，避免无用装饰与贴图。无需每次确认可逆开发，重大进展、实际阻塞和最终结果再通知。
+
+- 当前验证：#644 iOS Release/Metal 编译和 **121 个单元测试全通过（0 failures）**，但完整 UI target 编译在 `MoriVisualUITests.swift:167` 因同一函数重复声明 `end` 失败，未开始 UI 执行。已实际修正 `d1c676e437c0c93c7e196cddb0a71a5863304ea6`，将边缘返回终点命名为 edgeReturnEndpoint，保留全部原断言；该提交触发构建。先查 actual run。#647 已通过前置检查，Release Build 正在执行。
+- 12/25：完成现有动效/界面/交互回归，不能用简化效果绕过错误；重点看新粒子、内容浮层、左滑、详情返回、真实键盘。
+- 12/26：计时/记录/任务/洞察、后台恢复和冷启动、同步、无网、Widget 与 Live Activity 端到端可靠性。
+- 12/27：全局动态材质与 Mori 一致性、触控/无障碍、多设备和主题、性能和能耗。保持真实粒子、可打断动作和渐进模糊。
+- 12/28：隐私、数据最小化、健康权限与拒绝后的功能、在线第三方 AI 明示同意/撤回、离线功能、安全及网络防滥用、模型/API/第三方素材许可。维持独立品牌，不复制未授权的产品名、图标或受保护资产。
+- 12/29：上架配置与合规材料。核查 App Store 官方 SDK/Xcode 要求、签名和能力、PrivacyInfo.xcprivacy、required reason API、隐私标签、年龄评级、出口与地区等适用申报、产品信息、支持/隐私链接、真实界面截图和审查说明。官方基准：[App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/)、[Submitting](https://developer.apple.com/app-store/submitting/)、[Privacy manifests](https://developer.apple.com/documentation/bundleresources/privacy-manifest-files)、[Membership](https://developer.apple.com/programs/)。
+- 12/30–31：冻结最优 RC，严格回归，保留可侧载 IPA 与正式归档配置；不假装已签名或 Apple 已审核。提前收敛，不为赶 deadline 弱化测试。
+- 1/1：交付真实已校验 RC、测试证据、具体未验证/阻塞事项和审查准备资料。Apple Developer Program 会员、证书/签名、App Store Connect、必要真实设备验证与平台审核是独立前提，用户过去未确认购买会员。未经用户进一步许可不购买、不提交审核、不公开发布、不合并 main。
+
 ## 当前接续检查点 — 2026-12-25 00:02（北京时间）
 
-**此节覆盖下方所有过时的日期、源码状态和设计描述。** 仍在夜间开发，最终交付期限为 2026-12-25 08:00。不要从旧 #610 或旧版设计倒退。
+**此节覆盖下方所有过时的日期、源码状态和设计描述。** 此前夜间交付检查点为 2026-12-25 08:00；已延长总目标至 2027-01-01。不要从旧 #610 或旧版设计倒退。
 
 - 工作分支 `work/mori-life-system`，稳定 `main` 不动。最新**源码和构建**提交 `40c0fb4b629b4bd74bdb377d472a587619e72852`，#647 run `51620474408` 排队；此档案的独立修改不代表新 IPA。待查实际 CI。
 - #644 source `ef01fd2090e0a6e514fbc6f9939fe6381fc5e004` run `51616901480` 的 Release iOS/Metal 编译与 Run unit tests 成功，独立 UI 验证仍在运行。artifact `17781112829`；已实际下载校验 IPA 107340908 bytes（SHA-256 `f1bd1ca182b1dd016b40adfbcaaf2a26f46c4d3fe3e145a5f20065f4765eeeeb`），已向用户交付 #644 测试版而非最终版，之后勿重复发同一包。

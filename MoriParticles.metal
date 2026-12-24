@@ -51,7 +51,7 @@ struct Uniforms {
     float chatBodyRollFrom;
     float chatBodyRollTo;
     float darkBackground;
-    float padding;
+    float actionRelease;
 };
 struct VertexOut {
     float4 position [[position]];
@@ -103,7 +103,9 @@ vertex VertexOut moriParticleVertex(
     float chatAge = max(0.0, u.chatElapsed);
     float actionAge = max(0.0, u.actionElapsed);
     float chatProgress = clamp(moriDampedSpring(chatAge), 0.0, 1.0);
-    float scatter = mix(u.chatScatterFrom, u.chatScatterTo, chatProgress);
+    // Real movement releases every site; settled appearance is fully
+    // magnetically locked. Fullscreen movement uses the same bloom field.
+    float scatter = max(mix(u.chatScatterFrom, u.chatScatterTo, chatProgress), u.actionRelease);
     float curlStrength = mix(u.chatCurlFrom, u.chatCurlTo, chatProgress);
     float eyeHeightPose = mix(u.chatEyeHeightFrom, u.chatEyeHeightTo, chatProgress);
     float eyeWidthPose = mix(u.chatEyeWidthFrom, u.chatEyeWidthTo, chatProgress);
@@ -123,7 +125,7 @@ vertex VertexOut moriParticleVertex(
     // Packing and separation change continuously; no separate solid disc.
     float thoughtProgress = smoothstep(0.08, 0.82, particleMode);
     uint stableIndex = uint(round(phase / 0.137));
-    float packedFlow = mix(0.12, 1.0, particleMode);
+    float packedFlow = particleMode;
     // Cancellation eases the orb back into a quiet, compact pose.
     float cancelled = u.chat == 4.0 ? 1.0 : 0.0;
     float actionKick = exp(-4.8 * actionAge) * sin(actionAge * 13.0);
@@ -131,9 +133,9 @@ vertex VertexOut moriParticleVertex(
     float3 pos = base;
     // Soft-body deformation: low-frequency breathing, lateral sway and a
     // subtle travelling surface wave keep the single black orb alive at rest.
-    float bodyBreath = sin(t * (u.energy == 0 ? 0.42 : 0.72)) * 0.026 * u.intensity
-        + breathe * 0.006 * u.intensity;
-    float chatBodyPulse = bodyPulsePose * (0.84 + 0.16 * sin(t * 2.35 + phase * 0.12));
+    float bodyBreath = sin(t * (u.energy == 0 ? 0.42 : 0.72)) * 0.018 * u.intensity
+        + breathe * 0.006 * u.intensity * particleMode;
+    float chatBodyPulse = bodyPulsePose * (0.94 + 0.06 * sin(t * 2.35));
     float actionPulse = actionKick * (
         stretching * 0.028 + touched * 0.048 + settlePulse * 0.020 + observing * 0.014
     );
@@ -143,7 +145,7 @@ vertex VertexOut moriParticleVertex(
     float lateralSway = sin(t * 0.52) * 0.018 * u.intensity;
     pos += float3(
         sin(t * 0.61 + phase) * flow * packedFlow + lateralSway * (0.5 + base.y),
-        cos(t * 0.49 + phase * 0.7) * flow * packedFlow + surfaceWave * 0.009 * u.intensity,
+        cos(t * 0.49 + phase * 0.7) * flow * packedFlow + surfaceWave * 0.009 * u.intensity * particleMode,
         sin(t * 0.73 + phase * 1.3) * flow * packedFlow
     );
     // A small, smooth squash/stretch follows high energy and touch states.
@@ -155,10 +157,10 @@ vertex VertexOut moriParticleVertex(
     pos.y /= sqrt(max(0.92, squash));
 
     pos += float3(sin(t * 1.3 + phase * 2.0), cos(t * 1.1 + phase * 1.4), 0)
-        * (observing * 0.024 + touched * 0.055) * max(0.18, u.intensity);
-    pos += float3(0, abs(sin(t * 1.1 + phase)) * stretching * 0.055, sin(t * 1.7 + phase) * settlePulse * 0.04);
+        * (observing * 0.024 + touched * 0.055) * max(0.18, u.intensity) * particleMode;
+    pos += float3(0, abs(sin(t * 1.1 + phase)) * stretching * 0.055, sin(t * 1.7 + phase) * settlePulse * 0.04) * particleMode;
     float touchWave = sin(length(base) * 13.0 - t * 5.2);
-    pos += normalize(base + float3(0.001)) * touchWave * touched * 0.045;
+    pos += normalize(base + float3(0.001)) * touchWave * touched * 0.045 * particleMode;
     pos *= 1.0 - cancelled * 0.018 * (0.5 + 0.5 * sin(t * 2.0));
 
     // One continuous field morphs the whole sphere: its body particles peel
@@ -181,11 +183,11 @@ vertex VertexOut moriParticleVertex(
 
     // A seeded vortex keeps the dispersed state visibly moving rather than
     // becoming a stationary cloud of dots.
-    float curl = curlStrength * (0.76 + 0.24 * sin(t * 1.72 + phase));
+    float curl = curlStrength * (0.76 + 0.24 * sin(t * 1.72 + phase)) * particleMode;
     pos += tangent * curl * orbitB + bitangent * curl * orbitA;
     float thoughtWave = sin(length(base) * 9.0 - t * 4.4 + phase * 0.25);
     pos += shellNormal * thoughtWave * scatter * 0.050;
-    float outward = active * 0.018 * sin(t + phase);
+    float outward = active * 0.018 * sin(t + phase) * particleMode;
     pos += shellNormal * outward;
     pos *= 1.0 - resting * 0.035;
 
@@ -354,7 +356,11 @@ vertex VertexOut moriParticleVertex(
     // painted dot overlay, or opacity crossfade between different bodies.
     const float3 bodyColor = float3(0.0);
     float drawableHeight = 720.0 / max(0.001, u.viewportScale);
-    float packedRadius = (isEye ? 0.0102 : 0.0138) * orbScale;
+    // Deliberate overlap in the interior removes the pinholes visible on
+    // the real device. The densely sampled silhouette gets a smaller
+    // footprint so its antialiased edge stays smooth instead of shaggy.
+    float packingRim = smoothstep(0.68, 0.92, length(base.xy) / 0.75);
+    float packedRadius = (isEye ? 0.0102 : mix(0.029, 0.018, packingRim)) * orbScale;
     float thoughtRadius = (0.46 + 0.22 * (0.5 + 0.5 * sin(phase + t * 1.4))) * 2.0 / drawableHeight;
     float travelRadius = (1.00 + 0.60 * (0.5 + 0.5 * sin(phase * 0.61 + t))) * 2.0 / drawableHeight;
     float radius = mix(packedRadius, thoughtRadius, thoughtProgress);

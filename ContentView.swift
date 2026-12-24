@@ -1040,7 +1040,9 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                         // Sample the in-flight presentation on retouch.
                         gestureOriginPull = visible
                         pullAmount = visible
-                        lastDragX = dx
+                        // Include the initial recognition distance on a closed row;
+                        // preserve the sampled position when interrupting a settle.
+                        lastDragX = visible < 0.5 && motion == nil ? 0 : dx
                         settleTask?.cancel()
                         motion = nil
                         if activeSwipedKey != rowKey {

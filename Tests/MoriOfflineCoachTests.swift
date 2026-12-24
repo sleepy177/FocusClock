@@ -76,6 +76,14 @@ final class MoriOfflineCoachTests: XCTestCase {
         XCTAssertNil(suggestion(Array(repeating: record(1500, interrupted: false), count: 4)))
     }
 
+    func testLocalCapabilityQuestionsDoNotRepeatUnrelatedAdvice() {
+        XCTAssertTrue(MoriOfflineCoach.directReply("你是什么模型？", chinese: true)?.contains("BGE") == true)
+        XCTAssertTrue(MoriOfflineCoach.directReply("Who are you?", chinese: false)?.contains("not a general generative model") == true)
+        XCTAssertNotNil(MoriOfflineCoach.directReply("我最近心情不太好", chinese: true))
+        XCTAssertNil(MoriOfflineCoach.directReply("我总是分心", chinese: true))
+        XCTAssertNil(MoriOfflineCoach.directReply("What's the weather today?", chinese: false))
+    }
+
     // These actually load and run both packaged models, including in CI.
     func testBothBundledEncodersInferKnownIntent() async throws {
         let coach = MoriOfflineCoach()

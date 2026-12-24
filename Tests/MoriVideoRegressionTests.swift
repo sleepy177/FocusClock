@@ -89,7 +89,7 @@ final class MoriVideoRegressionTests: XCTestCase {
         // The GPU still owns actual trajectories; this verifies no layout
         // axes or corners are starved by the adaptive sampling.
         var buckets = Array(repeating: 0, count: 25)
-        for index in 1...24_000 where index % 3 == 0 || index % 47 == 0 {
+        for index in 1...24_000 where index % 3 == 0 || index % 13 == 0 {
             let site = Float(index) + 0.5
             let x = site * 0.754877666
             let y = site * 0.569840296
@@ -101,7 +101,7 @@ final class MoriVideoRegressionTests: XCTestCase {
             buckets[row * 5 + col] += 1
         }
         XCTAssertGreaterThan(buckets.min() ?? 0, 180)
-        XCTAssertLessThan(buckets.max() ?? Int.max, 400)
+        XCTAssertLessThan(buckets.max() ?? Int.max, 450)
     }
 
     func testAssistantMarkdownPreservesChineseAndReadableBullets() {

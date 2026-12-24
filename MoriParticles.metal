@@ -130,7 +130,7 @@ vertex VertexOut moriParticleVertex(
     bool isLocal = u.baseScale > 0.9 && u.targetScale > 0.9;
     uint stableIndex = uint(round(phase / 0.137));
     bool settledThought = isLocal && thoughtProgress >= 0.999
-        && (isEye || stableIndex % 47u != 0u);
+        && (isEye || stableIndex % 13u != 0u);
     if (!isCore && !isSurfaceEye && (stationarySurface || settledThought)) {
         VertexOut invisible;
         invisible.position = float4(2.0, 2.0, 0.0, 1.0);
@@ -333,27 +333,24 @@ vertex VertexOut moriParticleVertex(
     const float orbProjectionScale = 1.94;
     float orbScale = mix(u.baseScale, u.targetScale, anchorProgress);
     float2 orbPosition = anchor + rotated * orbScale * orbProjectionScale;
-    // A small, deterministic subset travels in four interleaving tilted
-    // routes during thinking. No random blizzard, lattice, or skin texture.
-    // Each particle keeps its own identity as it travels back to the shell.
+    // A continuous three-dimensional cloud, not four wire rings. A stable
+    // low-discrepancy volume fills the silhouette, and each particle orbits
+    // at its own smoothly varying radius. No random spawning or hard swap.
     bool localRenderer = u.baseScale > 0.9 && u.targetScale > 0.9;
     uint routeIndex = uint(round(phase / 0.137));
-    bool thoughtDot = routeIndex % 47u == 0u && !isEye;
+    bool thoughtDot = routeIndex % 13u == 0u && !isEye;
     if (localRenderer && thoughtDot && thoughtProgress > 0.001) {
-        uint slot = routeIndex / 47u;
-        float track = float(slot % 4u);
-        float angle = float(slot / 4u) * (6.2831853 / 129.0)
-            + t * (0.68 + 0.08 * track) * (track < 2.0 ? 1.0 : -1.0);
-        float routeRadius = 0.48 + 0.095 * track;
-        float depthWave = sin(angle * 2.0 + track * 1.85 + t * 0.44);
-        float2 route = float2(
-            cos(angle) * routeRadius,
-            sin(angle) * routeRadius * (0.56 + 0.10 * track)
-                + depthWave * 0.085
-        );
-        float turn = track * 0.79 + sin(t * 0.29 + track) * 0.38;
-        route = float2(cos(turn) * route.x - sin(turn) * route.y,
-                       sin(turn) * route.x + cos(turn) * route.y);
+        float slot = float(routeIndex / 13u) + 0.5;
+        float radial = pow(fract(slot * 0.754877666), 1.0 / 3.0);
+        float z = fract(slot * 0.569840296) * 2.0 - 1.0;
+        float phi = fract(slot * 0.618033989) * 6.2831853;
+        float theta = phi + t * (0.46 + 0.32 * radial) + 0.22 * sin(t * 0.71 + z * 4.0);
+        float extent = radial * sqrt(max(0.0, 1.0 - z * z));
+        float3 cloud = float3(cos(theta) * extent, sin(theta) * extent, z * radial);
+        float tilt = 0.65 + 0.24 * sin(t * 0.45);
+        float2 route = float2(cloud.x, cloud.y * cos(tilt) - cloud.z * sin(tilt));
+        float breathing = 0.78 + 0.035 * sin(t * 1.7 + radial * 5.0);
+        route *= breathing;
         float2 thoughtPosition = anchor + route * float2(1.0 / max(0.2, u.aspect), 1.0);
         orbPosition = mix(orbPosition, thoughtPosition, thoughtProgress);
     }
@@ -422,7 +419,7 @@ vertex VertexOut moriParticleVertex(
     size *= mix(1.0, 1.24, bloom);
     size *= mix(1.0, 0.84, particleMode);
     if (localRenderer && thoughtDot) {
-        size = mix(size, 0.017 * (0.83 + 0.17 * sin(phase + t)), thoughtProgress);
+        size = mix(size, 0.0095 * (0.82 + 0.18 * sin(phase + t)), thoughtProgress);
     }
     // viewportScale already compensates for drawable height. Using scale
     // again made the full-screen handoff dots much smaller / rectangular.

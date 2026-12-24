@@ -526,7 +526,7 @@ struct MoriParticleView: UIViewRepresentable {
             // Preserve stable particle identities across pose changes, but
             // never submit thousands of instances whose shader discards them.
             // Surface: body and both eyes; motion: every third body point plus
-            // every thinking-route point; settled thinking: only four routes.
+            // every thinking-volume point; settled thinking: the sparse volume.
             func batch(_ points: [Particle]) -> ParticleBatch? {
                 guard let buffer = device.makeBuffer(bytes: points, length: MemoryLayout<Particle>.stride * points.count, options: .storageModeShared) else { return nil }
                 return ParticleBatch(buffer: buffer, count: points.count)
@@ -535,10 +535,10 @@ struct MoriParticleView: UIViewRepresentable {
             surfaceBatch = batch(values.filter { $0.position.w > 1.5 })
             motionBatch = batch(values.filter { p in
                 let index = stableIndex(p)
-                return p.position.w > 0.5 || index % 3 == 0 || index % 47 == 0
+                return p.position.w > 0.5 || index % 3 == 0 || index % 13 == 0
             })
             thoughtBatch = batch(values.filter { p in
-                p.position.w > 1.5 || (p.position.w < 0.5 && stableIndex(p) % 47 == 0)
+                p.position.w > 1.5 || (p.position.w < 0.5 && stableIndex(p) % 13 == 0)
             })
         }
 

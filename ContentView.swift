@@ -1101,11 +1101,14 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                     }
                 }
                 .frame(height: measuredRowHeight)
+                // Clip the stable content layout first; apply glass to the actual
+                // visible viewport, so the shrinking surface never paints into
+                // the action rail. Keep the title at the leading edge.
+                .frame(width: cardWidth, alignment: .leading)
                 .clipped()
                 .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme,
                     cornerRadius: AppRadius.listRow, interactive: interactiveContent)
                 .adaptiveGlassID("card_\(rowKey)", in: swipeMorphNS, useLiquidGlass: useLiquidGlass)
-                .frame(width: cardWidth, alignment: .trailing)
                 .contentShape(Rectangle())
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("swipe.card.\(rowKey)")
@@ -1979,9 +1982,9 @@ private struct FocusBuddyView: View {
         }
         .frame(width: buddyWidth, height: buddyHeight)
         .background {
-            if buddyColorScheme == .dark && captureTransitionSource {
-                // Soft ambient contrast behind the source in a dark theme.
-                // The detail uses its own neutral dark canvas. No rim on Mori.
+            if buddyColorScheme == .dark && (captureTransitionSource || captureTransitionTarget) {
+                // Soft ambient contrast at both measured endpoints in a dark theme.
+                // The orb remains entirely black; no rim or change in shape.
                 RadialGradient(colors: [.white.opacity(0.25), .clear],
                                center: .center, startRadius: 0, endRadius: 64)
                     .allowsHitTesting(false)
@@ -2073,7 +2076,7 @@ private struct MoriDetailSpaceView: View {
     let onRequestHealthAccess: () -> Void
     let onDisableHealthAccess: () -> Void
     let aiEndpoint: String
-    let localMode: Bool
+    @Binding var localMode: Bool
     let useLiquidGlass: Bool
     let colorScheme: ColorScheme
     @Binding var conversation: [MoriChatMessage]
@@ -2102,6 +2105,7 @@ private struct MoriDetailSpaceView: View {
     @State private var healthCardAbsorptionTask: Task<Void, Never>?
     @State private var restoredConversation = false
     @State private var readingMotion = MoriReadingMotion()
+    @State private var healthScrollRequest = 0
 
     private enum PendingAIAction {
         case send(String)
@@ -2134,6 +2138,24 @@ private struct MoriDetailSpaceView: View {
                     .padding(.trailing, 16)
                     .accessibilityLabel(l10n.moriCloseLabel)
                     .accessibilityIdentifier("mori.close")
+                }
+                .overlay(alignment: .topLeading) {
+                    Button {
+                        chatInputFocused = false
+                        setComposerHidden(false)
+                        healthScrollRequest += 1
+                    } label: {
+                        Image(systemName: "heart.text.square")
+                            .font(.system(size: 17, weight: .medium))
+                            .foregroundStyle(.primary)
+                            .frame(width: 44, height: 44)
+                            .adaptiveCapsuleSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, interactive: true)
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.leading, 16)
+                    .disabled(chatBusy)
+                    .accessibilityLabel(localized(zh: "健康数据", en: "Health metrics", ko: "건강 데이터", ja: "健康データ", ru: "Данные здоровья"))
+                    .accessibilityIdentifier("mori.health.show")
                 }
                 .padding(.top, 4)
                 .zIndex(2)
@@ -2298,6 +2320,11 @@ private struct MoriDetailSpaceView: View {
             .onChange(of: isPresented) { _, presented in
                 if presented { proxy.scrollTo("mori-health-top", anchor: .top) }
             }
+            .onChange(of: healthScrollRequest) { _, _ in
+                withAnimation(reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.86)) {
+                    proxy.scrollTo("mori-health-top", anchor: .top)
+                }
+            }
             .onChange(of: isPreparingHealthCards) { _, preparing in
                 if preparing {
                     withAnimation(.easeInOut(duration: 0.24)) {
@@ -2342,7 +2369,7 @@ private struct MoriDetailSpaceView: View {
 
     private var conversationMessages: some View {
         ForEach(conversation) { message in
-            MoriChatBubble(message: message, accentColor: accentColor)
+            MoriChatBubble(message: message, accentColor: accentColor, colorScheme: colorScheme)
                 .id(message.id)
         }
         .animation(.spring(response: 0.46, dampingFraction: 0.82), value: conversation.count)
@@ -2453,7 +2480,9 @@ private struct MoriDetailSpaceView: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .background(colorScheme == .dark ? Color(white: 0.16) : Color(uiColor: .systemBackground))
+        // The shared, opaque theme backdrop already covers the tab. Do not
+        // introduce a white rectangular footer over a custom background.
+        .background(Color.clear)
     }
 
     private var composerContents: some View {
@@ -2461,14 +2490,28 @@ private struct MoriDetailSpaceView: View {
             // Keep the data-handling note visible at rest, but give the user's
             // draft more room while the keyboard is presented.
             if !chatInputFocused {
-                Text(localMode ? l10n.moriOfflineNote : l10n.moriChatPreparing)
+                Menu {
+                    Button { localMode = true } label: {
+                        Label(l10n.moriOfflineTitle, systemImage: localMode ? "checkmark" : "iphone")
+                    }
+                    Button { localMode = false } label: {
+                        Label(localized(zh: "联网对话", en: "Online chat", ko: "온라인 대화", ja: "オンライン会話", ru: "Онлайн-чат"), systemImage: !localMode ? "checkmark" : "cloud")
+                    }
+                } label: {
+                    HStack(spacing: 5) {
+                        Text(localMode ? l10n.moriOfflineNote : l10n.moriChatPreparing)
+                            .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .multilineTextAlignment(.center)
+                        Image(systemName: "chevron.up.chevron.down")
+                    }
                     .font(.caption2)
                     .foregroundStyle(.secondary)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .multilineTextAlignment(.center)
                     .padding(.horizontal, 12)
-                    .transition(.opacity)
+                }
+                .disabled(chatBusy)
+                .accessibilityIdentifier("mori.mode")
+                .transition(.opacity)
             }
 
             if draftTooLong {
@@ -2846,7 +2889,7 @@ private struct MoriChatBubble: View {
         guard !isUser else { return AttributedString(message.content) }
         return MoriMarkdownDisplay.formatted(message.content)
     }
-    private var backgroundColor: Color { isUser ? accentColor.opacity(0.13) : Color.primary.opacity(0.065) }
+    let colorScheme: ColorScheme
     private var insertion: AnyTransition {
         .move(edge: isUser ? .trailing : .leading).combined(with: .opacity).combined(with: .scale(scale: 0.94))
     }
@@ -2862,7 +2905,20 @@ private struct MoriChatBubble: View {
                 .accessibilityIdentifier(isUser ? "mori.user.message" : "mori.assistant.message")
                 .padding(.horizontal, 17)
                 .padding(.vertical, 13)
-                .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(backgroundColor))
+                // Glass is scoped to the actual bubble, rather than a flat
+                // gray rectangle. A quiet tint differentiates the user's turn.
+                .background {
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .fill(.regularMaterial)
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                                .fill(isUser ? accentColor.opacity(0.11) : Color.clear)
+                        }
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                                .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.16 : 0.09), lineWidth: 0.65)
+                        }
+                }
             if !isUser { Spacer(minLength: 52) }
         }
         .frame(maxWidth: .infinity)
@@ -3589,7 +3645,7 @@ struct ContentView: View {
                 readinessSnapshotJSON = ""
             },
             aiEndpoint: resolvedMoriAIEndpoint,
-            localMode: moriOfflineMode,
+            localMode: $moriOfflineMode,
             useLiquidGlass: useLiquidGlass,
             colorScheme: effectiveColorScheme,
             conversation: $moriConversation,
@@ -3839,7 +3895,7 @@ struct ContentView: View {
                 if showMoriSpace {
                     // Only the background and the live detail receive the radial
                     // mask. The full-screen Metal wave remains ABOVE both.
-                    (effectiveColorScheme == .dark ? Color(white: 0.16) : Color(uiColor: .systemBackground))
+                    moriThemeBackdrop
                         .mask(MoriWaveMask(progress: moriRevealProgress, source: moriSourceFrame))
                         .ignoresSafeArea(.container)
                         .allowsHitTesting(false)
@@ -4079,6 +4135,16 @@ struct ContentView: View {
             solidGradientBackground
 #endif
         }.animation(.easeInOut(duration: 0.4), value: accentColor)
+    }
+
+    private var moriThemeBackdrop: some View {
+        ZStack {
+            // Use the same background as the source page with a translucent
+            // legibility veil. The underlying tab is never visible through it.
+            effectiveColorScheme == .dark ? Color(white: 0.18) : Color.white
+            backgroundLayer
+            Rectangle().fill(effectiveColorScheme == .dark ? Color(white: 0.23).opacity(0.70) : Color.white.opacity(hasActiveBgImage ? 0.64 : 0.20))
+        }
     }
 
     private var solidGradientBackground: some View {
@@ -5649,6 +5715,15 @@ struct ContentView: View {
             totalSessionSeconds = safeMins * 60; remainingSeconds = totalSessionSeconds
         }
         if let data = recordsJSON.data(using: .utf8), let decoded = try? JSONDecoder().decode([SessionRecord].self, from: data) { records = decoded }
+#if DEBUG
+        // XCTest launch arguments may parse JSON as a property list instead of
+        // a String. Use a private base64 fixture only in a debug test process.
+        if let fixture = ProcessInfo.processInfo.environment["FOCUSCLOCK_UI_HISTORY_B64"],
+           let data = Data(base64Encoded: fixture),
+           let decoded = try? JSONDecoder().decode([SessionRecord].self, from: data) {
+            records = decoded
+        }
+#endif
         if let data = tasksJSON.data(using: .utf8), let decoded = try? JSONDecoder().decode([FocusTask].self, from: data) { tasks = decoded }
         if let data = readinessSnapshotJSON.data(using: .utf8), let decoded = try? JSONDecoder().decode(ReadinessSnapshot.self, from: data) { readinessSnapshot = decoded }
         if let data = moriIndividualStateJSON.data(using: .utf8),

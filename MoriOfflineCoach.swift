@@ -194,9 +194,37 @@ actor MoriOfflineCoach {
         guard let language = MoriWordPiece.language(question) else {
             return Self.advice(.outside, context: context, chinese: preferChinese)
         }
+        // The encoder is intentionally not a generative chat model. Answer
+        // a handful of clear capability and greeting questions honestly before
+        // classification, instead of repeating an unrelated focus template.
+        if let reply = Self.directReply(question, chinese: language == "zh") { return reply }
         let intent = try classify(question, language: language)
         try Task.checkCancellation()
         return Self.advice(intent, context: context, chinese: language == "zh")
+    }
+
+    static func directReply(_ question: String, chinese: Bool) -> String? {
+        let normalized = question.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+            .trimmingCharacters(in: .punctuationCharacters)
+        let identity = chinese ? ["你是什么模型", "你是什么ai", "你是谁", "你是哪个模型", "你能做什么"]
+            : ["what model are you", "who are you", "what can you do", "what ai are you"]
+        let greetings = chinese ? ["你好", "嗨", "哈喽", "早上好", "晚上好"]
+            : ["hi", "hello", "hey", "good morning", "good evening"]
+        let lowMood = chinese ? ["我最近心情不好", "我心情不好", "我最近心情不太好", "我今天很累"]
+            : ["i feel down", "i feel sad", "i'm feeling down", "i am tired today"]
+        if identity.contains(normalized) {
+            return chinese ? "我是 Mori。目前处于设备端模式：用本地中英文 BGE 语义模型理解专注、任务和休息问题，再根据你的近期记录给出建议。我不是通用生成式模型，不会自动上传消息。需要更开放的对话，可以主动切换联网模式。"
+                : "I'm Mori in on-device mode. Local bilingual BGE encoders recognize focus, task and break questions, and I use recent records to offer suggestions. I am not a general generative model and never upload local messages. You can explicitly switch to online chat."
+        }
+        if greetings.contains(normalized) {
+            return chinese ? "你好。今天不妨从一件很小、你自己愿意做的事开始。也可以直接问我怎么安排专注、休息或任务。"
+                : "Hello. Start with one small thing you actually want to do, or ask me about focus, breaks or your tasks."
+        }
+        if lowMood.contains(normalized) {
+            return chinese ? "今天不必急着要求自己高效。先给自己一点休息空间，如果愿意，可以从能轻松完成的小事开始。设备端模式无法展开深入对话，也不会把这些消息自动上传。"
+                : "You don't need to push yourself to be productive today. Give yourself room to rest, and start with something manageable if you want. On-device mode cannot carry a deeper conversation and will not upload these messages."
+        }
+        return nil
     }
 
     static func advice(_ intent: MoriOfflineIntent, context: MoriOfflineContext, chinese: Bool) -> String {

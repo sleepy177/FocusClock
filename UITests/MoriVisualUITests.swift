@@ -9,34 +9,13 @@ final class MoriVisualUITests: XCTestCase {
     func testLocalMotionAcrossTabsAndBeam() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
-        // Synthetic local history establishes a comparable pattern before
-        // the timer starts. No real user records or health data are supplied.
-        let now = Date().timeIntervalSinceReferenceDate
-        let fixtures: [[String: Any]] = [720, 840, 1500, 1500].enumerated().map { index, duration in
-            ["id": UUID().uuidString, "title": "Focus QA", "mode": "countdown",
-             "durationSeconds": duration, "colorHex": "#0A84FF",
-             "completedAt": now - Double(index + 1) * 60, "plannedSeconds": 1500,
-             "wasInterrupted": index < 2]
-        }
-        let history = try JSONSerialization.data(withJSONObject: fixtures)
-        let historyString = try XCTUnwrap(String(data: history, encoding: .utf8))
         app.launchArguments += ["-zilvzhong.v7.language", "zh-Hans", "-focusclock.mori.offline.v1", "YES",
-                                "-zilvzhong.v7.recordsJSON", historyString, "-zilvzhong.v7.focusMinutes", "25"]
+                                "-focusclock.timer.hasConfiguredInitialDuration.v1", "YES", "-zilvzhong.v7.focusMinutes", "25"]
         app.launch()
         func element(_ id: String) -> XCUIElement {
             app.descendants(matching: .any).matching(identifier: id).firstMatch
         }
-        let timer = element("dock.0")
-        XCTAssertTrue(timer.waitForExistence(timeout: 15))
-        XCTAssertTrue(element("timer.primary").waitForExistence(timeout: 8))
-        let suggestion = element("timer.rhythm.suggestion")
-        XCTAssertTrue(suggestion.waitForExistence(timeout: 8))
-        XCTAssertTrue(suggestion.label.contains("10"))
-        suggestion.tap()
-        let digits = element("timer.digits")
-        let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "10:00"), object: digits)
-        XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 8), .completed)
-        XCTAssertFalse(suggestion.exists)
+        XCTAssertTrue(element("timer.primary").waitForExistence(timeout: 15))
         sleep(1)
         element("dock.3").tap()
         let newTask = element("task.new")
@@ -97,6 +76,13 @@ final class MoriVisualUITests: XCTestCase {
         XCTAssertTrue(reply.waitForExistence(timeout: 45))
         XCTAssertTrue(reply.label.contains("On-device suggestion"))
         XCTAssertTrue(reply.label.contains("15") || reply.label.contains("10"))
+        let healthShortcut = element("mori.health.show")
+        XCTAssertTrue(healthShortcut.waitForExistence(timeout: 8))
+        let healthReady = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true AND hittable == true"), object: healthShortcut)
+        XCTAssertEqual(XCTWaiter.wait(for: [healthReady], timeout: 8), .completed)
+        healthShortcut.tap()
+        let healthGrant = element("mori.health.grant")
+        XCTAssertTrue(healthGrant.waitForExistence(timeout: 8))
         XCTAssertFalse(app.buttons["同意并发送"].exists, "Local messages must not request network consent.")
         close.tap()
         XCTAssertTrue(orb.waitForExistence(timeout: 12))
@@ -127,6 +113,41 @@ final class MoriVisualUITests: XCTestCase {
         end.tap()
         end.tap()
         waitForStatus("准备专注")
+    }
+
+    @MainActor
+    func testOptionalRhythmSuggestion() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        // Synthetic local history establishes a comparable pattern before
+        // the timer starts. No real user records or health data are supplied.
+        let now = Date().timeIntervalSinceReferenceDate
+        let fixtures: [[String: Any]] = [720, 840, 1500, 1500].enumerated().map { index, duration in
+            ["id": UUID().uuidString, "title": "Focus QA", "mode": "countdown",
+             "durationSeconds": duration, "colorHex": "#0A84FF",
+             "completedAt": now - Double(index + 1) * 60, "plannedSeconds": 1500,
+             "wasInterrupted": index < 2]
+        }
+        let history = try JSONSerialization.data(withJSONObject: fixtures)
+        app.launchEnvironment["FOCUSCLOCK_UI_HISTORY_B64"] = history.base64EncodedString()
+        app.launchArguments += ["-zilvzhong.v7.language", "zh-Hans", "-focusclock.mori.offline.v1", "YES",
+                                "-focusclock.timer.hasConfiguredInitialDuration.v1", "YES", "-zilvzhong.v7.focusMinutes", "25"]
+        app.launch()
+        func element(_ id: String) -> XCUIElement {
+            app.descendants(matching: .any).matching(identifier: id).firstMatch
+        }
+        let timer = element("dock.0")
+        XCTAssertTrue(timer.waitForExistence(timeout: 15))
+        XCTAssertTrue(element("timer.primary").waitForExistence(timeout: 8))
+        let suggestion = element("timer.rhythm.suggestion")
+        XCTAssertTrue(suggestion.waitForExistence(timeout: 8))
+        XCTAssertTrue(suggestion.label.contains("10"))
+        suggestion.tap()
+        let digits = element("timer.digits")
+        let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "10:00"), object: digits)
+        XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 8), .completed)
+        XCTAssertFalse(suggestion.exists)
+        app.terminate()
     }
 
     @MainActor

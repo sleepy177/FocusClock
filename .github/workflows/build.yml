@@ -567,6 +567,7 @@ jobs:
             -derivedDataPath build-tests \
             -parallel-testing-enabled NO \
             -only-testing:FocusClockUITests/MoriVisualUITests/testLocalMotionAcrossTabsAndBeam \
+            -only-testing:FocusClockUITests/MoriVisualUITests/testOptionalRhythmSuggestion \
             -resultBundlePath visual-qa/FocusClockLocal.xcresult \
             CODE_SIGNING_ALLOWED=NO
           finish_recording

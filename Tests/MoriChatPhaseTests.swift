@@ -2,6 +2,39 @@ import XCTest
 @testable import FocusClock
 
 final class MoriChatPhaseTests: XCTestCase {
+    func testChatEndpointIsHTTPSAndCannotCarryEmbeddedCredentials() throws {
+        XCTAssertEqual(try MoriAIService.normalizedChatURL(endpoint: "https://example.com/").absoluteString,
+                       "https://example.com/chat")
+        XCTAssertEqual(try MoriAIService.normalizedChatURL(endpoint: "https://example.com/api/chat?unused=yes#frag").absoluteString,
+                       "https://example.com/api/chat")
+        XCTAssertThrowsError(try MoriAIService.normalizedChatURL(endpoint: "http://example.com"))
+        XCTAssertThrowsError(try MoriAIService.normalizedChatURL(endpoint: "https://user:password@example.com"))
+        XCTAssertThrowsError(try MoriAIService.normalizedChatURL(endpoint: "https://"))
+    }
+
+    func testChatRedirectDelegateDoesNotReplayConsentedMessage() throws {
+        let source = try XCTUnwrap(URL(string: "https://example.com/chat"))
+        let target = try XCTUnwrap(URL(string: "https://different.example/chat"))
+        let session = URLSession(configuration: .ephemeral)
+        defer { session.invalidateAndCancel() }
+        var request = URLRequest(url: source)
+        request.httpMethod = "POST"
+        request.httpBody = Data("test fixture".utf8)
+        let task = session.dataTask(with: request) // suspended; no network access
+        defer { task.cancel() }
+        let response = try XCTUnwrap(HTTPURLResponse(url: source, statusCode: 307,
+                                                     httpVersion: "HTTP/1.1",
+                                                     headerFields: ["Location": target.absoluteString]))
+        request.url = target
+        let completion = expectation(description: "Redirect rejected")
+        MoriChatRedirectDelegate().urlSession(session, task: task, willPerformHTTPRedirection: response,
+                                              newRequest: request) { redirected in
+            XCTAssertNil(redirected)
+            completion.fulfill()
+        }
+        wait(for: [completion], timeout: 1)
+    }
+
     func testChatPhasesRemainIndependentNamedStates() {
         XCTAssertEqual(MoriChatPhase.idle.rawValue, "idle")
         XCTAssertEqual(MoriChatPhase.thinking.rawValue, "thinking")

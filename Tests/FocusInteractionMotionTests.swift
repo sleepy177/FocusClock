@@ -34,6 +34,15 @@ final class FocusInteractionMotionTests: XCTestCase {
         XCTAssertEqual(FocusScrollEdgeCoverage.feather(viewportHeight: 1500), 120)
     }
 
+    func testCalendarEmphasisIsReservedForActualRecordsSelectionAndToday() {
+        XCTAssertEqual(FocusCalendarDayRole.resolve(selected: false, today: false, hasRecords: false), .ordinary)
+        XCTAssertEqual(FocusCalendarDayRole.resolve(selected: false, today: true, hasRecords: false), .today)
+        XCTAssertEqual(FocusCalendarDayRole.resolve(selected: false, today: false, hasRecords: true), .recorded)
+        XCTAssertEqual(FocusCalendarDayRole.resolve(selected: false, today: true, hasRecords: true), .recorded)
+        XCTAssertEqual(FocusCalendarDayRole.resolve(selected: true, today: true, hasRecords: true), .selected)
+        XCTAssertEqual(FocusCalendarDayRole.resolve(selected: true, today: false, hasRecords: false), .selected)
+    }
+
     func testOnlyFocusedFieldShowsOutline() {
         for contrast in [false, true] {
             let inactive = FocusFieldOutline(focused: false, highContrast: contrast)

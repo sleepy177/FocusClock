@@ -10,6 +10,16 @@
 核对时分支 HEAD：`df8d6dda400b74c58783c372c4e8a6261f4a3643`  
 稳定分支：`main`（禁止擅自修改、合并或重置）
 
+## 最新开发检查点 — 2026-12-25 00:51（北京时间）
+
+此检查点覆盖较早的源码与 CI 状态。用户已否定 #644 真机观感，停止频繁发送仅通过编译的试验包；下一阶段须根据真实静态界面及交互验收反复修。用户明确 Neural Expressive 参考方向，以知序自己的品牌、原生 SwiftUI/Metal、克制的有效动效实现。详细新增的设计研究与读到/未读状态记录在 [Interface-QA](Interface-QA.md)，优先使用用户原实机参考。不要把参考逐条盲目塞入产品。
+
+- #655 source `a592deb9afe83cf67c2b67a3b08e2ab8caabe5a4`, run `51624741491`: 真实 Release 编译、Run unit tests 和 UI target 编译均成功；独立 native light/dark stills 步骤还在执行，未获得可审阅结果。新增真正的内容、辅助、交互控制三层材质与中性主题画布；保留真实动态液态玻璃、关系适配及原功能。
+- #650 source `c3d184cd6581743e78f3bc002f2898b0aaaed307`, run `51622363888`: build/unit/UI target 成功，实际本地交互测试步骤失败，诊断正在上传，job log 暂不可读；必须取真实 xcresult/断言再定位。Mori HTTPS 重定向拒绝安全增强仍保留。
+- #652 baseline canceled；#654 build success。最新代码 `b7889f712a163f2e5e61af684d237065a82bd039`, #660 run `51627947677` 已触发。新增正向/反向真实 scroll geometry coverage，若没有隐藏内容则关闭该边模糊，羽化适配 viewport；Mori键盘和卡片吸入不破坏；发送按钮保留36pt视觉、44pt真实触区，计时Done同样满足44；严格单测/UI断言、静态截图查看。待核验编译，不能声称新 shader/视觉已通过。
+- 参考来源与后续审查：Apple HIG materials、Anthropic 实际视觉审查研究、Google Neural Expressive、用户小红书多篇，以及 Cantrip 渐进模糊和热区（作者原文）、Libraries.dev SwiftUI Thinking Orbs / Wave、Open UI 实例、BUCK × Google。见 Interface-QA。确保清晰、温暖、有方向，留白合理；不是全局光效、假高级、功能删减或贴图。仍坚持黑球由同一粒子构成，勿叠加其他小球。
+- 原普通聊天仍不支持 Dot 发送，Work/Codex 5h 实际0%，预计01:22重置，周39%（00:43检查）。按许可继续现有仓库直接开发，不假称已切换 GPT-6.3-Astra。后续如有真实可使用的已有任务优先切换用户明确指定模型；云端工作与 CI 不依赖用户设备。1/1 08:00 RC 提审准备目标不变；main 保持不动。
+
 ## 1.0 发布候选目标 — 2026-12-25 00:11（北京时间）
 
 用户已委托持续自主开发，**2027-01-01 08:00 北京时间**是交付 App Store 提审准备版的检查点；12-25 08:00 仍检查当日测试包，之后不停工。用户不再频繁查看项目，由开发者自行学习后续分享的设计链接、取舍合适效果，避免无用装饰与贴图。无需每次确认可逆开发，重大进展、实际阻塞和最终结果再通知。

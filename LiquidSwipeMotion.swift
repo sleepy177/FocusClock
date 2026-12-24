@@ -1,17 +1,37 @@
 import Foundation
 import CoreGraphics
 
-/// A monotonic, bounded settle curve. A new touch samples the displayed position,
-/// not the old animation target, so dragging right during a left settle is continuous.
+/// Critically damped, velocity-continuous settle. The rail has physical
+/// bounds, so a hard edge can absorb an outward flick without overshooting.
+/// A new touch still samples the visible position, never the old target.
 struct LiquidSwipeMotion {
     let from: CGFloat
     let to: CGFloat
     let start: TimeInterval
     let duration: TimeInterval
+    let initialVelocity: CGFloat
+    let upperBound: CGFloat
+
+    init(from: CGFloat, to: CGFloat, start: TimeInterval, duration: TimeInterval,
+         initialVelocity: CGFloat = 0, upperBound: CGFloat? = nil) {
+        self.from = from
+        self.to = to
+        self.start = start
+        self.duration = duration
+        self.upperBound = max(from, max(to, upperBound ?? 0))
+        self.initialVelocity = initialVelocity.isFinite ? min(2500, max(-2500, initialVelocity)) : 0
+    }
+
     func value(at time: TimeInterval) -> CGFloat {
-        let t = min(1, max(0, (time - start) / max(0.001, duration)))
-        let progress = CGFloat(1 - pow(1 - t, 3))
-        return from + (to - from) * progress
+        let elapsed = max(0, time - start)
+        guard elapsed < duration else { return to }
+        let t = CGFloat(elapsed)
+        let omega = CGFloat(11 / max(0.001, duration))
+        let offset = from - to
+        // Exact solution for x'' + 2ωx' + ω²x = 0.
+        // Its derivative at t=0 is the actual release velocity.
+        let displacement = (offset + (initialVelocity + omega * offset) * t) * exp(-omega * t)
+        return min(upperBound, max(0, to + displacement))
     }
 }
 

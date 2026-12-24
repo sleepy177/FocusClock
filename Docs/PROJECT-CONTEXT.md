@@ -10,6 +10,12 @@
 核对时分支 HEAD：`df8d6dda400b74c58783c372c4e8a6261f4a3643`  
 稳定分支：`main`（禁止擅自修改、合并或重置）
 
+## 04:46 真实 XCTest 与设备端模型精度修复 — 2026-12-25 北京时间
+
+- #692 稳定 Intel CI job `159671106952` 完整原始日志已可读：`Build local UI validation target` 冷编译在 ContentView.swift SwiftCompile 时 660s wrapper 超时退出124；非业务/源码断言。独立 `Run unit tests` 真正跑完130 tests，2 个失败断言集中同一 `testBothBundledEncodersInferKnownIntent`：中文和英文精确 distraction 原型的真实 Core ML 预测都返回 outside；其余测试通过。明确通过 `testOnlyNewestDockLayerOwnsSharedCommandsAndRenderer`、两边磁性粒子覆盖/解构重组、通知连颈/释放速度/反向/精确终点、Mori 前景可逆、scroll frost 和日历强调。Unit artifact `17797367513`，outer SHA256 `84c158d68cb2b422a397544ceb40ffdea5ee7be2fa57b7e2ee4d654a5e2ec905`。无真实静图，不称视觉验收。
+- 根据 Apple [Core ML typed execution](https://apple.github.io/coremltools/docs-guides/source/typed-execution.html)，敏感模型可保持 FP32，CPU/GPU均可，ANE 不再适用。目前失败原因可能是 FP16 数值偏差，尚未证明；拒绝降低阈值、硬编码关键词或把 expected 改成 outside。`49fa4bd` 两份原有 pin/hash 保持，转为 FP32，新增由真实 PyTorch source 产生的固定中英文 IDs/mask/embedding fixture；`72f952e` 仅 DEBUG CPU calibration entry，`c6ccbb0` 保留真实 classification 和 outside 断言、新增真实 native tokenizer 与 source IDs/mask 完全相等、native embedding cosine>0.98。包体仍受500MB gate，预计大于107MB但不凑大小，实际体积以产物为准。需要真实 iOS Core ML 回归，不能先宣称修好。
+- 最新实际源码 `c070dc8fd5b79aca2f5b11f64fbe3622cd45cd91` #696 run `51664087248`：新 FP32 cache key/manifest 校验，独立 generic native app-only compile (native host arch) 1200s，并在真实 boot 后直接静帧；XCTest 单测、独立 UI harness build各自执行，不因视觉失败跳过单测，不删除断言。先编译 App 后启动迁移以免竞争，保留180s UI test timeout、无录像。更改的 Python conversion 和 workflow YAML 已在本机实际语法校验通过；最终以真实 CI 为准。#696正在运行。main 实核未动；Work 5h100%周39%，仅本Dot支持发送，未宣称切换Astra。8点检查点不变。
+
 ## 04:01 稳定版 UI 检查仍待定位 — 2026-12-25 北京时间
 
 - #692 job 159671106952 `Build local UI validation target` 已实际 failure，独立 boot/静帧 skipped，当前 `Run unit tests` 确实 in_progress（证明新 guard 起效）。原始 job log endpoint 暂时 404 BlobNotFound，不能猜是编译或 runner timeout。继续该已运行的 unit job，不重启、不把失败静帧称为审美通过。待完整原始 logs 定位 UI target，下一轮可考虑将 generic iphonesimulator App build 与 UI test target build 分开，使真实静帧不被 UI harness 编译阻断，仍保留全部严格 XCTest；先确认真实原因再改。#692 同源 Release IPA 及完整性验证不变。

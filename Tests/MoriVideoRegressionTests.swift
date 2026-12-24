@@ -36,6 +36,35 @@ final class MoriVideoRegressionTests: XCTestCase {
         }
     }
 
+    func testNotificationRailRetainsRoundedSilhouettesAcrossWidthsAndDrag() {
+        for width in [CGFloat(250), 320, 352, 480] {
+            for height in [CGFloat(64), 84, 112] {
+                for count in [CGFloat(1), 2, 3] {
+                    let gap = LiquidSwipeGeometry.spacing(width: width, height: height, count: count)
+                    let rail = LiquidSwipeGeometry(width: width, height: height, count: count, gap: gap)
+                    XCTAssertEqual(rail.cornerRadius, min(height * 0.44, rail.minimumVisibleCard * 0.5), accuracy: 0.001)
+                    XCTAssertEqual(rail.buttonRadius, min(rail.cornerRadius, rail.buttonWidth * 0.5), accuracy: 0.001)
+                    XCTAssertLessThanOrEqual(rail.cornerRadius * 2, rail.cardWidth(rail.fullReveal) + 0.001)
+                    for fraction in [CGFloat(0.1), 0.25, 0.5, 0.9, 1] {
+                        let pull = rail.fullReveal * fraction
+                        XCTAssertEqual(rail.actionWidth(pull), rail.buttonWidth * fraction, accuracy: 0.001)
+                        XCTAssertEqual(rail.actionHeight(pull), height * fraction, accuracy: 0.001)
+                        XCTAssertLessThanOrEqual(rail.buttonRadius * fraction * 2, rail.actionWidth(pull) + 0.001)
+                    }
+                }
+            }
+        }
+    }
+
+    func testFirstDragAndImmediateReverseHaveNoLostDisplacement() {
+        let rail = LiquidSwipeGeometry(width: 352, height: 64, count: 3, gap: 6)
+        let first = rail.drag(from: 0, previousX: 0, currentX: -24)
+        XCTAssertEqual(first, 24, accuracy: 0.001)
+        let reverse = rail.drag(from: first, previousX: -24, currentX: -12)
+        XCTAssertEqual(reverse, 12, accuracy: 0.001)
+        XCTAssertEqual(rail.drag(from: reverse, previousX: -12, currentX: 0), 0, accuracy: 0.001)
+    }
+
     func testRetouchStartsFromVisiblePositionAndReverses() {
         let opening = LiquidSwipeMotion(from: 0, to: 220, start: 1, duration: 0.3)
         let visible = opening.value(at: 1.12)

@@ -3307,6 +3307,9 @@ struct ContentView: View {
     @StateObject private var healthKit = HealthKitService()
 
     @State private var didLoadData: Bool = false
+#if DEBUG && targetEnvironment(simulator)
+    @State private var staticQAStarted = false
+#endif
     @State private var selectedTab: DockTab = .timer
     @State private var floatingHeaderHeight: CGFloat = 56
     @State private var floatingDockHeight: CGFloat = 58
@@ -4113,6 +4116,11 @@ struct ContentView: View {
                 await healthKit.refresh()
             }
             }
+            .task {
+#if DEBUG && targetEnvironment(simulator)
+                await prepareStaticQARoute()
+#endif
+            }
             .simultaneousGesture(
                 DragGesture(minimumDistance: 26, coordinateSpace: .local)
                     .onEnded { value in
@@ -4251,6 +4259,50 @@ struct ContentView: View {
             Text(l10n.healthPermissionIntroMessage)
         }
     }
+
+#if DEBUG && targetEnvironment(simulator)
+    /// CI fallback uses the actual compiled native screens, not a mock or
+    /// image composition. This is absent from the shipped Release binary.
+    /// It is separate from XCTest; it cannot certify any gesture or transition.
+    @MainActor
+    private func prepareStaticQARoute() async {
+        guard !staticQAStarted,
+              let route = ProcessInfo.processInfo.environment["FOCUSCLOCK_QA_STATIC_ROUTE"],
+              ["focus", "tasks", "settings", "insights-month", "mori"].contains(route) else { return }
+        staticQAStarted = true
+        loadDataIfNeeded()
+        switch route {
+        case "tasks": selectTab(.tasks, animated: false)
+        case "settings": selectTab(.settings, animated: false)
+        case "insights-month":
+            statsRange = .month
+            selectTab(.timeline, animated: false)
+        case "mori":
+            selectTab(.timeline, animated: false)
+            for _ in 0..<80 {
+                if Task.isCancelled { return }
+                if scenePhase == .active && moriSourceFrame != .zero { break }
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+            guard scenePhase == .active, moriSourceFrame != .zero else { return }
+            openMoriSpace()
+            for _ in 0..<100 {
+                if Task.isCancelled { return }
+                if moriSpaceContentVisible && !moriWaveIsActive { break }
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+            guard moriSpaceContentVisible && !moriWaveIsActive else { return }
+        default: selectTab(.timer, animated: false)
+        }
+        // Wait for settled layout, then acknowledge the route in the clean
+        // simulator's own cache. No real user data or network involved.
+        try? await Task.sleep(for: .milliseconds(750))
+        guard !Task.isCancelled, scenePhase == .active,
+              let cache = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first else { return }
+        try? FileManager.default.createDirectory(at: cache, withIntermediateDirectories: true)
+        try? route.write(to: cache.appendingPathComponent("focusclock-static-qa-ready"), atomically: true, encoding: .utf8)
+    }
+#endif
 
     private func selectTab(_ tab: DockTab, animated: Bool = true) {
         guard tab != selectedTab else { return }

@@ -10,6 +10,15 @@
 核对时分支 HEAD：`df8d6dda400b74c58783c372c4e8a6261f4a3643`  
 稳定分支：`main`（禁止擅自修改、合并或重置）
 
+## 05:48 原生截图对比、真实单测及下一次候选 — 2026-12-25 北京时间
+
+- #696 完整 job `159700499501` 已完成，原始日志实查：Direct setup 是 45s simctl install 超时（已后移并延长）；Light/Dark Mori 关闭后 orb 未返回，task.new 真实 not hittable。Swipe 的 runner 在 AX loaded notification 阶段超时，Rhythm 与 Online 均独立 wrapper exit124，尚无业务断言证明功能错误或成功；不能假称网络或业务已修复。
+- #703 实查浅/深各14张原生PNG（light artifact `17803355082` SHA `a0c96d32ccd0397581a73871e90497b8b2ae4398ceb2c879b7b2f6ebe1dbbfd0`，dark `17801738801` SHA `c64643434234bd41cf13885d84183369c4f826629cc5cdc0667b8dcde25035b6`），两ZIP/manifest/实图接触表已核验；黑球、主题色环稳定，旧键盘黑边仍在（这是#713之前），不能声称任务拉丝实图。#703 light task.new 存在且 y125.3..195.3 仍 not-hittable，AX透明Other y0..218.3 重现；dark task.new 位置 inf，故真实task未正常完成。#720 真实空frost host卸载针对该问题，仍待严格回归。
+- #713 `21e25857be0f9c80ba2616d2c70f8833c5e002a1` Release+实际单位测试成功；artifact `17802893146` ZIP SHA `d5fa05ec9437c882b69788a641b2896112a1902e404378cb1eb04b36acd7b9d2`，下载校验解压zstd原始 XCTest日志 **133 tests, zero failures**，双语真实模型与新contrast/close deadline pass。IPA artifact `17802380931` outer SHA `eeabc65abd6121d794667cd9cc4d0354496c6a869a92e8ade0c107c9fd8cba0e` 下载两ZIP验证通过，IPA **135414869 bytes SHA f81a4303bcbe04b4ea487a4b1fe1a92f1a08c08ee451c856e84fbdfe5541446d**。Direct static artifact `17804105010` SHA `756fc47ce121c43c081812d06ac5e9f9cd096133633f0b67066f320d2b5a4bbb` 实查14 routes no matching readiness，未产图；新#720 stage机制解决待验。#713独立UI尚在运行。
+- #720 `7cd4157d9a70cb0df4e63ba6fd022d79a9725d91` run `51670113224` Release真实成功，IPA artifact `17802599087` outer SHA `58bbcf1d1f137079b40bf166ba44ba89d2138bdbbd8c26359399e3641d8ca02a` 实下载两ZIP均通过，**135416133 bytes SHA 75f8ca87d6ed34a0b32dd24aede1f8d7dbf1a9e8387026ae906bce7b0e153eeb**。同源 unit实际进行中，需核对后选08点候选，不先交付或声称UI完成。
+- 本轮另据#703实测像素：深色蓝色计时按钮 RGB(8,131,255) 白字对比约3.68:1，黑字5.70:1；浅色蓝RGB(10,131,254)黑字5.69:1；真实灰卡暗色 RGB(56,56,56) 原蓝文字约3.18:1。不是系统theme必然自动反色。依据先前W3C原则，`44e2c2f` 有色文字参考实际卡面代表亮度0.82/0.055，最小幅度向对比中性色调整保留色相，原生饱和填充按钮依实际tint亮度选黑/白而非scheme（仅两处计时主/确认控制），无色glass仍primary；原nontext outline保留。新增2个真单测（深浅/多主题、样本像素、glass/fallback），`d80f690` 两份完整预检从该commit重新获取全部20个源文件均实通过。最终source `f6848b6c250ba01f9e37ca65311f2b77f6b89eb3` #723 run `51672694938` in_progress，新增实际helper断言，保留已有手势、粒子、功能。尚未CI验证。优先下一轮#713 return-before-assertion实际图与#720 static marker/fixture图/units，以及#723实际build/tests；勿把静态fixture或unit冒充手势验收。
+- Work usage 5h100%、weekly39%、credits0，只有Dot支持send；未声称使用Astra。main `41c4adc73f7888e806444b3792d71ef84c9ee17b` 实际不变。08点阶段交付如仍有失败，发送最高实际可测试候选+真实未通过项，而非小修多包；1/1 08提审候选目标不变。
+
 ## 05:31 任务命中回归与原生静帧入口 — 2026-12-25 北京时间
 
 - #696 实际 Local-QA `17802460555` (outer SHA `e8cb5a1ea156d2797a7246eef569c7a7df14dbeb6e2c074ee2712a8c9e9da54f`) 真实日志：`Failed to not hittable: Button, {{20.0, 125.3}, {362.0, 70.0}}, identifier: 'task.new'`。与深色实图QA相同，非假定按钮不存在。#696 Swipe-QA `17801234265` ZIP校验通过，但没有找到对应 test case 真实错误；完整 job正在最后上传，下一轮取原始日志查 swipe/rhythm/online 真实原因（所有步骤记录失败，不能泛称模型失败）。

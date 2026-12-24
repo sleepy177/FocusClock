@@ -10,6 +10,11 @@
 核对时分支 HEAD：`df8d6dda400b74c58783c372c4e8a6261f4a3643`  
 稳定分支：`main`（禁止擅自修改、合并或重置）
 
+## 02:51 补充 — 2026-12-25 北京时间
+
+- #684 stable Intel QA-only runner 已成功领取，前置/项目生成实际成功，但 `Build local UI validation target` 失败，后续未获得 PNG；unit 因 reordered default success guard 被跳过（不是实际测试断言）。正在收尾，日志端点返回 BlobNotFound，不能猜原因。已修改 `fc53a81`，不论独立视觉目标失败，仍在已生成工程时运行真实 unit tests。保留全部 UI gate。后续拉实际 job 159641479370 原始日志定位 stable 构建/启动具体问题。#683 rerun 新 job 159641004365 queued；#673 light upload 仍未显示 artifact。
+- `759d371` 增加唯一 dock owner 源码/测试 preflight。最新实际源码是此提交（不触发 IPA，避免正在等待的 #683 验证再次被取消）；后续结合实际审查/回归后触发完整构建。当前用户可测试的已构建版本仍 #683，但用户不需只通过构建的小包。
+
 ## 02:48 视觉验收 runner 备援与页面唯一所有权 — 2026-12-25 北京时间
 
 - Work 5h 100%、周39%；账户明确可发送的任务仍只有本 Dot（旧聊天不可直接发），不声称已使用 Astra。main 实查仍 `41c4adc73f7888e806444b3792d71ef84c9ee17b`。

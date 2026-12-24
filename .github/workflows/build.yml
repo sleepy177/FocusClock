@@ -26,7 +26,7 @@ jobs:
         id: model-cache
         with:
           path: OfflineModelSource
-          key: offline-bge-fp16-v1-${{ hashFiles('Scripts/prepare_offline_models.py', 'Scripts/LICENSE-BGE.txt') }}
+          key: offline-bge-fp32-v2-${{ hashFiles('Scripts/prepare_offline_models.py', 'Scripts/LICENSE-BGE.txt') }}
       - uses: actions/setup-python@v5
         if: steps.model-cache.outputs.cache-hit != 'true'
         with:
@@ -36,7 +36,7 @@ jobs:
         run: |
           python -m pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu
           python -m pip install transformers==4.48.3 coremltools==8.3.0 numpy==1.26.4 huggingface_hub==0.28.1
-      - name: Convert verified Chinese and English encoders into FP16 Core ML
+      - name: Convert verified Chinese and English encoders into FP32 Core ML
         if: steps.model-cache.outputs.cache-hit != 'true'
         run: python Scripts/prepare_offline_models.py
       - name: Validate full offline model assets
@@ -44,6 +44,9 @@ jobs:
           test -f OfflineModelSource/CoachAssets/manifest.json
           test -f OfflineModelSource/BGEZH.mlpackage/Manifest.json
           test -f OfflineModelSource/BGEEN.mlpackage/Manifest.json
+          test -s OfflineModelSource/CoachAssets/zh-calibration.json
+          test -s OfflineModelSource/CoachAssets/en-calibration.json
+          python3 -c 'import json; from pathlib import Path; m=json.loads(Path("OfflineModelSource/CoachAssets/manifest.json").read_text()); assert all(m[k]["precision"] == "float32" for k in ("zh","en"))'
           du -sh OfflineModelSource/*
       - uses: actions/upload-artifact@v4
         with:
@@ -372,7 +375,7 @@ jobs:
     runs-on: ${{ contains(github.event.head_commit.message, '[stable-qa]') && 'macos-26-intel' || 'xcode-27' }}
     env:
       EXPECTED_QA_ARCH: ${{ contains(github.event.head_commit.message, '[stable-qa]') && 'x86_64' || 'arm64' }}
-    timeout-minutes: 90
+    timeout-minutes: 125
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -584,29 +587,36 @@ jobs:
         run: xcodegen generate
 
 
-      - name: Build local UI validation target
-        id: local_ui_build
+      - name: Select native simulator
+        id: select_simulator
         if: ${{ !cancelled() && steps.visual_project.outcome == 'success' }}
-        timeout-minutes: 14
+        timeout-minutes: 3
         run: |
           set -euo pipefail
-          SIMULATOR_ID="$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ { print $2; exit }')"
+          xcrun simctl list devices available > "$RUNNER_TEMP/focusclock-simulators.txt"
+          SIMULATOR_ID="$(awk -F '[()]' '/iPhone/ { print $2; exit }' "$RUNNER_TEMP/focusclock-simulators.txt")"
           test -n "$SIMULATOR_ID"
-          mkdir -p visual-qa
           echo "SIMULATOR_ID=$SIMULATOR_ID" >> "$GITHUB_ENV"
           defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool NO
-          # Start the clean runtime independently of compile. Initial Intel
-          # boot may legitimately take several minutes for data migration.
-          python3 Scripts/run_bounded_qa.py --seconds 45 -- xcrun simctl boot "$SIMULATOR_ID" || true
-          python3 Scripts/run_bounded_qa.py --seconds 660 -- xcodebuild build-for-testing \
-            -project FocusClock.xcodeproj \
-            -scheme FocusClockVisualQA \
-            -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
-            -derivedDataPath build-tests CODE_SIGNING_ALLOWED=NO
+
+      # The debug app itself does not need an XCTest runner or booted device.
+      # Compile it first; first-boot migration and the UI test bundle must
+      # not steal the app compiler's time or block native stills.
+      - name: Build native simulator app for static review
+        id: static_app_build
+        if: ${{ !cancelled() && steps.visual_project.outcome == 'success' }}
+        timeout-minutes: 23
+        run: |
+          set -euo pipefail
+          python3 Scripts/run_bounded_qa.py --seconds 1200 -- xcodebuild build \
+            -project FocusClock.xcodeproj -scheme FocusClock -configuration Debug \
+            -sdk iphonesimulator -destination "generic/platform=iOS Simulator" \
+            -derivedDataPath build-tests "ARCHS=$(uname -m)" CODE_SIGNING_ALLOWED=NO
+          test -d build-tests/Build/Products/Debug-iphonesimulator/FocusClock.app
 
       - name: Wait for simulator data migration and boot before native stills
         id: static_boot
-        if: ${{ !cancelled() && steps.local_ui_build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.static_app_build.outcome == 'success' && steps.select_simulator.outcome == 'success' }}
         timeout-minutes: 6
         run: |
           set -euo pipefail
@@ -616,7 +626,7 @@ jobs:
       # The hosted iOS simulator's XCTest launch/gesture service can hang.
       # Keep direct native stills independent; never substitute these for UI tests.
       - name: Capture native static pages directly from simulator
-        if: ${{ !cancelled() && steps.local_ui_build.outcome == 'success' && steps.static_boot.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.static_app_build.outcome == 'success' && steps.static_boot.outcome == 'success' }}
         timeout-minutes: 12
         run: |
           set -euo pipefail
@@ -722,6 +732,19 @@ jobs:
           name: FocusClock-Unit-QA-${{ github.sha }}
           path: unit-qa/
           if-no-files-found: warn
+
+      - name: Build local UI validation target
+        id: local_ui_build
+        if: ${{ !cancelled() && steps.visual_project.outcome == 'success' && steps.select_simulator.outcome == 'success' }}
+        timeout-minutes: 23
+        run: |
+          set -euo pipefail
+          mkdir -p visual-qa
+          python3 Scripts/run_bounded_qa.py --seconds 1200 -- xcodebuild build-for-testing \
+            -project FocusClock.xcodeproj \
+            -scheme FocusClockVisualQA \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
+            -derivedDataPath build-tests CODE_SIGNING_ALLOWED=NO
 
       - name: Capture independent native design audit (light)
         if: ${{ !cancelled() && steps.local_ui_build.outcome == 'success' }}

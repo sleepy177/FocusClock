@@ -5037,6 +5037,8 @@ struct ContentView: View {
                                 .foregroundStyle(.primary)
                                 .frame(width: 30, height: 30)
                                 .adaptiveCapsuleSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, interactive: true)
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         Button { shiftStatsAnchor(1) } label: {
@@ -5045,6 +5047,8 @@ struct ContentView: View {
                                 .foregroundStyle(Color.primary.opacity(canShiftStatsForward ? 1.0 : 0.3))
                                 .frame(width: 30, height: 30)
                                 .adaptiveCapsuleSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, interactive: true)
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .disabled(!canShiftStatsForward)
@@ -5187,23 +5191,30 @@ struct ContentView: View {
                         let dayRecords = records(on: date)
                         let total = dayRecords.reduce(0) { $0 + $1.durationSeconds }
                         let isSelected = selectedStatsDetailDate.map { calendar.isDate($0, inSameDayAs: date) } ?? false
+                        let isToday = calendar.isDateInToday(date)
+                        let dayRole = FocusCalendarDayRole.resolve(selected: isSelected, today: isToday, hasRecords: !dayRecords.isEmpty)
                         Button {
                             openStatsDayDetail(date)
                         } label: {
                             VStack(spacing: 4) {
                                 Text("\(calendar.component(.day, from: date))")
                                     .font(.system(size: 13, weight: isSelected ? .bold : .medium, design: .rounded))
-                                    .foregroundStyle(isSelected ? focusContrastForeground(for: accentColor, colorScheme: effectiveColorScheme) : Color.primary)
+                                    .foregroundStyle(dayRole == .selected
+                                        ? focusContrastForeground(for: accentColor, colorScheme: effectiveColorScheme)
+                                        : (dayRole == .recorded ? focusReadableAccent(for: accentColor, colorScheme: effectiveColorScheme) : Color.primary))
                                     .frame(width: 34, height: 34)
                                     .background {
-                                        Circle()
-                                            .fill(isSelected ? accentColor : Color.primary.opacity(0.045))
+                                        if dayRole == .selected {
+                                            Circle().fill(accentColor)
+                                        } else if dayRole == .recorded {
+                                            Circle().fill(accentColor.opacity(effectiveColorScheme == .dark ? 0.17 : 0.09))
+                                        }
+                                        // Unrecorded days have no decorative ring or fill.
                                     }
                                     .overlay {
-                                        Circle().strokeBorder(
-                                            isSelected ? Color.clear : accentColor.opacity(total > 0 ? 0.48 : 0.12),
-                                            lineWidth: total > 0 ? 1.25 : 0.75
-                                        )
+                                        if isToday && dayRole != .selected {
+                                            Circle().strokeBorder(Color.primary.opacity(0.22), lineWidth: 1)
+                                        }
                                     }
                                 HStack(spacing: 2) {
                                     ForEach(0..<min(dayRecords.count, 3), id: \.self) { _ in
@@ -5221,7 +5232,7 @@ struct ContentView: View {
                             }
                             .frame(maxWidth: .infinity)
                             .frame(height: 46)
-                            .contentShape(Circle())
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .focusInsightAnchor(Calendar.current.startOfDay(for: date))

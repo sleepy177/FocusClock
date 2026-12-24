@@ -85,6 +85,9 @@ struct FocusDockWaveStack {
     }
     var isAnimating: Bool { layers.last?.began != nil }
     var activeID: UUID? { layers.last?.id }
+    // A frozen outgoing copy may still exist for the physical wave. It never
+    // owns live commands, source anchors, or expensive active renderers.
+    func owns(_ id: UUID) -> Bool { activeID == id }
 
     @discardableResult
     mutating func select(_ tab: DockTab, anchorX: CGFloat, at now: CFTimeInterval, duration: Double) -> UUID? {
@@ -474,9 +477,28 @@ struct FocusInsightAnchorKey: PreferenceKey {
         value.merge(nextValue(), uniquingKeysWith: { _, next in next })
     }
 }
+private struct FocusDockLayerOwnerKey: EnvironmentKey {
+    static let defaultValue = true
+}
+extension EnvironmentValues {
+    var focusDockLayerOwner: Bool {
+        get { self[FocusDockLayerOwnerKey.self] }
+        set { self[FocusDockLayerOwnerKey.self] = newValue }
+    }
+}
+
+private struct FocusInsightAnchorOwnerModifier: ViewModifier {
+    @Environment(\.focusDockLayerOwner) private var ownsPage
+    let date: Date
+    func body(content: Content) -> some View {
+        content.anchorPreference(key: FocusInsightAnchorKey.self, value: .bounds) {
+            ownsPage ? [date: $0] : [:]
+        }
+    }
+}
 extension View {
     func focusInsightAnchor(_ date: Date) -> some View {
-        anchorPreference(key: FocusInsightAnchorKey.self, value: .bounds) { [date: $0] }
+        modifier(FocusInsightAnchorOwnerModifier(date: date))
     }
 }
 

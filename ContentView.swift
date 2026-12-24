@@ -916,6 +916,28 @@ private struct StandByClockDigits: View {
 
 // MARK: - Notification-Style Swipe Actions (Liquid Glass Preserved)
 
+private extension View {
+    @ViewBuilder
+    func swipeLobeSurface(fusion: Bool, useLiquidGlass: Bool, colorScheme: ColorScheme,
+                          radius: CGFloat, tint: Color? = nil, tintOpacity: Double = 0.16,
+                          interactive: Bool = false) -> some View {
+        if fusion {
+            // The connected contour owns the glass. Individual lobes draw
+            // only their foreground and optional action tint, not separate
+            // white surfaces that would hide the neck.
+            self.background {
+                if let tint {
+                    RoundedRectangle(cornerRadius: radius, style: .continuous).fill(tint.opacity(tintOpacity))
+                }
+            }
+        } else {
+            self.adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme,
+                                        cornerRadius: radius, tint: tint, tintOpacity: tintOpacity,
+                                        interactive: interactive)
+        }
+    }
+}
+
 struct LiquidSwipeDeleteRow<RowContent: View>: View {
     let rowKey: String
     let rowAccessibilityLabel: String
@@ -1100,6 +1122,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
         let gap = actionGap * fraction
         let width = layout.actionWidth(pull)
         let cardWidth = layout.cardWidth(pull)
+        let fusion = !reduceMotion && fraction > 0 && fraction < 1 && layout.bridgeStrength(pull) > 0.001
         let featherStart = max(0, 1 - min(22, pull) / cardWidth)
         return HStack(spacing: gap) {
             // A notification-like card travels as a single rigid surface.
@@ -1141,8 +1164,8 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                     .accessibilityHidden(true)
                     .allowsHitTesting(false)
                 }
-                .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme,
-                    cornerRadius: layout.cornerRadius, interactive: interactiveContent)
+                .swipeLobeSurface(fusion: fusion, useLiquidGlass: useLiquidGlass, colorScheme: colorScheme,
+                                  radius: layout.cornerRadius, interactive: interactiveContent)
                 .clipShape(rowShape)
                 .contentShape(rowShape)
                 .accessibilityElement(children: .ignore)
@@ -1160,56 +1183,44 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                 if let onComplete {
                     notificationAction(key: "complete", symbol: "checkmark",
                         accessibilityTitle: completeTitle ?? l10n.done,
-                        width: width, fraction: fraction) { closeRow(); onComplete() }
+                        width: width, fraction: fraction, fusion: fusion) { closeRow(); onComplete() }
                 }
                 if let onEdit {
                     notificationAction(key: "edit", symbol: "pencil",
                         accessibilityTitle: editTitle ?? l10n.taskEditAction,
-                        width: width, fraction: fraction) { closeRow(); onEdit() }
+                        width: width, fraction: fraction, fusion: fusion) { closeRow(); onEdit() }
                 }
                 notificationAction(key: "delete",
                     symbol: isConfirmingDelete ? "checkmark.circle.fill" : "trash.fill",
                     accessibilityTitle: isConfirmingDelete ? l10n.confirmDelete : l10n.swipeClear,
-                    width: width, fraction: fraction, isDestructive: true) { handleClearTap() }
+                    width: width, fraction: fraction, fusion: fusion, isDestructive: true) { handleClearTap() }
             }
         }
-        // Keep each glass silhouette independent. A container would merge the
-        // trailing corners into one rectangular slab when spacing gets small.
+        // While dragging, the physical union path draws one glass contour.
+        // At rest the individual controls separate cleanly.
         .frame(width: measuredRowWidth, height: measuredRowHeight, alignment: .leading)
-        .background { notificationBridges(pull: pull) }
+        .background { if fusion { fusedNotificationSurface(pull: pull) } }
         .opacity(isDeleting ? 0 : 1)
         .scaleEffect(isDeleting ? 0.93 : 1)
         .accessibilityHidden(isDeleting)
     }
 
-    @ViewBuilder
-    private func notificationBridges(pull: CGFloat) -> some View {
-        let strength = layout.bridgeStrength(pull)
-        let gap = actionGap * layout.fraction(pull)
-        let width = layout.actionWidth(pull)
-        let height = layout.actionHeight(pull)
-        let inset = layout.bridgeOverlap(pull)
-        if !reduceMotion && strength > 0.001 && height > 1 {
-            ZStack(alignment: .leading) {
-                ForEach(0..<Int(actionCount), id: \.self) { index in
-                    // A real material neck overlaps both curved silhouettes.
-                    // Use the same frosted tint as the row, not a nearly invisible
-                    // transparent line. It remains underneath the content.
-                    let bridge = FocusGooeyBridge(strength: strength)
-                    bridge
-                        .fill(.ultraThinMaterial)
-                        .overlay {
-                            bridge.fill((colorScheme == .dark ? Color.black : Color.white).opacity(0.32))
-                        }
-                        .frame(width: gap + 2 * inset, height: height)
-                        .opacity(min(1, Double(strength) * 1.45))
-                        .offset(x: layout.cardWidth(pull) + CGFloat(index) * (width + gap) - inset)
-                }
+    private func fusedNotificationSurface(pull: CGFloat) -> some View {
+        let silhouette = FocusSwipeFusionShape(layout: layout, pull: pull)
+        return ZStack {
+            if #available(iOS 26.0, *), useLiquidGlass {
+                Color.clear.glassEffect(.regular, in: silhouette)
+            } else {
+                silhouette.fill(.ultraThinMaterial)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+            // A quiet, unified edge preserves the visible neck even against
+            // a white wallpaper; there are no internal dividing strokes.
+            silhouette.fill(Color.primary.opacity(colorScheme == .dark ? 0.055 : 0.035))
+            silhouette.stroke(Color.primary.opacity(colorScheme == .dark ? 0.22 : 0.16),
+                              lineWidth: 0.85)
         }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     private func settle(to target: CGFloat) {
@@ -1229,7 +1240,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
 
     private func notificationAction(
         key: String, symbol: String, accessibilityTitle: String,
-        width: CGFloat, fraction: CGFloat, isDestructive: Bool = false,
+        width: CGFloat, fraction: CGFloat, fusion: Bool, isDestructive: Bool = false,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
@@ -1241,10 +1252,15 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                 // Render a full-size rounded control, then scale BOTH dimensions.
                 // The outer slot reserves the measured height throughout the drag.
                 .frame(width: layout.buttonWidth, height: measuredRowHeight)
-                .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme,
-                    cornerRadius: layout.buttonRadius,
+                .swipeLobeSurface(fusion: fusion, useLiquidGlass: useLiquidGlass, colorScheme: colorScheme,
+                    radius: layout.buttonRadius,
                     tint: isDestructive ? Color(red: 1, green: 0.12, blue: 0.19) : nil,
-                    tintOpacity: isDestructive ? 0.78 : 0.16, interactive: false)
+                    tintOpacity: isDestructive ? 0.92 : 0.16, interactive: false)
+                .overlay {
+                    if !fusion && !isDestructive {
+                        actionShape.strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.17 : 0.13), lineWidth: 0.75)
+                    }
+                }
                 .clipShape(actionShape)
                 .contentShape(actionShape)
         }

@@ -1,4 +1,5 @@
 import SwiftUI
+import QuartzCore
 
 /// Native Libraries.dev centre wave. The upstream renderer only samples
 /// SwiftUI rasterizable views. Keep live Metal and the actual glass controls
@@ -44,6 +45,7 @@ enum MoriWaveGeometry {
 struct MoriWaveMask: View, Animatable {
     var progress: Double
     let source: CGRect
+    var style: DistortionWaveStyle = MoriWaveDesign.style
     var animatableData: Double {
         get { progress }
         set { progress = newValue }
@@ -52,7 +54,7 @@ struct MoriWaveMask: View, Animatable {
         GeometryReader { geo in
             let p = min(1, max(0, progress))
             let localSource = MoriWaveGeometry.localFrame(source, in: geo.frame(in: .global))
-            let front = WaveFront(progress: p, source: localSource, size: geo.size, style: MoriWaveDesign.style)
+            let front = WaveFront(progress: p, source: localSource, size: geo.size, style: style)
             let radius = max(1, front.radius)
             if p >= 0.999 || front.hasCleared {
                 Color.white
@@ -71,8 +73,8 @@ struct MoriWaveMask: View, Animatable {
                 )
                 .layerEffect(ShaderLibrary.default.waveLens(
                     .floatArray(front.packed),
-                    .float(MoriWaveDesign.style.amplitude),
-                    .float(MoriWaveDesign.style.lensWidth),
+                    .float(style.amplitude),
+                    .float(style.lensWidth),
                     .float(0), .float(-1)
                 ), maxSampleOffset: CGSize(width: 40, height: 40))
             }
@@ -103,5 +105,58 @@ struct MoriWaveOverlay: View, Animatable {
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+
+// The same MIT wave-front/lens is used for Dock changes, but tuned for
+// everyday navigation: short duration, low swell, no distracting particles.
+enum FocusDockWaveDesign {
+    static var style: DistortionWaveStyle {
+        var style = DistortionWaveStyle.center
+        style.anticipation = 0.025
+        style.travel = 0.48
+        style.linger = 0
+        style.rimFade = 0.48
+        style.hairlineLinger = 0
+        style.hairlineFade = 0.48
+        style.particleLife = 0.48
+        style.amplitude = 8
+        style.lensWidth = 76
+        style.particleCount = 0
+        style.gatherDots = 0
+        style.gatherGlow = 0
+        style.palette = .mono
+        return style
+    }
+    static var duration: Double { style.duration }
+}
+
+// Complementary reveal masks let the shared background remain stationary.
+// The outgoing page is covered only where a later page has arrived; it
+// cannot flash white, overlap text, or disappear in a global crossfade.
+struct FocusDockLayerMask: View {
+    let layer: FocusDockWaveStack.Layer
+    let coveringLayers: [FocusDockWaveStack.Layer]
+    let now: CFTimeInterval
+
+    var body: some View {
+        GeometryReader { proxy in
+            let viewport = proxy.frame(in: .global)
+            ZStack {
+                mask(for: layer, viewport: viewport)
+                ForEach(coveringLayers) { covering in
+                    mask(for: covering, viewport: viewport)
+                        .blendMode(.destinationOut)
+                }
+            }
+            .compositingGroup()
+        }
+    }
+
+    private func mask(for layer: FocusDockWaveStack.Layer, viewport: CGRect) -> some View {
+        let source = CGRect(x: viewport.minX + viewport.width * layer.anchorX - 12,
+                            y: viewport.maxY - 8, width: 24, height: 24)
+        return MoriWaveMask(progress: layer.progress(at: now), source: source, style: FocusDockWaveDesign.style)
     }
 }

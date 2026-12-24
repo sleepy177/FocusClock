@@ -152,6 +152,8 @@ struct TaskBoardView: View {
     @Binding var activeSwipedKey: String?
     @Binding var createRequested: Bool
     @State private var editorRoute: TaskEditorRoute?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var taskEditorNamespace
 
     private var activeTasks: [FocusTask] { tasks.filter { !$0.isCompleted } }
     private var completedTasks: [FocusTask] { tasks.filter { $0.isCompleted } }
@@ -183,6 +185,7 @@ struct TaskBoardView: View {
                     .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, cornerRadius: 20, interactive: true)
                 }
                 .buttonStyle(.plain)
+                .focusNavigationSource("task-create", in: taskEditorNamespace, enabled: !reduceMotion)
                 .accessibilityIdentifier("task.new")
 
                 if activeTasks.isEmpty {
@@ -239,6 +242,7 @@ struct TaskBoardView: View {
                     tasks.insert(saved, at: 0)
                 }
             }
+            .focusNavigationDestination("task-create", in: taskEditorNamespace, enabled: route.task == nil && !reduceMotion)
         }
     }
 
@@ -461,11 +465,13 @@ private struct TaskEditorSheet: View {
                                     .strokeBorder(Color.primary.opacity(0.045), lineWidth: 0.7)
                             }
                             .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                            .focusTapBeam(cornerRadius: 13, accent: accentColor, colorful: true)
                         Text(l10n.taskDescriptionHint)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                         TextField(l10n.taskCategoryPlaceholder, text: $category)
+                            .accessibilityIdentifier("task.editor.category")
                             .textFieldStyle(.plain)
                             .font(.subheadline)
                             .foregroundStyle(.primary)
@@ -482,6 +488,7 @@ private struct TaskEditorSheet: View {
                                     .strokeBorder(Color.primary.opacity(0.045), lineWidth: 0.7)
                             }
                             .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                            .focusTapBeam(cornerRadius: 13, accent: accentColor, colorful: true)
                         Text(l10n.taskCategoryHint)
                             .font(.caption)
                             .foregroundStyle(.secondary)

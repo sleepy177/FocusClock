@@ -3,6 +3,71 @@ import XCTest
 /// UI smoke test of the actual built app, not a scripted recreation of its artwork.
 /// Uses a fresh simulator with no health permissions or personal data.
 final class MoriVisualUITests: XCTestCase {
+    /// Entirely local: no backend reply, no health data or permission.
+    /// Two distinct taps exercise the beam while the keyboard is already up.
+    @MainActor
+    func testLocalMotionAcrossTabsAndBeam() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments += ["-zilvzhong.v7.language", "zh-Hans"]
+        app.launch()
+        func element(_ id: String) -> XCUIElement {
+            app.descendants(matching: .any).matching(identifier: id).firstMatch
+        }
+        let timer = element("dock.0")
+        XCTAssertTrue(timer.waitForExistence(timeout: 15))
+        XCTAssertTrue(element("timer.primary").waitForExistence(timeout: 8))
+        sleep(1)
+        element("dock.3").tap()
+        let newTask = element("task.new")
+        XCTAssertTrue(newTask.waitForExistence(timeout: 10))
+        newTask.tap()
+        let title = element("task.editor.title")
+        XCTAssertTrue(title.waitForExistence(timeout: 12))
+        title.tap()
+        title.typeText("Motion QA")
+        XCTAssertTrue((title.value as? String)?.contains("Motion QA") == true)
+        element("task.editor.save").tap()
+        XCTAssertTrue(newTask.waitForExistence(timeout: 10))
+        element("dock.5").tap()
+        XCTAssertTrue(element("settings.motto").waitForExistence(timeout: 10))
+        sleep(1)
+        element("dock.4").tap()
+        let orb = element("mori.insights.orb")
+        XCTAssertTrue(orb.waitForExistence(timeout: 12))
+        sleep(1)
+        orb.tap()
+        let composer = element("mori.composer")
+        XCTAssertTrue(composer.waitForExistence(timeout: 12))
+        XCTAssertTrue(composer.isHittable)
+        composer.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)).tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 8))
+        sleep(1)
+        composer.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)).tap()
+        composer.typeText("Local draft")
+        XCTAssertTrue((composer.value as? String)?.contains("Local draft") == true)
+        sleep(1)
+        let close = element("mori.close")
+        XCTAssertTrue(close.isHittable)
+        close.tap()
+        XCTAssertTrue(orb.waitForExistence(timeout: 12))
+        let orbReady = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: orb)
+        XCTAssertEqual(XCTWaiter.wait(for: [orbReady], timeout: 12), .completed)
+        orb.tap()
+        XCTAssertTrue(composer.waitForExistence(timeout: 12))
+        XCTAssertTrue((composer.value as? String)?.contains("Local draft") == true)
+        let handle = element("mori.composer.handle")
+        XCTAssertTrue(handle.waitForExistence(timeout: 8))
+        handle.tap()
+        sleep(1)
+        XCTAssertFalse(composer.exists)
+        handle.tap()
+        XCTAssertTrue(composer.waitForExistence(timeout: 8))
+        XCTAssertTrue((composer.value as? String)?.contains("Local draft") == true)
+        close.tap()
+        XCTAssertTrue(orb.waitForExistence(timeout: 12))
+    }
+
     @MainActor
     func testInsightsMoriKeyboardAndReturn() throws {
         continueAfterFailure = false

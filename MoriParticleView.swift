@@ -55,6 +55,9 @@ struct MoriParticleView: UIViewRepresentable {
     var expansionTargetScale: Double = 1
     /// The fullscreen overlay shares the authored wave's travel duration.
     var expansionTransitionDuration: CFTimeInterval? = nil
+    /// Called on the main queue only after the first newly activated GPU
+    /// frame finishes. Source/target ownership must not change on a timer alone.
+    var onFirstFrameReady: (() -> Void)? = nil
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
@@ -79,6 +82,7 @@ struct MoriParticleView: UIViewRepresentable {
         context.coordinator.expansionBaseScale = Float(expansionBaseScale)
         context.coordinator.expansionTargetScale = Float(expansionTargetScale)
         context.coordinator.configure(view: view)
+        context.coordinator.setReadinessTracking(active: isActive, handler: onFirstFrameReady)
         return view
     }
 
@@ -101,6 +105,7 @@ struct MoriParticleView: UIViewRepresentable {
         context.coordinator.expansionTarget = SIMD2<Float>(Float(expansionTarget.x), Float(expansionTarget.y))
         context.coordinator.expansionBaseScale = Float(max(0.01, min(1, expansionBaseScale)))
         context.coordinator.expansionTargetScale = Float(max(0.01, min(1, expansionTargetScale)))
+        context.coordinator.setReadinessTracking(active: isActive, handler: onFirstFrameReady)
         view.isPaused = !isActive
         let isFullScreenTransition = expansionBaseScale < 0.9 || expansionTargetScale < 0.9
         view.preferredFramesPerSecond = isFullScreenTransition && !reduceMotion
@@ -360,6 +365,19 @@ struct MoriParticleView: UIViewRepresentable {
         var expansionTarget = SIMD2<Float>(0.5, 0.20)
         var expansionBaseScale: Float = 1
         var expansionTargetScale: Float = 1
+        private var rendererActive = false
+        private var frameGeneration = UUID()
+        private var awaitingFirstFrame = false
+        private var frameReadyHandler: (() -> Void)?
+
+        func setReadinessTracking(active: Bool, handler: (() -> Void)?) {
+            frameReadyHandler = handler
+            if rendererActive != active {
+                rendererActive = active
+                frameGeneration = UUID()
+                awaitingFirstFrame = active
+            }
+        }
 
         func configure(view: MTKView) {
             guard let device = view.device,
@@ -566,6 +584,17 @@ struct MoriParticleView: UIViewRepresentable {
             encoder.setVertexBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 1)
             encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6, instanceCount: particleCount)
             encoder.endEncoding()
+            if rendererActive, awaitingFirstFrame, frameReadyHandler != nil {
+                awaitingFirstFrame = false
+                let generation = frameGeneration
+                command.addCompletedHandler { [weak self] completed in
+                    guard completed.status == .completed else { return }
+                    DispatchQueue.main.async {
+                        guard let self, self.rendererActive, self.frameGeneration == generation else { return }
+                        self.frameReadyHandler?()
+                    }
+                }
+            }
             command.present(drawable)
             command.commit()
         }

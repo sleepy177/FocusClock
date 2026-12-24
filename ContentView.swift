@@ -1089,9 +1089,30 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
         // separate once the rail reaches rest. Nothing extends outside the row.
         .adaptiveGlassContainer(useLiquidGlass: useLiquidGlass, spacing: 8)
         .frame(width: measuredRowWidth, height: measuredRowHeight, alignment: .leading)
+        .background {
+            if !usesNativeSwipeGlass && !reduceMotion && fraction > 0.001 && fraction < 0.999 {
+                ZStack(alignment: .leading) {
+                    ForEach(0..<Int(actionCount), id: \.self) { index in
+                        FocusGooeyBridge(gap: gap, height: measuredRowHeight, strength: sin(.pi * fraction))
+                            .fill(.ultraThinMaterial)
+                            .frame(width: gap + 6, height: measuredRowHeight)
+                            .offset(x: cardWidth + CGFloat(index) * (width + gap) - 3)
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+        }
+        .clipped()
         .opacity(isDeleting ? 0 : 1)
         .scaleEffect(isDeleting ? 0.93 : 1)
         .accessibilityHidden(isDeleting)
+    }
+
+    private var usesNativeSwipeGlass: Bool {
+        if #available(iOS 26.0, *), useLiquidGlass { return true }
+        return false
     }
 
     private func settle(to target: CGFloat) {
@@ -1880,6 +1901,7 @@ private struct FocusBuddyView: View {
     let onInteract: (Int) -> Void
     var captureTransitionTarget: Bool = false
     var captureTransitionSource: Bool = false
+    var onFirstFrameReady: (() -> Void)? = nil
     private let buddyWidth: CGFloat = 142
     private let buddyHeight: CGFloat = 126
     @Environment(\.colorScheme) private var buddyColorScheme
@@ -1895,7 +1917,8 @@ private struct FocusBuddyView: View {
             motionIntensity: motionIntensity,
             isActive: isActive,
             isFocusActive: isFocusActive,
-            prefersReducedCadence: prefersReducedCadence
+            prefersReducedCadence: prefersReducedCadence,
+            onFirstFrameReady: onFirstFrameReady
         )
         .frame(width: 112, height: 112)
         .background {
@@ -2000,6 +2023,8 @@ private struct MoriDetailSpaceView: View {
     let isActive: Bool
     let isFocusActive: Bool
     let isPresented: Bool
+    let heroVisible: Bool
+    let onHeroFrameReady: () -> Void
     let sessionCount: Int
     let healthSignals: ReadinessSignals?
     let healthAccessRequested: Bool
@@ -2030,6 +2055,7 @@ private struct MoriDetailSpaceView: View {
     @State private var suctionCenter: CGPoint = .zero
     @State private var isStackingHealthCards = false
     @State private var isAbsorbingHealthCards = false
+    @State private var cardsGathered = false
     @State private var healthCardAbsorptionTask: Task<Void, Never>?
     @State private var restoredConversation = false
     @State private var readingMotion = MoriReadingMotion()
@@ -2088,6 +2114,13 @@ private struct MoriDetailSpaceView: View {
         .onChange(of: chatBusy) { _, busy in
             if busy { setComposerHidden(false) }
         }
+        .onChange(of: chatPhase) { _, phase in
+            if phase != .thinking && cardsGathered {
+                withAnimation(reduceMotion ? .easeOut(duration: 0.18) : .spring(response: 0.56, dampingFraction: 0.82)) {
+                    cardsGathered = false
+                }
+            }
+        }
         .onAppear {
             if conversation.isEmpty,
                let data = conversationJSON.data(using: .utf8),
@@ -2129,6 +2162,7 @@ private struct MoriDetailSpaceView: View {
         isPreparingHealthCards = false
         isStackingHealthCards = false
         isAbsorbingHealthCards = false
+        cardsGathered = false
         pendingAIAction = nil
         showAIConsent = false
         chatInputFocused = false
@@ -2142,16 +2176,16 @@ private struct MoriDetailSpaceView: View {
                 motionIntensity: motionIntensity,
                 isActive: isActive,
                 isFocusActive: isFocusActive,
-                // The same Metal rig becomes the moving attraction field
-                // during actual card absorption, then keeps its trajectory
-                // during the network request. The service phase is unchanged.
-                chatPhase: isAbsorbingHealthCards ? .thinking : chatPhase,
+                // Keep the black body as the destination of the cards.
+                // Only a genuine AI request triggers the thinking routes.
+                chatPhase: chatPhase,
                 energyBand: energyBand,
                 onInteract: onInteract,
-                captureTransitionTarget: true
+                captureTransitionTarget: true,
+                onFirstFrameReady: onHeroFrameReady
             )
             .frame(width: 142, height: 126)
-            .opacity(isActive ? 1 : 0)
+            .opacity(heroVisible ? 1 : 0)
             .scaleEffect(isAbsorbingHealthCards ? 1.035 : 1)
             .animation(.spring(response: 0.42, dampingFraction: 0.72), value: isAbsorbingHealthCards)
 
@@ -2445,6 +2479,7 @@ private struct MoriDetailSpaceView: View {
                 )
                 .allowsHitTesting(false)
             }
+            .focusTapBeam(accent: accentColor, colorful: true)
             .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.20 : 0.08), radius: 14, y: 5)
         }
         .padding(.horizontal, 18)
@@ -2475,25 +2510,25 @@ private struct MoriDetailSpaceView: View {
                     value: healthAccessRequested ? value("active-energy", fallback: "— kcal") : "••••",
                     detail: healthAccessRequested ? detail("active-energy") : localized(zh: "昨日活动", en: "Yesterday", ko: "어제", ja: "昨日", ru: "Вчера")
                 )
-                .modifier(MoriStackSuctionEffect(stacking: isStackingHealthCards, absorbing: isAbsorbingHealthCards, target: suctionCenter, delay: 0.00))
+                .modifier(MoriStackSuctionEffect(stacking: isStackingHealthCards, absorbing: isAbsorbingHealthCards || cardsGathered, target: suctionCenter, delay: 0.00))
                 healthMetricTile(
                     title: localized(zh: "心率", en: "Heart", ko: "심박수", ja: "心拍", ru: "Пульс"),
                     value: healthAccessRequested ? value("resting-heart-rate", fallback: "— bpm") : "••••",
                     detail: healthAccessRequested ? detail("resting-heart-rate") : localized(zh: "静息心率", en: "Resting heart rate", ko: "안정 시 심박수", ja: "安静時心拍数", ru: "Пульс в покое")
                 )
-                .modifier(MoriStackSuctionEffect(stacking: isStackingHealthCards, absorbing: isAbsorbingHealthCards, target: suctionCenter, delay: 0.10))
+                .modifier(MoriStackSuctionEffect(stacking: isStackingHealthCards, absorbing: isAbsorbingHealthCards || cardsGathered, target: suctionCenter, delay: 0.10))
                 healthMetricTile(
                     title: localized(zh: "睡眠时长", en: "Sleep time", ko: "수면 시간", ja: "睡眠時間", ru: "Сон"),
                     value: healthAccessRequested ? value("sleep", fallback: "— h") : "••••",
                     detail: healthAccessRequested ? detail("sleep") : localized(zh: "昨夜睡眠", en: "Last night", ko: "지난밤", ja: "昨夜", ru: "Прошлая ночь")
                 )
-                .modifier(MoriStackSuctionEffect(stacking: isStackingHealthCards, absorbing: isAbsorbingHealthCards, target: suctionCenter, delay: 0.20))
+                .modifier(MoriStackSuctionEffect(stacking: isStackingHealthCards, absorbing: isAbsorbingHealthCards || cardsGathered, target: suctionCenter, delay: 0.20))
                 healthMetricTile(
                     title: "HRV",
                     value: healthAccessRequested ? value("hrv", fallback: "— ms") : "••••",
                     detail: healthAccessRequested ? detail("hrv") : localized(zh: "心率变异性", en: "Heart rate variability", ko: "심박 변이도", ja: "心拍変動", ru: "Вариабельность пульса")
                 )
-                .modifier(MoriStackSuctionEffect(stacking: isStackingHealthCards, absorbing: isAbsorbingHealthCards, target: suctionCenter, delay: 0.30))
+                .modifier(MoriStackSuctionEffect(stacking: isStackingHealthCards, absorbing: isAbsorbingHealthCards || cardsGathered, target: suctionCenter, delay: 0.30))
             }
             .zIndex(1)
             .accessibilityIdentifier("mori.health.metrics")
@@ -2742,10 +2777,9 @@ private struct MoriDetailSpaceView: View {
             // completed, so Mori does not enter the thinking state prematurely.
             try? await Task.sleep(nanoseconds: UInt64(absorptionDuration * 1_000_000_000))
             guard !Task.isCancelled else { return }
-            withAnimation(.easeInOut(duration: 0.24)) {
-                isAbsorbingHealthCards = false
-                isStackingHealthCards = false
-            }
+            cardsGathered = true
+            isAbsorbingHealthCards = false
+            isStackingHealthCards = false
             onSubmitConversation()
             healthCardAbsorptionTask = nil
         }
@@ -2820,6 +2854,8 @@ private struct MoriStackSuctionEffect: ViewModifier {
             )
             .blur(radius: stacking ? 0.6 : (absorbing ? 3.0 : 0))
             .opacity(reduceMotion && absorbing ? 0 : 1)
+            .allowsHitTesting(!stacking && !absorbing)
+            .accessibilityHidden(stacking || absorbing)
             .zIndex(stacking || absorbing ? (delay == 0.30 ? 4 : delay == 0.20 ? 3 : delay == 0.10 ? 2 : 1) : 0)
             .animation(
                 reduceMotion
@@ -3025,6 +3061,9 @@ struct ContentView: View {
 
     @State private var didLoadData: Bool = false
     @State private var selectedTab: DockTab = .timer
+    @State private var dockWaveStack = FocusDockWaveStack()
+    @State private var dockWaveTask: Task<Void, Never>?
+    @Namespace private var insightsNavigationNamespace
     @State private var mode: ClockMode = .countdown
     @State private var activeSessionTaskTitle: String = ""
     @State private var activeSessionColorHex: String = fallbackAccentHex
@@ -3093,6 +3132,12 @@ struct ContentView: View {
     @State private var moriParticleExpansion: CGFloat = 0
     @State private var moriRevealProgress: Double = 0
     @State private var moriSourceHidden = false
+    @State private var moriOverlayVisible = false
+    @State private var moriOverlayFrameReady = false
+    @State private var moriTargetPreparing = false
+    @State private var moriTargetFrameReady = false
+    @State private var moriSourcePreparing = false
+    @State private var moriSourceFrameReady = false
     @State private var taskEditorRequestedFromMori = false
     @State private var moriTransitionTask: Task<Void, Never>?
 
@@ -3271,8 +3316,9 @@ struct ContentView: View {
         }
     }
     private func openStatsDayDetail(_ date: Date) {
-        selectedStatsDetailDate = date
-        timelinePath.append(.day(date))
+        let day = Calendar.current.startOfDay(for: date)
+        selectedStatsDetailDate = day
+        timelinePath.append(.day(day))
     }
 
     private var monthlyHourlyBins: [(hour: Int, minutes: Int)] {
@@ -3443,11 +3489,15 @@ struct ContentView: View {
             l10n: l10n,
             recentFocusMinutes: moriUserSignals.recentFocusMinutes ?? 0,
             motionIntensity: moriBehaviorFrame.motionIntensity,
-            // The measured destination stays paused behind the bloom overlay;
-            // it starts rendering only when the particle field hands off to it.
-            isActive: scenePhase == .active && moriSpaceContentVisible,
+            // Warm the measured destination before relinquishing the overlay.
+            // Frame readiness and visibility are separate: no duplicate orb.
+            isActive: scenePhase == .active && (moriSpaceContentVisible || moriTargetPreparing),
             isFocusActive: isRunning && !isBreakMode,
             isPresented: moriSpaceContentVisible,
+            heroVisible: moriSpaceContentVisible,
+            onHeroFrameReady: {
+                if moriTargetPreparing { moriTargetFrameReady = true }
+            },
             sessionCount: records.filter { $0.completedAt >= Date().addingTimeInterval(-7 * 24 * 60 * 60) }.count,
             healthSignals: healthKitEnabled ? healthKit.latestSignals : nil,
             healthAccessRequested: healthKitEnabled && healthKit.hasRequestedAuthorization,
@@ -3506,8 +3556,18 @@ struct ContentView: View {
         }
     }
 
-    /// One continuous native radial reveal. The outgoing tab remains mounted
-    /// and visible under the expanding wave until the new page covers it.
+    /// Bounded first-frame wait. A paused/suspended drawable must never trap
+    /// navigation; normal rendering hands off only after a completed frame.
+    @MainActor
+    private func waitForMoriFrame(_ ready: () -> Bool) async {
+        for _ in 0..<15 {
+            if ready() || Task.isCancelled { return }
+            try? await Task.sleep(for: .milliseconds(16))
+        }
+    }
+
+    /// Keep the current orb visible until the travelling renderer has a frame.
+    /// Warm the destination again before that renderer relinquishes visibility.
     private func openMoriSpace() {
         guard !showMoriSpace, !moriWaveIsActive else { return }
         moriTransitionTask?.cancel()
@@ -3515,6 +3575,9 @@ struct ContentView: View {
         moriParticleExpansion = 0
         moriRevealProgress = 0
         moriTargetFrame = .zero
+        moriOverlayVisible = false
+        moriOverlayFrameReady = false
+        moriTargetFrameReady = false
         showMoriSpace = true
         if accessibilityReduceMotion {
             moriRevealProgress = 1
@@ -3522,19 +3585,24 @@ struct ContentView: View {
             moriSpaceContentVisible = true
             return
         }
-        // Transfer ownership to the already-mounted Metal transition in
-        // the same transaction so two opaque orbs never appear together.
-        moriSourceHidden = true
         moriWaveIsActive = true
         moriTransitionTask = Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(65))
+            await waitForMoriFrame { moriOverlayFrameReady && moriTargetFrame != .zero }
             guard !Task.isCancelled, showMoriSpace else { return }
+            moriSourceHidden = true
+            moriOverlayVisible = true
             moriParticleExpansion = 1
             withAnimation(.linear(duration: MoriWaveDesign.duration)) { moriRevealProgress = 1 }
-            try? await Task.sleep(for: .seconds(MoriWaveDesign.duration + 0.06))
+            try? await Task.sleep(for: .seconds(max(0, MoriWaveDesign.duration - 0.18)))
+            guard !Task.isCancelled, showMoriSpace else { return }
+            moriTargetPreparing = true
+            try? await Task.sleep(for: .seconds(0.24))
+            await waitForMoriFrame { moriTargetFrameReady }
             guard !Task.isCancelled, showMoriSpace else { return }
             moriSpaceContentVisible = true
+            moriOverlayVisible = false
             moriWaveIsActive = false
+            moriTargetPreparing = false
         }
     }
 
@@ -3542,20 +3610,29 @@ struct ContentView: View {
         guard showMoriSpace, !moriWaveIsActive else { return }
         moriTransitionTask?.cancel()
         cancelMoriConversation()
-        moriSpaceContentVisible = false
         if accessibilityReduceMotion {
+            moriSpaceContentVisible = false
             finishMoriClose()
             return
         }
         moriParticleExpansion = 1
+        moriOverlayVisible = false
+        moriOverlayFrameReady = false
+        moriSourceFrameReady = false
         moriWaveIsActive = true
         moriTransitionTask = Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(40))
+            await waitForMoriFrame { moriOverlayFrameReady }
             guard !Task.isCancelled else { return }
+            moriSpaceContentVisible = false
+            moriOverlayVisible = true
             moriParticleExpansion = 0
             let duration = MoriWaveDesign.duration / MoriWaveDesign.style.returnSpeed
             withAnimation(.linear(duration: duration)) { moriRevealProgress = 0 }
-            try? await Task.sleep(for: .seconds(duration + 0.06))
+            try? await Task.sleep(for: .seconds(max(0, duration - 0.18)))
+            guard !Task.isCancelled else { return }
+            moriSourcePreparing = true
+            try? await Task.sleep(for: .seconds(0.24))
+            await waitForMoriFrame { moriSourceFrameReady }
             guard !Task.isCancelled else { return }
             finishMoriClose()
         }
@@ -3563,11 +3640,15 @@ struct ContentView: View {
 
     private func finishMoriClose() {
         moriWaveIsActive = false
+        moriOverlayVisible = false
+        moriTargetPreparing = false
+        moriSourcePreparing = false
         moriParticleExpansion = 0
         moriRevealProgress = 0
         moriSourceHidden = false
+        moriSpaceContentVisible = false
         showMoriSpace = false
-        if taskEditorRequestedFromMori { selectedTab = .tasks }
+        if taskEditorRequestedFromMori { selectTab(.tasks, animated: false) }
     }
 
     var body: some View {
@@ -3669,9 +3750,7 @@ struct ContentView: View {
                         guard let index = tabs.firstIndex(of: selectedTab) else { return }
                         let nextIndex = dx < 0 ? index + 1 : index - 1
                         guard tabs.indices.contains(nextIndex) else { return }
-                        withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) {
-                            selectedTab = tabs[nextIndex]
-                        }
+                        selectTab(tabs[nextIndex])
                     },
                 including: timelinePath.isEmpty ? .all : .none
             )
@@ -3705,7 +3784,7 @@ struct ContentView: View {
                         let targetAnchor = CGPoint(x: destinationFrame.midX / w, y: destinationFrame.midY / h)
                         ZStack {
                             MoriWaveOverlay(progress: moriRevealProgress, source: sourceFrame)
-                                .opacity(moriWaveIsActive ? 1 : 0)
+                                .opacity(moriOverlayVisible ? 1 : 0)
                             MoriParticleView(
                                 action: moriBehaviorFrame.action,
                                 chatPhase: moriChatPhase,
@@ -3721,9 +3800,12 @@ struct ContentView: View {
                                 expansionTargetScale: Double(destinationFrame.height / h),
                                 expansionTransitionDuration: moriParticleExpansion > 0
                                     ? MoriWaveDesign.duration
-                                    : MoriWaveDesign.duration / MoriWaveDesign.style.returnSpeed
+                                    : MoriWaveDesign.duration / MoriWaveDesign.style.returnSpeed,
+                                onFirstFrameReady: {
+                                    if moriWaveIsActive { moriOverlayFrameReady = true }
+                                }
                             )
-                            .opacity(moriWaveIsActive ? 1 : 0)
+                            .opacity(moriOverlayVisible ? 1 : 0)
                         }
                     }
                     .ignoresSafeArea()
@@ -3764,6 +3846,51 @@ struct ContentView: View {
         }
     }
 
+    private func selectTab(_ tab: DockTab, animated: Bool = true) {
+        guard tab != selectedTab else { return }
+        dockWaveTask?.cancel()
+        let slots = DockTab.primaryTabs
+        let index = slots.firstIndex(of: tab.primaryDockTab) ?? 0
+        let anchor = (CGFloat(index) + 0.5) / CGFloat(max(1, slots.count))
+        let duration = animated && !accessibilityReduceMotion && timelinePath.isEmpty
+            ? FocusDockWaveDesign.duration : 0
+        // Navigation changes are a single state transaction. The frame-clock
+        // reveal drives masks; no inherited opacity animation or white flash.
+        var transaction = Transaction(animation: nil)
+        transaction.disablesAnimations = true
+        var selectedLayer: UUID?
+        withTransaction(transaction) {
+            selectedLayer = dockWaveStack.select(tab, anchorX: anchor, at: CACurrentMediaTime(), duration: duration)
+            selectedTab = tab
+        }
+        guard duration > 0, let selectedLayer else { return }
+        dockWaveTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(duration + 0.025))
+            guard !Task.isCancelled else { return }
+            dockWaveStack.finish(selectedLayer)
+        }
+    }
+
+    private func dockPages(profile: DeviceLayoutProfile) -> some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: !dockWaveStack.isAnimating)) { _ in
+            let now = CACurrentMediaTime()
+            let layers = dockWaveStack.layers
+            ZStack {
+                ForEach(layers) { layer in
+                    let index = layers.firstIndex(where: { $0.id == layer.id }) ?? 0
+                    let interactive = layer.id == dockWaveStack.activeID && !dockWaveStack.isAnimating
+                    activeTabContent(tab: layer.tab, profile: profile)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .mask {
+                            FocusDockLayerMask(layer: layer, coveringLayers: Array(layers.dropFirst(index + 1)), now: now)
+                        }
+                        .allowsHitTesting(interactive)
+                        .accessibilityHidden(!interactive)
+                }
+            }
+        }
+    }
+
     private var mainContent: some View {
         GeometryReader { outerGeo in
             let profile = DeviceLayoutProfile.resolve(width: outerGeo.size.width, height: outerGeo.size.height, hSize: horizontalSizeClass)
@@ -3774,7 +3901,7 @@ struct ContentView: View {
                         headerBar.padding(.horizontal, profile.horizontalMargin)
                             .padding(.top, 10).padding(.bottom, 14)
                     }
-                    activeTabContent(profile: profile)
+                    dockPages(profile: profile)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                     if !(selectedTab == .timeline && !timelinePath.isEmpty) {
                         bottomDock(profile: profile).id(useLiquidGlass)
@@ -3784,10 +3911,10 @@ struct ContentView: View {
         }
     }
 
-    private func activeTabContent(profile: DeviceLayoutProfile) -> some View {
+    private func activeTabContent(tab: DockTab, profile: DeviceLayoutProfile) -> some View {
         let content: AnyView
 
-        switch selectedTab {
+        switch tab {
         case .timer:
             content = AnyView(timerTabView(profile: profile))
         case .tasks:
@@ -3809,9 +3936,7 @@ struct ContentView: View {
                         remainingSeconds = totalSessionSeconds
                         elapsedSeconds = 0
                         syncHomeWidget()
-                        withAnimation(.spring(response: 0.34, dampingFraction: 0.80)) {
-                            selectedTab = .timer
-                        }
+                        selectTab(.timer)
                     },
                     activeSwipedKey: $activeSwipedKey,
                     createRequested: $taskEditorRequestedFromMori
@@ -3828,8 +3953,6 @@ struct ContentView: View {
         }
 
         return content
-            .transition(.opacity)
-            .animation(.easeInOut(duration: 0.22), value: selectedTab)
     }
 
     private func handlePhotoSelection(_ newItem: PhotosPickerItem?) {
@@ -3883,9 +4006,7 @@ struct ContentView: View {
         HStack(spacing: 10) {
             if selectedTab == .readiness {
                 Button {
-                    withAnimation(.spring(response: 0.34, dampingFraction: 0.82)) {
-                        selectedTab = .timeline
-                    }
+                    selectTab(.timeline)
                 } label: {
                     Image(systemName: "chevron.left")
                         .font(.system(size: 16, weight: .semibold))
@@ -4096,7 +4217,9 @@ struct ContentView: View {
                 } label: {
                     HStack(spacing: primaryIconSpacing) {
                         Image(systemName: primaryActionIcon).font(.system(size: 14, weight: .semibold))
+                            .contentTransition(.symbolEffect(.replace))
                         Text(primaryActionTitle).font(.system(size: 16, weight: .semibold, design: .rounded)).lineLimit(1)
+                            .contentTransition(.opacity)
                     }
                     .foregroundStyle(focusSurfaceForeground(for: accentColor, useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme))
                     .frame(width: primaryWidth, height: 54)
@@ -4104,6 +4227,8 @@ struct ContentView: View {
                     .clipShape(Capsule()).contentShape(Capsule())
                 }
                 .buttonStyle(SpringCapsuleStyle())
+                .focusTapBeam(accent: accentColor)
+                .accessibilityIdentifier("timer.primary")
                 .adaptiveGlassID("primaryAction", in: actionMorphNamespace, useLiquidGlass: useLiquidGlass)
                 .zIndex(2)
             }
@@ -4188,16 +4313,12 @@ struct ContentView: View {
                         wheelHours = mins / 60
                         wheelMinutes = mins % 60
                         focusMinutes = mins
-                        withAnimation(.spring(response: 0.34, dampingFraction: 0.80)) {
-                            selectedTab = .timer
-                        }
+                        selectTab(.timer)
                         startSession()
                     },
                     onUseOriginal: {
                         manualReadinessRaw = ""
-                        withAnimation(.spring(response: 0.34, dampingFraction: 0.80)) {
-                            selectedTab = .timer
-                        }
+                        selectTab(.timer)
                     },
                     onManualSelect: { level in
                         manualReadinessRaw = level?.rawValue ?? ""
@@ -4312,7 +4433,7 @@ struct ContentView: View {
             l10n: l10n,
             action: moriBehaviorFrame.action,
             motionIntensity: moriBehaviorFrame.motionIntensity,
-            isActive: scenePhase == .active && selectedTab == .timeline && !moriSourceHidden,
+            isActive: scenePhase == .active && selectedTab == .timeline && (!moriSourceHidden || moriSourcePreparing),
             isFocusActive: isRunning && !isBreakMode,
             prefersReducedCadence: true,
             chatPhase: moriChatPhase,
@@ -4321,7 +4442,10 @@ struct ContentView: View {
                 interactWithMori()
                 openMoriSpace()
             },
-            captureTransitionSource: true
+            captureTransitionSource: true,
+            onFirstFrameReady: {
+                if moriSourcePreparing { moriSourceFrameReady = true }
+            }
         )
         .frame(width: 150, height: 134)
         .frame(maxWidth: .infinity)
@@ -4354,6 +4478,7 @@ struct ContentView: View {
                             .toolbar(.visible, for: .navigationBar)
                     case .day(let date):
                         transparentNavigationBackground(statsDayDetailScreen(date: date, profile: profile))
+                            .focusNavigationDestination(Calendar.current.startOfDay(for: date), in: insightsNavigationNamespace, enabled: !accessibilityReduceMotion)
                             .navigationTitle(date.formatted(.dateTime.month(.abbreviated).day().locale(currentLocale)))
                             .navigationBarTitleDisplayMode(.inline)
                             .toolbar(.visible, for: .navigationBar)
@@ -4387,7 +4512,9 @@ struct ContentView: View {
                                     .lineLimit(1)
                             }
                             .buttonStyle(.plain)
+                            .focusNavigationSource(Calendar.current.startOfDay(for: statsAnchorDate), in: insightsNavigationNamespace, enabled: !accessibilityReduceMotion)
                             .accessibilityHint(l10n.statsDayDetailHint)
+                            .accessibilityIdentifier("insights.day.detail")
                         } else {
                             Text(statsRangeDateLabel)
                                 .font(.caption.weight(.semibold))
@@ -4527,6 +4654,7 @@ struct ContentView: View {
                     .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
                 .buttonStyle(.plain)
+                .focusNavigationSource(Calendar.current.startOfDay(for: date), in: insightsNavigationNamespace, enabled: !accessibilityReduceMotion)
                 .accessibilityLabel("\(date.formatted(.dateTime.weekday(.wide).month().day().locale(currentLocale))) · \(l10n.formatShortDuration(total)) · \(l10n.taskSessionCount(dayRecords.count))")
             }
         }
@@ -4591,6 +4719,7 @@ struct ContentView: View {
                             .contentShape(Circle())
                         }
                         .buttonStyle(.plain)
+                        .focusNavigationSource(Calendar.current.startOfDay(for: date), in: insightsNavigationNamespace, enabled: !accessibilityReduceMotion)
                         .accessibilityLabel("\(date.formatted(.dateTime.year().month(.wide).day().weekday(.wide).locale(currentLocale))) · \(l10n.taskSessionCount(dayRecords.count)) · \(l10n.formatShortDuration(total))")
                     } else {
                         Color.clear.frame(height: 46)
@@ -4815,7 +4944,8 @@ struct ContentView: View {
                         .padding(.horizontal, 12).padding(.vertical, 10)
                         .background(RoundedRectangle(cornerRadius: AppRadius.inner, style: .continuous).fill(Color.primary.opacity(0.08)))
                         .contentShape(RoundedRectangle(cornerRadius: AppRadius.inner, style: .continuous))
-                        .onTapGesture { mottoFocused = true }
+                        .focusTapBeam(cornerRadius: AppRadius.inner, accent: accentColor, colorful: true)
+                        .accessibilityIdentifier("settings.motto")
                     HStack(spacing: 10) {
                         Button { mottoDraft = ""; customMotto = "" } label: {
                             Text(l10n.clear).font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 8)
@@ -4886,6 +5016,7 @@ struct ContentView: View {
                         .padding(.horizontal, 12)
                         .padding(.vertical, 11)
                         .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, cornerRadius: AppRadius.inner, interactive: true)
+                        .focusTapBeam(cornerRadius: AppRadius.inner, accent: accentColor, colorful: true)
                     Text(l10n.moriAIEndpointHint)
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -5001,13 +5132,13 @@ struct ContentView: View {
     private func bottomDock(profile: DeviceLayoutProfile) -> some View {
         if useLiquidGlass {
 #if canImport(UIKit)
-            NativeLiquidTabBar(selectedTab: Binding(get: { selectedTab.primaryDockTab }, set: { selectedTab = $0 }), tabs: DockTab.primaryTabs, accentColor: UIColor(accentColor), titles: DockTab.primaryTabs.map { l10n.tabTitle($0) }, forceCompactTraits: horizontalSizeClass != .regular)
+            NativeLiquidTabBar(selectedTab: Binding(get: { selectedTab.primaryDockTab }, set: { selectTab($0) }), tabs: DockTab.primaryTabs, accentColor: UIColor(accentColor), titles: DockTab.primaryTabs.map { l10n.tabTitle($0) }, forceCompactTraits: horizontalSizeClass != .regular)
                 .frame(maxWidth: .infinity).frame(height: 58)
 #else
-            FrostedEdgeDock(selectedTab: Binding(get: { selectedTab.primaryDockTab }, set: { selectedTab = $0 }), accentColor: accentColor, colorScheme: effectiveColorScheme, l10n: l10n, maxWidth: profile.dockMaxWidth)
+            FrostedEdgeDock(selectedTab: Binding(get: { selectedTab.primaryDockTab }, set: { selectTab($0) }), accentColor: accentColor, colorScheme: effectiveColorScheme, l10n: l10n, maxWidth: profile.dockMaxWidth)
 #endif
         } else {
-            FrostedEdgeDock(selectedTab: $selectedTab, accentColor: accentColor, colorScheme: effectiveColorScheme, l10n: l10n, maxWidth: profile.dockMaxWidth)
+            FrostedEdgeDock(selectedTab: Binding(get: { selectedTab.primaryDockTab }, set: { selectTab($0) }), accentColor: accentColor, colorScheme: effectiveColorScheme, l10n: l10n, maxWidth: profile.dockMaxWidth)
         }
     }
 

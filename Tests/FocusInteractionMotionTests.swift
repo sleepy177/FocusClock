@@ -89,6 +89,21 @@ final class FocusInteractionMotionTests: XCTestCase {
         }
     }
 
+    func testInsightMaterialMorphPreservesExactSourceAndDestination() {
+        let source = CGRect(x: 122, y: 208, width: 72, height: 42)
+        let destination = CGRect(x: 20, y: 66, width: 352, height: 78)
+        XCTAssertEqual(FocusInsightMorphGeometry.rect(from: source, to: destination, progress: 0), source)
+        XCTAssertEqual(FocusInsightMorphGeometry.rect(from: source, to: destination, progress: 1), destination)
+        let half = FocusInsightMorphGeometry.rect(from: source, to: destination, progress: 0.5)
+        XCTAssertEqual(half.midX, (source.midX + destination.midX) / 2, accuracy: 0.001)
+        XCTAssertEqual(half.midY, (source.midY + destination.midY) / 2, accuracy: 0.001)
+        XCTAssertEqual(half.width, (source.width + destination.width) / 2, accuracy: 0.001)
+        XCTAssertEqual(FocusInsightMorphGeometry.contentOpacity(progress: 0.25), 0)
+        XCTAssertEqual(FocusInsightMorphGeometry.contentOpacity(progress: 1), 1, accuracy: 0.001)
+        XCTAssertGreaterThan(FocusInsightMorphGeometry.contentOpacity(progress: 0.75),
+                             FocusInsightMorphGeometry.contentOpacity(progress: 0.5))
+    }
+
     func testOverdragReversesOnFirstPointWithoutJump() {
         let row = LiquidSwipeGeometry(width: 352, height: 68, count: 3, gap: 7)
         let open = row.drag(from: 0, previousX: 0, currentX: -310)

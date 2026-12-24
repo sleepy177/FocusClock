@@ -384,3 +384,83 @@ struct FocusSwipeFusionShape: Shape {
         return merged
     }
 }
+
+
+/// The visible date control offers its live layout bounds, not a snapshot.
+struct FocusInsightAnchorKey: PreferenceKey {
+    static var defaultValue: [Date: Anchor<CGRect>] { [:] }
+    static func reduce(value: inout [Date: Anchor<CGRect>],
+                       nextValue: () -> [Date: Anchor<CGRect>]) {
+        value.merge(nextValue(), uniquingKeysWith: { _, next in next })
+    }
+}
+extension View {
+    func focusInsightAnchor(_ date: Date) -> some View {
+        anchorPreference(key: FocusInsightAnchorKey.self, value: .bounds) { [date: $0] }
+    }
+}
+
+enum FocusInsightMorphGeometry {
+    static func rect(from source: CGRect, to target: CGRect, progress: CGFloat) -> CGRect {
+        let t = min(1, max(0, progress))
+        return CGRect(x: source.minX + (target.minX - source.minX) * t,
+                      y: source.minY + (target.minY - source.minY) * t,
+                      width: source.width + (target.width - source.width) * t,
+                      height: source.height + (target.height - source.height) * t)
+    }
+
+    static func contentOpacity(progress: CGFloat) -> Double {
+        let t = min(1, max(0, (progress - 0.32) / 0.68))
+        return Double(t * t * (3 - 2 * t))
+    }
+}
+
+/// Only the material morphs through the source rectangle. Neither the
+/// wallpaper, date glyphs, nor a screenshot of the destination is scaled.
+struct FocusInsightMorphSurface: View, Animatable {
+    var progress: CGFloat
+    let source: CGRect
+    let target: CGRect
+    let useLiquidGlass: Bool
+    let scheme: ColorScheme
+
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    var body: some View {
+        let frame = FocusInsightMorphGeometry.rect(from: source, to: target, progress: progress)
+        let radius = min(frame.height * 0.48, frame.width * 0.48, 24)
+        let shape = RoundedRectangle(cornerRadius: max(1, radius), style: .continuous)
+        ZStack {
+            if #available(iOS 26.0, *), useLiquidGlass {
+                Color.clear.glassEffect(.regular, in: shape)
+            } else {
+                shape.fill(.ultraThinMaterial)
+                    .overlay(shape.fill((scheme == .dark ? Color.black : Color.white).opacity(0.24)))
+            }
+            shape.strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.7)
+        }
+        .frame(width: max(1, frame.width), height: max(1, frame.height))
+        .position(x: frame.midX, y: frame.midY)
+        .opacity(1 - FocusInsightMorphGeometry.contentOpacity(progress: progress))
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Render live content with an independent, staged fade. Do not scale
+/// glyphs or wallpaper during the material expansion.
+struct FocusInsightContentReveal: AnimatableModifier {
+    var progress: CGFloat
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+    func body(content: Content) -> some View {
+        content
+            .opacity(FocusInsightMorphGeometry.contentOpacity(progress: progress))
+            .offset(y: 10 * (1 - min(1, max(0, progress))))
+    }
+}

@@ -34,6 +34,26 @@ final class FocusInteractionMotionTests: XCTestCase {
         XCTAssertEqual(FocusScrollEdgeCoverage.feather(viewportHeight: 1500), 120)
     }
 
+    func testMoriForegroundRevealsWholeComponentsAndReverses() {
+        let ranges: [(Double, Double)] = [(0.23, 0.69), (0.22, 0.82), (0.46, 0.96)]
+        for (start, end) in ranges {
+            func f(_ progress: Double) -> Double {
+                MoriComponentReveal.fraction(progress: progress, start: start, end: end)
+            }
+            XCTAssertEqual(f(0), 0)
+            XCTAssertEqual(f(start), 0)
+            XCTAssertEqual(f((start + end) / 2), 0.5, accuracy: 0.0001)
+            XCTAssertEqual(f(end), 1)
+            XCTAssertEqual(f(1), 1)
+            let forward = (0...100).map { f(Double($0) / 100) }
+            let reversed = (0...100).reversed().map { f(Double($0) / 100) }
+            XCTAssertEqual(Array(forward.reversed()), reversed)
+            for pair in zip(forward, forward.dropFirst()) {
+                XCTAssertLessThanOrEqual(pair.0, pair.1)
+            }
+        }
+    }
+
     func testCalendarEmphasisIsReservedForActualRecordsSelectionAndToday() {
         XCTAssertEqual(FocusCalendarDayRole.resolve(selected: false, today: false, hasRecords: false), .ordinary)
         XCTAssertEqual(FocusCalendarDayRole.resolve(selected: false, today: true, hasRecords: false), .today)

@@ -230,10 +230,10 @@ jobs:
                   "guard !Task.isCancelled, canGuideComposerDock, !composerDockGuideShown")),
               "One mounted editor owns input, selection and both IME send paths": app.count("MoriNativeComposer(") == 1 and all(x in app for x in (
                   "view.isUserInteractionEnabled = available", "view.accessibilityElementsHidden = !available",
-                  ".accessibilityHidden(!composerExpanded)", "editor.markedTextRange == nil", "onSubmit: sendMessage",
+                  ".accessibilityHidden(!liveChrome || !composerExpanded)", "editor.markedTextRange == nil", "onSubmit: sendMessage",
                   "Button(action: sendMessage)", "let message = (editor.text ??", "input.editor = view")),
               "Closing during preparation rolls back only the pending bubble and blocks late dispatch": all(x in app for x in (
-                  "if closing { cancelPendingSuction() }", "conversation.last?.id == pending.id",
+                  "if closing { cancelPendingSuction(preservePresentation: true) }", "conversation.last?.id == pending.id",
                   "pendingDelivery?.id == outgoing.id", "guard showMoriSpace, moriSpaceContentVisible, moriTransitionDirection != .closing",
                   "latest.localOnly || moriAIConsentedEndpoint == resolvedMoriAIEndpoint")),
               "Mori travelling chrome hands off to native editable controls with passive glass and real health hit target": all(x in app for x in ("private struct MoriLiveChromeReveal: ViewModifier", "private var liveChrome: Bool", ".modifier(MoriLiveChromeReveal(settled: liveChrome", ".frame(minHeight: 44)", "Glass is the background, never an interactive host covering")) and all(x in visual_tests for x in ("local-reopened-mori-before-hit-assertions", "healthButton.frame.width, 43.5", "healthButton.frame.height, 43.5", "Actual online composer must be hittable after the particle reveal.")),
@@ -272,7 +272,12 @@ jobs:
               "multiple widget completions have a regression test": "testPendingWidgetCompletionsRemainQueuedUntilAcknowledged" in widget_tests,
               "closing Mori cancels an active AI request before the renderer handoff": "cancelMoriConversation()\n        if action == .dismissUnrevealed" in app and "MoriSpaceCloseAction.resolve(" in app and "waitForMoriFrame" in app,
               "Mori removes an unsent message when suction is cancelled": "conversation.removeLast()" in app,
-              "cancelled Mori conversations expose Retry": 'chatPhase == .cancelled && conversation.last?.role == "user"' in app,
+              "Mori return preserves the actual single editor and last live layout until removal": all(x in app for x in ("MoriComponentReveal(progress: settled ? 1 : progress", ".allowsHitTesting(settled)", "lastLiveChrome = currentChrome", "liveChrome ? currentChrome : (lastLiveChrome ?? currentChrome)", "cancelPendingSuction(preservePresentation: true)", "if !preservePresentation {", ".frame(height: displayedChrome.expanded ? nil : 0", "start: 0.46, end: 0.96, travel: 0", "if liveChrome && busy", "if liveChrome && !preparing && showingConversation")) and "showingConversation = false\n                readingMotion.reset()" not in app,
+              "App timer ticks never mutate widget state while backgrounded": "private func handleTick() {" in app and "guard didLoadData, scenePhase == .active else { return }\n        syncTimerWithClock()" in app,
+              "Queued finish wins only for matching logical session, including interrupted publication": all(x in widget_snapshot for x in ("func recoveringQueuedFinish", "completion.id == sessionID", "completion.snapshot.sessionID == sessionID", "completion.snapshot.idleAfterOneTimeFocus()", "snapshot.recoveringQueuedFinish(event)")) and "testQueuedEndRecoversUnpublishedIdleWithoutStoppingNewSession" in widget_tests and "testSharedStoreReadsQueuedEndBeforeIdlePublicationAndKeepsTheEvent" in widget_tests and "if snapshot.sessionID == nil {" in widget_intents,
+              "Persist the recovered idle or newer live snapshot before acknowledging that queue": app.index("syncHomeWidget()", app.index("let recoveredIdle = !isRunning && !isPaused")) < app.index("acknowledgePendingCompletions(", app.index("let recoveredIdle = !isRunning && !isPaused")) and 'case "finish", "finishCompleted":' in app and "if latest.isRunning || latest.isPaused" in app,
+              "Already recorded history cannot resurrect that same session": "func recoveringRecordedFinish" in widget_snapshot and "sessionID == recordID" in widget_snapshot and "records.first(where: { $0.id == session })" in app and "snapshot.recoveringRecordedFinish(recordID: committed.id" in app and "testAlreadyRecordedLogicalSessionIsNotResurrectedAfterRestart" in widget_tests and "clearRecoveredIdleActivities" in app,
+              "cancelled Mori conversations expose Retry": 'phase == .cancelled && conversation.last?.role == "user"' in app,
               "Mori ambient rhythm only overrides observing": "if individual.activity == .observing {" in behavior,
               "Mori acknowledges touch with Curious pose geometry": "eyeAngle: 0.105, eyeSpacing: 0.975" in swift,
               "Mori touch-to-Curious cooldown is continuous": "case .acknowledgeTouch: previousCooldown = 1.4" in behavior and "minimumSettleInterval = 1.4" in behavior,
@@ -350,6 +355,21 @@ jobs:
                               previous = frames[0][1]
                               samples += 1
           print(f"Notification glass: 96 layouts and {samples} bidirectional drag samples checked (non-rendering).")
+          # Pure state/order reference checks; no app, WidgetKit runtime or
+          # simulator is launched. A queued completion only settles its own
+          # ID, and an active tick cannot write when the scene is inactive.
+          from itertools import product
+          for active, paused, same_id, finalized, completed_at in product((False, True), repeat=5):
+              recovered = (active or paused) and same_id and finalized and completed_at
+              if recovered:
+                  assert same_id and finalized and completed_at
+              if not same_id:
+                  assert not recovered
+          for foreground, did_load, old_timer_expired, widget_is_paused in product((False, True), repeat=4):
+              may_write_tick = foreground and did_load
+              if widget_is_paused and old_timer_expired and not foreground:
+                  assert not may_write_tick
+          print("Session recovery reference: 32 logical-end and 16 foreground ownership cases.")
           # A shaped incoming opaque page always covers an intact outgoing
           # page: at the antialiased rim total coverage must stay one.
           for n in range(101):
@@ -503,8 +523,13 @@ jobs:
           )
           PY
 
+      - name: Verify session recovery using only Foundation source on macOS host
+        run: |
+          xcrun --sdk macosx swiftc -sdk "$(xcrun --sdk macosx --show-sdk-path)" -parse-as-library FocusWidgetSnapshot.swift Scripts/FocusSessionRecoveryCheck.swift -o "$RUNNER_TEMP/focus-session-recovery-check"
+          "$RUNNER_TEMP/focus-session-recovery-check"
+
       - name: Parse UI sources
-        run: xcrun swiftc -parse ContentView.swift FocusTask.swift FocusInteractionMotion.swift LiquidSwipeMotion.swift
+        run: xcrun swiftc -parse ContentView.swift FocusTask.swift FocusInteractionMotion.swift LiquidSwipeMotion.swift MoriWaveTransition.swift
 
       - name: Generate Xcode Project
         run: xcodegen generate

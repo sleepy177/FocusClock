@@ -413,6 +413,83 @@ final class FocusWidgetSnapshotTests: XCTestCase {
         XCTAssertEqual(snapshot.todayFocusDuration(at: nextStart), 0)
     }
 
+    func testQueuedEndRecoversUnpublishedIdleWithoutStoppingNewSession() throws {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        var active = FocusWidgetSnapshot.idle
+        active.totalSeconds = 120
+        active.restoreAfterFocusSeconds = 600
+        active.start(at: start)
+        var final = active
+        XCTAssertFalse(final.finish(at: start.addingTimeInterval(40)))
+        let event = FocusWidgetPendingCompletion(snapshot: final, completedNaturally: false)
+        let recovered = try XCTUnwrap(active.recoveringQueuedFinish(event))
+        XCTAssertFalse(recovered.isRunning)
+        XCTAssertFalse(recovered.isPaused)
+        XCTAssertNil(recovered.endDate)
+        XCTAssertEqual(recovered.totalSeconds, 600)
+        XCTAssertEqual(recovered.todayFocusSeconds, 40)
+        XCTAssertEqual(recovered.sessionCompletedAt, start.addingTimeInterval(40))
+        XCTAssertEqual(recovered.sessionID, active.sessionID)
+
+        var next = recovered
+        next.start(at: start.addingTimeInterval(50))
+        XCTAssertNil(next.recoveringQueuedFinish(event))
+        XCTAssertNil(recovered.recoveringQueuedFinish(event))
+    }
+
+    func testSharedStoreReadsQueuedEndBeforeIdlePublicationAndKeepsTheEvent() throws {
+        guard FocusWidgetSharedStore.storageDefaults != nil else {
+            throw XCTSkip("Shared storage unavailable")
+        }
+        let previous = FocusWidgetSharedStore.load()
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        var active = FocusWidgetSnapshot.idle
+        active.totalSeconds = 120
+        active.start(at: now)
+        var completed = active
+        XCTAssertFalse(completed.finish(at: now.addingTimeInterval(60)))
+        let event = FocusWidgetPendingCompletion(snapshot: completed, completedNaturally: false)
+        defer {
+            FocusWidgetSharedStore.save(previous)
+            FocusWidgetSharedStore.acknowledgePendingCompletions([event.id])
+        }
+
+        // Stop between the widget intent's journal and idle snapshot writes.
+        FocusWidgetSharedStore.save(active)
+        FocusWidgetSharedStore.enqueuePendingCompletion(event)
+        let recovered = FocusWidgetSharedStore.load()
+        XCTAssertFalse(recovered.isRunning)
+        XCTAssertEqual(recovered.sessionID, event.id)
+        XCTAssertTrue(FocusWidgetSharedStore.loadPendingCompletions().contains { $0.id == event.id })
+        var next = recovered
+        next.start(at: now.addingTimeInterval(61))
+        FocusWidgetSharedStore.save(next)
+        XCTAssertTrue(FocusWidgetSharedStore.load().isRunning)
+        XCTAssertEqual(FocusWidgetSharedStore.load().sessionID, next.sessionID)
+    }
+
+    func testAlreadyRecordedLogicalSessionIsNotResurrectedAfterRestart() throws {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        var active = FocusWidgetSnapshot.idle
+        active.totalSeconds = 120
+        active.restoreAfterFocusSeconds = 600
+        active.start(at: start)
+        let id = try XCTUnwrap(active.sessionID)
+        let actualEnd = start.addingTimeInterval(45)
+        let recoveryTime = start.addingTimeInterval(300)
+        let idle = try XCTUnwrap(active.recoveringRecordedFinish(recordID: id,
+            completedAt: actualEnd, todaySeconds: 73, at: recoveryTime))
+        XCTAssertFalse(idle.isRunning)
+        XCTAssertFalse(idle.isPaused)
+        XCTAssertNil(idle.endDate)
+        XCTAssertEqual(idle.sessionCompletedAt, actualEnd)
+        XCTAssertEqual(idle.updatedAt, recoveryTime)
+        XCTAssertEqual(idle.todayFocusSeconds, 73)
+        XCTAssertEqual(idle.frozenSeconds, 600)
+        XCTAssertNil(active.recoveringRecordedFinish(recordID: UUID(),
+            completedAt: actualEnd, todaySeconds: 73, at: recoveryTime))
+    }
+
     func testLogicalSessionIdentitySurvivesPauseResumeAndDuplicateFinish() throws {
         FocusWidgetSharedStore.clearPendingCompletions()
         defer { FocusWidgetSharedStore.clearPendingCompletions() }

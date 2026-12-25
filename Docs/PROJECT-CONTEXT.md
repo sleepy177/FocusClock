@@ -10,6 +10,13 @@
 本次设备编译源码 `dea1825c22be2907f2c1ff20f928d9dae89e4263`
 稳定分支：`main`（禁止擅自修改、合并或重置）
 
+## 12 月 25 日 18:00 · Mori 退场生命周期与结束事件恢复
+
+- 接续 #775 已交付、真实起点 dfcf25e7be650ead0bd9495ad8a7fcc7ab56ac5b，稳定 main 保持未改。逐项核对 AGENTS 的长期要求，不改本轮用户已认可的专注环/胶囊、任务新建、通知玻璃左滑、日周月原生来源、主题波前、Mori 同一粒子群/真实健康卡潮汐扭曲。此次不是新美术参数修改。
+- 实际旧源码中 MoriLiveChromeReveal 的两个 SwiftUI 分支在 settled 切换时可重新挂载内部原生编辑器；isPresented=false 是渲染交接而非真正移除，却重置了健康/历史布局、阅读模式、停靠位置；边缘短横条没有同样退场 reveal，健康卡视觉准备状态提前清空，渐进 frost 因 isClosing 硬切。新源码保持同一修饰器层级与 UITextView 身份，记录最后真正交互时的排版标志，保留每个真实控件直到移除，边缘和底部共同由现有反向光学进度显示/隐藏。只冻结退场排版，不冻结网络状态或私有用户内容；实际取消即时执行，未发送的精确草稿回滚，接受请求不删历史，退场交互/VoiceOver 禁止命中。初次/重入仍只显示健康卡，上一历史显式进入。Mori 真实请求与物理卡片 shader 未改。
+- 两个高优先级数据路径的具体风险已修：1）LiveActivityIntent 在 App 进程后台执行时可更新共享 pause/end；原 ticker 未检查 scene，可能在旧内存 deadline 到零时写回并覆盖新快照。现在只在数据加载且前台、已先处理共享命令后推进 UI 记录；后台仍是绝对截止时间及 WidgetKit/ActivityKit 的真实时间。2）小组件先写完成事件再写 idle 快照，进程若在两者中断，旧运行快照可复活已结束 session；App 手动结束若在写 history 和 idle 之间退出也类似。共享读取按确切 sessionID 查独立事件（兼容旧队列）、不消费/不改不同会话；历史匹配同一 ID 恢复已承诺结束并保留真实结束日期/通常时长/今日实际记录总量；先恢复/写最新快照，再分别确认事件。旧的 finish 命令若面对新的活跃快照只同步而不结束新会话。旧无 ID 运行快照先分配身份再入队。恢复 idle 时对实际过期孤儿 Island 做有状态重查的清理，不触发新计时。
+- 增加未来 XCTest 回归定义（本次不运行）与 CI 独立 Mac 宿主机纯 Foundation 源码检查，覆盖正在计时/暂停/正反计时/一次性时长、写完事件未发布 idle、已记录结束及后续新 ID 不受旧命令影响；不会启动 App、XCTest、模拟器或使用真实数据。仍有真实设备和签名/App Group 限制，当前 UserDefaults 跨键不是事务型数据库，需后续审查耐久性与 ActivityKit 跨管理器身份/异步竞态，不能宣称全部永久无数据损失。
+
 ## 12 月 25 日 17:36 · #775 已成功并实证核包
 - [#775 device Release](https://github.com/sleepy177/FocusClock/actions/runs/51763025210) source e4f5bcb97c3f0499a355e80377e9a76b6c0bde7a 两 job 均实际成功；iPhoneOS Swift 与 Metal 编译完成，唯一产物 [17840282111](https://github.com/sleepy177/FocusClock/actions/runs/51763025210/artifacts/17840282111)。外 ZIP SHA256 6e2edf8a7fe390d1a34c5ed8e032c7e282fbb334bc17fc8bb02376a5524d72e4，实下载验证双 ZIP CRC；IPA 135561706 字节 SHA256 d69bfb4e00f7cff56727a9b8b12a9c6e632d9bfd5ad327fc9d176cbb7014dc79，App/Widget 无签名 ARM64、两本地模型、Metal、主 App 与扩展标准隐私清单及原原因码实存。#775 已通过主 Dot 在原对话实际交付（已验证 IPA 与 GitHub 链接同时提供），不再重复发 #775、#773 或为此刻另外重建。
 - 本次 source-only 静态门槛再次完整运行，提交的 23 个源码/配置 Git blob 逐个对应：120 边缘停靠位置，96 通知布局和 38592 双向拖拽采样，1616 潮汐轨迹/应变参照，101 Dock 不透明覆盖算式，30 入口回收几何，60稳定思考珠点，1401眼点每眼，47 Float uniform，YAML 与脚本语法均过。数字为实际静态域，不是 UI 或 Metal 渲染测试。未运行任何模拟器。

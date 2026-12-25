@@ -216,6 +216,37 @@ struct FocusWidgetSnapshot: Codable {
         return idle
     }
 
+    /// If the process stopped after recording an end event but before
+    /// publishing idle, the queue owns that logical session's final state.
+    /// Never apply an old end to a newly started session.
+    func recoveringQueuedFinish(_ completion: FocusWidgetPendingCompletion) -> Self? {
+        guard isRunning || isPaused, let sessionID,
+              completion.id == sessionID, completion.snapshot.sessionID == sessionID,
+              !completion.snapshot.isRunning, !completion.snapshot.isPaused,
+              completion.snapshot.sessionCompletedAt != nil else { return nil }
+        return completion.snapshot.idleAfterOneTimeFocus()
+    }
+
+    /// The history already contains exactly this session. An app interruption
+    /// between writing history and publishing idle must not resurrect it.
+    /// Today's baseline comes from actual persisted records, not the stale
+    /// running snapshot or the later recovery time.
+    func recoveringRecordedFinish(recordID: UUID, completedAt: Date,
+                                   todaySeconds: Int, at now: Date) -> Self? {
+        guard isRunning || isPaused, sessionID == recordID else { return nil }
+        var idle = self
+        idle.isRunning = false
+        idle.isPaused = false
+        idle.startDate = nil
+        idle.endDate = nil
+        idle.sessionCompletedAt = completedAt
+        idle.todayFocusSeconds = max(0, todaySeconds)
+        idle.updatedAt = now
+        idle = idle.idleAfterOneTimeFocus()
+        idle.frozenSeconds = idle.modeRaw == "countdown" ? idle.totalSeconds : 0
+        return idle
+    }
+
     static let idle = FocusWidgetSnapshot(
         modeRaw: "countdown",
         title: "FocusClock",
@@ -357,6 +388,21 @@ enum FocusWidgetSharedStore {
               let data = defaults.data(forKey: snapshotKey),
               let snapshot = try? JSONDecoder().decode(FocusWidgetSnapshot.self, from: data) else {
             return .idle
+        }
+        // A missing idle write must not make an already ended timer appear
+        // active, including when a widget reads before the app is opened.
+        // Read the independent event by exact identity; never consume it
+        // from a rendering extension or overwrite a different session.
+        if (snapshot.isRunning || snapshot.isPaused), let id = snapshot.sessionID {
+            let decoder = JSONDecoder()
+            let current = defaults.data(forKey: pendingCompletionKeyPrefix + id.uuidString)
+                .flatMap { try? decoder.decode(FocusWidgetPendingCompletion.self, from: $0) }
+            let legacy = current == nil ? defaults.data(forKey: pendingCompletionsKey)
+                .flatMap { try? decoder.decode([FocusWidgetPendingCompletion].self, from: $0) } : nil
+            let event = current ?? legacy?.last(where: { $0.id == id })
+            if let event, let recovered = snapshot.recoveringQueuedFinish(event) {
+                return recovered
+            }
         }
         return snapshot
     }

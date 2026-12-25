@@ -133,6 +133,26 @@ private enum FocusLiveActivityManager {
         }
 #endif
     }
+    /// Recovery of a journaled end may precede the abandoned intent's
+    /// ActivityKit cleanup. Only dismiss activities captured while idle;
+    /// a newer Start invalidates this revision and owns its own clock.
+    static func clearRecoveredIdleActivities() {
+#if canImport(ActivityKit)
+        guard #available(iOS 16.2, *) else { return }
+        activityRevision += 1
+        let revision = activityRevision
+        let activities = Activity<FocusActivityAttributes>.activities
+        Task {
+            for activity in activities {
+                guard revision == activityRevision else { return }
+                let latest = FocusWidgetSharedStore.load()
+                guard !latest.isRunning, !latest.isPaused else { return }
+                await activity.end(nil, dismissalPolicy: .immediate)
+            }
+        }
+#endif
+    }
+
     static func end(completedNaturally: Bool, mode: ClockMode, title: String, colorHex: String, totalSeconds: Int, recordedSeconds: Int, langRaw: String) {
 #if canImport(ActivityKit)
         guard #available(iOS 16.2, *) else { return }
@@ -2222,15 +2242,14 @@ private struct MoriLiveChromeReveal: ViewModifier {
     let end: Double
     let travel: CGFloat
 
-    @ViewBuilder
     func body(content: Content) -> some View {
-        if settled {
-            content
-        } else {
-            content.modifier(MoriComponentReveal(progress: progress, start: start, end: end, travel: travel))
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-        }
+        // Keep one structural identity: switching between two branches here
+        // used to dismantle and re-create the actual UIKit composer as the
+        // travelling renderer handed off or began its return.
+        content.modifier(MoriComponentReveal(progress: settled ? 1 : progress,
+                                             start: start, end: end, travel: travel))
+            .allowsHitTesting(settled)
+            .accessibilityHidden(!settled)
     }
 }
 
@@ -2521,8 +2540,28 @@ private struct MoriDetailSpaceView: View {
     @State private var measuredComposerHeight: CGFloat = 104
     private var moriComposerHeight: CGFloat { composerDockSide == nil ? measuredComposerHeight : 12 }
     @State private var moriScrollCoverage = FocusScrollEdgeCoverage()
-    private var moriFrostFeather: CGFloat { chatInputFocused ? 48 : 104 }
+    private var moriFrostFeather: CGFloat { displayedChrome.keyboardFocused ? 48 : 104 }
     private var liveChrome: Bool { isPresented && !isClosing }
+
+    /// Retain only the last real layout flags while the native wave exits.
+    /// This is not a bitmap, alternate view, fake request, or frozen message.
+    private struct ChromePresentation: Equatable {
+        let gripVisible: Bool
+        let expanded: Bool
+        let keyboardFocused: Bool
+        let busy: Bool
+        let phase: MoriChatPhase
+        let sendEnabled: Bool
+    }
+    @State private var lastLiveChrome: ChromePresentation?
+    private var currentChrome: ChromePresentation {
+        ChromePresentation(gripVisible: !chatInputFocused && !chatBusy && !showAIConsent && composerDockSide == nil,
+                           expanded: composerExpanded, keyboardFocused: chatInputFocused,
+                           busy: chatBusy, phase: chatPhase, sendEnabled: canSubmitDraft)
+    }
+    private var displayedChrome: ChromePresentation {
+        liveChrome ? currentChrome : (lastLiveChrome ?? currentChrome)
+    }
 
     private enum PendingAIAction {
         case send(String)
@@ -2595,7 +2634,7 @@ private struct MoriDetailSpaceView: View {
     }
 
     private var moriChromeFrostVisible: Bool {
-        !preparingMessage && !isClosing
+        !preparingMessage
     }
 
     var body: some View {
@@ -2659,7 +2698,7 @@ private struct MoriDetailSpaceView: View {
         }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { composerDockViewport = $0 }
         .onChange(of: composerDockGestureActive) { _, active in
-            if !active && composerGripActive { cancelComposerDockDrag() }
+            if liveChrome && !active && composerGripActive { cancelComposerDockDrag() }
         }
         .task(id: canGuideComposerDock) {
             // Retry only when the grip really becomes usable again. Keeping
@@ -2678,25 +2717,23 @@ private struct MoriDetailSpaceView: View {
             withAnimation(reduceMotion ? nil : .easeOut(duration: 0.28)) { composerGuideLight = false }
         }
         .coordinateSpace(name: "mori-suction-space")
+        .onChange(of: currentChrome, initial: true) { _, chrome in
+            if liveChrome { lastLiveChrome = chrome }
+        }
+        .onChange(of: liveChrome) { _, active in
+            if active { lastLiveChrome = currentChrome }
+        }
         .onChange(of: isClosing) { _, closing in
-            if closing { cancelPendingSuction() }
+            if closing { cancelPendingSuction(preservePresentation: true) }
         }
-        .onChange(of: isPresented) { _, presented in
-            if !presented {
-                cancelPendingSuction()
-                showingConversation = false
-                readingMotion.reset()
-                composerDockSide = nil
-                composerDrag = .zero
-                composerGripActive = false
-                composerGuideLight = false
-            }
-        }
+        // isPresented is the renderer's hand-off, not removal. Keep the
+        // same health/history page, grip/reading/dock geometry and cards
+        // in place until this real detail view actually disappears.
         .onChange(of: chatInputFocused) { _, focused in
-            if focused { setComposerHidden(false) }
+            if liveChrome && focused { setComposerHidden(false) }
         }
         .onChange(of: chatBusy) { _, busy in
-            if busy { setComposerHidden(false) }
+            if liveChrome && busy { setComposerHidden(false) }
         }
         // A completed reply never recreates health cards over the chat.
         .onAppear {
@@ -2726,7 +2763,7 @@ private struct MoriDetailSpaceView: View {
         }
     }
 
-    private func cancelPendingSuction() {
+    private func cancelPendingSuction(preservePresentation: Bool = false) {
         healthCardAbsorptionTask?.cancel()
         healthCardAbsorptionTask = nil
         let pending = pendingDelivery
@@ -2737,8 +2774,10 @@ private struct MoriDetailSpaceView: View {
             if let data = try? JSONEncoder().encode(conversation),
                let json = String(data: data, encoding: .utf8) { conversationJSON = json }
         }
-        isPreparingHealthCards = false
-        isAbsorbingHealthCards = false
+        if !preservePresentation {
+            isPreparingHealthCards = false
+            isAbsorbingHealthCards = false
+        }
         pendingAIAction = nil
         showAIConsent = false
         dismissComposerKeyboard()
@@ -2838,7 +2877,7 @@ private struct MoriDetailSpaceView: View {
                 }
             }
             .onChange(of: preparingMessage) { _, preparing in
-                if !preparing && showingConversation {
+                if liveChrome && !preparing && showingConversation {
                     withAnimation(reduceMotion ? nil : .easeOut(duration: 0.24)) {
                         if let last = conversation.last, last.role == "assistant" {
                             proxy.scrollTo(last.id, anchor: .top)
@@ -2853,7 +2892,7 @@ private struct MoriDetailSpaceView: View {
                     restoredConversation = false
                     return
                 }
-                guard showingConversation, !preparingMessage else { return }
+                guard liveChrome, showingConversation, !preparingMessage else { return }
                 withAnimation(.easeOut(duration: 0.22)) {
                     if let last = conversation.last, last.role == "assistant" {
                         // Start long replies at the beginning, not their last
@@ -2865,14 +2904,14 @@ private struct MoriDetailSpaceView: View {
                 }
             }
             .onChange(of: chatPhase) { _, phase in
-                if phase == .thinking && !preparingMessage && showingConversation {
+                if liveChrome && phase == .thinking && !preparingMessage && showingConversation {
                     withAnimation(.easeOut(duration: 0.22)) {
                         proxy.scrollTo("mori-chat-bottom", anchor: .bottom)
                     }
                 }
             }
             .onChange(of: chatInputFocused) { _, focused in
-                if focused {
+                if liveChrome && focused {
                     withAnimation(reduceMotion ? nil : .easeOut(duration: 0.22)) {
                         // An empty conversation has no message to reveal.
                         // Keep health labels below the live orb instead of
@@ -2900,7 +2939,8 @@ private struct MoriDetailSpaceView: View {
 
     @ViewBuilder
     private var conversationStatus: some View {
-        if chatPhase == .thinking {
+        let phase = displayedChrome.phase
+        if phase == .thinking {
             HStack(spacing: 9) {
                 Spacer()
                 Button(localized(zh: "取消", en: "Cancel", ko: "취소", ja: "キャンセル", ru: "Отмена"), action: onCancelConversation)
@@ -2908,8 +2948,8 @@ private struct MoriDetailSpaceView: View {
                     .foregroundStyle(focusReadableAccent(for: accentColor, colorScheme: colorScheme))
             }
             .padding(.horizontal, 4)
-        } else if !chatBusy && (chatError != nil || (chatPhase == .cancelled && conversation.last?.role == "user") ||
-                                  (chatPhase == .idle && conversation.last?.role == "user")) {
+        } else if !displayedChrome.busy && (chatError != nil || (phase == .cancelled && conversation.last?.role == "user") ||
+                                  (phase == .idle && conversation.last?.role == "user")) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(chatError ?? localized(
                     zh: "这次回复已取消，可以重新尝试。", en: "This reply was cancelled. You can try again.",
@@ -2927,7 +2967,7 @@ private struct MoriDetailSpaceView: View {
     }
 
     private var shouldOfferTaskEditor: Bool {
-        guard !chatBusy, let last = conversation.last(where: { $0.role == "user" }) else { return false }
+        guard !displayedChrome.busy, let last = conversation.last(where: { $0.role == "user" }) else { return false }
         return MoriTaskIntent.requestsTaskEditor(last.content)
     }
 
@@ -2968,6 +3008,7 @@ private struct MoriDetailSpaceView: View {
     private var composerEdgeOverlay: some View {
         if let side = composerDockSide {
             composerEdgeButton
+                .modifier(MoriLiveChromeReveal(settled: liveChrome, progress: revealProgress, start: 0.46, end: 0.96, travel: 0))
                 .position(dockGeometry.center(side: side, fraction: composerDockFraction))
         } else if composerGripActive, canHideComposer,
                   let (side, fraction) = dockGeometry.destination(composerDrag) {
@@ -3054,6 +3095,7 @@ private struct MoriDetailSpaceView: View {
                 }
             }
             .onEnded { value in
+                guard liveChrome else { return }
                 if case .second(true, let drag) = value, let drag {
                     parkComposer(drag.translation)
                 } else {
@@ -3130,27 +3172,27 @@ private struct MoriDetailSpaceView: View {
 
     private var chatComposer: some View {
         VStack(spacing: 0) {
-            if canHideComposer && composerDockSide == nil {
+            if displayedChrome.gripVisible {
                 composerHandle
             }
             // Keep the same UIKit editor and selection. Only the backing glass
             // moves between the expanded row and the edge control.
             composerContents
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(height: composerExpanded ? nil : 0, alignment: .bottom)
-                .allowsHitTesting(composerExpanded && !composerGripActive)
-                .accessibilityHidden(!composerExpanded)
+                .frame(height: displayedChrome.expanded ? nil : 0, alignment: .bottom)
+                .allowsHitTesting(liveChrome && composerExpanded && !composerGripActive)
+                .accessibilityHidden(!liveChrome || !composerExpanded)
         }
         .frame(maxWidth: .infinity)
-        .allowsHitTesting(composerDockSide == nil)
-        .accessibilityHidden(composerDockSide != nil)
+        .allowsHitTesting(liveChrome && composerDockSide == nil)
+        .accessibilityHidden(!liveChrome || composerDockSide != nil)
     }
 
     private var composerContents: some View {
         VStack(spacing: 7) {
             // Keep the data-handling note visible at rest, but give the user's
             // draft more room while the keyboard is presented.
-            if !chatInputFocused && composerExpanded {
+            if !displayedChrome.keyboardFocused && displayedChrome.expanded {
                 Menu {
                     Button { localMode = true } label: {
                         Label(l10n.moriOfflineTitle, systemImage: localMode ? "checkmark" : "iphone")
@@ -3178,7 +3220,7 @@ private struct MoriDetailSpaceView: View {
                 .transition(.opacity)
             }
 
-            if draftTooLong && composerExpanded {
+            if draftTooLong && displayedChrome.expanded {
                 Text("\(draftMessage.trimmingCharacters(in: .whitespacesAndNewlines).utf16.count) / \(MoriAIService.maximumMessageUnits)")
                     .font(.caption2.monospacedDigit())
                     .foregroundStyle(.secondary)
@@ -3210,7 +3252,7 @@ private struct MoriDetailSpaceView: View {
                     }
                 }
 
-                if chatInputFocused {
+                if displayedChrome.keyboardFocused {
                     Button(action: dismissComposerKeyboard) {
                         Image(systemName: "keyboard.chevron.compact.down")
                             .font(.system(size: 18, weight: .medium))
@@ -3235,18 +3277,18 @@ private struct MoriDetailSpaceView: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(!canSubmitDraft)
-                .opacity(canSubmitDraft ? 1 : 0.45)
+                .opacity(displayedChrome.sendEnabled ? 1 : 0.45)
                 .accessibilityLabel(l10n.moriSendLabel)
                 .accessibilityIdentifier("mori.send")
             }
-            .opacity(composerExpanded ? 1 : 0)
+            .opacity(displayedChrome.expanded ? 1 : 0)
             .padding(.horizontal, 15)
             .padding(.vertical, 8)
             // Glass is the background, never an interactive host covering
             // the native text field and send control. The focus outline
             // supplies the material response to actual text input.
             .background {
-                if composerExpanded {
+                if displayedChrome.expanded {
                     Color.clear
                         .adaptiveCapsuleSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme)
                         .matchedGeometryEffect(id: "composer-glass", in: composerDockNamespace, properties: .frame)
@@ -3254,7 +3296,7 @@ private struct MoriDetailSpaceView: View {
                         .accessibilityHidden(true)
                 }
             }
-            .focusFieldOutline(chatInputFocused, accent: accentColor)
+            .focusFieldOutline(displayedChrome.keyboardFocused, accent: accentColor)
             .overlay {
                 if composerGripActive {
                     Capsule()
@@ -3270,7 +3312,7 @@ private struct MoriDetailSpaceView: View {
                     radius: 8, y: 3)
         }
         .padding(.horizontal, 18)
-        .padding(.top, chatInputFocused || chatBusy ? 9 : 0)
+        .padding(.top, displayedChrome.keyboardFocused || displayedChrome.busy ? 9 : 0)
         .padding(.bottom, 8)
         .frame(maxWidth: 756)
         .frame(maxWidth: .infinity)
@@ -6349,18 +6391,30 @@ struct ContentView: View {
             for completion in pendingCompletions {
                 recordWidgetCompletion(completion)
             }
-            FocusWidgetSharedStore.acknowledgePendingCompletions(
-                Set(pendingCompletions.map(\.id))
-            )
             _ = FocusWidgetSharedStore.consumeCommand()
+            // Restore while the matching event still exists. A process may
+            // have finished the widget intent's journal write but not its
+            // idle snapshot write. Loading can now resolve that exact ID.
             restoreTimerFromWidgetSnapshotIfNeeded(force: true, allowInactive: true)
-            if !isRunning && !isPaused {
+            let recoveredIdle = !isRunning && !isPaused
+            if recoveredIdle {
                 isBreakMode = false
                 remainingSeconds = totalSessionSeconds
                 elapsedSeconds = 0
                 accumulatedElapsedSeconds = 0
             }
+            syncTimerWithClock()
+            // Commit the recovered/latest state before acknowledging only
+            // these events. A different newly started ID keeps its own clock.
             syncHomeWidget()
+            FocusWidgetSharedStore.acknowledgePendingCompletions(
+                Set(pendingCompletions.map(\.id))
+            )
+            if isRunning || isPaused {
+                reconcileLiveActivityAfterRestore()
+            } else if recoveredIdle {
+                FocusLiveActivityManager.clearRecoveredIdleActivities()
+            }
             return
         }
 
@@ -6370,12 +6424,17 @@ struct ContentView: View {
             restoreTimerFromWidgetSnapshotIfNeeded(force: true)
             syncTimerWithClock()
             reconcileLiveActivityAfterRestore()
-        case "finish":
+        case "finish", "finishCompleted":
+            // Legacy finish commands are only hints; a live snapshot may
+            // already belong to a later Start (interruption between writes).
+            let latest = FocusWidgetSharedStore.load()
             restoreTimerFromWidgetSnapshotIfNeeded(force: true, allowInactive: true)
-            finishSession(completedNaturally: false)
-        case "finishCompleted":
-            restoreTimerFromWidgetSnapshotIfNeeded(force: true, allowInactive: true)
-            finishSession(completedNaturally: true)
+            if latest.isRunning || latest.isPaused {
+                syncTimerWithClock()
+                reconcileLiveActivityAfterRestore()
+            } else {
+                finishSession(completedNaturally: command == "finishCompleted")
+            }
         default:
             break
         }
@@ -6426,8 +6485,19 @@ struct ContentView: View {
 
     private func restoreTimerFromWidgetSnapshotIfNeeded(force: Bool = false, allowInactive: Bool = false) {
         guard force || (!isRunning && !isPaused) else { return }
-        let snapshot = FocusWidgetSharedStore.load()
-        guard snapshot.isRunning || snapshot.isPaused || allowInactive ||
+        var snapshot = FocusWidgetSharedStore.load()
+        var recoveredRecordedFinish = false
+        if let session = snapshot.sessionID,
+           let committed = records.first(where: { $0.id == session }),
+           let recovered = snapshot.recoveringRecordedFinish(recordID: committed.id,
+                    completedAt: committed.completedAt, todaySeconds: todayTotalSeconds, at: Date()) {
+            // Restore the exact committed identity, not an elapsed estimate.
+            snapshot = recovered
+            recoveredRecordedFinish = true
+            FocusWidgetSharedStore.save(snapshot)
+            FocusLiveActivityManager.clearRecoveredIdleActivities()
+        }
+        guard snapshot.isRunning || snapshot.isPaused || allowInactive || recoveredRecordedFinish ||
               (snapshot.restoreAfterFocusSeconds != nil && snapshot.sessionCompletedAt == nil) else { return }
         pendingEndSessionID = nil
         hasStartedSessionBefore = true
@@ -6654,7 +6724,14 @@ struct ContentView: View {
         }
     }
 
-    private func handleTick() { syncTimerWithClock() }
+    private func handleTick() {
+        // The absolute dates keep counting in the system Widget/Island.
+        // A background LiveActivityIntent can run in this app process while
+        // the old foreground @State still contains a now-paused deadline.
+        // Only reconcile the UI clock after foreground commands are drained.
+        guard didLoadData, scenePhase == .active else { return }
+        syncTimerWithClock()
+    }
 
     private func persistReadinessSnapshot(_ snap: ReadinessSnapshot) {
         if let data = try? JSONEncoder().encode(snap), let json = String(data: data, encoding: .utf8) {

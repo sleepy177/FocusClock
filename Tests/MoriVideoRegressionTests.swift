@@ -145,7 +145,7 @@ final class MoriVideoRegressionTests: XCTestCase {
         XCTAssertLessThan(Double(buckets.max() ?? Int.max), expected * 1.18)
     }
 
-    func testMoriPackedParticleSitesCoverTheBlackDiscWithoutCore() {
+    func testMoriPackedParticleSitesCoverTheOrbWithoutCore() {
         // Check actual deterministic production shell sites and packed point
         // footprint. This is coverage evidence, not a GPU frame approval.
         // Model a 112pt @3x native drawable, not a tiny 128px preview.
@@ -205,7 +205,7 @@ final class MoriVideoRegressionTests: XCTestCase {
         XCTAssertEqual(release.value(at: 3), 0)
     }
 
-    func testMoriEyesAreDenseDeterministicCapsuleParticleSites() {
+    func testMoriEyesAreDenseDeterministicOvalParticleSites() {
         for (center, _) in MoriParticleDesign.eyeCenters {
             var count = 0
             for row in -MoriParticleDesign.eyeRows...MoriParticleDesign.eyeRows {
@@ -219,6 +219,13 @@ final class MoriVideoRegressionTests: XCTestCase {
             XCTAssertGreaterThan(count, 900)
             XCTAssertNil(MoriParticleDesign.eyePoint(column: MoriParticleDesign.eyeColumns,
                                                      row: MoriParticleDesign.eyeRows, center: center))
+            let left = MoriParticleDesign.eyePoint(column: -MoriParticleDesign.eyeColumns, row: 0, center: center)!
+            let right = MoriParticleDesign.eyePoint(column: MoriParticleDesign.eyeColumns, row: 0, center: center)!
+            let bottom = MoriParticleDesign.eyePoint(column: 0, row: -MoriParticleDesign.eyeRows, center: center)!
+            let top = MoriParticleDesign.eyePoint(column: 0, row: MoriParticleDesign.eyeRows, center: center)!
+            XCTAssertEqual((left.x + right.x) / 2, center, accuracy: 0.0001)
+            XCTAssertEqual((bottom.y + top.y) / 2, 0.17, accuracy: 0.0001)
+            XCTAssertEqual((top.y - bottom.y) / (right.x - left.x), 1.625, accuracy: 0.01)
         }
     }
 

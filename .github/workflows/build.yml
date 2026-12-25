@@ -232,10 +232,10 @@ jobs:
               "Whole-orb flight advances on the frame clock": "expansionMotion.value(at: frameTime)" in swift and "testMetalExpansionAdvancesAcrossTimeAndReturnsWithoutJumping" in chat_tests,
               "Whole-orb flight shares the actual sweep duration": "expansionTransitionDuration:" in app and "testMetalExpansionUsesTheAuthoredWaveDurationInBothDirections" in chat_tests,
               "App and widget use logical timer ID": "sessionID: (isRunning || isPaused) ? activeSessionIdentity : nil" in app and "id ?? snapshot.sessionID ?? UUID()" in widget_snapshot and "testLogicalSessionIdentitySurvivesPauseResumeAndDuplicateFinish" in widget_tests,
-              "suction binds actual expanded layer bounds and direction": ".float2(inward), .float(52), .boundingRect" in app and "float4 bounds" in metal and "bounds.zw * 0.5 - overscan" in metal,
+              "suction binds actual expanded layer bounds and direction": ".float2(inward)" in app and ".float2(CGPoint(x: pad.width, y: pad.height)), .boundingRect" in app and "float2 overscan" in metal and "float4 bounds" in metal and "bounds.zw * 0.5 - overscan" in metal,
               "widget finish immediately updates today's duration": "testWidgetFinishUpdatesTodayTotalBeforeTheAppOpens" in widget_tests,
               "Live Activity never reuses a cached ended instance": "private static var currentActivity" not in app and "mutableActivities()" in activity_coordinator and "$0.activityState != .ended && $0.activityState != .dismissed" in activity_coordinator,
-              "Health tiles use actual measured centers and a continuous optical tidal map": all(t in app for t in ("mori-suction-space", "MoriCardWarp: AnimatableModifier", "MoriCardSuctionEffect", "cardCenter", "content.padding(52)", ".layerEffect(ShaderLibrary.default.moriCardSuction", ".offset(reduceMotion || p < 0.001 ? .zero : offset)")) and "half4 moriCardSuction" in metal and "float stretch =" in metal and "float squeeze =" in metal and "float split =" in metal and "MoriStackSuctionEffect" not in app,
+              "Health tiles use actual measured centers and a continuous optical tidal map": all(t in app for t in ("mori-suction-space", "MoriCardWarp: AnimatableModifier", "MoriCardSuctionEffect", "cardCenter", "MoriTidalBounds.padding(size: size", ".padding(.horizontal, pad.width)", ".padding(.vertical, pad.height)", ".padding(.vertical, -pad.height)", ".padding(.horizontal, -pad.width)", ".layerEffect(ShaderLibrary.default.moriCardSuction", ".offset(reduceMotion || p < 0.001 ? .zero : offset)")) and "half4 moriCardSuction" in metal and "float stretch =" in metal and "float squeeze =" in metal and "float split =" in metal and "MoriStackSuctionEffect" not in app,
               "Mori hero persists across chat stages": "private var moriHero: some View" in app and "private var expandedStage" not in app,
               "daily insight has no pie chart": "CustomTodayPieChart" not in app,
               "chat payload enforces Worker limits": "data.count <= 20_000" in ai_service and "testChineseHistoryRespectsWorkerByteLimit" in chat_tests,
@@ -295,7 +295,7 @@ jobs:
                   "MoriComposerDockGeometry.indicatorWidth", "MoriComposerDockGeometry.indicatorHeight",
                   "MoriComposerLight(ink: composerInk, docked: true)",
                   "canGuideComposerDock && draftMessage.isEmpty", "guard !reduceMotion else {",
-                  "Button(action: dismissComposerKeyboard)", "mori.keyboard.dismiss", "composerInput.editor?.resignFirstResponder()")),
+                  "Button(action: dismissComposerKeyboard)", "mori.keyboard.dismiss", "guard editor.resignFirstResponder(), !editor.isFirstResponder")),
               "Mori reference-inspired broad soft ambient field, no chasing perimeter segments": all(x in app for x in (
                   "let glow = AngularGradient(", "let border = AngularGradient(", "let diffusion = AngularGradient(",
                   "shape.stroke(glow, lineWidth: docked ? 9.6 : 30)", "shape.stroke(border, lineWidth: docked ? 3.6 : 5.6)",
@@ -382,6 +382,22 @@ jobs:
               "health cards remain present before access": "if !healthAccessRequested" in app,
               "Initial Mori stage is health-only, history remains explicitly accessible": "@State private var showingConversation = false" in app and "if healthVisible {" in app and "if showingConversation {" in app and 'mori.history.show' in app and 'mori.health.show' in app,
               "A real accepted request begins without waiting for card motion": "guard pendingDelivery?.id == outgoing.id" in app and "trySubmitConversation() else" in app and app.index("trySubmitConversation() else") < app.index("healthCardAbsorptionTask = Task { @MainActor in") and "healthCardAbsorptionTask?.cancel()" in app,
+              "Real native input and cancellation remain accessible during transfer": all(t in app for t in (
+                  "guard parent.input.editor === textView", "guard !editor.isFirstResponder, editor.markedTextRange == nil",
+                  "if showingConversation && !preparingMessage {", "guard showingConversation, canHideComposer",
+                  "Button(action: onCancelConversation)", 'accessibilityIdentifier("mori.cancel")',
+                  "phase == .cancelled || phase == .failed", "finishHealthTransfer()",
+                  "proxy.frame(in: .named(\"mori-suction-space\"))")) and "guard !absorbing else" not in app,
+              "Failed Metal completion allows guarded retry": swift.count("let succeeded = completed.status == .completed") == 2
+                  and "self.awaitingFirstFrame = true" in swift and "self.lastCompletedEndpoint = nil" in swift,
+              "Task edits and widget restarts keep history separate from future attribution": all(t in app for t in (
+                  "syncSelectedTaskAfterTaskMutation(previous: previous)", "original.mode != updatedTask.mode",
+                  "original.estimatedMinutes != updatedTask.estimatedMinutes", "nextPlan: (isRunning || isPaused) ? next : nil",
+                  "selectedTaskID = restoredTask?.id")) and "idle.taskID = nextPlan.taskID" in widget_snapshot,
+              "Malformed task/history collections preserved and widget completions acknowledged per committed ID":
+                  project.count("- FocusCollectionStorage.swift") == 1 and app.count("FocusCollectionStorage.preserve(") == 2
+                  and app.count("FocusCollectionStorage.read(") == 2 and "if recordWidgetCompletion(completion) { committedIDs.insert(completion.id) }" in app
+                  and "acknowledgePendingCompletions(committedIDs)" in app and "return saveRecords()" in app,
               "active task completion swipe action": "onComplete: task.isCompleted ? nil : {" in tasks,
               "red delete action and native SF Symbols": "destructive ? Color(red: 1, green: 0.12, blue: 0.19)" in app and all('icon: "' + name + '"' in app for name in ("trash.fill","pencil","checkmark")),
               "task edit swipe action": "onEdit: {" in tasks,
@@ -725,7 +741,7 @@ jobs:
 
       - name: Verify session recovery, Mori material, dock and local privacy using Foundation source on macOS host
         run: |
-          xcrun --sdk macosx swiftc -sdk "$(xcrun --sdk macosx --show-sdk-path)" -parse-as-library FocusWidgetSnapshot.swift FocusActivitySessionPolicy.swift MoriAppearance.swift MoriConversationStorage.swift FocusChromeGeometry.swift MoriLifeSystem.swift MoriAIService.swift Scripts/FocusSessionRecoveryCheck.swift -o "$RUNNER_TEMP/focus-session-recovery-check"
+          xcrun --sdk macosx swiftc -sdk "$(xcrun --sdk macosx --show-sdk-path)" -parse-as-library FocusWidgetSnapshot.swift FocusCollectionStorage.swift FocusActivitySessionPolicy.swift MoriAppearance.swift MoriConversationStorage.swift FocusChromeGeometry.swift MoriLifeSystem.swift MoriAIService.swift Scripts/FocusSessionRecoveryCheck.swift -o "$RUNNER_TEMP/focus-session-recovery-check"
           "$RUNNER_TEMP/focus-session-recovery-check"
 
       - name: Parse UI sources

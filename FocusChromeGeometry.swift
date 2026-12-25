@@ -1,6 +1,54 @@
 import Foundation
 import CoreGraphics
 
+/// Bounds for the forward image of the live tile through moriCardSuction.
+/// Project the card onto the two screen axes in the current moving frame.
+/// The spin preserves radius. On [-R, R] the cubic-looking hook u*abs(u)
+/// differs from k*R*u by at most (1-k)*R*R, k = 2*(sqrt(2)-1).
+enum MoriTidalBounds {
+    static func padding(size: CGSize, inward: CGPoint, progress: Double, delay: Double) -> CGSize {
+        let a = Double(size.width) * 0.5, b = Double(size.height) * 0.5
+        guard a > 0, b > 0, progress > 0, progress < 1 else { return .zero }
+        let span = max(1, hypot(a, b))
+        let p = progress, pulse = sin(Double.pi * p)
+        let cutoff = max(0.018, pow(1 - p, 1.35))
+        let stretch = cutoff * (1 + 2.30 * pulse)
+        let squeeze = cutoff * (1 - 0.62 * pulse)
+        let hook = 0.42 * pulse / span
+        let spin = 0.64 * pulse + delay * 0.75 * p
+        let fringe = 2 + 1.071 * min(4.8, (2.4 + 3.2 * p) * pulse)
+        let radius = span + fringe
+        let nx = Double(inward.x) + 0.00001, ny = Double(inward.y)
+        let scale = max(1e-9, hypot(nx, ny))
+        let ix = nx / scale, iy = ny / scale
+        let k = 2 * (sqrt(2.0) - 1)
+        var width = 8.0, height = 8.0
+        // Two radial intervals tighten the bound on rotation without
+        // sampling pixels or feeding an animated frame back into layout.
+        for shell in 0..<2 {
+            let r = radius * Double(shell + 1) * 0.5
+            let low = spin * max(0, 1 - r / (2 * span))
+            let high = spin * max(0, 1 - radius * Double(shell) / (4 * span))
+            let mid = (low + high) * 0.5
+            let jx = ix * cos(mid) - iy * sin(mid)
+            let jy = ix * sin(mid) + iy * cos(mid)
+            func reach(_ axis: Double, _ tangent: Double) -> Double {
+                let u = axis * stretch + tangent * hook * k * r
+                let v = tangent * squeeze
+                let length = hypot(u, v)
+                let support = a * abs(u * jx - v * jy) + b * abs(u * jy + v * jx)
+                let spread = (fringe + r * (high - low) * 0.5) * length
+                let error = abs(tangent) * hook * (1 - k) * r * r
+                return min(r * length, support + spread) + error
+            }
+            width = max(width, reach(ix, -iy) - a + 1)
+            height = max(height, reach(iy, ix) - b + 1)
+        }
+        return CGSize(width: ceil(width / 8) * 8, height: ceil(height / 8) * 8)
+    }
+}
+
+
 /// One logical content grid. It is a spacing policy, not a guessed hardware
 /// corner radius. The native container resolves physical corner geometry.
 struct FocusVisualGrid: Equatable {

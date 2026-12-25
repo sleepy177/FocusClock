@@ -681,9 +681,13 @@ struct MoriParticleView: UIViewRepresentable {
                 awaitingFirstFrame = false
                 let generation = frameGeneration
                 command.addCompletedHandler { [weak self] completed in
-                    guard completed.status == .completed else { return }
+                    let succeeded = completed.status == .completed
                     DispatchQueue.main.async {
                         guard let self, self.rendererActive, self.frameGeneration == generation else { return }
+                        guard succeeded else {
+                            self.awaitingFirstFrame = true
+                            return
+                        }
                         self.frameReadyHandler?()
                     }
                 }
@@ -697,10 +701,14 @@ struct MoriParticleView: UIViewRepresentable {
                 lastCompletedEndpoint = targetEndpoint
                 let generation = frameGeneration
                 command.addCompletedHandler { [weak self] completed in
-                    guard completed.status == .completed else { return }
+                    let succeeded = completed.status == .completed
                     DispatchQueue.main.async {
                         guard let self, self.rendererActive, self.frameGeneration == generation,
                               self.expansionMotion.target == targetEndpoint else { return }
+                        guard succeeded else {
+                            if self.lastCompletedEndpoint == targetEndpoint { self.lastCompletedEndpoint = nil }
+                            return
+                        }
                         self.endpointHandler?(targetEndpoint)
                     }
                 }

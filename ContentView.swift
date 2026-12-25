@@ -2417,11 +2417,16 @@ private struct MoriNativeComposer: UIViewRepresentable {
         }
 
         func textViewDidEndEditing(_ textView: UITextView) {
+            // Commit the editor's final autocorrection/dictation result. A
+            // detached editor cannot replace a newly mounted editor's draft.
+            guard parent.input.editor === textView else { return }
+            if textView.markedTextRange == nil { parent.text = textView.text ?? "" }
             parent.composing = false
             parent.focused = false
         }
 
         func textViewDidChange(_ textView: UITextView) {
+            guard parent.input.editor === textView else { return }
             parent.composing = textView.markedTextRange != nil
             parent.text = textView.text ?? ""
             textView.invalidateIntrinsicContentSize()
@@ -2437,6 +2442,7 @@ private struct MoriNativeComposer: UIViewRepresentable {
         func textView(_ textView: UITextView, shouldChangeTextIn range: NSRange, replacementText replacement: String) -> Bool {
             // An IME candidate confirmation is not a message submission.
             guard replacement == "\n", textView.markedTextRange == nil else { return true }
+            guard parent.input.editor === textView, textView.isFirstResponder else { return false }
             parent.text = textView.text ?? ""
             parent.onSubmit()
             return false
@@ -3050,7 +3056,7 @@ private struct MoriDetailSpaceView: View {
                             .transition(.identity)
                             .zIndex(preparingMessage ? 4 : 0)
                     }
-                    if showingConversation {
+                    if showingConversation && !preparingMessage {
                         conversationMessages
                         conversationStatus
                         taskEditorShortcut
@@ -3086,13 +3092,6 @@ private struct MoriDetailSpaceView: View {
                     }
                 }
             }
-            .onChange(of: isPreparingHealthCards) { _, preparing in
-                if preparing {
-                    withAnimation(.easeInOut(duration: 0.24)) {
-                        proxy.scrollTo("mori-health-top", anchor: .top)
-                    }
-                }
-            }
             .onChange(of: preparingMessage) { _, preparing in
                 if liveChrome && !preparing && showingConversation {
                     withAnimation(reduceMotion ? nil : .easeOut(duration: 0.24)) {
@@ -3117,6 +3116,12 @@ private struct MoriDetailSpaceView: View {
                 }
             }
             .onChange(of: chatPhase) { _, phase in
+                // Real cancellation and failure must immediately release scrolling,
+                // the editor and Retry. A fast successful reply can already be
+                // ready while the last real tile is still moving.
+                if liveChrome && preparingMessage && (phase == .cancelled || phase == .failed) {
+                    finishHealthTransfer()
+                }
                 if liveChrome && phase == .thinking && !preparingMessage && showingConversation {
                     withAnimation(.easeOut(duration: 0.22)) {
                         proxy.scrollTo("mori-chat-bottom", anchor: .bottom)
@@ -3153,15 +3158,7 @@ private struct MoriDetailSpaceView: View {
     @ViewBuilder
     private var conversationStatus: some View {
         let phase = displayedChrome.phase
-        if phase == .thinking {
-            HStack(spacing: 9) {
-                Spacer()
-                Button(localized(zh: "取消", en: "Cancel", ko: "취소", ja: "キャンセル", ru: "Отмена"), action: onCancelConversation)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(focusReadableAccent(for: accentColor, colorScheme: colorScheme))
-            }
-            .padding(.horizontal, 4)
-        } else if !displayedChrome.busy && (chatError != nil || (phase == .cancelled && conversation.last?.role == "user") ||
+        if !displayedChrome.busy && (chatError != nil || (phase == .cancelled && conversation.last?.role == "user") ||
                                   (phase == .idle && conversation.last?.role == "user")) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(chatError ?? localized(
@@ -3200,8 +3197,18 @@ private struct MoriDetailSpaceView: View {
     }
 
     private func dismissComposerKeyboard() {
-        composerInput.editor?.resignFirstResponder()
-        chatInputFocused = false
+        guard let editor = composerInput.editor else {
+            chatInputFocused = false
+            return
+        }
+        // UIKit can refuse a resignation. Do not hide the real keyboard action
+        // or expose the dock grip while its editor is still first responder.
+        if editor.isFirstResponder {
+            guard editor.resignFirstResponder(), !editor.isFirstResponder else { return }
+            if editor.markedTextRange == nil { draftMessage = editor.text ?? "" }
+        }
+        composerIsComposing = editor.markedTextRange != nil
+        chatInputFocused = editor.isFirstResponder
     }
 
     private var canHideComposer: Bool {
@@ -3434,7 +3441,8 @@ private struct MoriDetailSpaceView: View {
     }
 
     private func updateReadingScroll(_ delta: CGFloat) {
-        guard canHideComposer, composerDockSide == nil, !composerGripActive, !conversation.isEmpty else {
+        guard showingConversation, canHideComposer, composerDockSide == nil, !composerGripActive,
+              !composerDockSettling, !conversation.isEmpty else {
             readingMotion.endScroll()
             return
         }
@@ -3587,20 +3595,38 @@ private struct MoriDetailSpaceView: View {
                     .accessibilityIdentifier("mori.keyboard.dismiss")
                 }
 
-                Button(action: sendMessage) {
-                    Image(systemName: "arrow.up")
-                        .font(.system(size: 14, weight: .bold))
-                        .foregroundStyle(focusContrastForeground(for: accentColor, colorScheme: colorScheme))
-                        .frame(width: 36, height: 36)
-                        .background(Circle().fill(accentColor))
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
+                if displayedChrome.phase == .thinking {
+                    // A scroll-disabled health grid or a long history must never
+                    // put the only stop control beyond the user's reach.
+                    Button(action: onCancelConversation) {
+                        Image(systemName: "stop.fill")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(focusContrastForeground(for: accentColor, colorScheme: colorScheme))
+                            .frame(width: 36, height: 36)
+                            .background(Circle().fill(accentColor))
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(localized(zh: "停止回复", en: "Stop reply", ko: "답변 중지",
+                                                  ja: "返信を停止", ru: "Остановить ответ"))
+                    .accessibilityIdentifier("mori.cancel")
+                } else {
+                    Button(action: sendMessage) {
+                        Image(systemName: "arrow.up")
+                            .font(.system(size: 14, weight: .bold))
+                            .foregroundStyle(focusContrastForeground(for: accentColor, colorScheme: colorScheme))
+                            .frame(width: 36, height: 36)
+                            .background(Circle().fill(accentColor))
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!canSubmitDraft)
+                    .opacity(displayedChrome.sendEnabled ? 1 : 0.45)
+                    .accessibilityLabel(l10n.moriSendLabel)
+                    .accessibilityIdentifier("mori.send")
                 }
-                .buttonStyle(.plain)
-                .disabled(!canSubmitDraft)
-                .opacity(displayedChrome.sendEnabled ? 1 : 0.45)
-                .accessibilityLabel(l10n.moriSendLabel)
-                .accessibilityIdentifier("mori.send")
             }
             // Real foreground controls wait for the glass to return, rather
             // than appearing in a second place while the material is in flight.
@@ -3682,6 +3708,7 @@ private struct MoriDetailSpaceView: View {
             .zIndex(1)
             .accessibilityIdentifier("mori.health.metrics")
 
+            Group {
             if !healthAccessRequested {
                 VStack(spacing: 8) {
                     Image(systemName: "lock.heart.fill")
@@ -3756,6 +3783,9 @@ private struct MoriDetailSpaceView: View {
                     .buttonStyle(.plain)
                 }
             }
+            }
+            .opacity(isAbsorbingHealthCards ? 0 : 1)
+            .animation(.easeOut(duration: reduceMotion ? 0.12 : 0.20), value: isAbsorbingHealthCards)
         }
         .padding(.horizontal, 2)
         .allowsHitTesting(!preparingMessage)
@@ -3861,6 +3891,11 @@ private struct MoriDetailSpaceView: View {
         // intermediate phonetic input while a candidate is being selected.
         guard editorAvailable, historyReady, !showAIConsent, !chatBusy, let editor = composerInput.editor,
               editor.isUserInteractionEnabled, editor.markedTextRange == nil else { return }
+        guard MoriAIService.canSend(editor.text ?? "") else { return }
+        // Read the final UIKit value after it has committed any correction,
+        // before asking for consent. Never silently send an in-progress IME.
+        dismissComposerKeyboard()
+        guard !editor.isFirstResponder, editor.markedTextRange == nil else { return }
         let message = (editor.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard MoriAIService.canSend(message) else { return }
         if localMode { performSend(message); return }
@@ -3929,7 +3964,8 @@ private struct MoriDetailSpaceView: View {
         let recipient = localMode ? nil : verifiedOnlineEndpoint
         guard localMode || (recipient != nil && consentedAIEndpoint == recipient) else { return }
         let absorbVisibleCards = !showingConversation
-        dismissComposerKeyboard()
+        // The consent dialog may outlive the text it originally described.
+        guard draftMessage.trimmingCharacters(in: .whitespacesAndNewlines) == message else { return }
         let outgoing = MoriChatMessage(role: "user", content: message, localOnly: localMode, recipientEndpoint: recipient)
         // Failed synchronous submission rolls back the exact draft. Once
         // accepted, closing cancels the AI task without erasing sent history.
@@ -3952,16 +3988,23 @@ private struct MoriDetailSpaceView: View {
         // move. Never defer network or local work behind decorative motion.
         healthCardAbsorptionTask?.cancel()
         healthCardAbsorptionTask = Task { @MainActor in
+            // Stay at the user's real scroll position. Geometry continues to
+            // track the keyboard-safe viewport during the entire trajectory.
             await Task.yield()
-            try? await Task.sleep(for: .milliseconds(reduceMotion ? 0 : 180))
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, liveChrome, isPreparingHealthCards else { return }
             isAbsorbingHealthCards = true
             isPreparingHealthCards = false
             try? await Task.sleep(for: .milliseconds(reduceMotion ? 220 : 1370))
             guard !Task.isCancelled else { return }
-            isAbsorbingHealthCards = false
-            healthCardAbsorptionTask = nil
+            finishHealthTransfer()
         }
+    }
+
+    private func finishHealthTransfer() {
+        healthCardAbsorptionTask?.cancel()
+        healthCardAbsorptionTask = nil
+        isPreparingHealthCards = false
+        isAbsorbingHealthCards = false
     }
 
 }
@@ -4007,23 +4050,20 @@ private struct MoriCardSuctionEffect: ViewModifier {
     let target: CGPoint
     let delay: Double
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var cardCenter: CGPoint = .zero
+    @State private var cardFrame: CGRect = .zero
 
     func body(content: Content) -> some View {
+        let cardCenter = cardFrame.isEmpty ? CGPoint.zero : CGPoint(x: cardFrame.midX, y: cardFrame.midY)
         content
-            .background {
-                GeometryReader { proxy in
-                    let frame = proxy.frame(in: .named("mori-suction-space"))
-                    Color.clear
-                        .onAppear { cardCenter = CGPoint(x: frame.midX, y: frame.midY) }
-                        .onChange(of: frame) { _, value in
-                            guard !absorbing else { return }
-                            cardCenter = CGPoint(x: value.midX, y: value.midY)
-                        }
-                }
-            }
-            .modifier(MoriCardWarp(progress: absorbing ? 1 : 0, origin: cardCenter,
+            .modifier(MoriCardWarp(progress: absorbing ? 1 : 0, origin: cardCenter, size: cardFrame.size,
                                    target: target, delay: delay, reduceMotion: reduceMotion))
+            // Outside the animated offset: track the actual resting layout,
+            // including keyboard and viewport movement, never the warped pixels.
+            .onGeometryChange(for: CGRect.self) { proxy in
+                proxy.frame(in: .named("mori-suction-space"))
+            } action: { frame in
+                if !frame.isEmpty { cardFrame = frame }
+            }
             .allowsHitTesting(!absorbing)
             .accessibilityHidden(absorbing)
             .zIndex(absorbing ? 8 - delay : 0)
@@ -4039,6 +4079,7 @@ private struct MoriCardSuctionEffect: ViewModifier {
 private struct MoriCardWarp: AnimatableModifier {
     var progress: Double
     let origin: CGPoint
+    let size: CGSize
     let target: CGPoint
     let delay: Double
     let reduceMotion: Bool
@@ -4065,11 +4106,18 @@ private struct MoriCardWarp: AnimatableModifier {
         let active = !reduceMotion && p > 0.001 && p < 0.999 && radius > 0.01 && target != .zero && origin != .zero
         // Padding bounds the complete deformed card, but negative
         // layout padding keeps its measured resting frame unchanged.
-        return content.padding(52)
+        let pad = active ? MoriTidalBounds.padding(size: size, inward: inward, progress: p, delay: delay) : CGSize.zero
+        let budget = CGSize(width: max(384, size.width + pad.width + 8),
+                            height: max(384, size.height + pad.height + 8))
+        return content
+            .padding(.horizontal, pad.width)
+            .padding(.vertical, pad.height)
             .layerEffect(ShaderLibrary.default.moriCardSuction(
-                .float(Float(p)), .float(Float(delay)), .float2(inward), .float(52), .boundingRect),
-                maxSampleOffset: CGSize(width: 384, height: 384), isEnabled: active)
-            .padding(-52)
+                .float(Float(p)), .float(Float(delay)), .float2(inward),
+                .float2(CGPoint(x: pad.width, y: pad.height)), .boundingRect),
+                maxSampleOffset: budget, isEnabled: active)
+            .padding(.vertical, -pad.height)
+            .padding(.horizontal, -pad.width)
             .offset(reduceMotion || p < 0.001 ? .zero : offset)
             .opacity(reduceMotion ? 1 - p : 1 - max(0, min(1, (p - 0.90) / 0.10)))
     }
@@ -4218,6 +4266,8 @@ struct ContentView: View {
     @AppStorage("zilvzhong.v7.activeBgImageID") private var activeBgImageID: String = ""
     @AppStorage("zilvzhong.v7.recordsJSON") private var recordsJSON: String = "[]"
     @AppStorage("focusclock.tasks.v1") private var tasksJSON: String = "[]"
+    @State private var damagedRecordSource: String?
+    @State private var damagedTaskSource: String?
     @AppStorage("zilvzhong.v7.healthKitEnabled") private var healthKitEnabled: Bool = false
     @AppStorage("focusclock.health.permissionIntroSeen.v1") private var healthPermissionIntroSeen: Bool = false
     @State private var showHealthPermissionIntro: Bool = false
@@ -5085,8 +5135,8 @@ struct ContentView: View {
             .compatHapticSelection(languageRaw)
             .compatHapticSelection(glassAppearanceRaw)
             .modifier(ActionHapticsModifier(mediumTrigger: hapticMediumTrigger, successTrigger: hapticSuccessTrigger, warningTrigger: hapticWarningTrigger))
-            .onChange(of: tasks) { _, _ in
-                syncSelectedTaskAfterTaskMutation()
+            .onChange(of: tasks) { previous, _ in
+                syncSelectedTaskAfterTaskMutation(previous: previous)
                 if scenePhase == .active { syncHomeWidget() }
                 saveTasks()
             }
@@ -5450,13 +5500,7 @@ struct ContentView: View {
                     onSelect: { task in
                         guard !isRunning && !isPaused else { return }
                         selectedTaskID = task.id
-                        mode = task.mode
-                        focusMinutes = task.estimatedMinutes
-                        wheelHours = task.estimatedMinutes / 60
-                        wheelMinutes = task.estimatedMinutes % 60
-                        totalSessionSeconds = task.estimatedMinutes * 60
-                        remainingSeconds = totalSessionSeconds
-                        elapsedSeconds = 0
+                        applyTaskPlan(task)
                         syncHomeWidget()
                         selectTab(.timer)
                     },
@@ -5879,6 +5923,7 @@ struct ContentView: View {
                     accentColor: accentColor,
                     l10n: l10n,
                     onApplySuggestion: { mins in
+                        guard !isRunning, !isPaused else { return }
                         hasConfiguredInitialDuration = true
                         isBreakMode = false
                         mode = .countdown
@@ -6884,8 +6929,9 @@ struct ContentView: View {
         // the app is foregrounded; the completion queue must still be drained.
         let pendingCompletions = FocusWidgetSharedStore.loadPendingCompletions()
         if !pendingCompletions.isEmpty {
+            var committedIDs = Set<UUID>()
             for completion in pendingCompletions {
-                recordWidgetCompletion(completion)
+                if recordWidgetCompletion(completion) { committedIDs.insert(completion.id) }
             }
             _ = FocusWidgetSharedStore.consumeCommand()
             // Restore while the matching event still exists. A process may
@@ -6903,9 +6949,7 @@ struct ContentView: View {
             // Commit the recovered/latest state before acknowledging only
             // these events. A different newly started ID keeps its own clock.
             syncHomeWidget()
-            FocusWidgetSharedStore.acknowledgePendingCompletions(
-                Set(pendingCompletions.map(\.id))
-            )
+            FocusWidgetSharedStore.acknowledgePendingCompletions(committedIDs)
             if isRunning || isPaused {
                 reconcileLiveActivityAfterRestore()
             } else if recoveredIdle {
@@ -6936,10 +6980,12 @@ struct ContentView: View {
         }
     }
 
-    private func recordWidgetCompletion(_ completion: FocusWidgetPendingCompletion) {
+    private func recordWidgetCompletion(_ completion: FocusWidgetPendingCompletion) -> Bool {
         // Use the durable event ID as the history record ID. If the app crashes
         // after saveRecords() but before queue acknowledgement, replay is safe.
-        guard !records.contains(where: { $0.id == completion.id }) else { return }
+        // An earlier failed save can leave an in-memory row. Retry the write
+        // without replaying the event or appending a duplicate history entry.
+        if records.contains(where: { $0.id == completion.id }) { return saveRecords() }
         let snapshot = completion.snapshot
         let mode = ClockMode(rawValue: snapshot.modeRaw) ?? .countdown
         let recordedSeconds: Int
@@ -6952,7 +6998,7 @@ struct ContentView: View {
         }
 
         let wasBreak = !(snapshot.isFocusSession ?? true)
-        guard !wasBreak else { return }
+        guard !wasBreak else { return true }
 
         let minutes = Double(recordedSeconds) / 60.0
         applyMoriEvent(
@@ -6961,7 +7007,7 @@ struct ContentView: View {
                 : .focusInterrupted(minutes: minutes)
         )
 
-        guard recordedSeconds >= 10 else { return }
+        guard recordedSeconds >= 10 else { return true }
         let record = SessionRecord(
             id: completion.id,
             title: snapshot.title,
@@ -6976,7 +7022,7 @@ struct ContentView: View {
             taskTitleSnapshot: snapshot.taskID == nil ? nil : snapshot.title
         )
         records.append(record)
-        saveRecords()
+        return saveRecords()
     }
 
     private func restoreTimerFromWidgetSnapshotIfNeeded(force: Bool = false, allowInactive: Bool = false) {
@@ -6993,8 +7039,14 @@ struct ContentView: View {
             FocusWidgetSharedStore.save(snapshot)
             FocusLiveActivityCoordinator.clearOrphansIfIdle()
         }
-        guard snapshot.isRunning || snapshot.isPaused || allowInactive || recoveredRecordedFinish ||
+        let active = snapshot.isRunning || snapshot.isPaused
+        // Restore a deliberate task selection across a cold launch. Never
+        // attach an idle timer to a task that was completed or removed.
+        let nextID = snapshot.nextPlan == nil ? snapshot.taskID : snapshot.nextPlan?.taskID
+        let restoredTask = tasks.first { $0.id == nextID && !$0.isCompleted }
+        guard active || allowInactive || recoveredRecordedFinish || restoredTask != nil ||
               (snapshot.restoreAfterFocusSeconds != nil && snapshot.sessionCompletedAt == nil) else { return }
+        selectedTaskID = restoredTask?.id
         if (snapshot.isRunning || snapshot.isPaused), snapshot.sessionID == nil {
             // Legacy timer: persist its logical identity before publishing
             // an Activity. The Activity must never have an invented ID.
@@ -7002,10 +7054,22 @@ struct ContentView: View {
             FocusWidgetSharedStore.save(snapshot)
         }
         pendingEndSessionID = nil
-        hasStartedSessionBefore = true
+        if active || snapshot.sessionCompletedAt != nil { hasStartedSessionBefore = true }
         activeSessionIdentity = snapshot.sessionID
         mode = ClockMode(rawValue: snapshot.modeRaw) ?? .countdown
         totalSessionSeconds = max(1, snapshot.totalSeconds)
+        if !active {
+            if let restoredTask, snapshot.restoreAfterFocusSeconds == nil {
+                applyTaskPlan(restoredTask)
+            } else {
+                if let original = snapshot.restoreAfterFocusSeconds {
+                    focusMinutes = min(720, max(1, original / 60))
+                }
+                let minutes = min(720, max(1, totalSessionSeconds / 60))
+                wheelHours = minutes / 60
+                wheelMinutes = minutes % 60
+            }
+        }
         activeSessionTaskTitle = (snapshot.isRunning || snapshot.isPaused) ? snapshot.title : ""
         activeSessionColorHex = snapshot.colorHex
         activeSessionTaskID = (snapshot.isRunning || snapshot.isPaused) ? snapshot.taskID : nil
@@ -7015,11 +7079,11 @@ struct ContentView: View {
         let now = Date()
         if mode == .countdown {
             targetEndDate = snapshot.isRunning ? snapshot.endDate : nil
-            remainingSeconds = snapshot.remainingSeconds(at: now)
+            remainingSeconds = active ? snapshot.remainingSeconds(at: now) : totalSessionSeconds
             sessionStartDate = nil
         } else {
             sessionStartDate = snapshot.isRunning ? snapshot.startDate : nil
-            elapsedSeconds = snapshot.elapsedSeconds(at: now)
+            elapsedSeconds = active ? snapshot.elapsedSeconds(at: now) : 0
             accumulatedElapsedSeconds = elapsedSeconds
             targetEndDate = nil
         }
@@ -7037,6 +7101,11 @@ struct ContentView: View {
     }
 
     private func syncHomeWidget() {
+        let selection = selectedTask
+        let next = FocusNextPlan(taskID: selection?.id, title: selection?.title ?? l10n.focus,
+                                 colorHex: selection?.colorHex ?? themeHex,
+                                 modeRaw: (selection?.mode ?? mode).rawValue,
+                                 totalSeconds: min(720, max(1, selection?.estimatedMinutes ?? focusMinutes)) * 60)
         let snapshot = FocusWidgetSnapshot(
             modeRaw: mode.rawValue,
             title: currentSessionTitle,
@@ -7054,7 +7123,8 @@ struct ContentView: View {
             languageRaw: appLanguage.rawValue,
             sessionID: (isRunning || isPaused) ? activeSessionIdentity : nil,
             restoreAfterFocusSeconds: mode == .countdown && !isBreakMode && totalSessionSeconds != focusMinutes * 60
-                ? max(60, focusMinutes * 60) : nil
+                ? max(60, focusMinutes * 60) : nil,
+            nextPlan: (isRunning || isPaused) ? next : nil
         )
         FocusWidgetSharedStore.save(snapshot)
         WidgetCenter.shared.reloadAllTimelines()
@@ -7088,6 +7158,7 @@ struct ContentView: View {
     }
 
     private func startSession() {
+        guard !isRunning, !isPaused else { return }
         activeSessionIdentity = UUID()
         hasStartedSessionBefore = true
         pendingEndSessionID = nil
@@ -7202,7 +7273,8 @@ struct ContentView: View {
             withAnimation(.spring(response: 0.44, dampingFraction: 0.78)) {
                 isRunning = false; isPaused = false
                 targetEndDate = nil; sessionStartDate = nil; accumulatedElapsedSeconds = 0
-                resetToFocusMinutes()
+                if let selectedTask { applyTaskPlan(selectedTask) }
+                else { resetToFocusMinutes() }
             }
             syncHomeWidget()
             publishFinishedActivity()
@@ -7212,7 +7284,9 @@ struct ContentView: View {
         withAnimation(.spring(response: 0.44, dampingFraction: 0.78)) {
             isRunning = false; isPaused = false
             targetEndDate = nil; sessionStartDate = nil; accumulatedElapsedSeconds = 0
-            if mode == .countdown {
+            if let selectedTask {
+                applyTaskPlan(selectedTask)
+            } else if mode == .countdown {
                 let mins = max(1, focusMinutes)
                 remainingSeconds = mins * 60; totalSessionSeconds = mins * 60
             } else { elapsedSeconds = 0 }
@@ -7263,7 +7337,9 @@ struct ContentView: View {
             wheelHours = safeMins / 60; wheelMinutes = safeMins % 60
             totalSessionSeconds = safeMins * 60; remainingSeconds = totalSessionSeconds
         }
-        if let data = recordsJSON.data(using: .utf8), let decoded = try? JSONDecoder().decode([SessionRecord].self, from: data) { records = decoded }
+        let history = FocusCollectionStorage.read(SessionRecord.self, from: recordsJSON)
+        damagedRecordSource = history.damaged
+        records = history.values
 #if DEBUG
         // XCTest launch arguments may parse JSON as a property list instead of
         // a String. Use a private base64 fixture only in a debug test process.
@@ -7273,7 +7349,9 @@ struct ContentView: View {
             records = decoded
         }
 #endif
-        if let data = tasksJSON.data(using: .utf8), let decoded = try? JSONDecoder().decode([FocusTask].self, from: data) { tasks = decoded }
+        let board = FocusCollectionStorage.read(FocusTask.self, from: tasksJSON)
+        damagedTaskSource = board.damaged
+        tasks = board.values
         if let data = readinessSnapshotJSON.data(using: .utf8), let decoded = try? JSONDecoder().decode(ReadinessSnapshot.self, from: data) { readinessSnapshot = decoded }
         if let data = moriIndividualStateJSON.data(using: .utf8),
            let decoded = try? JSONDecoder().decode(MoriIndividualState.self, from: data) {
@@ -7305,11 +7383,18 @@ struct ContentView: View {
 #endif
     }
 
-    private func saveRecords() {
-        if let data = try? JSONEncoder().encode(records), let json = String(data: data, encoding: .utf8) { recordsJSON = json }
+    @discardableResult
+    private func saveRecords() -> Bool {
+        guard let data = try? JSONEncoder().encode(records),
+              let json = String(data: data, encoding: .utf8),
+              FocusCollectionStorage.preserve(damagedRecordSource, key: "zilvzhong.v7.recordsJSON") else { return false }
+        recordsJSON = json
+        guard UserDefaults.standard.string(forKey: "zilvzhong.v7.recordsJSON") == json else { return false }
+        damagedRecordSource = nil
+        return true
     }
 
-    private func syncSelectedTaskAfterTaskMutation() {
+    private func syncSelectedTaskAfterTaskMutation(previous: [FocusTask]) {
         guard let selectedTaskID else { return }
         let updatedTask = tasks.first { task in
             task.id == selectedTaskID && !task.isCompleted
@@ -7318,7 +7403,16 @@ struct ContentView: View {
             self.selectedTaskID = nil
             return
         }
-        guard !isRunning && !isPaused else { return }
+        // Loading the board, renaming A or editing B must not reset a
+        // deliberately shortened round for A. While active only nextPlan
+        // changes. The record always belongs to the original session.
+        guard !isRunning, !isPaused,
+              let original = previous.first(where: { $0.id == selectedTaskID }),
+              original.mode != updatedTask.mode || original.estimatedMinutes != updatedTask.estimatedMinutes else { return }
+        applyTaskPlan(updatedTask)
+    }
+
+    private func applyTaskPlan(_ updatedTask: FocusTask) {
         mode = updatedTask.mode
         focusMinutes = updatedTask.estimatedMinutes
         wheelHours = updatedTask.estimatedMinutes / 60
@@ -7329,7 +7423,11 @@ struct ContentView: View {
     }
 
     private func saveTasks() {
-        if let data = try? JSONEncoder().encode(tasks), let json = String(data: data, encoding: .utf8) { tasksJSON = json }
+        guard let data = try? JSONEncoder().encode(tasks),
+              let json = String(data: data, encoding: .utf8),
+              FocusCollectionStorage.preserve(damagedTaskSource, key: "focusclock.tasks.v1") else { return }
+        tasksJSON = json
+        if UserDefaults.standard.string(forKey: "focusclock.tasks.v1") == json { damagedTaskSource = nil }
     }
 
 }

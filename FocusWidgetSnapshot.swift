@@ -17,6 +17,17 @@ enum FocusTodayClock: Equatable {
     case stopwatch(start: Date)
 }
 
+/// A running session owns its original, immutable attribution. The next
+/// start may have a different title, duration or no task at all. The outer
+/// optional on the snapshot distinguishes legacy data from explicit unlink.
+struct FocusNextPlan: Codable {
+    let taskID: UUID?
+    let title: String
+    let colorHex: String
+    let modeRaw: String
+    let totalSeconds: Int
+}
+
 /// Shared timer snapshot. The app and both Home Screen widgets read and write
 /// the same App Group state; ActivityKit is started directly by the widget intent.
 struct FocusWidgetSnapshot: Codable {
@@ -41,6 +52,7 @@ struct FocusWidgetSnapshot: Codable {
     /// Original plan when the user explicitly chose a shorter one-time round.
     /// Optional so all previously encoded snapshots remain decodable.
     var restoreAfterFocusSeconds: Int? = nil
+    var nextPlan: FocusNextPlan? = nil
 
     func localized(_ zh: String, _ en: String, _ ko: String, _ ja: String, _ ru: String) -> String {
         switch languageRaw ?? "zh-Hans" {
@@ -205,13 +217,22 @@ struct FocusWidgetSnapshot: Codable {
     /// The completed snapshot must first be queued unchanged for history.
     /// Only the live idle state returns to the user's usual duration.
     func idleAfterOneTimeFocus() -> Self {
-        guard !isRunning, !isPaused, modeRaw == "countdown",
-              sessionCompletedAt != nil, let restore = restoreAfterFocusSeconds else { return self }
+        guard !isRunning, !isPaused, sessionCompletedAt != nil else { return self }
         var idle = self
-        idle.totalSeconds = max(60, restore)
-        idle.frozenSeconds = idle.totalSeconds
-        // Keep completion identity until the next start, so a replayed
-        // legacy finish command cannot create a second history record.
+        if let nextPlan {
+            idle.taskID = nextPlan.taskID
+            idle.title = nextPlan.title
+            idle.colorHex = nextPlan.colorHex
+            idle.modeRaw = nextPlan.modeRaw == "stopwatch" ? "stopwatch" : "countdown"
+            idle.totalSeconds = min(720 * 60, max(60, nextPlan.totalSeconds))
+            idle.frozenSeconds = idle.modeRaw == "countdown" ? idle.totalSeconds : 0
+            idle.isFocusSession = true
+            idle.nextPlan = nil
+        } else if modeRaw == "countdown", let restore = restoreAfterFocusSeconds {
+            idle.totalSeconds = max(60, restore)
+            idle.frozenSeconds = idle.totalSeconds
+        }
+        // Retain the ended ID until the next start, never the old journal's plan.
         idle.restoreAfterFocusSeconds = nil
         return idle
     }

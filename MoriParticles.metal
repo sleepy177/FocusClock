@@ -487,7 +487,7 @@ fragment float4 moriParticleFragment(VertexOut in [[stage_in]], float2 pointCoor
 // RGB sampling separates wavelengths at the moving, warped edges.
 [[ stitchable ]] half4 moriCardSuction(
     float2 position, SwiftUI::Layer layer,
-    float progress, float phase, float2 inward, float overscan, float4 bounds
+    float progress, float phase, float2 inward, float2 overscan, float4 bounds
 ) {
     float p = clamp(progress, 0.0, 1.0);
     float2 center = bounds.xy + bounds.zw * 0.5;
@@ -512,8 +512,9 @@ fragment float4 moriParticleFragment(VertexOut in [[stage_in]], float2 pointCoor
     float cs = cos(spin), sn = sin(spin);
     float2 base = center + inward * (u * cs - v * sn)
                          + tangent * (u * sn + v * cs);
-    // Do not advertise more displacement than the caller's sampling budget.
-    if (any(abs(base - position) > 370.0)) return half4(0.0);
+    // Discard only outside the actual sampled tile plus the dispersion halo.
+    // SwiftUI provides the matching per-axis output extent and sampling budget.
+    if (any(abs(base - center) > ext + 7.0)) return half4(0.0);
     float split = min(4.8, (2.4 + 3.2 * p) * pulse);
     float2 lo = bounds.xy + 0.5;
     float2 hi = max(lo, bounds.xy + bounds.zw - 0.5);

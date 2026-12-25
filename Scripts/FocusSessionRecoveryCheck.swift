@@ -5,6 +5,105 @@ import CoreGraphics
 /// simulator, real container, or personal records are accessed.
 @main
 struct FocusSessionRecoveryCheck {
+    static func checkIndependentPlans(at now: Date, defaults: UserDefaults) throws {
+        let task = UUID()
+        for linked in [false, true] {
+            for mode in ["countdown", "stopwatch"] {
+                var live = FocusWidgetSnapshot.idle
+                live.taskID = task
+                live.title = "original"
+                live.totalSeconds = 900
+                live.restoreAfterFocusSeconds = 1500
+                live.start(at: now)
+                live.nextPlan = FocusNextPlan(taskID: linked ? task : nil,
+                    title: linked ? "edited" : "unlinked", colorHex: "234567",
+                    modeRaw: mode, totalSeconds: 1800)
+                let bytes = try JSONEncoder().encode(live)
+                var ended = try JSONDecoder().decode(FocusWidgetSnapshot.self, from: bytes)
+                let end = now.addingTimeInterval(45)
+                let natural = ended.finish(at: end)
+                let event = FocusWidgetPendingCompletion(snapshot: ended, completedNaturally: natural)
+                precondition(event.snapshot.taskID == task && event.snapshot.title == "original")
+                precondition(event.snapshot.totalSeconds == 900 && event.snapshot.modeRaw == "countdown")
+                let queued = live.recoveringQueuedFinish(event)
+                let recorded = live.recoveringRecordedFinish(recordID: event.id, completedAt: end,
+                                                              todaySeconds: 45, at: end)
+                guard let queued, let recorded else { preconditionFailure("Missing recovered plan") }
+                for var idle in [ended.idleAfterOneTimeFocus(), queued, recorded] {
+                    precondition(idle.nextPlan == nil && idle.restoreAfterFocusSeconds == nil)
+                    precondition(idle.sessionID == live.sessionID && idle.totalSeconds == 1800)
+                    idle.start(at: end.addingTimeInterval(1))
+                    precondition(idle.sessionID != live.sessionID && idle.taskID == (linked ? task : nil))
+                    precondition(idle.title == (linked ? "edited" : "unlinked"))
+                    precondition(idle.modeRaw == mode && idle.colorHex == "234567")
+                    precondition(idle.recoveringQueuedFinish(event) == nil)
+                }
+            }
+        }
+        struct Item: Identifiable, Decodable { let id: Int }
+        let original = #"[{"id":1},{"id":"bad"},{"id":2},{"id":2},null]"#
+        let partial = FocusCollectionStorage.read(Item.self, from: original)
+        precondition(partial.values.map(\.id) == [1, 2] && partial.damaged == original)
+        let healthy = FocusCollectionStorage.read(Item.self, from: #"[{"id":1}]"#)
+        precondition(healthy.damaged == nil && healthy.values.count == 1)
+        let truncated = FocusCollectionStorage.read(Item.self, from: "[")
+        precondition(truncated.values.isEmpty && truncated.damaged == "[")
+        for key in ["tasks", "records"] {
+            for source in [original, original, "["] {
+                precondition(FocusCollectionStorage.preserve(source, key: key, defaults: defaults))
+            }
+            precondition(defaults.data(forKey: key + ".unreadable.v1") == Data(original.utf8))
+            precondition(defaults.data(forKey: key + ".unreadable.v1.1") == Data("[".utf8))
+            precondition(defaults.object(forKey: key + ".unreadable.v1.2") == nil)
+        }
+        print("Host timer plans: 12 actual restarts, edited/unlinked plans and journal attribution; two independent malformed and duplicate collection recoveries.")
+    }
+
+    // Forward-map actual interior points with the inverse shader's parameters.
+    // A positive old overflow count ensures the former clipping is exercised.
+    static func checkCardSupport() {
+        var samples = 0
+        var oldOverflow = 0
+        for width in [132.0, 167.0, 232.0, 284.0] {
+            for index in 0..<4 {
+                let dx = (index % 2 == 0 ? -1.0 : 1.0) * (width / 2 + 6)
+                let dy = index < 2 ? 117.0 : 225.0
+                let delay = Double(index) / 10
+                for frame in 1..<100 {
+                    let p = Double(frame) / 100
+                    let pulse = sin(Double.pi * p)
+                    let angle = (0.75 + delay * 1.4) * p * p + 0.24 * pulse
+                    let ix = -(dx * cos(angle) - dy * sin(angle)) / hypot(dx, dy)
+                    let iy = -(dx * sin(angle) + dy * cos(angle)) / hypot(dx, dy)
+                    let pad = MoriTidalBounds.padding(size: CGSize(width: width, height: 96),
+                        inward: CGPoint(x: ix, y: iy), progress: p, delay: delay)
+                    let scale = hypot(ix + 1e-5, iy)
+                    let nx = (ix + 1e-5) / scale, ny = iy / scale
+                    let span = hypot(width / 2, 48.0)
+                    let contract = max(0.018, pow(1 - p, 1.35))
+                    for x in [19 - width / 2, width / 2 - 19] {
+                        for y in [-43.0, 43.0] {
+                            let spin = (0.64 * pulse + delay * 0.75 * p) * (1 - hypot(x, y) / (2 * span))
+                            let a = x * nx + y * ny, b = y * nx - x * ny
+                            let u = a * cos(spin) + b * sin(spin)
+                            let v = b * cos(spin) - a * sin(spin)
+                            let radial = u * contract * (1 + 2.30 * pulse)
+                            let hook = 0.42 * pulse * u * abs(u) / span
+                            let lateral = v * contract * (1 - 0.62 * pulse) + hook
+                            let ex = abs(radial * nx - lateral * ny) - width / 2
+                            let ey = abs(radial * ny + lateral * nx) - 48
+                            if max(ex, ey) > 52 { oldOverflow += 1 }
+                            precondition(ex <= Double(pad.width) && ey <= Double(pad.height))
+                            samples += 1
+                        }
+                    }
+                }
+            }
+        }
+        precondition(samples == 6336 && oldOverflow > 0)
+        print("Host card support: \(samples) moving samples, \(oldOverflow) beyond old fixed padding, none outside new bounds.")
+    }
+
     @MainActor
     static func main() async {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
@@ -166,6 +265,8 @@ struct FocusSessionRecoveryCheck {
             let suite = "focusclock-history-host-" + UUID().uuidString
             guard let defaults = UserDefaults(suiteName: suite) else { preconditionFailure("test defaults unavailable") }
             defer { defaults.removePersistentDomain(forName: suite) }
+            try checkIndependentPlans(at: now, defaults: defaults)
+            checkCardSupport()
             let legacy = #"[{"role":"user","content":"legacy synthetic"},{"role":"assistant","content":"local synthetic","localOnly":true}]"#
             let store = MoriConversationStore(directory: root.appendingPathComponent("history", isDirectory: true), defaults: defaults)
 

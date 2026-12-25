@@ -32,6 +32,7 @@ targets:
       - FocusClockApp.swift
       - ContentView.swift
       - FocusTask.swift
+      - FocusCollectionStorage.swift
       - FocusActivityAttributes.swift
       - FocusActivitySessionPolicy.swift
       - FocusLiveActivityCoordinator.swift

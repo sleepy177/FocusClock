@@ -10,6 +10,12 @@
 最近已验证设备编译源码 `4118339a8b7099a7de387558edd7bf7f8ae92ab8`
 稳定分支：`main`（禁止擅自修改、合并或重置）
 
+## 12 月 25 日 23:58 · #796 实际CI新宿主通过、Swift根视图类型推导失败与最小纠正
+
+- source `585de3a5dc0cfda12f4fe97a2cedb0ee7405e1f6`，[#796 run 51809586013](https://github.com/sleepy177/FocusClock/actions/runs/51809586013) 实际模型准备/完整静态/新旧全部 Mac Foundation/源码 parse/XcodeGen成功；34份源及配置 blob 一致。真实宿主输出：`Host Widget rendering: verified real empty/active snapshots, absent App Group and corrupted store distinctly, no fabricated ready state or change to canonical bytes.`；`Host background photos: actual owned deletion, known absence, refused directory/symlink/traversal, original bytes preserved and retry succeeded.`；`Host Mori online permission: exact current mode, recipient and consent accepted; local selection, withdrawal, changed recipient, unknown provenance and insecure endpoint rejected without network.`
+- 真实设备 Swift 前端报 `ContentView.swift:5365:16: the compiler is unable to type-check this expression in reasonable time`（原根层超长修饰符链，在 onAppear 的表达式处超时），因此 #796 无IPA、不交付。仅将原有完整根修饰符链按顺序分为 opaque 视图属性，原 onAppear/ticker 回调移出闭包；抽出同一个新增原生设置隐私说明和照片网格，不增加容器/type erasure、不改真实动作/状态/手势/动画/隐私数据。重新通过本地完整预检，下一正常设备编译处理这一实际原因。
+- 另只读确认当前尚无 UserNotifications 系统后台结束提醒；前台 `UISounds.playCompletion` 不等同后台音/通知，绝对时钟及 Activity 本身不会唤醒进程。已修订商品页候选措辞，不声称该能力已实现。经主Dot明确授权，等本轮真实可验包后再进行独立可选本机通知的公开API与同ID实际时钟安全实现，明确用户开关/授权，禁止重复或模拟器、不擅自安排真实用户通知。当前编译纠正不并入该功能。
+
 ## 12 月 25 日 23:47 · 提审实证修复与真实材料候选（未签名，设备编译待验）
 
 - 从 #795 真实完整设备 Release/Host 验包继续，独立核实际 App / Widget / HealthKit / Mori / 存储/Worker 源码。更正此前“默认离线”不准确的描述：首次无偏好 `moriOfflineMode=false`，只是选择联网界面，首次发送前必须确认当前规范 HTTPS 接收方，无同意绝不发；本机可独立使用且不自动回退网络。保持所有已有用户选择。根级真实提交前、异步发送前、返回写入前均再次检查当前模式、当前接收方与已明确同意；切换不兼容服务、模式/撤回令旧在线请求身份失效并取消，禁止晚到结果落进之后的对话，不承诺服务端已接收内容被撤销。保留前轮隔离上下文、真实取消和草稿、当地删除/保护、无在线健康数据。

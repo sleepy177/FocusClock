@@ -18,7 +18,7 @@ Apple [App information](https://developer.apple.com/help/app-store-connect/refer
 
 知序为想从容完成重要事情的人设计。把任务交给专注计时，在自己选择的倒计时或正计时中完成工作。通过日、周、月的记录回顾专注情况，了解一段时间的节奏，而不只追逐一个数字。
 
-- 专注和休息：到点提醒，也允许按自己的需求暂停、继续与结束。
+- 专注和休息：查看到点状态，也允许按自己的需求暂停、继续与结束。
 - 任务和记录：设置专注计划及可选截止日期；任务与实际完成的专注一一关联，历史按记录保留。
 - 洞察：查看真实记录的用时和完成时段。
 - Mori：中英文设备端专注建议不需要把本地对话上传；联网对话可单独选择并在首次发送前明确同意实际接收方。
@@ -98,6 +98,8 @@ If online review is included in the submitted version, use an innocuous syntheti
 | 固定视觉、VoiceOver | 深浅、主题色、字号/iPad分屏、减少动态及 VoiceOver：四Dock无白扫，圆环、渐进模糊，任务/日周月共享展开，通知融球回弹，Mori整球入退、健康吸入、44线思考、真实竖条停靠、键盘输入恢复 | 检查无重叠、遮罩/命中裁切、错误贴图、硬切异常；真机帧率和与原参考一致性按实际观察记录。 |
 
 ## 五、正式提交的独立阻断和素材准备
+
+- 当前真实源码只有前台完成音，系统本机后台通知尚未实现；不能宣传锁屏后台必达提醒，后续真实可选通知功能与设备验收完成后再更新文案。
 
 - **签名及分发：** Apple Developer 账号、真实 Team ID/Bundle ID（当前 com.focusclock.user.app 与 .widget）、分发签名及扩展/Entitlements 匹配、AppGroup/HealthKit/Live Activities 真机测试、App Store Connect distribution archive 与验证；当前已验证 IPA 明确未签名。
 - **公开合规：** 实际开发主体/客服与隐私联系信息、公开政策和支持链接、App 内实际链接、合作方真实留存/保护/权利处理证据、生产服务安全性/配额，真机在线可用。中国大陆需另完成 [中国大陆合规信息](https://developer.apple.com/help/app-store-connect/manage-compliance-information/view-china-mainland-compliance-information/) 的相应模型备案/具体授权/安全评估等，ICP 如适用；当前未决定地区，不擅自屏蔽或移除功能。

@@ -5261,133 +5261,156 @@ struct ContentView: View {
         if taskEditorRequestedFromMori { selectTab(.tasks, animated: false) }
     }
 
+    // Keep the exact same modifier order and view identity while giving
+    // the Swift compiler small opaque view expressions. No new containers,
+    // type erasure, masks, or transitions are introduced.
+    private var rootMainSurface: some View {
+        mainContent
+        .ignoresSafeArea(.keyboard, edges: .bottom)
+        .opacity(showMoriSpace && !moriWaveIsActive && moriSpaceContentVisible ? 0 : 1)
+        .allowsHitTesting(!showMoriSpace && !moriWaveIsActive)
+        .accessibilityHidden(showMoriSpace || moriWaveIsActive)
+        .preferredColorScheme(effectivePreferredColorScheme)
+        .tint(accentColor)
+        .environment(\.locale, currentLocale)
+        .compatHapticSelection(selectedTab)
+        .compatHapticSelection(mode)
+        .compatHapticSelection(languageRaw)
+        .compatHapticSelection(glassAppearanceRaw)
+        .modifier(ActionHapticsModifier(mediumTrigger: hapticMediumTrigger, successTrigger: hapticSuccessTrigger, warningTrigger: hapticWarningTrigger))
+    }
+
+    private var rootMainStateObservers: some View {
+        rootMainSurface
+        .onChange(of: tasks) { previous, _ in
+            syncSelectedTaskAfterTaskMutation(previous: previous)
+            if scenePhase == .active { syncHomeWidget() }
+        }
+        .onChange(of: isDraggingWheel) { _, active in
+            if !active { scheduleTimerTaskDurationCommit() }
+        }
+        .onChange(of: moriConversation) { _, _ in
+            if moriHistoryReady { _ = persistMoriHistory() }
+        }
+        .onChange(of: selectedTab) { _, _ in
+        showMoriHistoryClearConfirmation = false
+        pendingEndSessionID = nil
+        confirmDeleteBgID = nil; confirmDeleteBgTask?.cancel()
+        _ = commitPendingTimerTaskDuration()
+        showDurationWheel = false; isDraggingWheel = false
+        timelinePath.removeAll()
+        resetStatsDayPresentation()
+        }
+        .onChange(of: statsRange) { _, _ in
+        selectedStatsDetailDate = nil
+        timelinePath.removeAll()
+        resetStatsDayPresentation()
+        }
+        .onChange(of: scenePhase) { _, newPhase in
+        if newPhase != .active { pendingEndSessionID = nil; showMoriHistoryClearConfirmation = false }
+        if newPhase == .background {
+            _ = commitPendingTimerTaskDuration()
+            settleInterruptedMoriTransition()
+        }
+        if newPhase == .active {
+        loadDataIfNeeded()
+        loadTaskBoardIfNeeded()
+        loadBackgroundGalleryIfNeeded()
+        loadMoriHistoryIfNeeded()
+        handleWidgetCommand()
+        syncTimerWithClock()
+        syncHomeWidget()
+        reconcileLiveActivityAfterRestore()
+        if healthKitEnabled && healthKit.hasRequestedAuthorization {
+            Task { await healthKit.refresh() }
+        }
+        }
+        }
+    }
+
+    private var rootMoriStateObservers: some View {
+        rootMainStateObservers
+        .onChange(of: moriOfflineMode) { _, _ in
+            cancelIncompatibleOnlineMoriRequest()
+        }
+        .onChange(of: resolvedMoriAIEndpoint) { _, endpoint in
+            // A changed recipient requires new explicit permission
+            // before a new send. Editing an invalid URL never sends.
+            if !moriAIConsentedEndpoint.isEmpty && moriAIConsentedEndpoint != endpoint {
+                revokeMoriAIConsent()
+            }
+            cancelIncompatibleOnlineMoriRequest()
+        }
+        .onChange(of: moriAIConsentedEndpoint) { _, _ in
+            cancelIncompatibleOnlineMoriRequest()
+        }
+        .onChange(of: accessibilityReduceMotion) { _, reduced in
+            if reduced {
+                settleInterruptedMoriTransition()
+            }
+        }
+        .onDisappear { pendingEndSessionID = nil; confirmDeleteBgTask?.cancel(); mottoResetTask?.cancel(); photoLoadTask?.cancel(); timerTaskDurationWork?.cancel(); settleInterruptedMoriTransition(); resetStatsDayPresentation() }
+        .onChange(of: selectedPhotoItem) { _, newItem in handlePhotoSelection(newItem) }
+        .onChange(of: healthKit.snapshot) { _, _ in
+            if liveHealthReadiness != nil {
+                // Scores are derived from current readings only; no new health cache.
+                readinessSnapshotJSON = ""
+                if let readiness = moriUserSignals.readiness, readiness.normalizedConfidence >= 0.65 {
+                    applyMoriEvent(.readinessChanged(readiness.level))
+                }
+            } else {
+
+                readinessSnapshotJSON = ""
+            }
+        }
+        .onChange(of: healthKit.latestSignals) { _, _ in
+            if liveHealthReadiness == nil {
+
+                readinessSnapshotJSON = ""
+            }
+        }
+        .onChange(of: moriBehaviorFrame.action) { _, action in recordMoriAction(action) }
+    }
+
+    private var rootMainLifecycle: some View {
+        rootMoriStateObservers
+        .onAppear { handleRootAppearance() }
+        .onReceive(ticker) { _ in handleRootTick() }
+        .task {
+        if healthKitEnabled && healthKit.isAvailable && healthKit.hasRequestedAuthorization {
+            await healthKit.refresh()
+        }
+        }
+    }
+
+    private func handleRootAppearance() {
+        if moriAIEndpoint.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            moriAIEndpoint = "https://zhixu-mori-ai.zhixu-mori.workers.dev"
+        }
+        loadDataIfNeeded()
+        // A LiveActivityIntent may launch the process in the background
+        // specifically to write the timer. The initial inactive UI must
+        // not replace that snapshot with a stale idle state.
+        if scenePhase == .active {
+            loadMoriHistoryIfNeeded()
+            handleWidgetCommand()
+            syncHomeWidget()
+            reconcileLiveActivityAfterRestore()
+        }
+    }
+
+    private func handleRootTick() {
+        handleWidgetCommand()
+        if scenePhase == .active && (selectedTab == .timer || selectedTab == .readiness || selectedTab == .timeline) {
+        moriClockTick = (moriClockTick + 1) % 10_000
+        }
+        handleTick()
+    }
+
     var body: some View {
         GeometryReader { transitionGeometry in
             ZStack {
-            mainContent
-            .ignoresSafeArea(.keyboard, edges: .bottom)
-            .opacity(showMoriSpace && !moriWaveIsActive && moriSpaceContentVisible ? 0 : 1)
-            .allowsHitTesting(!showMoriSpace && !moriWaveIsActive)
-            .accessibilityHidden(showMoriSpace || moriWaveIsActive)
-            .preferredColorScheme(effectivePreferredColorScheme)
-            .tint(accentColor)
-            .environment(\.locale, currentLocale)
-            .compatHapticSelection(selectedTab)
-            .compatHapticSelection(mode)
-            .compatHapticSelection(languageRaw)
-            .compatHapticSelection(glassAppearanceRaw)
-            .modifier(ActionHapticsModifier(mediumTrigger: hapticMediumTrigger, successTrigger: hapticSuccessTrigger, warningTrigger: hapticWarningTrigger))
-            .onChange(of: tasks) { previous, _ in
-                syncSelectedTaskAfterTaskMutation(previous: previous)
-                if scenePhase == .active { syncHomeWidget() }
-            }
-            .onChange(of: isDraggingWheel) { _, active in
-                if !active { scheduleTimerTaskDurationCommit() }
-            }
-            .onChange(of: moriConversation) { _, _ in
-                if moriHistoryReady { _ = persistMoriHistory() }
-            }
-            .onChange(of: selectedTab) { _, _ in
-            showMoriHistoryClearConfirmation = false
-            pendingEndSessionID = nil
-            confirmDeleteBgID = nil; confirmDeleteBgTask?.cancel()
-            _ = commitPendingTimerTaskDuration()
-            showDurationWheel = false; isDraggingWheel = false
-            timelinePath.removeAll()
-            resetStatsDayPresentation()
-            }
-            .onChange(of: statsRange) { _, _ in
-            selectedStatsDetailDate = nil
-            timelinePath.removeAll()
-            resetStatsDayPresentation()
-            }
-            .onChange(of: scenePhase) { _, newPhase in
-            if newPhase != .active { pendingEndSessionID = nil; showMoriHistoryClearConfirmation = false }
-            if newPhase == .background {
-                _ = commitPendingTimerTaskDuration()
-                settleInterruptedMoriTransition()
-            }
-            if newPhase == .active {
-            loadDataIfNeeded()
-            loadTaskBoardIfNeeded()
-            loadBackgroundGalleryIfNeeded()
-            loadMoriHistoryIfNeeded()
-            handleWidgetCommand()
-            syncTimerWithClock()
-            syncHomeWidget()
-            reconcileLiveActivityAfterRestore()
-            if healthKitEnabled && healthKit.hasRequestedAuthorization {
-                Task { await healthKit.refresh() }
-            }
-            }
-            }
-            .onChange(of: moriOfflineMode) { _, _ in
-                cancelIncompatibleOnlineMoriRequest()
-            }
-            .onChange(of: resolvedMoriAIEndpoint) { _, endpoint in
-                // A changed recipient requires new explicit permission
-                // before a new send. Editing an invalid URL never sends.
-                if !moriAIConsentedEndpoint.isEmpty && moriAIConsentedEndpoint != endpoint {
-                    revokeMoriAIConsent()
-                }
-                cancelIncompatibleOnlineMoriRequest()
-            }
-            .onChange(of: moriAIConsentedEndpoint) { _, _ in
-                cancelIncompatibleOnlineMoriRequest()
-            }
-            .onChange(of: accessibilityReduceMotion) { _, reduced in
-                if reduced {
-                    settleInterruptedMoriTransition()
-                }
-            }
-            .onDisappear { pendingEndSessionID = nil; confirmDeleteBgTask?.cancel(); mottoResetTask?.cancel(); photoLoadTask?.cancel(); timerTaskDurationWork?.cancel(); settleInterruptedMoriTransition(); resetStatsDayPresentation() }
-            .onChange(of: selectedPhotoItem) { _, newItem in handlePhotoSelection(newItem) }
-            .onChange(of: healthKit.snapshot) { _, _ in
-                if liveHealthReadiness != nil {
-                    // Scores are derived from current readings only; no new health cache.
-                    readinessSnapshotJSON = ""
-                    if let readiness = moriUserSignals.readiness, readiness.normalizedConfidence >= 0.65 {
-                        applyMoriEvent(.readinessChanged(readiness.level))
-                    }
-                } else {
-
-                    readinessSnapshotJSON = ""
-                }
-            }
-            .onChange(of: healthKit.latestSignals) { _, _ in
-                if liveHealthReadiness == nil {
-
-                    readinessSnapshotJSON = ""
-                }
-            }
-            .onChange(of: moriBehaviorFrame.action) { _, action in recordMoriAction(action) }
-            .onAppear {
-            if moriAIEndpoint.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                moriAIEndpoint = "https://zhixu-mori-ai.zhixu-mori.workers.dev"
-            }
-            loadDataIfNeeded()
-            // A LiveActivityIntent may launch the process in the background
-            // specifically to write the timer. The initial inactive UI must
-            // not replace that snapshot with a stale idle state.
-            if scenePhase == .active {
-                loadMoriHistoryIfNeeded()
-                handleWidgetCommand()
-                syncHomeWidget()
-                reconcileLiveActivityAfterRestore()
-            }
-            }
-            .onReceive(ticker) { _ in
-            handleWidgetCommand()
-            if scenePhase == .active && (selectedTab == .timer || selectedTab == .readiness || selectedTab == .timeline) {
-            moriClockTick = (moriClockTick + 1) % 10_000
-            }
-            handleTick()
-            }
-            .task {
-            if healthKitEnabled && healthKit.isAvailable && healthKit.hasRequestedAuthorization {
-                await healthKit.refresh()
-            }
-            }
+            rootMainLifecycle
             .simultaneousGesture(
                 DragGesture(minimumDistance: 26, coordinateSpace: .local)
                     .onEnded { value in
@@ -6890,6 +6913,103 @@ struct ContentView: View {
         .focusContentSurface(colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
     }
 
+    private var privacyDataDisclosure: some View {
+        DisclosureGroup {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(l10n.privacyLocalRecords)
+                Text(l10n.moriOfflineHint)
+                if let recipient = try? MoriAIService.normalizedChatURL(endpoint: resolvedMoriAIEndpoint) {
+                    Text(l10n.moriAIConsentDialogMessage(endpoint: recipient.absoluteString))
+                } else {
+                    Text(l10n.moriInvalidEndpoint)
+                }
+                Text(l10n.moriHistoryHint)
+                Text(l10n.healthPermissionIntroMessage)
+                Text(l10n.privacyHealthControl)
+            }
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, 8)
+        } label: {
+            Text(l10n.privacyDataTitle)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.primary)
+                .frame(minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .accessibilityIdentifier("settings.privacy.data")
+    }
+
+#if canImport(UIKit)
+    @ViewBuilder
+    private var settingsBackgroundPhotoGrid: some View {
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 4)
+        if !bgGalleryReady {
+            HStack {
+                Text(l10n.bgPhotoIndexUnavailable).font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 4)
+                Button(l10n.recordStorageRetry, action: loadBackgroundGalleryIfNeeded)
+                    .font(.caption.weight(.semibold)).frame(minWidth: 44, minHeight: 44)
+                    .buttonStyle(.plain)
+            }.padding(.horizontal, 16)
+        }
+        LazyVGrid(columns: columns, spacing: 10) {
+            ForEach(savedBgImages) { item in
+                let isSelected = activeBgImageID == item.id
+                let isConfirmDelete = confirmDeleteBgID == item.id
+                ZStack(alignment: .topTrailing) {
+                    Button {
+                        confirmDeleteBgID = nil; confirmDeleteBgTask?.cancel()
+                        if bgImageCache[item.id] == nil {
+                            guard let photo = BackgroundGalleryStore.load(item.filename) else {
+                                reportBgPhotoIssue(l10n.bgPhotoReadFailed)
+                                return
+                            }
+                            bgImageCache[item.id] = photo
+                            bgImageIsDark[item.id] = photo.isDarkImage()
+                        }
+                        withAnimation(.easeInOut(duration: 0.22)) { activeBgImageID = item.id }
+                    } label: {
+                        Group {
+                            if let thumb = bgImageCache[item.id] { Image(uiImage: thumb).resizable().scaledToFill() }
+                            else {
+                                Color.primary.opacity(0.08).overlay {
+                                    Image(systemName: "photo").font(.system(size: 14, weight: .medium)).foregroundStyle(.secondary)
+                                }
+                            }
+                        }.frame(height: 56).frame(maxWidth: .infinity)
+                        .clipShape(RoundedRectangle(cornerRadius: AppRadius.inner, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: AppRadius.inner, style: .continuous).strokeBorder(isConfirmDelete ? Color.red : (isSelected ? accentColor : Color.primary.opacity(0.14)), lineWidth: (isSelected || isConfirmDelete) ? 2.5 : 0.75))
+                        .contentShape(RoundedRectangle(cornerRadius: AppRadius.inner, style: .continuous))
+                    }.buttonStyle(SpringCapsuleStyle(shape: RoundedRectangle(cornerRadius: AppRadius.inner, style: .continuous)))
+                    .accessibilityLabel(bgImageCache[item.id] == nil ? l10n.bgPhotoUnavailable : l10n.bgColorSection)
+                    Button { handleBgDeleteTap(item) } label: {
+                        Image(systemName: isConfirmDelete ? "trash.circle.fill" : "xmark.circle.fill").font(.system(size: isConfirmDelete ? 16 : 14))
+                            .symbolRenderingMode(.palette).foregroundStyle(.white, isConfirmDelete ? Color.red : Color.black.opacity(0.55))
+                            .frame(width: 22, height: 22)
+                            .frame(width: 44, height: 44, alignment: .topTrailing)
+                            .contentShape(Rectangle())
+                    }.offset(x: 6, y: -6)
+                    .accessibilityLabel(isConfirmDelete ? l10n.confirmDelete : l10n.delete)
+                }
+            }
+            if bgGalleryReady && savedBgImages.count < maxSavedBgImages {
+                PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
+                    VStack(spacing: 3) {
+                        Image(systemName: "plus").font(.system(size: 14, weight: .semibold))
+                        Text(l10n.addPhoto).font(.system(size: 11, weight: .semibold))
+                    }.foregroundStyle(.primary).frame(height: 56).frame(maxWidth: .infinity)
+                    .background(RoundedRectangle(cornerRadius: AppRadius.inner, style: .continuous).fill(Color.primary.opacity(0.10)))
+                    .overlay(RoundedRectangle(cornerRadius: AppRadius.inner, style: .continuous).strokeBorder(Color.primary.opacity(0.16), lineWidth: 0.75))
+                    .contentShape(RoundedRectangle(cornerRadius: AppRadius.inner, style: .continuous))
+                }.buttonStyle(SpringCapsuleStyle(shape: RoundedRectangle(cornerRadius: AppRadius.inner, style: .continuous)))
+            }
+        }.padding(.horizontal, 16)
+    }
+#endif
+
     private func settingsTabView(profile: DeviceLayoutProfile, ownsPage: Bool) -> some View {
         ScrollView(showsIndicators: false) {
             VStack(spacing: 16) {
@@ -6984,31 +7104,7 @@ struct ContentView: View {
                         .font(.caption2)
                         .foregroundStyle(.tertiary)
                         .fixedSize(horizontal: false, vertical: true)
-                    DisclosureGroup {
-                        VStack(alignment: .leading, spacing: 12) {
-                            Text(l10n.privacyLocalRecords)
-                            Text(l10n.moriOfflineHint)
-                            if let recipient = try? MoriAIService.normalizedChatURL(endpoint: resolvedMoriAIEndpoint) {
-                                Text(l10n.moriAIConsentDialogMessage(endpoint: recipient.absoluteString))
-                            } else {
-                                Text(l10n.moriInvalidEndpoint)
-                            }
-                            Text(l10n.moriHistoryHint)
-                            Text(l10n.healthPermissionIntroMessage)
-                            Text(l10n.privacyHealthControl)
-                        }
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.top, 8)
-                    } label: {
-                        Text(l10n.privacyDataTitle)
-                            .font(.subheadline.weight(.medium))
-                            .foregroundStyle(.primary)
-                            .frame(minHeight: 44, alignment: .leading)
-                            .contentShape(Rectangle())
-                    }
-                    .accessibilityIdentifier("settings.privacy.data")
+                    privacyDataDisclosure
                     Divider()
                     Text(l10n.moriHistoryTitle).font(.subheadline.weight(.semibold))
                     Text(l10n.moriHistoryHint)
@@ -7099,69 +7195,7 @@ struct ContentView: View {
                     Text(l10n.bgColorSection).font(.subheadline.weight(.semibold)).padding(.horizontal, 16)
                     ColorSwatchCapsuleRow(swatches: ColorSwatchOption.backgrounds, selectedHex: $bgHex, customPickerColor: $customBgColor, accentColor: accentColor, effectiveColorScheme: effectiveColorScheme, l10n: l10n, isSuppressed: hasActiveBgImage, onSelectPreset: { activeBgImageID = ""; bgImageBlur = 0 })
 #if canImport(UIKit)
-                    let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 4)
-                    if !bgGalleryReady {
-                        HStack {
-                            Text(l10n.bgPhotoIndexUnavailable).font(.caption).foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                            Spacer(minLength: 4)
-                            Button(l10n.recordStorageRetry, action: loadBackgroundGalleryIfNeeded)
-                                .font(.caption.weight(.semibold)).frame(minWidth: 44, minHeight: 44)
-                                .buttonStyle(.plain)
-                        }.padding(.horizontal, 16)
-                    }
-                    LazyVGrid(columns: columns, spacing: 10) {
-                        ForEach(savedBgImages) { item in
-                            let isSelected = activeBgImageID == item.id
-                            let isConfirmDelete = confirmDeleteBgID == item.id
-                            ZStack(alignment: .topTrailing) {
-                                Button {
-                                    confirmDeleteBgID = nil; confirmDeleteBgTask?.cancel()
-                                    if bgImageCache[item.id] == nil {
-                                        guard let photo = BackgroundGalleryStore.load(item.filename) else {
-                                            reportBgPhotoIssue(l10n.bgPhotoReadFailed)
-                                            return
-                                        }
-                                        bgImageCache[item.id] = photo
-                                        bgImageIsDark[item.id] = photo.isDarkImage()
-                                    }
-                                    withAnimation(.easeInOut(duration: 0.22)) { activeBgImageID = item.id }
-                                } label: {
-                                    Group {
-                                        if let thumb = bgImageCache[item.id] { Image(uiImage: thumb).resizable().scaledToFill() }
-                                        else {
-                                            Color.primary.opacity(0.08).overlay {
-                                                Image(systemName: "photo").font(.system(size: 14, weight: .medium)).foregroundStyle(.secondary)
-                                            }
-                                        }
-                                    }.frame(height: 56).frame(maxWidth: .infinity)
-                                    .clipShape(RoundedRectangle(cornerRadius: AppRadius.inner, style: .continuous))
-                                    .overlay(RoundedRectangle(cornerRadius: AppRadius.inner, style: .continuous).strokeBorder(isConfirmDelete ? Color.red : (isSelected ? accentColor : Color.primary.opacity(0.14)), lineWidth: (isSelected || isConfirmDelete) ? 2.5 : 0.75))
-                                    .contentShape(RoundedRectangle(cornerRadius: AppRadius.inner, style: .continuous))
-                                }.buttonStyle(SpringCapsuleStyle(shape: RoundedRectangle(cornerRadius: AppRadius.inner, style: .continuous)))
-                                .accessibilityLabel(bgImageCache[item.id] == nil ? l10n.bgPhotoUnavailable : l10n.bgColorSection)
-                                Button { handleBgDeleteTap(item) } label: {
-                                    Image(systemName: isConfirmDelete ? "trash.circle.fill" : "xmark.circle.fill").font(.system(size: isConfirmDelete ? 16 : 14))
-                                        .symbolRenderingMode(.palette).foregroundStyle(.white, isConfirmDelete ? Color.red : Color.black.opacity(0.55))
-                                        .frame(width: 22, height: 22)
-                                        .frame(width: 44, height: 44, alignment: .topTrailing)
-                                        .contentShape(Rectangle())
-                                }.offset(x: 6, y: -6)
-                                .accessibilityLabel(isConfirmDelete ? l10n.confirmDelete : l10n.delete)
-                            }
-                        }
-                        if bgGalleryReady && savedBgImages.count < maxSavedBgImages {
-                            PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
-                                VStack(spacing: 3) {
-                                    Image(systemName: "plus").font(.system(size: 14, weight: .semibold))
-                                    Text(l10n.addPhoto).font(.system(size: 11, weight: .semibold))
-                                }.foregroundStyle(.primary).frame(height: 56).frame(maxWidth: .infinity)
-                                .background(RoundedRectangle(cornerRadius: AppRadius.inner, style: .continuous).fill(Color.primary.opacity(0.10)))
-                                .overlay(RoundedRectangle(cornerRadius: AppRadius.inner, style: .continuous).strokeBorder(Color.primary.opacity(0.16), lineWidth: 0.75))
-                                .contentShape(RoundedRectangle(cornerRadius: AppRadius.inner, style: .continuous))
-                            }.buttonStyle(SpringCapsuleStyle(shape: RoundedRectangle(cornerRadius: AppRadius.inner, style: .continuous)))
-                        }
-                    }.padding(.horizontal, 16)
+                    settingsBackgroundPhotoGrid
 #endif
                     if hasActiveBgImage {
                         VStack(spacing: 6) {

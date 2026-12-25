@@ -13,7 +13,7 @@
 ## 12 月 25 日 18:07 · #776 实际设备包与恢复检查结果
 
 - 源码 ddb421b05dbab7e2d531d89940ef3c0feba9f6e3，[#776 run 51766665813](https://github.com/sleepy177/FocusClock/actions/runs/51766665813) 两 job 完成成功；实际 Mac 宿主纯 Foundation 编译运行 8 组计时/正计时/暂停/一次性计划的恢复路径（明确记录 Host Foundation recovery passed，检查不同逻辑 ID 与旧 end 重放），源级 32 个结束身份、16 个前台写入参照及全部先前视觉几何合同通过。源检查 24 项文件 Git blob 与实际提交逐个比对，YAML/内嵌脚本检验。一切不启动模拟器、不跑 App UI、不操作用户数据。
-- 真实 iPhoneOS Swift/Metal Release BUILD SUCCEEDED；[唯一 IPA artifact 17841755869](https://github.com/sleepy177/FocusClock/actions/runs/51766665813/artifacts/17841755869)，实下载、双 ZIP CRC 过，外 ZIP SHA256 4978445db9c4d2aeae835b4abad987a40b982170d056ced134fca2c70d9393ec，内 IPA 135573273 字节 SHA256 0ea26fe47818574333eaf7b2b03195133e63f9236bdcb785e40a5c3f30bc404a。App/Widget ARM64、无签名目录/profile/LC_CODE_SIGNATURE，Metal、双 Core ML、两个标准隐私清单及原原因码实存。已保存为真实备选供主 Dot 择时交付；#775 是最近已交付版本，不盲目推送中间包。
+- 真实 iPhoneOS Swift/Metal Release BUILD SUCCEEDED；[唯一 IPA artifact 17841755869](https://github.com/sleepy177/FocusClock/actions/runs/51766665813/artifacts/17841755869)，实下载、双 ZIP CRC 过，外 ZIP SHA256 4978445db9c4d2aeae835b4abad987a40b982170d056ced134fca2c70d9393ec，内 IPA 135573273 字节 SHA256 0ea26fe47818574333eaf7b2b03195133e63f9236bdcb785e40a5c3f30bc404a。App/Widget ARM64、无签名目录/profile/LC_CODE_SIGNATURE，Metal、双 Core ML、两个标准隐私清单及原原因码实存。#776 已由主 Dot 在原对话交付一次已验证 IPA 与 GitHub 链接；不再重复发 #775/#776，不盲目推送中间包。
 - 此轮 Mori 具体退场与背景 tick/已结束记录恢复见下一段，不声称真机手感已验收。后续优先查 App 与 Widget ActivityKit 经理间实际逻辑 session ID 与异步更新竞态、记录和任务持久化的跨断电耐久性（UserDefaults 跨键并非真正事务）、权限/第三方 AI 隐私及审核所需正式签名。Apple 审核/开发者账号、真实设备 App Group/HealthKit/Live Activity entitlement 与硬件仍有独立前提。不要为 #776 重跑或主动演示。
 
 ## 12 月 25 日 18:00 · Mori 退场生命周期与结束事件恢复

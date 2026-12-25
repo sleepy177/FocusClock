@@ -61,6 +61,8 @@
 
 - **当前健康推断防新持久化、存量仍待决定：** 候选源新普通history只写用户手动状态，无HealthKit回退；真实Mori健康倾向及其动作冷却仅当前内存展示，不写普通UserDefaults，非健康连续行为/手动备份不变。五语授权/设置明确历史版本可能保留粗略混合状态、旧系统备份不能由App核实删除。旧 `stateRaw` 和Mori已有来源不明状态不自动重写，正式提审前需决定存量方案（在受保护、不适合备份的本机位置保精确原字节及旧迁移/损坏资料，逐字节验证、安全回退后单独处理普通备份副本，须用户选择；禁止从混合字段猜来源；不保证以前系统备份被清除）。[Apple 5.1.3(ii)](https://developer.apple.com/app-store/review/guidelines/)、[HealthKit privacy](https://developer.apple.com/documentation/healthkit/protecting-user-privacy)、[Apple backup exclusion](https://developer.apple.com/documentation/foundation/optimizing-your-app-s-data-for-icloud-backup) 12/26实查；备份标记会重置、每次设置且不是排除保证。未访问真实用户历史/系统备份、没有执行迁移/删除，正式签名及政策复核仍必需。开发仅普通device构建，不能声称已经满足所有App Store规则。
 
+- 最新 #808 (`860178b` / run51841962652) 两真实job成功，Mac59日期+50新隐私隔离合成真实状态机/编码/旧身份保留和晚回调，设备Release377秒无编译warning。实包136160703 bytes、两ARM64未签1.0/build808、双PrivacyInfo/15表135值、Metal/双模型/许可、健康当前内存及旧备份说明五语仅App。两目标实际 `UIRequiredDeviceCapabilities=['arm64']`、`UIDeviceFamily=[1,2]`、无强制healthkit/ATS例外/UIBackgroundModes，支持iPhone/iPad且健康非硬安装条件；实际签名端能力、系统授权和设备UI仍未验，旧来源混合状态/系统备份正式门槛仍不宣称完成。
+
 ## 提审还必须完成
 
 - [ ] #797仅前台音效与实际绝对时钟；可选系统本机通知已在真实 #798 新Host/设备CI验证编译与本机纯策略；实际系统交付未验证。默认关，仅用户实际确认/系统许可后安排真实倒计时结束单次提示。无网络、任务/健康/聊天或推送注册，声音跟原开关和系统许可，真实交付需签名设备核权限、后台/锁屏、暂停/恢复/手动结束、跨Widget/App及系统免打扰/延迟，不能宣称必达或后台唤醒。

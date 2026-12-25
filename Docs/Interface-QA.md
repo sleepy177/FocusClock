@@ -3,6 +3,18 @@
 Date: 2026-12-25  
 Branch: `work/mori-life-system`
 
+## 12 月 26 日 04:26 · #808 健康隐私域实证与验包
+
+- Source `860178b64acfb1483352253819ba0cd3541cdfed`，[#808 run51841962652](https://github.com/sleepy177/FocusClock/actions/runs/51841962652) 两实际job终态success；58份本地source-only资源/源码/manifest/workflow 与真实Git tree逐blob一致、所有固定动效静态和8读取范围/新持久域合同通过。旧原Host60秒、几何206/控件151另3秒、在线67另7秒、终止及前台声52另8秒、真实ImageIO/删除55另7秒；独立健康host7秒同时真实日志 `Host coherent health read: 59 synthetic real Foundation date/calendar/window tests (midnight, zones, wall-clock rollback, DST 23/25h, leap/year boundary, half-open baseline). No HealthKit or personal data.` 及 `Host health-derived memory isolation: 50 synthetic real policy, encoding, actual Mori engine, legacy preservation and late-observation checks. No personal data or HealthKit.` 验真实持久JSON不被健康事件/晚到动作改变、已有状态保留、当前低/高真实Mori表达及Reduce Motion，非实际HealthKit权限数据或UI验证。双真实Mac CPU BGE/旧私有历史39秒，中512 cosine1.0/英384 0.99999964，Swift parse及XcodeGen实际过；Xcode26.6/iPhoneOS26.5 ARM64 Release真实 **BUILD SUCCEEDED**（377秒，较慢但正常终态）无编译warning。
+- [实际 artifact17870319097](https://github.com/sleepy177/FocusClock/actions/runs/51841962652/artifacts/17870319097) 外ZIP135884143 bytes SHA `1455863093470895d18add060ddf8154ada89498796269d3fdd10c7a0bd56a47`，双CRC均过，唯一IPA136160703 bytes（136.16MB）SHA `618205508967a9c1a22f1bc00436ed0b4c282376fb8e49e893a8b06518473670` 与真实CI一致。两ARM64 unsigned/1.0 build808无签名或provision，双PrivacyInfo逐值、15表135份真实本地化值、Metal93004、双BGE FP32权重/独立中512英384 metadata、两MIT、先前本机/在线/图片/健康日期文案及新增五语“当前健康内存、不新增普通偏好或历史、旧备份不能删”实际只存在于App，Widget和产品不含Host合成代码。两目标实 **UIRequiredDeviceCapabilities=['arm64']、UIDeviceFamily=[1,2]，无强制HealthKit、ATS例外和UIBackgroundModes**；签名后实际可用性、App Group/HealthKit权限仍待核，不宣称免费签名解决。完整Library候选已保存交主Dot，不重复旧#807。
+- 本轮当前健康推断不新增至普通历史或Mori持久身份，真实当期显示/建议/动作/材质保留、手动自评与普通非健康学习保留；未修改既有历史字段、旧身份的历史标记，也未改以前系统备份、未实施旧数据迁移，旧来源混合备份仍是提审明确gate。已实查Apple 5.1.3(ii)及系统排除提示的局限；书面事实/真机/签名审核必须分开。不模拟器/实际个人健康/线上服务/Worker部署/main。
+
+## 12 月 26 日 04:22 · 用户补充瑞士风格设计参考（共享后续QA）
+
+- 用户原链接 https://b23.tv/hZr3xOG ；LinkDigest积分已耗尽，未读取完整原视频或逐帧，主Dot实际核对原B站公开章节及简介 https://www.bilibili.com/video/BV1hWar6SEVP/ ：00:51 网格、01:26 无衬线、01:56 左对齐、02:19 客观留白。官方历史参考 [瑞士国家图书馆 International Typographic Style](https://www.nb.admin.ch/en/the-international-style-1950-1970)、[瑞士官方 Swiss Style tradition](https://www.aboutswitzerland.eda.admin.ch/en/swiss-style-forever-the-story-of-a-graphic-design-tradition)。
+- 结合用户已有“视觉对齐”、均衡设备R角与“让布局本身承担解释”的标准：统一可响应栅格/光学对齐、主要数值与标签的层级及基线、重复间距、有用留白、克制强调色、少次级文案。不能误将“瑞士风”当作强制全黑白/平面，保留用户确定的iOS当前液态玻璃、主题圆环、通知等高融球拉丝、真实Mori、原生共享展开和其它获认可动效。作为后续实际视图审查准则，不为单纯参考文档构建、不虚称真机验收。
+- 12/26 04:18 用户另明确知序未来按需使用 GPT-6.3-Astra 中/高推理；当前真实Work周额度限制未解除，正常可用6.2能力继续，待正常恢复并由主Dot核实选项后在已核验干净单写边界交接；不声称已经恢复或尝试绕开。继续原开发分支及现有无模拟器/自动demo边界。
+
 ## 12 月 26 日 · 健康派生数据仅当期内存/不新增普通备份（待本轮真实CI）
 
 - #807 已由主Dot确认实际交付，不再发旧包。本轮实际修复 `finishSession` 新历史只保存用户明确手动自评 `stateRaw`，不再以 HealthKit `liveHealthReadiness?.level.rawValue` 补值。旧schema、普通专注/任务备份政策、历史原字段及记录保留，不从旧混合值猜来源、没有新增真实健康读取/网传。当前该历史字段无图表读取；保留明确手动值及同ID事务。

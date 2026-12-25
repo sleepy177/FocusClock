@@ -3,7 +3,12 @@
 Date: 2026-12-25  
 Branch: `work/mori-life-system`
 
-## 12 月 26 日 · 普通时长轮最终共享发布及健康理由五语（待实际设备CI）
+## 12 月 26 日 05:04 · #810 真实设备编译/真机验收候选
+
+- #810 两实际CI job成功，ARM64 App/Widget iPhoneOS Release 280s；新增Mac普通轮发布26例、结构健康理由23例及既有Host/双真实CPU BGE、几何/控件、在线、历史/照片/健康回归通过，整包/五语言内容实证见 [项目接续档](PROJECT-CONTEXT.md)。实际完整136.20MB未签1.0/build810已由主Dot交付用户；不将编译、源合同和Mac CPU当设备帧率、实际Widget同步或最终视觉。
+- 以 [Release-Candidate-Plan.md](Release-Candidate-Plan.md) 的真实10组已签iPhone/iPad验收为下一步。特别保留普通轮本地即时、两轮交互及原主题环，实际定稿/Start owner顺序、当前健康理由五语；已有Mori穹光、44径线眼睛、健康吸入、停靠竖条、柔光，通知等高融球/原生共享展开和四Dock直切不重做。只有有证据的功能/视觉缺陷才继续针对修复，无模拟器截图/录像/自动demo，不为发布文档启动构建。
+
+## 12 月 26 日 · 普通时长轮最终共享发布及健康理由五语（原源码实现，实际结果见上）
 
 - #809主Dot确认已实际发用户，不再重复发。旧 `timerTabView.onLiveChange` 在普通未关联任务的每个轮盘实时变值调用 `syncHomeWidget()`，其实际链是共享owner读/写核验、所有Widget timeline reload、系统本机通知协调及记录求和；关联任务此前已有320ms等待，两轮共享拖动布尔也可能一结束就误作另一轮同时结束。对照 [Apple Keeping a widget up to date](https://developer.apple.com/documentation/widgetkit/keeping-a-widget-up-to-date/) 建议只请求必要更新（不声称前台每次都消耗每日限额），[WWDC26 WidgetKit foundations](https://developer.apple.com/videos/play/wwdc2026/277/) 提及离开前最终刷新。现用户实际移动时本机数字、haptic、偏好、完整小时/分钟范围与原native wheel geometry/防程控偏移门不变；普通闲置计划有界320ms末次待发布ticket（相同值合并，新值代次覆盖），两轮各自拖动、任一活动均不作延迟settle。真实定稿/关闭/切tab/背景/离开界面或显式重试才按实际当前未关联任务倒计时计划验证发布；仅普通闲置真实共享snapshot commit读回、exact秒数、无任务/next plan/临时建议才ack ticket，失败保存本机最后选择/待发布，状态改变或旧回调不得误删新ticket。用户直接开始计时仍用最新本机实际选择的原子start及真实Widget owner guard，已验真实active commit后取消旧idle work，不先写假idle/不碰活动的其他ID。物理Widget/AppGroup与系统通知/流畅度仍待签名；普通前台轮盘不增加后台进程，闭合及模式切换/显示尊重Reduce Motion，通常动画/主题环保持。
 - 真源另发现 `ReadinessEngine.reason()` 硬编码中文，`ReadinessCard.effectiveReason` 直接显示旧字符串，英/韩/日/俄切换不更新健康理由。实际新增纯 `FocusHealthReadinessReasonPolicy` 以原sleep -10%（原Int截断）、静息心率+5、HRV 0.8、活动1.4、原顺序生成当前结构理由，过滤异常无穷/过大值避免Int转换；原评分/阈值、健康当前日/时区、权限/已有四刷新入口、旧数据/自评、建议时长及#808仅当期内存边界不改。现从同一真实currentReading有效快照取结构理由，由已有App语言L10n五语即时显示，旧compatibility字符串不作UI fallback，某个读取失效则显示本机不足文案；语言切换无需重新读Apple健康、不上送或存新推断。

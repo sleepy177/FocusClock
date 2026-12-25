@@ -2,15 +2,21 @@
 
 > 本文件是跨聊天接续工作的入口。每次开始工作先核对 GitHub 当前分支与 commit，再读取本文件；若本文件与代码冲突，以代码和最新用户明确要求为准，并立即修订本文件。不要仅凭聊天摘要推断代码现状。
 
-最后核对：2026-12-25
+最后核对：2026-12-26 05:04（北京）
 档案创建提交：`e39747130c82322a7ad95bfae041cdd82bd0a869`（仅文档变更）  
 档案创建时分支 HEAD：`e39747130c82322a7ad95bfae041cdd82bd0a869`
 仓库：`sleepy177/FocusClock`  
 工作分支：`work/mori-life-system`  
-最近已验证设备编译源码 `43fec91a3ccc2046c25cb39d70338dc0836c7da9`
+最近已验证设备编译源码 `31d453aac62f06cc75b55b218745cd23354d17f0`
 稳定分支：`main`（禁止擅自修改、合并或重置）
 
-## 12 月 26 日 · 普通时长轮最终共享发布及健康理由五语（待实际设备CI）
+## 12 月 26 日 05:04 · #810 普通时长轮/健康五语真实验包与发布准备审计
+
+- Source `31d453aac62f06cc75b55b218745cd23354d17f0`，[#810 run51846051963](https://github.com/sleepy177/FocusClock/actions/runs/51846051963) 两真实job（prepare_models/build）均 terminal success；58份 staged 实际源码/资源与Git逐blob、全source-only合同通过。真实旧Mac host47s，几何206/控件151以及新增普通轮盘发布26例7s，在线67例7s，终止/前台声52例5s，实际 ImageIO55例7s，健康59+50和新增结构理由23例6s（原阈值、顺序、截断、异常输入），真实双BGE/历史54例28s（中512 cosine1.0/英384 0.99999964），Swift parse 6s/XcodeGen1s。实际Xcode26.6/iPhoneOS26.5 ARM64 Release **BUILD SUCCEEDED 280s**，无编译warning。新增普通轮合并是实际门票/最新ID/两轮同时交互/确认及失败回归而非设备拖动或Widget送达实证；结构理由由当前同源健康有效值生成，切语言不新增读写。所有定稿普通视觉和先前隐私保留。
+- [实际 artifact17872766453](https://github.com/sleepy177/FocusClock/actions/runs/51846051963/artifacts/17872766453) 外ZIP135920848 bytes SHA `9c111e72841d0b4eecd6bc353fd01622b84326e09328d9ae7ee11801ba77f502`；双CRC过、唯一IPA136199869 bytes（136.20 MB）SHA `1633be62747ad160b9bd471b8d9f14f0162631fafa9a237afd638d981bb38767` 与CI实值一致，两ARM64未签App&Widget 1.0/build810、双PrivacyInfo、15表135值、Metal93004、两真实FP32模型ZH94110080/EN132366720 bytes权重及512/384 metadata/28 prototypes、双MIT、各轮App独占五语隐私/图片/在线失败等实文案。真实App保留privacySensitive/RedactionReasons/EquatableView/LazyVStack公开符号；两个目标iPhone/iPad且仅arm64强制，无强制HealthKit/ATS例外/后台常驻。五语结构健康理由App-only实际核验；英文字面15字节 `HRV below usual` 经实际Mach-O symbol table定位healthReadinessReason闭包ARM64 MOVZ/MOVK，Swift small String 两字重构精确等于该英文，不以缺乏连续字节来错误否定或放宽核验。没有宿主合成字符串入包；Library实同IPA已保存，**主Dot确认实际交付**，不重复发。artifact实际到期2027-01-08T20:59:21Z。
+- 发布候选可执行清单已整理于 [Release-Candidate-Plan.md](Release-Candidate-Plan.md)，加 [AppStore-Readiness.md](AppStore-Readiness.md) 与 [AppStore-Submission-Draft.md](AppStore-Submission-Draft.md) 的事实说明/未核字段。区分目前可安装测试的未签候选和正式付费开发者团队、AppGroup/HealthKit分发provision、真实signed archive验证、物理iPhone/iPad验收、正式公开政策/支持URL和商店表单、生产Mori真实滥用/成本/日志/处理与同意证据、含旧混合健康字段的备份与大陆独立准入。现代码不证明Team ID已占有或已付费、不含可证公开政策/线上安全/旧数据回溯处置。现双 manifest公开UserDefaults理由对应运行时真实用途：Widget共享源保留自有标准偏好runtime fallback但appex路径条件禁止，历史#809真Mach-O仍有对应符号不意味着实际访问；正式候选可用明确Extension编译隔离并用正式隐私验证，无证据不加理由或为单点反复构建。实际源HTTPS+系统Data Protection无发现自带加密实现，不代用户在ASC声明出口结论。公开Apple/地区官方依据、10组实际合成真实设备验收、正式授权顺序和风险处理见计划。主Dot已同意无有证缺陷不再无意义构建；不做模拟器、真实服务/HealthKit/用户数据、Worker部署、main、更改地区/关闭功能/迁移/账号/支付/上架。
+
+## 12 月 26 日 · 普通时长轮最终共享发布及健康理由五语（原源码实现，实际结果见上）
 
 - #809主Dot确认已实际发用户，不再重复发。旧 `timerTabView.onLiveChange` 在普通未关联任务的每个轮盘实时变值调用 `syncHomeWidget()`，其实际链是共享owner读/写核验、所有Widget timeline reload、系统本机通知协调及记录求和；关联任务此前已有320ms等待，两轮共享拖动布尔也可能一结束就误作另一轮同时结束。对照 [Apple Keeping a widget up to date](https://developer.apple.com/documentation/widgetkit/keeping-a-widget-up-to-date/) 建议只请求必要更新（不声称前台每次都消耗每日限额），[WWDC26 WidgetKit foundations](https://developer.apple.com/videos/play/wwdc2026/277/) 提及离开前最终刷新。现用户实际移动时本机数字、haptic、偏好、完整小时/分钟范围与原native wheel geometry/防程控偏移门不变；普通闲置计划有界320ms末次待发布ticket（相同值合并，新值代次覆盖），两轮各自拖动、任一活动均不作延迟settle。真实定稿/关闭/切tab/背景/离开界面或显式重试才按实际当前未关联任务倒计时计划验证发布；仅普通闲置真实共享snapshot commit读回、exact秒数、无任务/next plan/临时建议才ack ticket，失败保存本机最后选择/待发布，状态改变或旧回调不得误删新ticket。用户直接开始计时仍用最新本机实际选择的原子start及真实Widget owner guard，已验真实active commit后取消旧idle work，不先写假idle/不碰活动的其他ID。物理Widget/AppGroup与系统通知/流畅度仍待签名；普通前台轮盘不增加后台进程，闭合及模式切换/显示尊重Reduce Motion，通常动画/主题环保持。
 - 真源另发现 `ReadinessEngine.reason()` 硬编码中文，`ReadinessCard.effectiveReason` 直接显示旧字符串，英/韩/日/俄切换不更新健康理由。实际新增纯 `FocusHealthReadinessReasonPolicy` 以原sleep -10%（原Int截断）、静息心率+5、HRV 0.8、活动1.4、原顺序生成当前结构理由，过滤异常无穷/过大值避免Int转换；原评分/阈值、健康当前日/时区、权限/已有四刷新入口、旧数据/自评、建议时长及#808仅当期内存边界不改。现从同一真实currentReading有效快照取结构理由，由已有App语言L10n五语即时显示，旧compatibility字符串不作UI fallback，某个读取失效则显示本机不足文案；语言切换无需重新读Apple健康、不上送或存新推断。

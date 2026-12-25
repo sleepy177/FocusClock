@@ -2,6 +2,12 @@
 
 这是一份提审前检查表，不代表已签名、已在 App Store Connect 创建记录或已提交审核。当前开发分支继续使用用户认可的 unsigned iPhoneOS Release IPA；正式上传由用户后续明确授权，main 不动。
 
+## 2026-12-26 05:04 · 当前真实候选与正式门槛
+
+- 最新实际[#810](https://github.com/sleepy177/FocusClock/actions/runs/51846051963) source `31d453aac62f06cc75b55b218745cd23354d17f0`，两job success、iPhoneOS ARM64 Release 280s、无编译warning；实际完整 [artifact17872766453](https://github.com/sleepy177/FocusClock/actions/runs/51846051963/artifacts/17872766453) 136199869 bytes 未签双目标1.0/build810；新增26普通轮门票及23五语结构理由合成Host、既有所有Host/真实Mac CPU两模型及实际二进制/两privacy/15表135值/五语理由逐核通过（实际英短字面由已编译ARM64 Swift small String原样重构）。主Dot已发用户；具体SHA和实证见[接续档](PROJECT-CONTEXT.md)。
+- **正式发布不是未签IPA。** 新增 [Release-Candidate-Plan.md](Release-Candidate-Plan.md) A-G真实门槛和10组可执行签名真机清单。实际主App/Widget bundle IDs、AppGroup、HealthKit、Live Activities 只是源码及实包声明；需要本人真实分发Team、标识和profiles，真机验收、distribution archive实际Validate、ASC记录、市场区/年龄/权利/支持和公开隐私URL。真实线上安全/滥用/费用、Cloudflare/DeepSeek生产模型IP/日志/留存及用户权利尚未验证；旧Health混合字段及既有备份不能保证迁移和删除，需本人决定，禁止自动修改。大陆需独立模型备案/授权、地方登记/适用评估/ICP，未决定地区，不得假称App Review即大陆可上架。
+- 已重新对照真实源码/包及当前Apple官方公开要求；Widget仅同组1C8F.1、App CA92.1+1C8F.1，历史#809真实符号中共享UserDefaults fallback仍可见但appex条件禁止，正式阶段可编译隔离并检查真实privacy archive验证，无证据不擅增理由。现只见HTTPS/系统DataProtection非自带加密源码，正式ASC实际加密问卷由本人确认，不能草率设false。政策、支持URL、开发主体真实公开信息、正式截图/无障碍标签未验证，不发布或代填。现无新的模拟器/账号/支付/迁移/真实服务/Worker/main变更或无意义构建计划。
+
 
 
 - 最新 #800 (`8c1074a`，run51822529226) 两真实 job success；原宿主43秒、新206几何/渲染策略3秒，ARM64 App/Widget 未签名、136046658 bytes，实包五种健康系统用途+App/Widget系统元数据共15表135项逐值一致，Widget无健康用途，不加写权限，双PrivacyInfo/Metal/双模型/双许可证通过。真机切换、系统共享、权限提示、视觉/流畅、实际签名和正式提审仍未核。#799远端最终cancelled，无可发包。

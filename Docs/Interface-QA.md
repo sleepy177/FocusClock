@@ -3,6 +3,11 @@
 Date: 2026-12-25  
 Branch: `work/mori-life-system`
 
+## 12 月 25 日 22:20 · #792 正常设备编译与历史事务真实结果
+
+- [#792](https://github.com/sleepy177/FocusClock/actions/runs/51797285801) source `3965973` 两job真实成功，新Mac Host35秒第一结束拒绝70秒重复/四写入结果/实际原子历史损坏、迁移、删除、invalid UTF8及阻塞写均过；所有既有视觉、Mori44刻线双眼、材质、交互、通知源合同保留。仅正常iPhoneOS Release、内外CRC及ARM64/Metal双模型/两隐私manifest实核。唯一IPA 135763872字节 SHA 744c23fb2ecee44df3fc9c54b0d520bbe56ca441779040f26fd8b2c8978252c7。真机签名/性能/用户视觉/断电仍待。主Dot已向用户交付真实验证与GitHub下载，不重复发。
+- 源审查保留下一项：不同ID旧pending与legacy结束hint并存须先保护exact event，所有短轮/休息结束也须journal，不能因无需历史而重现旧计时。无0记录、无时长/学习重复。按后续实际回归，保留全部用户已确认视觉，不启动模拟器或演示。
+
 ## 12 月 25 日 22:10 · 可靠性变更，不变用户已认可视觉
 
 - 只真实记录事务、Widget journal和Legacy恢复，增加真实读写失败时的必要本地化Retry提示。Mori、44刻线双眼、完整弧光、健康卡光学吸入、停靠宽柔色场、同心R角和四页交互源码未改；原有完整33份源级视觉/隐私/逻辑Python合同真实通过。Mac宿主实际文件/第一结束ID/失败分支新增回归，未编译待实际正常device CI。真实签名AppGroup、断电/重启、UI输入/吸入/视觉和性能仍待真实设备。无新演示；#787单次授权已结束，临时文件已清。

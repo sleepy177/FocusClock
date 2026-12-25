@@ -7,8 +7,14 @@
 档案创建时分支 HEAD：`e39747130c82322a7ad95bfae041cdd82bd0a869`
 仓库：`sleepy177/FocusClock`  
 工作分支：`work/mori-life-system`  
-最近已验证设备编译源码 `035dea1d94fa17c7e7fa4caf85715ca8c15ec842`
+最近已验证设备编译源码 `396597335e71ba5172714e13541f49a4d7045bf4`
 稳定分支：`main`（禁止擅自修改、合并或重置）
+
+## 12 月 25 日 22:20 · #792 真实设备CI及验包完成
+
+- source `396597335e71ba5172714e13541f49a4d7045bf4`，[#792 run 51797285801](https://github.com/sleepy177/FocusClock/actions/runs/51797285801) 真实两job success；32份源/配置实际Git blob与本地预检一致（另Python脚本自身），Mac原有全部Contract/Swift parse/XcodeGen和Xcode26.6 iPhoneOS Release **BUILD SUCCEEDED**。真实新增host日志：35s first-end抵抗70s duplicate、缺/损坏journal原数据保留、legacy手动/自然/正计时/idle、四写入结果；原子历史真实文件原本损坏备份、权威文件对旧偏好、删除、invalid UTF8、无法写保留全过；旧Host 8计时/8缓存/4串行/12计划/6336潮汐（412旧界外）/32停靠/2340持握/2002软光/9直切/1212整球/44唯一代表/5324刻线与隐私隔离均通过。
+- [唯一 artifact 17853965824](https://github.com/sleepy177/FocusClock/actions/runs/51797285801/artifacts/17853965824) 实下载外 ZIP **135492570** 字节 SHA `5869a69b1f103128eb184ca9d8eb52a2c5d6bb8258c1a550dc856051e3316d04`，CRC、唯一FocusClock.ipa通过；内IPA **135763872** 字节 SHA `744c23fb2ecee44df3fc9c54b0d520bbe56ca441779040f26fd8b2c8978252c7`与CI一致，内CRC/ARM64双未签二进制/无profile/两标准PrivacyInfo（主CA92.1/1C8F.1/OtherUserContent与扩展1C8F.1）/真实Metal92956B与双模型完整。已保存Library，主Dot已向用户交付真实验证与GitHub下载（勿重复发）。未启动模拟器或demo，未改任何用户确认视觉/Worker/main，真机签名/共享容器/断电/光学仍待实际核验。
+- #792已实现核心实际历史/有历史轮的真实第一结束事务，但另两项源码边界仍要补：有不同ID的旧pending时，legacy exact finish hint可能在批量drain前被无条件consume；<10s短轮与休息不应写历史，但当前本App仅requiresHistory的events写journal，若其idle写前进程停止会重现已结束的短轮/休息。主Dot明确下一合并：先处理exact legacy且不消费无关命令；所有真实结束先持久化非健康journal，短/休息无记录、不增今天总量、不重复影响学习，补宿主及源合同。非真机确认bug，按明确实际源码修。 
 
 ## 12 月 25 日 22:10 · 结束记录事务与旧版本恢复（实际源，设备CI待核）
 

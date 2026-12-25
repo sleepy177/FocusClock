@@ -1,5 +1,14 @@
 import Foundation
 
+/// Read the clock once per render: never construct a reversed ClosedRange when
+/// a countdown expires between testing its deadline and drawing the timer.
+enum FocusCountdownDisplayClock {
+    static func interval(until end: Date?, at now: Date = Date()) -> ClosedRange<Date>? {
+        guard let end, now < end else { return nil }
+        return now...end
+    }
+}
+
 /// System-rendered clock for today's total. The view uses these absolute dates
 /// instead of requesting a one-second WidgetKit timeline refresh.
 enum FocusTodayClock: Equatable {

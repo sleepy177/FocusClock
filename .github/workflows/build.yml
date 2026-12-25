@@ -137,8 +137,8 @@ jobs:
           test -s Tests/MoriLifeSystemTests.swift
           test -s Tests/MoriChatPhaseTests.swift
           test -s PrivacyInfo.xcprivacy
-          test -s FocusWidgetPrivacyInfo.xcprivacy
-          grep -q "FocusWidgetPrivacyInfo.xcprivacy" project.yml
+          test -s WidgetResources/PrivacyInfo.xcprivacy
+          grep -q "WidgetResources/PrivacyInfo.xcprivacy" project.yml
           grep -q "moriParticleVertex" MoriParticles.metal
           grep -q "moriParticleFragment" MoriParticles.metal
           grep -q "moriCardSuction" MoriParticles.metal
@@ -334,6 +334,15 @@ jobs:
           if ".onLongPressGesture" in tasks:
               raise SystemExit("Task editor must not return to long-press interaction.")
 
+          # ClosedRange traps if a second clock read passes the deadline. Both
+          # rendered timer surfaces must use the same single-sample helper.
+          island_widget = pathlib.Path("FocusLiveActivityWidget.swift").read_text()
+          for surface in (home_widget, island_widget):
+              assert "FocusCountdownDisplayClock.interval(until:" in surface
+              assert "Text(timerInterval: interval, countsDown: true)" in surface
+              assert not re.search(r"Date\(\)\s*\.\.\.\s*end\b", surface)
+          assert "guard let end, now < end else { return nil }" in widget_snapshot
+          assert "return now...end" in widget_snapshot
           expired_start = re.search(r"if expiredCountdown\s*\{([^}]*)\}", widget_intents, re.S)
           if not expired_start or "await finish()" not in expired_start.group(1):
               raise SystemExit("An expired widget countdown must finish and sync before it can restart.")
@@ -397,6 +406,18 @@ jobs:
           test -d Payload/FocusClock.app/BGEZH.mlmodelc
           test -d Payload/FocusClock.app/BGEEN.mlmodelc
           test -f Payload/FocusClock.app/CoachAssets/manifest.json
+          python3 - <<'PY'
+          import pathlib, plistlib
+          app = pathlib.Path("Payload/FocusClock.app")
+          for bundle, reasons in ((app, {"CA92.1", "1C8F.1"}), (app / "PlugIns/FocusWidget.appex", {"1C8F.1"})):
+              path = bundle / "PrivacyInfo.xcprivacy"
+              assert [p.name for p in bundle.glob("*.xcprivacy")] == [path.name], bundle
+              manifest = plistlib.loads(path.read_bytes())
+              assert any(a["NSPrivacyAccessedAPIType"] == "NSPrivacyAccessedAPICategoryUserDefaults"
+                         and reasons <= set(a["NSPrivacyAccessedAPITypeReasons"])
+                         for a in manifest["NSPrivacyAccessedAPITypes"]), path
+          print("App and Widget contain independently named PrivacyInfo.xcprivacy manifests.")
+          PY
           zip -r FocusClock.ipa Payload
           python3 -c 'from pathlib import Path; n=Path("FocusClock.ipa").stat().st_size; print(f"IPA: {n:,} bytes ({n/1000000:.2f} MB)"); assert n > 65_000_000, "Offline assets were not fully packaged"; assert n <= 500_000_000, "IPA exceeds the approved 500 MB budget"'
           printf 'commit=%s\nref=%s\nrun_id=%s\n' "$GITHUB_SHA" "$GITHUB_REF" "$GITHUB_RUN_ID" > Build-Info.txt

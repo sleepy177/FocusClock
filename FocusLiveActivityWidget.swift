@@ -237,8 +237,8 @@ private struct FocusIslandTimerText: View {
             } else if state.isPaused {
                 Text(formatClock(state.frozenSeconds))
             } else if state.modeRaw == "countdown", let end = state.endDate {
-                if end > Date() {
-                    Text(timerInterval: Date()...end, countsDown: true)
+                if let interval = FocusCountdownDisplayClock.interval(until: end) {
+                    Text(timerInterval: interval, countsDown: true)
                 } else {
                     Text("00:00")
                 }

@@ -164,8 +164,8 @@ private struct FocusStartWidgetView: View {
     @ViewBuilder
     private var timer: some View {
         if snapshot.isRunning, snapshot.modeRaw == "countdown" {
-            if let end = snapshot.endDate, end > Date() {
-                Text(timerInterval: Date()...end, countsDown: true).monospacedDigit()
+            if let interval = FocusCountdownDisplayClock.interval(until: snapshot.endDate) {
+                Text(timerInterval: interval, countsDown: true).monospacedDigit()
             } else {
                 Text("00:00").monospacedDigit()
             }

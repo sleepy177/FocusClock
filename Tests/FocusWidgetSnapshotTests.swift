@@ -2,6 +2,16 @@ import XCTest
 @testable import FocusClock
 
 final class FocusWidgetSnapshotTests: XCTestCase {
+    func testDisplayIntervalRequiresFutureDeadlineAndKeepsItsSampledLowerBound() {
+        let end = Date(timeIntervalSinceReferenceDate: 123456)
+        let before = end.addingTimeInterval(-0.001)
+        let after = end.addingTimeInterval(0.001)
+        XCTAssertEqual(FocusCountdownDisplayClock.interval(until: end, at: before), before...end)
+        XCTAssertNil(FocusCountdownDisplayClock.interval(until: end, at: end))
+        XCTAssertNil(FocusCountdownDisplayClock.interval(until: end, at: after))
+        XCTAssertNil(FocusCountdownDisplayClock.interval(until: nil, at: before))
+    }
+
     func testIdleSnapshotHasSafeInitialTimerState() {
         let snapshot = FocusWidgetSnapshot.idle
 

@@ -52,6 +52,7 @@ struct Uniforms {
     float chatBodyRollTo;
     float darkBackground;
     float actionRelease;
+    float reducedMotion;
 };
 struct VertexOut {
     float4 position [[position]];
@@ -59,6 +60,7 @@ struct VertexOut {
     float4 color;
     float trailAngle;
     float trailAspect;
+    float glow;
 };
 
 // Analytic form of the damped spring (k=170, d=18). It keeps the particle
@@ -313,26 +315,37 @@ vertex VertexOut moriParticleVertex(
     const float orbProjectionScale = 1.94;
     float orbScale = mix(u.baseScale, u.targetScale, anchorProgress);
     float2 orbPosition = anchor + rotated * orbScale * orbProjectionScale;
-    // A continuous three-dimensional cloud, not four wire rings. A stable
-    // low-discrepancy volume fills the silhouette, and each particle orbits
-    // at its own smoothly varying radius. No random spawning or hard swap.
+    // The owner rejected a cloud of tens of thousands of tiny points on a
+    // small avatar. Each existing site now physically travels into one of
+    // 60 calm, much larger beads on three evolving orbital bands. No new
+    // spinner or separate opaque core is introduced. Group members remain
+    // in the same immutable GPU batch and unpack back to their own sites.
     bool localRenderer = u.baseScale > 0.9 && u.targetScale > 0.9;
-    // Apply the volume trajectory to every site, including the sites
-    // that previously formed the eyes. No phase-specific particle subset.
-    if (localRenderer && thoughtProgress > 0.001) {
-        float slot = float(stableIndex) + 0.5;
-        float radial = pow(fract(slot * 0.754877666), 1.0 / 3.0);
-        float z = fract(slot * 0.569840296) * 2.0 - 1.0;
-        float phi = fract(slot * 0.618033989) * 6.2831853;
-        float theta = phi + t * (0.46 + 0.32 * radial) + 0.22 * sin(t * 0.71 + z * 4.0);
-        float extent = radial * sqrt(max(0.0, 1.0 - z * z));
-        float3 cloud = float3(cos(theta) * extent, sin(theta) * extent, z * radial);
-        float tilt = 0.65 + 0.24 * sin(t * 0.45);
-        float2 route = float2(cloud.x, cloud.y * cos(tilt) - cloud.z * sin(tilt));
-        float breathing = 0.78 + 0.035 * sin(t * 1.7 + radial * 5.0);
-        route *= breathing;
-        float2 thoughtPosition = anchor + route * float2(1.0 / max(0.2, u.aspect), 1.0);
-        orbPosition = mix(orbPosition, thoughtPosition, thoughtProgress);
+    const uint thoughtGroups = 60u;
+    uint group = stableIndex % thoughtGroups;
+    bool groupLeader = stableIndex < thoughtGroups;
+    float coalescence = localRenderer ? smoothstep(0.03, 0.46, thoughtProgress) : 0.0;
+    float groupDepth = 0.5;
+    if (localRenderer && coalescence > 0.0) {
+        float clock = u.reducedMotion > 0.5 ? 0.0 : t;
+        float band = float(group / 20u) - 1.0;
+        float slot = float(group % 20u);
+        float theta = slot * (6.2831853 / 20.0) + band * 0.38
+            + clock * (0.40 + band * 0.07);
+        float latitude = band * 0.42 + 0.065 * sin(theta * 2.0 - clock * 0.55 + band);
+        float ring = sqrt(max(0.0, 1.0 - latitude * latitude));
+        float3 bead = float3(cos(theta) * ring, latitude, sin(theta) * ring);
+        float tilt = 0.56 + 0.10 * sin(clock * 0.48);
+        float2 route = float2(bead.x, bead.y * cos(tilt) - bead.z * sin(tilt));
+        float depth = bead.y * sin(tilt) + bead.z * cos(tilt);
+        groupDepth = 0.5 + 0.5 * clamp(depth, -1.0, 1.0);
+        float turn = 0.22 * sin(clock * 0.37);
+        route = float2(cos(turn) * route.x - sin(turn) * route.y,
+                       sin(turn) * route.x + cos(turn) * route.y);
+        float breathing = 0.74 + 0.025 * sin(clock * 1.5);
+        route *= breathing * (0.95 + 0.10 * groupDepth);
+        float2 thoughtPosition = anchor + route / physical;
+        orbPosition = mix(orbPosition, thoughtPosition, coalescence);
     }
     // The full-screen field is rectangular only while it actually occupies
     // the viewport. A direct linear contraction of that rectangle produces a
@@ -403,9 +416,11 @@ vertex VertexOut moriParticleVertex(
     // footprint so its antialiased edge stays smooth instead of shaggy.
     float packingRim = smoothstep(0.68, 0.92, length(base.xy) / 0.75);
     float packedRadius = (isEye ? 0.0102 : mix(0.029, 0.018, packingRim)) * orbScale;
-    float thoughtRadius = (0.46 + 0.22 * (0.5 + 0.5 * sin(phase + t * 1.4))) * 2.0 / drawableHeight;
+    // At full thought every aggregate has a readable ~3–4 point core at
+    // the local avatar size, rather than the former ~one-pixel noise.
+    float thoughtRadius = mix(0.022, 0.035, groupDepth) * orbScale;
     float travelRadius = (1.00 + 0.60 * (0.5 + 0.5 * sin(phase * 0.61 + t))) * 2.0 / drawableHeight;
-    float radius = mix(packedRadius, thoughtRadius, thoughtProgress);
+    float radius = mix(packedRadius, thoughtRadius, coalescence);
     radius = mix(radius, travelRadius, bloom);
     radius = max(0.48 * 2.0 / drawableHeight, radius);
     float trailStretch = 1.0 + 0.52 * bloom;
@@ -415,16 +430,28 @@ vertex VertexOut moriParticleVertex(
     // The dark oval eye sites physically join the same slate cloud and
     // regain contrast only as those actual sites return to the face.
     float3 color = isEye ? mix(eyeColor, bodyColor, eyeDissolve) : bodyColor;
-    float density = mix(1.0, 0.65 + 0.28 * sin(phase * 0.43 + t * 1.3), thoughtProgress);
+    // Only after physical convergence eliminate duplicate overdraw at the
+    // same aggregate center. A single existing representative per group
+    // renders the larger bead; all members still occupy and leave the group.
+    float mergedVisibility = groupLeader ? 1.0 : 1.0 - smoothstep(0.72, 0.99, coalescence);
+    float density = mix(1.0, mix(0.78, 1.0, groupDepth), coalescence) * mergedVisibility;
     density *= mix(1.0, 0.48 + 0.52 * pow(waveBand, 1.4), bloom);
+    // Quiet Siri-inspired cool illumination, with contrast on either canvas.
+    // The soft halo is emitted by the actual same bead point sprite.
+    float3 thoughtInk = u.darkBackground > 0.5
+        ? mix(float3(0.38, 0.63, 0.93), float3(0.73, 0.83, 1.0), groupDepth)
+        : mix(float3(0.26, 0.36, 0.62), float3(0.08, 0.28, 0.67), groupDepth);
+    color = mix(color, thoughtInk, coalescence);
+    float beadGlow = groupLeader ? coalescence * (0.55 + 0.20 * groupDepth) : 0.0;
 
     VertexOut out;
     float clipDepth = clamp(0.5 - pos.z * 0.12, 0.0, 1.0);
     out.position = float4(projected, clipDepth, 1.0);
-    out.pointSize = max(1.0, radius * drawableHeight * trailStretch);
+    out.pointSize = density < 0.005 ? 1.0 : max(1.0, radius * drawableHeight * trailStretch * (1.0 + 0.75 * beadGlow));
     out.color = float4(color, density);
     out.trailAngle = trailAngle;
     out.trailAspect = (1.0 - 0.12 * bloom) / trailStretch;
+    out.glow = beadGlow;
     return out;
 }
 
@@ -436,9 +463,13 @@ fragment float4 moriParticleFragment(VertexOut in [[stage_in]], float2 pointCoor
     local.y /= max(0.1, in.trailAspect);
     float r = length(local);
     float aa = clamp(fwidth(r), 0.012, 0.42);
-    float alpha = (1.0 - smoothstep(max(0.0, 1.0 - aa), 1.0, r)) * in.color.a;
+    float coreEdge = 1.0 / (1.0 + 0.75 * in.glow);
+    float core = 1.0 - smoothstep(max(0.0, coreEdge - aa), coreEdge, r);
+    float halo = in.glow * 0.30 * exp(-4.0 * r * r) * (1.0 - smoothstep(0.82, 1.0, r));
+    float alpha = max(core, halo) * in.color.a;
     if (alpha < 0.005) discard_fragment();
-    return float4(in.color.rgb, alpha);
+    float3 luminousInk = mix(in.color.rgb, float3(0.38, 0.65, 0.98), halo / max(0.001, core + halo));
+    return float4(luminousInk, alpha);
 }
 
 

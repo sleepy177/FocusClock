@@ -10,6 +10,14 @@
 本次真机构建源码 `ee9ea8feb2d4dc4c4c8d8c06251066d2a68c04ab`
 稳定分支：`main`（禁止擅自修改、合并或重置）
 
+## 12 月 25 日 14:50 · 用户实机思考态、原生浮动输入栏和新合并构建
+
+- 本轮用户先给出 “Thinking Orbs”，真实截图显示旧思考态呈密集黑色噪点团，明确要求不再使用如此过细的粒子，并希望如 Siri 一样带点轻光。截图的具体旧包号不明，不声称新包复现。已核实 [Libraries.dev Thinking orbs](https://libraries.dev/orbs)、[Jakub Antalik MIT 原仓库](https://github.com/Jakubantalik/thinking-orbs)，借鉴实际语义动效、有节奏运动、主题、减弱动态，不复制网页、品牌素材或添加第二个角色。用户还要求考虑看到的真实感受、优先平静、明确、可预测而非炫技。详细同步 [Interface-QA.md](Interface-QA.md)。
+- `7b806da1` 同一稳定39k实体点在局部运动真实汇聚为60个可分辨的大珠点（3轨，每轨20），每点实际归组，在完全汇聚后才避免重复叠绘；恢复时各点原路回到实体。取消旧1px微噪点，珠芯静态参照约2.46–5.25pt，轻微冷色 halo 在真实 Metal point fragment 形成，不添加贴图/遮罩或假进度；暗/浅主题粒子对比及减弱动态代表帧。`1bc6ef3` Native uniform 同步 reducedMotion（47个Float）、group60。#765 `91b878e4` run51742088744 实际失败在静态数值边界 0.035*150 浮点5.250000000000001 大于5.25（stdin 147），并非Metal编译/真实动效错误，最终门槛加1e-6仅浮点容差不放宽实际尺寸上限。
+- 用户明确悬浮输入框应长按拖向屏幕边缘后吸附，点一下回原处，光提示操作，不仅是滚动收起。 `351218b` 原生编辑区域保持真实UITextView/IME/草稿，独立44pt长按把手避免抢系统文本选择，拖动随手指移动、左右边界安全钳制、明确触感停靠、可点击边缘控件、原生玻璃同一matched geometry回底部不强弹键盘；保留健康/忙碌状态自动回位、阅读滚动及背景渐进模糊，非命中单色短暂提示光，减弱动态尊重。真机手感/键盘/旋转仍需实际验收。
+- #759 source1d783ca098d4f2b474a13b776413259b43578bf9 run51740260216 实际成功，artifact17831501103 outer SHA5e737812455b7c4b7c889c6c8b2c389e1521250d928f79e0d303a9e1860a8634，未实下载。#762 source5d2efc8c6fa22277c75026ba155b84706ee81935 run51740876194 实际两个job均成功，唯一IPA artifact17831154033 outer SHA78e3c2fd0a3dd8cfc6100c0c9dff611bc4518209d7eec4b379bb05799ce4783b，实下载双ZIP校验，135519929 bytes SHA256 77e86c3f71c9928b6d94f1f38c5997e5b96eb0d4bd4134df27c25ddaa78e814d，ARM64/widget/Metal/双模型存在，无签名。#762含珠白Mori与用户已认可的专注原生胶囊复用，但不含当前60珠点/停靠，故不重复发中间包。
+- 最终 `c96341d9dc4e9a831e8dbb386074951760d5abe2` #767 run51742594803 in_progress，含目前所有最新反馈。真实下载最终源20文件执行完整source-only Python gate：120边缘屏幕几何、96胶囊停靠几何、30回收包络、60聚合和眼1401/眼色彩参照、47 uniform、YAML均PASS；非渲染或手感验收。不启动任何模拟器。下一轮查#767实际编译/Metal、唯一IPA，失败先修真实log；成功后校验并适时只发新版合并包，用户之前故障版本不重发。Work 5h0%、week24%，原窗口仍不支持发消息，main未改。
+
 ## 12 月 25 日 14:37 · 用户认可的专注胶囊融合复用于任务和记录
 
 - 用户明确反馈：“任务新建任务那个点击展开动画就很不错，还有专注开始之后两个胶囊拉靠近时的融球拉丝效果就是我想在任务那里实现的”。这是比外部参考更精确的本 App 正确动效。已即时同步 Interface-QA.md 32e008e；保留原 `focusNavigationSource("task-create")` / `focusNavigationDestination("task-create")`（本轮 FocusTask.swift 完全未改）。

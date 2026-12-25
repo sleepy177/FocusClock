@@ -60,64 +60,6 @@ extension View {
     }
 }
 
-/// Layers freeze at exactly their visible reveal when a new tab is selected.
-/// The next wave covers that composition; rapid retargets never pretend the
-/// outgoing layer is already fully visible.
-struct FocusDockWaveStack {
-    struct Layer: Identifiable {
-        let id: UUID
-        let tab: DockTab
-        let anchorX: CGFloat
-        var frozenProgress: Double
-        var began: CFTimeInterval?
-        var duration: CFTimeInterval
-
-        func progress(at now: CFTimeInterval) -> Double {
-            guard let began, duration > 0 else { return frozenProgress }
-            let u = min(1, max(0, (now - began) / duration))
-            return frozenProgress + (1 - frozenProgress) * u
-        }
-    }
-
-    private(set) var layers: [Layer]
-    init(tab: DockTab = .timer) {
-        layers = [Layer(id: UUID(), tab: tab, anchorX: 0.5, frozenProgress: 1, began: nil, duration: 0)]
-    }
-    var isAnimating: Bool { layers.last?.began != nil }
-    var activeID: UUID? { layers.last?.id }
-    // A frozen outgoing copy may still exist for the physical wave. It never
-    // owns live commands, source anchors, or expensive active renderers.
-    func owns(_ id: UUID) -> Bool { activeID == id }
-
-    @discardableResult
-    mutating func select(_ tab: DockTab, anchorX: CGFloat, at now: CFTimeInterval, duration: Double) -> UUID? {
-        guard layers.last?.tab != tab else { return nil }
-        if duration <= 0 {
-            layers = [Layer(id: UUID(), tab: tab, anchorX: anchorX, frozenProgress: 1, began: nil, duration: 0)]
-            return activeID
-        }
-        for index in layers.indices {
-            let visibleProgress = layers[index].progress(at: now)
-            layers[index].frozenProgress = visibleProgress
-            layers[index].began = nil
-        }
-        if let covered = layers.lastIndex(where: { $0.frozenProgress >= 0.999 }), covered > 0 {
-            layers.removeFirst(covered)
-        }
-        let layer = Layer(id: UUID(), tab: tab, anchorX: min(1, max(0, anchorX)),
-                          frozenProgress: 0, began: now, duration: duration)
-        layers.append(layer)
-        return layer.id
-    }
-
-    mutating func finish(_ id: UUID) {
-        guard var last = layers.last, last.id == id else { return }
-        last.began = nil
-        last.frozenProgress = 1
-        layers = [last]
-    }
-}
-
 /// Smooth a physical connection into both native rounded silhouettes.
 /// Sample the real curve at the shoulder so the neck is tangent to the
 /// card and to the next lobe, even when the latter is still very small.
@@ -335,6 +277,7 @@ extension View {
 struct FocusChromeMargins: Equatable {
     var top: CGFloat = 0
     var bottom: CGFloat = 0
+    var horizontal: CGFloat = 20
 }
 private struct FocusChromeMarginsKey: EnvironmentKey {
     static let defaultValue = FocusChromeMargins()
@@ -654,8 +597,8 @@ struct FocusInsightContentReveal: AnimatableModifier {
     }
 }
 
-/// Only the active Dock page may register a source for a date, including
-/// when an earlier copy is still finishing its radial reveal.
+/// Only the active Dock page may register a source for a date; previously
+/// visited pages stay mounted but cannot steal its native transition anchor.
 private struct FocusInsightNavigationSource: ViewModifier {
     @Environment(\.focusDockLayerOwner) private var ownsPage
     let date: Date

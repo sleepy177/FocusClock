@@ -66,6 +66,7 @@ struct VertexOut {
     float trailAngle;
     float trailAspect;
     float glow;
+    float tickShape;
     float3 haloInk;
 };
 
@@ -111,9 +112,14 @@ vertex VertexOut moriParticleVertex(
     float chatAge = max(0.0, u.chatElapsed);
     float actionAge = max(0.0, u.actionElapsed);
     float chatProgress = clamp(moriDampedSpring(chatAge), 0.0, 1.0);
-    // Real movement releases every site; settled appearance is fully
-    // magnetically locked. Fullscreen movement uses the same bloom field.
-    float scatter = max(mix(u.chatScatterFrom, u.chatScatterTo, chatProgress), u.actionRelease);
+    // Local thinking/behavior keeps its same physical particle response.
+    // For navigation the owner now wants the intact pearl orb to fly past
+    // the viewer. Never turn the full-screen travelling renderer into a cloud.
+    bool localRenderer = u.baseScale > 0.9 && u.targetScale > 0.9;
+    float chatScatter = localRenderer ? mix(u.chatScatterFrom, u.chatScatterTo, chatProgress) : 0.0;
+    // Idle touch remains a real subtle soft-body response, but cannot
+    // inadvertently invoke the distinct true-chat thinking symbol.
+    float scatter = localRenderer ? max(chatScatter, u.actionRelease * 0.12) : 0.0;
     float curlStrength = mix(u.chatCurlFrom, u.chatCurlTo, chatProgress);
     float eyeHeightPose = mix(u.chatEyeHeightFrom, u.chatEyeHeightTo, chatProgress);
     float eyeWidthPose = mix(u.chatEyeWidthFrom, u.chatEyeWidthTo, chatProgress);
@@ -131,7 +137,7 @@ vertex VertexOut moriParticleVertex(
     // Every stable site remains in the same GPU buffer and is drawn at
     // rest, during thought, across the viewport, and upon reassembly.
     // Packing and separation change continuously; no separate solid disc.
-    float thoughtProgress = smoothstep(0.08, 0.82, particleMode);
+    float thoughtProgress = smoothstep(0.08, 0.82, chatScatter);
     uint stableIndex = uint(round(phase / 0.137));
     float packedFlow = particleMode;
     // Cancellation eases the orb back into a quiet, compact pose.
@@ -216,7 +222,9 @@ vertex VertexOut moriParticleVertex(
         float expansionExpression = sin(expansionProgress * 3.14159265);
         float gazeDriftX = sin(t * 0.54 + eyeSide * 0.18) * 0.010;
         float gazeDriftY = cos(t * 0.72 + eyeSide * 0.24) * 0.007;
-        float gazeX = gazeXPose + gazeDriftX
+        float flightGlance = localRenderer ? 0.0 : expansionExpression *
+            (u.anchorX + u.targetX <= 1.0 ? 0.030 : -0.030);
+        float gazeX = gazeXPose + gazeDriftX + flightGlance
             + observing * sin(t * 0.62) * 0.026;
         float gazeY = gazeYPose + gazeDriftY
             + observing * cos(t * 0.62) * 0.012;
@@ -268,122 +276,68 @@ vertex VertexOut moriParticleVertex(
     float2 projected = pos.xy * (2.0 / depth);
     projected.x /= max(0.2, u.aspect);
 
-    // One continuous bloom-and-reassembly arc. Each particle has a tiny fixed
-    // phase delay, but every particle returns to the same orb at progress 1.
+    // A single geometrically coherent flight. All immutable sites use the
+    // same center, scale and roll; the eyes remain physically on the pearl.
+    // Metal's reversible frame clock already eases progress. The front
+    // optical sweep is authored separately and reveals the real page.
     float progress = clamp(u.expansion, 0.0, 1.0);
-    float particleDelay = fract(phase * 0.6180339) * 0.055;
-    float localProgress = clamp((progress - particleDelay) / (1.0 - particleDelay), 0.0, 1.0);
-    // Occupy the entire screen for a short interval at the midpoint.
-    // Multiplying an early reassembly with a sine bloom previously meant
-    // that the field never actually reached all four viewport corners.
-    float release = smoothstep(0.015, 0.34, localProgress);
-    float returnToOrb = smoothstep(0.68, 0.99, localProgress);
-    float bloom = release * (1.0 - returnToOrb);
     float2 sourceAnchor = float2(u.anchorX * 2.0 - 1.0, 1.0 - u.anchorY * 2.0);
     float2 targetAnchor = float2(u.targetX * 2.0 - 1.0, 1.0 - u.targetY * 2.0);
-    float anchorProgress = smoothstep(0.16, 0.84, progress);
-    float2 anchor = mix(sourceAnchor, targetAnchor, anchorProgress);
-    float twist = bloom * (0.34 + 0.22 * sin(phase));
-    float2 rotated = float2(
-        cos(twist) * projected.x - sin(twist) * projected.y,
-        sin(twist) * projected.x + cos(twist) * projected.y
-    );
-
-    // Low-discrepancy destinations cover the viewport evenly even after
-    // adaptive instance selection. Unlike independent random hashes, no
-    // sparse corner or dense vertical band appears at full displacement.
-    // The small ripple/twist below animates a position, not a black-hole object.
-    float site = float(stableIndex) + 0.5;
-    float2 field = fract(site * float2(0.754877666, 0.569840296)) * 2.24 - 1.12;
     float2 physical = float2(max(0.2, u.aspect), 1.0);
-    float2 fieldOffset = (field - anchor) * physical;
-    float fieldRadius = length(fieldOffset);
-    float2 fieldDirection = fieldOffset / max(fieldRadius, 0.001);
-    float2 fieldTangent = float2(-fieldDirection.y, fieldDirection.x);
-    float gravity = 1.0 / (fieldRadius + 0.18);
-    float ringPhase = fieldRadius * 24.0 - t * 5.5;
-    float ripple = sin(ringPhase) * (0.016 + 0.018 * bloom) * bloom;
-    float tangentialWave = cos(fieldRadius * 15.0 - t * 3.7 + phase * 1.6)
-        * 0.018 * bloom;
-    // Strong curvature near the hole but low angular displacement at the
-    // edges: keep the outer field on screen instead of turning a square
-    // field into a cropped, elongated column.
-    float edgeWeight = 1.0 - smoothstep(0.17, 0.70, fieldRadius);
-    float fieldTwist = bloom * edgeWeight * (0.22 + min(0.35, gravity * 0.10)
-        + 0.09 * sin(t * 0.62 + phase));
-    float2 rippledField = fieldOffset + fieldDirection * ripple
-        + fieldTangent * tangentialWave;
-    float2 swirledField = float2(
-        cos(fieldTwist) * rippledField.x - sin(fieldTwist) * rippledField.y,
-        sin(fieldTwist) * rippledField.x + cos(fieldTwist) * rippledField.y
-    ) / physical + anchor;
-
+    float flight = localRenderer || progress <= 0.0 || progress >= 1.0 ? 0.0 : sin(progress * 3.14159265);
+    float side = sourceAnchor.x + targetAnchor.x <= 0.0 ? 1.0 : -1.0;
+    float orbScale = mix(u.baseScale, u.targetScale, progress) * (1.0 + 0.32 * flight);
+    float2 straightAnchor = mix(sourceAnchor, targetAnchor, progress);
+    float2 sweptAnchor = straightAnchor + float2(side * 0.13 / max(0.65, physical.x), 0.10) * flight;
+    // Respect the real measured endpoints. During the foreground pass, bend
+    // inward if the device/host is narrow, keeping the actual orb intact.
+    float2 travelBound = max(float2(0.06), 1.0 - orbScale * 1.08 / physical - 0.025);
+    float2 anchor = mix(sweptAnchor, clamp(sweptAnchor, -travelBound, travelBound), flight);
+    float sweepRoll = side * flight * (0.16 - 0.24 * progress);
+    float2 physicalProjection = projected * physical;
+    float2 rotated = float2(
+        cos(sweepRoll) * physicalProjection.x - sin(sweepRoll) * physicalProjection.y,
+        sin(sweepRoll) * physicalProjection.x + cos(sweepRoll) * physicalProjection.y
+    ) / physical;
     const float orbProjectionScale = 1.94;
-    float orbScale = mix(u.baseScale, u.targetScale, anchorProgress);
     float2 orbPosition = anchor + rotated * orbScale * orbProjectionScale;
-    // The owner rejected a cloud of tens of thousands of tiny points on a
-    // small avatar. Each existing site now physically travels into one of
-    // 60 calm, much larger beads on three evolving orbital bands. No new
-    // spinner or separate opaque core is introduced. Group members remain
-    // in the same immutable GPU batch and unpack back to their own sites.
-    bool localRenderer = u.baseScale > 0.9 && u.targetScale > 0.9;
-    const uint thoughtGroups = 60u;
-    uint group = stableIndex % thoughtGroups;
-    // The first 60 Fibonacci samples form a tiny polar cap. Instead, walk
-    // the full shell at a near-golden angular interval. 611 is coprime to 60,
-    // so each orbit slot still has exactly one representative, never an eye.
-    bool groupLeader = stableIndex < thoughtGroups * 611u && stableIndex % 611u == 407u;
-    // Use the full spring travel, not a second narrow easing window that
-    // collapses the entire release into just a couple of display frames.
-    float coalescence = localRenderer ? smoothstep(0.0, 0.92, particleMode) : 0.0;
-    float groupDepth = 0.5;
+    // Thinking Orbs-inspired shape, independently drawn in the existing
+    // Metal batch: 44 evenly spaced short rounded radial ticks, with the
+    // same two real eyes alive in the empty center. No bead cloud, spinner
+    // overlay or second sphere. Only interpolation of the actual chat pose
+    // enters this state; normal gestures and the full-screen flight cannot.
+    const uint thoughtTicks = 44u;
+    uint tick = stableIndex % thoughtTicks;
+    // 809 is coprime to 44, so exactly one immutable body site represents
+    // each radial slot. Eye sites are not eligible and remain actual eyes.
+    bool tickLeader = !isEye && stableIndex < thoughtTicks * 809u && stableIndex % 809u == 317u;
+    float coalescence = localRenderer ? smoothstep(0.0, 0.92, chatScatter) : 0.0;
+    float clock = u.reducedMotion > 0.5 ? 0.0 : t;
+    float theta = float(tick) * (6.2831853 / float(thoughtTicks));
+    // No bright dot/chase. Two wide, shallow breathing lobes modulate short
+    // tick lengths and tint while every slot stays visibly present.
+    float tickBreath = 0.5 + 0.5 * sin(theta * 2.0 - clock * 0.75);
+    float wholeBreath = 0.5 + 0.5 * sin(clock * 1.1);
+    float radiusOfRing = 0.66 + 0.028 * wholeBreath
+        + 0.012 * sin(theta * 3.0 + clock * 0.65);
+    float2 radial = float2(cos(theta), sin(theta));
     if (localRenderer && coalescence > 0.0) {
-        float clock = u.reducedMotion > 0.5 ? 0.0 : t;
-        float band = float(group / 20u) - 1.0;
-        float slot = float(group % 20u);
-        float theta = slot * (6.2831853 / 20.0) + band * 0.38
-            + clock * (0.40 + band * 0.07);
-        float latitude = band * 0.42 + 0.065 * sin(theta * 2.0 - clock * 0.55 + band);
-        float ring = sqrt(max(0.0, 1.0 - latitude * latitude));
-        float3 bead = float3(cos(theta) * ring, latitude, sin(theta) * ring);
-        float tilt = 0.56 + 0.10 * sin(clock * 0.48);
-        float2 route = float2(bead.x, bead.y * cos(tilt) - bead.z * sin(tilt));
-        float depth = bead.y * sin(tilt) + bead.z * cos(tilt);
-        groupDepth = 0.5 + 0.5 * clamp(depth, -1.0, 1.0);
-        float turn = 0.22 * sin(clock * 0.37);
-        route = float2(cos(turn) * route.x - sin(turn) * route.y,
-                       sin(turn) * route.x + cos(turn) * route.y);
-        float breathing = 0.74 + 0.025 * sin(clock * 1.5);
-        route *= breathing * (0.95 + 0.10 * groupDepth);
-        float2 thoughtPosition = anchor + route / physical;
-        orbPosition = mix(orbPosition, thoughtPosition, coalescence);
+        if (isEye) {
+            // Same native oval-eye vertices and blink/gaze expression;
+            // move them together into the transparent center of the ring.
+            float2 centralEyes = (orbPosition - anchor) * physical * 0.87;
+            centralEyes.y -= 0.105 * orbScale;
+            orbPosition = mix(orbPosition, anchor + centralEyes / physical, coalescence);
+        } else {
+            float2 thoughtPosition = anchor + radial * radiusOfRing * orbScale / physical;
+            orbPosition = mix(orbPosition, thoughtPosition, coalescence);
+        }
     }
-    // The full-screen field is rectangular only while it actually occupies
-    // the viewport. A direct linear contraction of that rectangle produces a
-    // narrow portrait-shaped curtain during recapture. Map the SAME stable
-    // sites through a continuous square-to-disc transform in physical
-    // coordinates during release/recapture, then blend to the unmodified
-    // viewport field at full displacement. No clipping, extra particles,
-    // texture, opacity substitution or change to the endpoint anchors.
-    float2 travellingField = swirledField;
-    if (bloom > 0.0 && bloom < 0.92) {
-        float2 squareSite = clamp(field / 1.12, float2(-1.0), float2(1.0));
-        float2 discSite = squareSite * sqrt(max(float2(0.0), 1.0 - 0.5 * squareSite.yx * squareSite.yx));
-        float discRadius = 0.88 * max(physical.x, physical.y);
-        float discAngle = bloom * (0.18 + 0.10 * sin(phase));
-        float2 discSwirl = float2(
-            cos(discAngle) * discSite.x - sin(discAngle) * discSite.y,
-            sin(discAngle) * discSite.x + cos(discAngle) * discSite.y
-        );
-        float2 roundedField = anchor + discSwirl * discRadius / physical;
-        float rectangularCoverage = smoothstep(0.44, 0.92, bloom);
-        travellingField = mix(roundedField, swirledField, rectangularCoverage);
-    }
-    projected = mix(orbPosition, travellingField, bloom);
+    projected = orbPosition;
 
     // On the 112pt local renderer, the thinking cloud must have a feathered
     // circular envelope, not be hard-clipped at the square MTKView edges.
-    // Leave the full-screen entrance/exit field entirely unrestricted.
+    // The full-screen flight stays a single packed, coherently scaled orb.
     if (u.baseScale > 0.9 && u.targetScale > 0.9 && particleMode > 0.001) {
         float2 physicalPosition = (projected - anchor) * float2(max(0.2, u.aspect), 1.0);
         float distance = length(physicalPosition);
@@ -397,7 +351,7 @@ vertex VertexOut moriParticleVertex(
 
     // Pixel-sized point sprites submit one vertex per site. The same
     // packed shell sites reduce their footprint and travel apart when
-    // thinking or entering/exiting the conversation; no analytic sphere,
+    // during local thought; navigation preserves the packed shape; no analytic sphere,
     // painted dot overlay, or opacity crossfade between different bodies.
     // A quiet porcelain-like finish, computed per existing point, not on
     // a separate circular layer. Shade in projected physical coordinates:
@@ -439,7 +393,7 @@ vertex VertexOut moriParticleVertex(
 
     // The same sites separate in their pigment with readable density on
     // either canvas. Default neutral motion retains its original values.
-    float detached = max(thoughtProgress, smoothstep(0.06, 0.65, bloom));
+    float detached = thoughtProgress;
     float3 tintedDetached = u.darkBackground > 0.5
         ? mix(softPigment, float3(0.96), 0.12)
         : softPigment * 0.55;
@@ -452,61 +406,52 @@ vertex VertexOut moriParticleVertex(
     // footprint so its antialiased edge stays smooth instead of shaggy.
     float packingRim = smoothstep(0.68, 0.92, length(base.xy) / 0.75);
     float packedRadius = (isEye ? 0.0102 : mix(0.029, 0.018, packingRim)) * orbScale;
-    // At full thought every aggregate has a readable ~3–4 point core at
-    // the local avatar size, rather than the former ~one-pixel noise.
-    float thoughtRadius = mix(0.022, 0.035, groupDepth) * orbScale;
-    float travelRadius = (1.00 + 0.60 * (0.5 + 0.5 * sin(phase * 0.61 + t))) * 2.0 / drawableHeight;
-    float beadPresence = groupLeader ? smoothstep(0.0, 0.55, coalescence) : coalescence;
-    float radius = mix(packedRadius, thoughtRadius, beadPresence);
-    radius = mix(radius, travelRadius, bloom);
-    radius = max(0.48 * 2.0 / drawableHeight, radius);
-    float trailStretch = 1.0 + 0.52 * bloom;
-    float trailAngle = atan2(fieldTangent.y, fieldTangent.x);
-    float waveBand = 0.5 + 0.5 * cos(ringPhase);
-    float eyeDissolve = max(thoughtProgress, smoothstep(0.08, 0.55, bloom));
-    // Avoid carrying thousands of high-contrast eye samples across the face.
-    eyeDissolve = max(eyeDissolve, smoothstep(0.0, 0.16, coalescence));
-    float3 color = isEye ? mix(eyeColor, bodyColor, eyeDissolve) : bodyColor;
-    // Hundreds of moving sites overlap per group with source-over blending.
-    // A small linear fade is still effectively opaque. Stagger the handoff by
-    // immutable phase, not frame time, so the same paths reverse on return.
-    // At 0.48 even the latest follower is below the fragment cutoff of 0.005.
-    float handoffEnd = mix(0.48, 0.72, fract(phase * 0.6180339));
+    // Sprite length/width morph continuously into a true radial capsule
+    // only for the 44 fixed representatives. Followers converge to their
+    // own slot and hand off; eyes stay fully visible.
+    float tickRadius = mix(0.060, 0.074, tickBreath) * orbScale;
+    float tickPresence = tickLeader ? smoothstep(0.12, 0.90, coalescence) : 0.0;
+    float radius = max(0.48 * 2.0 / drawableHeight, mix(packedRadius, tickRadius, tickPresence));
+    float trailAngle = -theta;
+    float handoffEnd = mix(0.32, 0.52, fract(phase * 0.6180339));
     float residual = 1.0 - smoothstep(0.0, handoffEnd, coalescence);
     float coverage = residual * residual;
-    float mergedVisibility = groupLeader ? 1.0 : coverage * coverage;
-    float density = mix(1.0, mix(0.78, 1.0, groupDepth), coalescence) * mergedVisibility;
-    density *= mix(1.0, 0.48 + 0.52 * pow(waveBand, 1.4), bloom);
-    // Quiet Siri-inspired cool illumination, with contrast on either canvas.
-    // The soft halo is emitted by the actual same bead point sprite.
-    float3 thoughtInk = u.darkBackground > 0.5
-        ? mix(float3(0.38, 0.63, 0.93), float3(0.73, 0.83, 1.0), groupDepth)
-        : mix(float3(0.26, 0.36, 0.62), float3(0.08, 0.28, 0.67), groupDepth);
-    float3 tintedThought = u.darkBackground > 0.5
-        ? mix(softPigment, float3(0.98), 0.24 + 0.20 * groupDepth)
-        : softPigment * mix(0.52, 0.44, groupDepth);
-    thoughtInk = mix(thoughtInk, tintedThought, pigmentStrength);
-    color = mix(color, thoughtInk, beadPresence);
-    float beadGlow = groupLeader ? beadPresence * (0.55 + 0.20 * groupDepth) : 0.0;
-    // Full-space entry uses the same particles, lit by a narrow optical
-    // band. Keep the monochrome resting sphere and existing coverage.
-    float portalGlow = bloom * smoothstep(0.66, 1.0, waveBand);
-    float3 portalInk = mix(float3(0.30, 0.56, 0.88), float3(0.58, 0.48, 0.81),
-                           0.5 + 0.5 * sin(ringPhase * 0.64));
-    float portalPhase = 0.5 + 0.5 * sin(ringPhase * 0.64);
-    float3 tintedPortal = mix(softPigment * 0.72, mix(softPigment, float3(0.98), 0.35), portalPhase);
+    float mergedVisibility = (isEye || tickLeader) ? 1.0 : coverage * coverage;
+    float density = mix(1.0, isEye ? 1.0 : 0.80 + 0.10 * tickBreath, coalescence) * mergedVisibility;
+    float3 ringInk = u.darkBackground > 0.5
+        ? mix(float3(0.65, 0.69, 0.76), float3(0.86, 0.88, 0.94), tickBreath)
+        : mix(float3(0.38, 0.41, 0.48), float3(0.25, 0.30, 0.37), tickBreath);
+    float3 tintedRing = u.darkBackground > 0.5
+        ? mix(softPigment, float3(0.98), 0.40)
+        : softPigment * 0.42;
+    ringInk = mix(ringInk, tintedRing, pigmentStrength * 0.65);
+    // The thoughtful center has no filled disk, so adapt actual eye ink
+    // independently to either theme while retaining their native shapes.
+    float3 thoughtEyeInk = u.darkBackground > 0.5
+        ? mix(float3(0.83, 0.86, 0.92), softPigment, pigmentStrength * 0.35)
+        : float3(0.11, 0.14, 0.19);
+    float3 color = isEye ? mix(eyeColor, thoughtEyeInk, coalescence)
+                        : mix(bodyColor, ringInk, tickPresence);
+
+    // A quiet directional sweep passes over the intact pearl, not a
+    // second glowing body or a field of emitted particles. Preserve the
+    // user's hue and dark eyes and keep the radial symbol exclusive to thought.
+    float portalGlow = flight * (0.12 + 0.12 * max(0.0, dot(viewNormal, halfVector)));
+    float3 portalInk = mix(float3(0.46, 0.65, 0.88), float3(0.65, 0.55, 0.82),
+                            smoothstep(-0.7, 0.8, radialCoord.x));
+    float3 tintedPortal = mix(softPigment, float3(0.98), 0.30);
     portalInk = mix(portalInk, tintedPortal, pigmentStrength);
-    color = mix(color, portalInk, portalGlow * 0.68);
-    beadGlow = max(beadGlow, portalGlow * 0.30);
+    if (!isEye) color = mix(color, portalInk, portalGlow * 0.30);
 
     VertexOut out;
     float clipDepth = clamp(0.5 - pos.z * 0.12, 0.0, 1.0);
     out.position = float4(projected, clipDepth, 1.0);
-    out.pointSize = density < 0.005 ? 1.0 : max(1.0, radius * drawableHeight * trailStretch * (1.0 + 0.75 * beadGlow));
+    out.pointSize = density < 0.005 ? 1.0 : max(1.0, radius * drawableHeight);
     out.color = float4(color, density);
     out.trailAngle = trailAngle;
-    out.trailAspect = (1.0 - 0.12 * bloom) / trailStretch;
-    out.glow = beadGlow;
+    out.trailAspect = 1.0;
+    out.glow = 0.0;
+    out.tickShape = tickPresence;
     out.haloInk = mix(float3(0.38, 0.65, 0.98),
                           mix(softPigment, float3(0.98), 0.22), pigmentStrength);
     return out;
@@ -518,7 +463,13 @@ fragment float4 moriParticleFragment(VertexOut in [[stage_in]], float2 pointCoor
     float sa = sin(in.trailAngle);
     float2 local = float2(ca * uv.x + sa * uv.y, -sa * uv.x + ca * uv.y);
     local.y /= max(0.1, in.trailAspect);
-    float r = length(local);
+    // Analytic rounded line segment along the radial sprite's x axis. At
+    // tickShape=0 the exact original circle is retained; at 1 the rounded
+    // tick is a short capsule, not a stretched blurry ellipse.
+    float halfWidth = mix(1.0, 0.26, in.tickShape);
+    float capExtent = 1.0 - halfWidth;
+    float capsuleR = length(float2(local.x - clamp(local.x, -capExtent, capExtent), local.y)) / max(0.12, halfWidth);
+    float r = mix(length(local), capsuleR, in.tickShape);
     float aa = clamp(fwidth(r), 0.012, 0.42);
     float coreEdge = 1.0 / (1.0 + 0.75 * in.glow);
     float core = 1.0 - smoothstep(max(0.0, coreEdge - aa), coreEdge, r);
@@ -587,17 +538,20 @@ fragment float4 moriParticleFragment(VertexOut in [[stage_in]], float2 pointCoor
     float r = max(1.0, length(d));
     float2 n = d / r;
     float2 t = float2(-n.y, n.x);
-    float band = (r - radius) / 46.0;
+    float band = (r - radius) / 64.0;
     float pulse = exp(-band * band) * energy;
-    float2 displacement = (n * (18.0 + 6.0 * sin(phase * 6.0)) + t * 9.0) * pulse;
+    float2 displacement = (n * (21.0 + 5.0 * sin(phase * 6.0)) + t * 7.0) * pulse;
     float2 source = position + displacement;
-    float2 split = (n * 2.8 + t * 1.4) * pulse;
+    float2 split = (n * 3.2 + t * 1.5) * pulse;
     float2 lo = b.xy + 0.5, hi = max(lo, b.xy + b.zw - 0.5);
     half4 middle = layer.sample(clamp(source, lo, hi));
     half4 warm = layer.sample(clamp(source + split, lo, hi));
     half4 cool = layer.sample(clamp(source - split, lo, hi));
+    half4 softA = layer.sample(clamp(source + t * 4.0 * pulse, lo, hi));
+    half4 softB = layer.sample(clamp(source - t * 4.0 * pulse, lo, hi));
     half3 refracted = half3(warm.r, middle.g, cool.b);
-    half3 sheen = half3(0.48, 0.67, 0.98) * middle.a;
-    half edge = half(exp(-band * band * 7.0) * energy * 0.15);
-    return half4(min(mix(refracted, sheen, edge), half3(middle.a)), middle.a);
+    refracted = mix(refracted, (softA.rgb + 2.0h * middle.rgb + softB.rgb) * 0.25h, half(pulse * 0.45));
+    half3 tint = mix(half3(0.42, 0.62, 0.86), half3(0.63, 0.49, 0.76), half(smoothstep(-0.7, 0.8, n.x))) * middle.a;
+    half edge = half(exp(-band * band * 1.8) * energy * 0.12);
+    return half4(min(mix(refracted, tint, edge), half3(middle.a)), middle.a);
 }

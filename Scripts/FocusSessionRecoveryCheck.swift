@@ -238,6 +238,115 @@ struct FocusSessionRecoveryCheck {
             do { _ = try MoriAIService.makeRequestBody(messages: [latest], recipientEndpoint: other); preconditionFailure("wrong recipient forwarded") } catch {}
             do { _ = try MoriAIService.makeRequestBody(messages: [MoriChatMessage(role: "user", content: "local synthetic", localOnly: true)], recipientEndpoint: recipient); preconditionFailure("local item forwarded") } catch {}
             print("Host Mori local history passed: empty, legacy migration, stable IDs, authoritative reload/clear, orphan cleanup, malformed/corrupt/blocked retention, isolated recipient-only wire.")
+            
+            // Actual pure source policies used by the physical composer and
+            // the shared visual grid, not a simulator or a painted preview.
+            var poseCases = 0
+            for width in [168, 320, 390, 430, 540, 620, 768, 850, 1100] as [CGFloat] {
+                for regular in [false, true] {
+                    let grid = FocusVisualGrid.resolve(width: width, regular: regular)
+                    let visible = grid.visibleWidth(in: width)
+                    precondition(visible > 0 && visible + 2 * grid.horizontalMargin == min(width, grid.contentMaxWidth))
+                    let limit = width / 2 - 22
+                    var lastScale: CGFloat = 1
+                    for i in 0...64 {
+                        let dx = width * CGFloat(i) / 64
+                        let raw = min(limit, dx)
+                        let right = MoriComposerDragPose.resolve(translation: CGSize(width: dx, height: -70),
+                            clamped: CGSize(width: raw, height: -70), viewportWidth: width, contentWidth: visible, travelLimit: limit)
+                        let left = MoriComposerDragPose.resolve(translation: CGSize(width: -dx, height: -70),
+                            clamped: CGSize(width: -raw, height: -70), viewportWidth: width, contentWidth: visible, travelLimit: limit)
+                        precondition(right.scale >= 0.42 - 0.0001 && right.scale <= lastScale + 0.0001)
+                        precondition(abs(right.offset.width) + visible * right.scale / 2 <= width / 2 - 3 + 0.0001)
+                        precondition(abs(left.offset.width + right.offset.width) < 0.0001 &&
+                                     abs(left.scale - right.scale) < 0.0001 && right.offset.height == -70)
+                        precondition(abs(right.offset.width) <= limit + 0.0001)
+                        if i == 0 { precondition(right.scale == 1 && right.offset.width == 0) }
+                        lastScale = right.scale
+                        poseCases += 2
+                    }
+                }
+            }
+            precondition(MoriComposerDragPose.resolve(translation: .zero, clamped: .zero, viewportWidth: 0,
+                contentWidth: 0, travelLimit: 0) == .rest)
+
+            var fieldCases = 0
+            for parked in [false, true] {
+                let period = parked ? 9.2 : 10.8
+                let first = MoriAmbientFieldProfile.sample(elapsed: 0, docked: parked, reduceMotion: false)
+                precondition(MoriAmbientFieldProfile.sample(elapsed: period, docked: parked, reduceMotion: false) == first)
+                let still = MoriAmbientFieldProfile.sample(elapsed: 0, docked: parked, reduceMotion: true)
+                var previous = first
+                for i in 0...1000 {
+                    let sample = MoriAmbientFieldProfile.sample(elapsed: period * Double(i) / 1000, docked: parked, reduceMotion: false)
+                    precondition(sample.angleDegrees.isFinite && sample.strength >= 0.44 && sample.strength <= 0.88)
+                    precondition(abs(sample.angleDegrees - previous.angleDegrees) < 1 &&
+                                 abs(sample.strength - previous.strength) < 0.01)
+                    precondition(MoriAmbientFieldProfile.sample(elapsed: Double(i), docked: parked, reduceMotion: true) == still)
+                    previous = sample
+                    fieldCases += 1
+                }
+            }
+            var directDock = FocusDirectDockState(initial: 0)
+            let selections = [1, 2, 3, 0, 1, 3, 2, 2, 0]
+            for tab in selections {
+                let previous = directDock.active
+                precondition(directDock.select(tab) == (previous != tab))
+                precondition(directDock.active == tab && directDock.mounted.filter { directDock.owns($0) }.count == 1)
+            }
+            precondition(directDock.mounted == Set([0, 1, 2, 3]))
+            print("Host Focus visual grid and Mori drag passed: \(poseCases) actual bounded symmetric poses; \(fieldCases) smooth ambient samples, stable Reduce Motion, \(selections.count) immediate state-preserving Dock selections.")
+
+            var flightSamples = 0
+            // Actual normalized source/target reference for the Metal
+            // whole-orb navigation path, including compact/landscape sizes.
+            for aspect in [0.44, 0.56, 0.75, 1.0, 1.33, 1.8] as [CGFloat] {
+                for (source, target) in [(CGPoint(x: 0, y: 0.2), CGPoint(x: 0, y: 0.64)),
+                                         (CGPoint(x: -0.30, y: -0.10), CGPoint(x: 0.10, y: 0.42))] {
+                    let from: CGFloat = 0.15, to: CGFloat = 0.19
+                    let start = MoriPortalFlightReference.sample(progress: 0, source: source, target: target,
+                        sourceScale: from, targetScale: to, aspect: aspect)
+                    let finish = MoriPortalFlightReference.sample(progress: 1, source: source, target: target,
+                        sourceScale: from, targetScale: to, aspect: aspect)
+                    precondition(hypot(start.center.x-source.x, start.center.y-source.y) < 0.0001 && hypot(finish.center.x-target.x, finish.center.y-target.y) < 0.0001 && start.scale == from)
+                    precondition(abs(finish.scale - to) < 0.0001 && start.roll == 0 && finish.roll == 0)
+                    var last = start
+                    for j in 0...100 {
+                        let p = CGFloat(j) / 100
+                        let step = MoriPortalFlightReference.sample(progress: p, source: source, target: target,
+                            sourceScale: from, targetScale: to, aspect: aspect)
+                        precondition(step.scale > 0 && abs(step.center.x) < 1 && abs(step.center.y) < 1)
+                        precondition(hypot(step.center.x-last.center.x, step.center.y-last.center.y) < 0.04)
+                        precondition(abs(step.scale-last.scale) < 0.02)
+                        if j == 50 { precondition(step.scale > (from + to)/2 && abs(step.center.x-(source.x+target.x)/2) > 0.03) }
+                        // A reversed frame at the same progress is the same intact orb.
+                        let reverse = MoriPortalFlightReference.sample(progress: 1 - CGFloat(100-j)/100,
+                            source: source, target: target, sourceScale: from, targetScale: to, aspect: aspect)
+                        precondition(hypot(step.center.x-reverse.center.x, step.center.y-reverse.center.y) < 0.0001)
+                        last = step
+                        flightSamples += 1
+                    }
+                }
+            }
+            let leaders = MoriThinkingRingReference.leaderIndices(bodyCount: 36_864)
+            precondition(leaders.count == 44 && Set(leaders.map { $0 % 44 }) == Set(0..<44))
+            precondition(leaders.allSatisfy { $0 >= 0 && $0 < 36_864 })
+            var ringSamples = 0
+            for slot in 0..<MoriThinkingRingReference.count {
+                let staticTick = MoriThinkingRingReference.sample(slot: slot, elapsed: 0, reducedMotion: true)
+                for n in 0...120 {
+                    let tick = MoriThinkingRingReference.sample(slot: slot, elapsed: Double(n)/10, reducedMotion: false)
+                    precondition(tick.radius >= 0.64 && tick.radius <= 0.701)
+                    precondition(tick.length >= 0.0599 && tick.length <= 0.0741 && tick.alpha >= 0.80 && tick.alpha <= 0.901)
+                    // Full tick width is well below the gap between adjacent radial centers.
+                    precondition(tick.length * 2 * 0.26 < 2*tick.radius*sin(Double.pi/44))
+                    let held = MoriThinkingRingReference.sample(slot: slot, elapsed: Double(n)/10, reducedMotion: true)
+                    precondition(held.radius == staticTick.radius && held.length == staticTick.length && held.alpha == staticTick.alpha)
+                    ringSamples += 1
+                }
+            }
+            print("Host Mori whole-orb flight and thought ring: \(flightSamples) bounded reversible flight samples; 44 unique body leaders, \(ringSamples) soft rounded-tick reference samples and unchanged static motion accessibility.")
+
         } catch {
             preconditionFailure("Host Mori storage regression: \(error)")
         }

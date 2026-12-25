@@ -317,56 +317,39 @@ final class FocusInteractionMotionTests: XCTestCase {
         XCTAssertEqual(row.drag(from: 37, previousX: -14, currentX: 88), 0)
     }
 
-    func testOnlyNewestDockLayerOwnsSharedCommandsAndRenderer() throws {
-        var stack = FocusDockWaveStack()
-        let firstTimeline = try XCTUnwrap(stack.select(.timeline, anchorX: 0.625, at: 1, duration: 0.5))
-        let tasksLayer = try XCTUnwrap(stack.select(.tasks, anchorX: 0.375, at: 1.1, duration: 0.5))
-        let latestTimeline = try XCTUnwrap(stack.select(.timeline, anchorX: 0.625, at: 1.2, duration: 0.5))
-        XCTAssertTrue(stack.layers.contains { $0.id == firstTimeline })
-        XCTAssertTrue(stack.layers.contains { $0.id == tasksLayer })
-        XCTAssertFalse(stack.owns(firstTimeline))
-        XCTAssertFalse(stack.owns(tasksLayer))
-        XCTAssertTrue(stack.owns(latestTimeline))
-        XCTAssertEqual(stack.layers.filter { stack.owns($0.id) }.count, 1)
-        stack.finish(firstTimeline)
-        XCTAssertTrue(stack.owns(latestTimeline), "Old completion cannot steal current page ownership.")
-        stack.finish(latestTimeline)
-        XCTAssertEqual(stack.layers.count, 1)
-        XCTAssertTrue(stack.owns(latestTimeline))
+    func testOnlyActiveDockPageOwnsSharedCommandsAndRenderer() {
+        var state = FocusDirectDockState(initial: DockTab.timer)
+        XCTAssertEqual(state.mounted, [.timer])
+        XCTAssertTrue(state.select(.timeline))
+        XCTAssertTrue(state.select(.tasks))
+        XCTAssertTrue(state.select(.timeline))
+        XCTAssertTrue(state.hasMounted(.timeline))
+        XCTAssertTrue(state.hasMounted(.tasks))
+        XCTAssertFalse(state.owns(.tasks))
+        XCTAssertTrue(state.owns(.timeline))
+        XCTAssertEqual(state.mounted.filter { state.owns($0) }.count, 1)
     }
 
-    func testRapidDockRetargetPreservesTheActuallyVisibleComposition() throws {
-        var stack = FocusDockWaveStack()
-        let old = try XCTUnwrap(stack.select(.tasks, anchorX: 0.375, at: 1, duration: 0.5))
-        let middle = try XCTUnwrap(stack.layers.last).progress(at: 1.2)
-        XCTAssertEqual(middle, 0.4, accuracy: 0.001)
-        let new = try XCTUnwrap(stack.select(.timeline, anchorX: 0.625, at: 1.2, duration: 0.5))
-        XCTAssertEqual(stack.layers.count, 3)
-        XCTAssertEqual(stack.layers[1].progress(at: 1.4), middle, accuracy: 0.001)
-        XCTAssertEqual(stack.layers[2].progress(at: 1.2), 0, accuracy: 0.001)
-        stack.finish(old)
-        XCTAssertEqual(stack.layers.count, 3, "A cancelled settle cannot remove a newer wave.")
-        stack.finish(new)
-        XCTAssertEqual(stack.layers.count, 1)
-        XCTAssertEqual(stack.layers.first?.tab, .timeline)
-        XCTAssertFalse(stack.isAnimating)
-    }
-
-    func testReducedMotionSwitchesImmediatelyAndKeepsOneLayer() {
-        var stack = FocusDockWaveStack()
-        _ = stack.select(.settings, anchorX: 0.875, at: 1, duration: 0)
-        XCTAssertFalse(stack.isAnimating)
-        XCTAssertEqual(stack.layers.count, 1)
-        XCTAssertEqual(stack.layers.first?.tab, .settings)
-    }
-
-    func testDockWaveReachesEndAcrossPhoneAndTablet() {
-        for size in [CGSize(width: 390, height: 700), CGSize(width: 1024, height: 1100)] {
-            let source = CGRect(x: size.width * 0.625 - 12, y: size.height - 8, width: 24, height: 24)
-            let start = WaveFront(progress: 0, source: source, size: size, style: FocusDockWaveDesign.style)
-            XCTAssertFalse(start.launched)
-            let finished = WaveFront(progress: 1, source: source, size: size, style: FocusDockWaveDesign.style)
-            XCTAssertTrue(finished.hasCleared)
+    func testRapidDirectDockSelectionKeepsMountedIdentityWithoutCompletion() {
+        var state = FocusDirectDockState(initial: DockTab.timer)
+        for tab in [DockTab.tasks, .timeline, .settings, .timer, .timeline, .tasks] {
+            XCTAssertTrue(state.select(tab))
+            XCTAssertEqual(state.active, tab)
+            XCTAssertEqual(state.mounted.filter { state.owns($0) }.count, 1)
         }
+        XCTAssertEqual(state.mounted, Set(DockTab.primaryTabs))
+        XCTAssertFalse(state.select(.tasks), "Selecting the active tab must not recreate its page.")
     }
+
+    func testDirectDockSelectionMaintainsUnvisitedAndSecondaryOwnership() {
+        var state = FocusDirectDockState(initial: DockTab.timer)
+        XCTAssertFalse(state.hasMounted(.settings))
+        XCTAssertTrue(state.select(.readiness))
+        XCTAssertTrue(state.owns(.readiness))
+        XCTAssertFalse(state.owns(.timer))
+        XCTAssertTrue(state.select(.timer))
+        XCTAssertEqual(state.mounted, [.timer, .readiness])
+        XCTAssertTrue(state.owns(.timer))
+    }
+
 }

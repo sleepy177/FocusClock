@@ -8,7 +8,7 @@ private enum MoriParticleClock {
     static let epoch = CACurrentMediaTime()
 }
 
-/// Frame-clock transition shared by the fullscreen Metal bloom and return.
+/// Frame-clock transition shared by the same whole-orb flight and return.
 struct MoriExpansionMotion {
     private(set) var target: Float
     private var origin: Float
@@ -55,7 +55,9 @@ struct MoriPresentedExpansion {
 /// sampled into real point sprites; there is no analytic core primitive.
 enum MoriParticleDesign {
     static let bodyCount = 36_864
-    static let thoughtGroupCount = 60
+    static let thoughtTickCount = MoriThinkingRingReference.count
+    static let thoughtLeaderStride = MoriThinkingRingReference.stride
+    static let thoughtLeaderOffset = MoriThinkingRingReference.offset
     static let eyeColumns = 16
     static let eyeRows = 28
     static let eyeCenters: [(Float, Float)] = [(-0.17, -1), (0.17, 1)]
@@ -197,7 +199,7 @@ struct MoriParticleView: UIViewRepresentable {
         context.coordinator.prefersReducedCadence = prefersReducedCadence
         context.coordinator.appearance = appearance
         // UIViewRepresentable receives the target value, not guaranteed
-        // per-frame animation values. Advance the bloom in the Metal draw loop.
+        // per-frame animation values. Advance the whole-orb flight in the Metal draw loop.
         context.coordinator.expansionMotion.retarget(
             Float(expansion), at: CACurrentMediaTime(), reduceMotion: reduceMotion,
             transitionDuration: expansionTransitionDuration

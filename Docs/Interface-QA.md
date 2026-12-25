@@ -3,6 +3,16 @@
 Date: 2026-12-25  
 Branch: `work/mori-life-system`
 
+## 12 月 25 日 20:55 · 用户最新明确视觉选择、实际参考与固定验收
+
+- 四主Dock直接选页，禁止旧页面波浪/扫光/羽化/淡入（20:49用户明确），原#781的169.815s白色几何波前确见。新建任务原生展开/返回曲线被用户20:49:53特意认可，继续用于任务与点击真实日/周/月控制的二级详情；Mori独立弧光及其它已认可动效不受主Tab直切约束。保持稳定主题underlay，访问过的真实页面身份及scroll state、exclusive hit/AX/active renderer。
+- 20:33/20:33:34底部设备R角自然同心等距、全局视觉对齐：主header/各真实body共享网格20/22/28，520/560/640，Mori健康/顶部控制/底输入同网格；原生UITabBar保持系统。iOS26实际原生 ConcentricRectangle .concentric(minimum:.fixed(24)) 同源背景/焦点/发光，边缘仍真实竖胶囊，fallback适配；不宣称实际已核全部机型物理R、baseline/光学中心及用户端大字号，真机验收。
+- 20:35贴边卡顿原#781帧：83–84.5 125帧，P95 28.3ms max45；91–92 110帧，P95 18.3ms max43.3；前序帧有121.7/480ms间隔。真帧83.66横栏出边截、83.95/84.11和91.39/91.51有重复材质/鬼影，不能简单怪录屏。实际保留native同一个UITextView；真实持握姿态均匀尺度/限位，离开冻结最终姿态；iOS26一个GlassEffectContainer、唯一ID和native match，fallback才用matchedGeometry，非两系统叠加；测量与scroll margin待handoff、前景不提前出现，光在拖动及handoff停帧，边缘回位可打断，不掩草稿和触摸。需真机确认性能。
+- 用户20:35:54拒绝跑马灯：真实 [junqhao 参考](https://xhslink.com/o/7BqvxAC7PpX) 0:08 KeyframeAnimator，1:21–1:25真实三相关 AngularGradient；1:58浅底宽左上玫粉橙弥散、2:01暗底宽上沿柔紫橙，非亮段巡回。新只真实shape上宽 glow/border/diffusion 三字段同慢相位、宽色场呼吸、不trim、不追逐、不白亮尖端；light mask只限光层，保持玻璃和实际触区，Reduce Motion静止。
+- 20:52:49用户改Mori入口不再粒子主导。实际完整35秒 [Sweep原帖](https://xhslink.com/o/8HfbuHvOkuN)，官方 [Sweep](https://liquidglass.onemorethink.dev/docs/sweep) / [changelog](https://liquidglass.onemorethink.dev/changelog?c=sweep)；3.0.0宽穹形色光、3.0.4替换为[Distortion Waves](https://libraries.dev/waves) MIT原生Vendor已在工程。真实当前目标底/健康卡局部弯曲/折射/有限模糊色散，窄亮白线/额外散点禁用；完整可选色珠光球同一真实粒子集合（保持紧密，不散掉）有两只表情眼沿真实测量起止点前景弧掠，轻透视放大/倾斜回位，方向连续可逆，一球。不接入web或使用图像。
+- 20:55:22–20:55:49真实用户造型 [Thinking Orbs](https://libraries.dev/orbs)，旧60珠点被明确取代：44均匀径向短圆角刻线围成透明空心环、真正两眼在中心保留眨眼/注视，思考真实请求状态才变，回复/失败/取消回复球。固定真实身体代表每槽1个、follow同场而淡出；低饱和缓慢宽域呼吸，不追逐不跑马灯、不加Thinking…/第二球；主题与选色真实可读，Reduce Motion静止。原图不复制进项目，依据原图和官方UI目录独立实现，未引入新许可证代码。
+- 本轮实际source-only与正常device/host CI；20:53:24用户明确只授权**改完后一次实际demo**，先验真正完成的源码，真实输入离线安全消息、不预造思考/回复、取原VFR，清理临时workflow后恢复所有日常模拟器禁令。旧演示缺项不能宣称本版真机已通过。
+
 ## 12 月 25 日 20:33 · 设备底部R角同心等距与全局视觉对齐（用户最新明确）
 
 - 用户20:33：“对齐一下r角，就是那个设备底部那个四边等距”；20:33:34：“有些地方视觉对齐”。底部浮动Dock、Mori底部输入栏及适合的浮层，外轮廓对所属设备/容器的圆角采取同心等距自然内缩，而非一律固定R。检查home indicator安全区、横竖/窄宽/大字号/iPad，公开原生 containerConcentric/concentric形状或可靠的有限 fallback；不要私有物理圆角API或声称已测所有机型物理R。仍在原材料、触区和可逆动效中完成。

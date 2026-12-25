@@ -29,24 +29,38 @@ enum MoriSpaceCloseAction: Equatable {
 enum MoriWaveDesign {
     static var style: DistortionWaveStyle {
         var s = DistortionWaveStyle.center
-        s.palette = .mono
-        s.anticipation = 0.15
-        s.travel = 1.65
-        s.returnSpeed = 1.25
-        s.particleLife = 1.00
-        s.linger = -0.18
-        s.rimFade = 0.85
+        // Liquid Glass Sweep-inspired restrained blue/violet dome.
+        // The existing native MIT DistortionWaves renderer remains the
+        // optical transition mechanism; no web view, emitted dot field,
+        // near-white hairline or extra fullscreen plate is introduced.
+        s.palette = DistortionWavePalette(
+            colors: [DistortionWaveColor(82, 139, 190), DistortionWaveColor(126, 116, 190),
+                     DistortionWaveColor(159, 132, 184), DistortionWaveColor(94, 158, 183)],
+            ahead: DistortionWaveColor(128, 158, 205),
+            behind: DistortionWaveColor(111, 101, 174)
+        )
+        s.anticipation = 0.08
+        s.travel = 1.30
+        s.returnSpeed = 1.20
+        s.particleLife = 0.92 // authored optical duration; particleCount is zero
+        s.linger = -0.10
+        s.rimFade = 0.62
         s.hairlineLinger = 0
-        s.hairlineFade = 0.78
-        s.gatherGlow = 0.90
-        s.gatherDots = 0.85
-        s.strength = 0.95
-        s.rimStrength = 0.60
-        s.particleCount = 160
-        s.particleSize = 2.1
-        s.lead = 48
-        s.tail = 160
-        s.swell = 18
+        s.hairlineFade = 0.45
+        s.hairlineOpacity = 0
+        s.hairlineWhite = 0
+        s.gatherGlow = 0.18
+        s.gatherDots = 0
+        s.strength = 0.44
+        s.rimStrength = 0.16
+        s.rimPulse = 0.10
+        s.rimWidth = 12
+        s.particleCount = 0
+        s.lead = 74
+        s.tail = 132
+        s.swell = 12
+        s.amplitude = 21
+        s.lensWidth = 82
         s.cornerRadius = 38
         return s
     }
@@ -91,12 +105,12 @@ struct MoriWaveMask: View, Animatable {
                 RadialGradient(
                     stops: [
                         .init(color: .white, location: 0),
-                        .init(color: .white, location: max(0, (radius - 28) / (radius + 28))),
+                        .init(color: .white, location: max(0, (radius - 38) / (radius + 38))),
                         .init(color: .clear, location: 1)
                     ],
                     center: UnitPoint(x: front.origin.x / max(1, geo.size.width),
                                       y: front.origin.y / max(1, geo.size.height)),
-                    startRadius: 0, endRadius: radius + 28
+                    startRadius: 0, endRadius: radius + 38
                 )
                 .layerEffect(ShaderLibrary.default.waveLens(
                     .floatArray(front.packed),
@@ -109,8 +123,8 @@ struct MoriWaveMask: View, Animatable {
     }
 }
 
-/// Reveal complete, live foreground components only when the physical
-/// particle front reaches their portion of the page. No clipping mask is
+/// Reveal complete, live foreground components only when the optical
+/// wave front reaches their portion of the page. No clipping mask is
 /// applied to text, controls or scrolling content. Reverse uses the exact
 /// same curve, with the real hero rendered separately.
 struct MoriComponentReveal: AnimatableModifier {
@@ -138,7 +152,8 @@ struct MoriComponentReveal: AnimatableModifier {
 }
 
 /// Use the actual MIT DistortionWavesKit renderer for its animated lens,
-/// gravity, wave band, rim and sparks. Live app layers are masked separately:
+/// a wide optical arc, restrained refraction and rim, without emitted sparks.
+/// Live app layers are revealed separately:
 /// passing MTKView or UIVisualEffectView to layerEffect causes blank frames.
 struct MoriWaveOverlay: View, Animatable {
     var progress: Double
@@ -164,61 +179,8 @@ struct MoriWaveOverlay: View, Animatable {
 }
 
 
-// The same MIT wave-front/lens is used for Dock changes, but tuned for
-// everyday navigation: short duration, low swell, no distracting particles.
-enum FocusDockWaveDesign {
-    static var style: DistortionWaveStyle {
-        var style = DistortionWaveStyle.center
-        style.anticipation = 0.025
-        style.travel = 0.48
-        style.linger = 0
-        style.rimFade = 0.48
-        style.hairlineLinger = 0
-        style.hairlineFade = 0.48
-        style.particleLife = 0.48
-        style.amplitude = 8
-        style.lensWidth = 76
-        style.particleCount = 0
-        style.gatherDots = 0
-        style.gatherGlow = 0
-        style.palette = .mono
-        return style
-    }
-    static var duration: Double { style.duration }
-}
-
-// The whole new page carries the same opaque theme canvas; only the new
-// region is geometrically clipped. An outgoing page is never erased where
-// the incoming page has partial alpha (which otherwise creates a visible hole).
-// Keep a real native page hierarchy, with no bitmap shader between a List
-// or native glass and the system compositor.
-struct FocusDockRevealShape: Shape {
-    let progress: Double
-    let anchorX: CGFloat
-
-    func path(in rect: CGRect) -> Path {
-        if progress >= 0.999 { return Path(rect) }
-        if progress <= 0.001 { return Path() }
-        let source = CGRect(x: rect.width * anchorX - 12, y: rect.height - 8, width: 24, height: 24)
-        let front = WaveFront(progress: progress, source: source, size: rect.size,
-                              style: FocusDockWaveDesign.style)
-        if front.hasCleared { return Path(rect) }
-        guard front.launched else { return Path() }
-        let radius = max(0, front.radius)
-        var result = Path()
-        for i in 0...96 {
-            let theta = Double(i) * 2 * .pi / 96
-            let bend = front.swell * (0.62 * sin(2 * theta + front.time * 1.1) +
-                                      0.38 * sin(3 * theta - front.time * 1.5 + 1.7))
-            let r = max(0, radius - bend)
-            let point = CGPoint(x: rect.minX + front.origin.x + CGFloat(r * cos(theta)),
-                                y: rect.minY + front.origin.y + CGFloat(r * sin(theta)))
-            if i == 0 { result.move(to: point) } else { result.addLine(to: point) }
-        }
-        result.closeSubpath()
-        return result
-    }
-}
+// Main Dock pages switch directly by owner direction. Mori's distinct
+// optical portal below is retained, as are the native task/date transitions.
 
 /// One window-space wave drives the optical surface of the live theme
 /// backdrop and each rasterizable health tile. At rest the original material

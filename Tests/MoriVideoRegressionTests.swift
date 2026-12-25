@@ -111,7 +111,7 @@ final class MoriVideoRegressionTests: XCTestCase {
         XCTAssertGreaterThan(end.radius, hypot(Double(size.width - frame.midX), Double(size.height - frame.midY)))
     }
 
-    func testDelayedDrawableStillTraversesDispersedStateInBothDirections() {
+    func testDelayedDrawableStillTraversesIntactFlightInBothDirections() {
         var expansion = MoriPresentedExpansion()
         var opening: [Float] = []
         for _ in 0..<12 { opening.append(expansion.advance(toward: 1)) }
@@ -124,25 +124,29 @@ final class MoriVideoRegressionTests: XCTestCase {
         XCTAssertEqual(expansion.advance(toward: 1, reducedMotion: true), 1)
     }
 
-    func testDispersedMoriFieldCoversEveryViewportRegion() {
-        // Mirror shader site selection and its low-discrepancy destinations.
-        // The GPU still owns actual trajectories; this verifies no layout
-        // axes or corners are starved by the adaptive sampling.
-        var buckets = Array(repeating: 0, count: 25)
-        for index in 0..<MoriParticleDesign.bodyCount {
-            let site = Float(index) + 0.5
-            let x = site * 0.754877666
-            let y = site * 0.569840296
-            let u = (x - floor(x)) * 2.24 - 1.12
-            let v = (y - floor(y)) * 2.24 - 1.12
-            guard abs(u) < 1, abs(v) < 1 else { continue }
-            let col = min(4, Int((u + 1) * 2.5))
-            let row = min(4, Int((v + 1) * 2.5))
-            buckets[row * 5 + col] += 1
+    func testIntactMoriFlightEndpointsAndRoundedThinkingTicks() {
+        let source = CGPoint(x: 0, y: 0.2), target = CGPoint(x: 0, y: 0.65)
+        let first = MoriPortalFlightReference.sample(progress: 0, source: source, target: target,
+            sourceScale: 0.14, targetScale: 0.18, aspect: 0.46)
+        let middle = MoriPortalFlightReference.sample(progress: 0.5, source: source, target: target,
+            sourceScale: 0.14, targetScale: 0.18, aspect: 0.46)
+        let last = MoriPortalFlightReference.sample(progress: 1, source: source, target: target,
+            sourceScale: 0.14, targetScale: 0.18, aspect: 0.46)
+        XCTAssertEqual(first.center.x, source.x, accuracy: 0.0001)
+        XCTAssertEqual(first.center.y, source.y, accuracy: 0.0001)
+        XCTAssertEqual(last.center.x, target.x, accuracy: 0.0001)
+        XCTAssertEqual(last.center.y, target.y, accuracy: 0.0001)
+        XCTAssertGreaterThan(middle.scale, 0.16)
+        XCTAssertNotEqual(middle.center.x, 0)
+        let leaders = MoriThinkingRingReference.leaderIndices(bodyCount: MoriParticleDesign.bodyCount)
+        XCTAssertEqual(leaders.count, 44)
+        XCTAssertEqual(Set(leaders.map { $0 % MoriParticleDesign.thoughtTickCount }), Set(0..<44))
+        XCTAssertTrue(leaders.allSatisfy { $0 < MoriParticleDesign.bodyCount })
+        for slot in 0..<44 {
+            let tick = MoriThinkingRingReference.sample(slot: slot, elapsed: 3, reducedMotion: false)
+            XCTAssertGreaterThan(tick.alpha, 0.79)
+            XCTAssertLessThan(tick.length * 2 * 0.26, 2 * tick.radius * sin(Double.pi / 44))
         }
-        let expected = Double(MoriParticleDesign.bodyCount) / 25 * pow(2.0 / 2.24, 2)
-        XCTAssertGreaterThan(Double(buckets.min() ?? 0), expected * 0.82)
-        XCTAssertLessThan(Double(buckets.max() ?? Int.max), expected * 1.18)
     }
 
     func testMoriPackedParticleSitesCoverTheOrbWithoutCore() {

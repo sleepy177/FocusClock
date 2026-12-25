@@ -169,6 +169,7 @@ jobs:
           behavior = pathlib.Path("MoriLifeSystem.swift").read_text()
           ai_service = pathlib.Path("MoriAIService.swift").read_text()
           mori_storage = pathlib.Path("MoriConversationStorage.swift").read_text()
+          chrome_geometry = pathlib.Path("FocusChromeGeometry.swift").read_text()
           offline_tests = pathlib.Path("Tests/MoriOfflineCoachTests.swift").read_text()
           worker_source = pathlib.Path("worker/src/index.ts").read_text()
           worker_config = pathlib.Path("worker/wrangler.toml").read_text()
@@ -188,9 +189,9 @@ jobs:
           travel = swipe_motion.split("struct NotificationTravel {", 1)[1].split("struct LiquidSwipeGeometry", 1)[0]
           interaction_contracts = {
               "vendor wave front and live mask are wired": "DistortionWave(" in wave and "ShaderLibrary.default.waveLens(" in wave and "MoriWaveMask(" in app,
-              "Only the newest live dock page owns anchors, renderer, and task commands": "func owns(_ id: UUID)" in interaction and "focusDockLayerOwner" in interaction and "captureTransitionSource: ownsPage" in app and "guard ownsPage && createRequested" in tasks and "testOnlyNewestDockLayerOwnsSharedCommandsAndRenderer" in interaction_tests,
+              "Only the active mounted Dock page owns anchors, renderer, and task commands": "func owns(_ tab: Tab)" in chrome_geometry and "focusDockLayerOwner" in interaction and "captureTransitionSource: ownsPage" in app and "guard ownsPage && createRequested" in tasks and "testOnlyActiveDockPageOwnsSharedCommandsAndRenderer" in interaction_tests,
               "Mori reveals a sampled optical surface but never slices the live native controls": "MoriComponentReveal" in wave and "MoriPortalOptics: AnimatableModifier" in wave and "ShaderLibrary.default.moriPortalLens(" in wave and app.count(".mask(MoriWaveMask(progress: moriRevealProgress, source: moriSourceFrame))") == 1 and app.count(".modifier(MoriPortalOptics(progress:") == 2 and "SwiftUI::Layer layer" in metal,
-              "native rows in tasks and both history lists": "NativeSwipeRow(" in app and "NativeSwipeRow(" in tasks and app.count(".focusCardList(maxWidth:") == 2 and ".focusCardList(maxWidth: 620)" in tasks and "LiquidSwipeDeleteRow" not in app+tasks,
+              "native rows in tasks and both history lists": "NativeSwipeRow(" in app and "NativeSwipeRow(" in tasks and app.count(".focusCardList(maxWidth:") == 2 and ".focusCardList(maxWidth: contentMaxWidth)" in tasks and "LiquidSwipeDeleteRow" not in app+tasks,
               "native notification motion and system fallback": all(x in app for x in ("struct NotificationPan: UIGestureRecognizerRepresentable", ".gesture(NotificationPan(move: move, finish: finish))", ".adaptiveGlassContainer(useLiquidGlass: useLiquidGlass, spacing: layout.gap)", ".offset(x: -x)", ".listStyle(.plain)", ".listRowInsets(EdgeInsets())", ".swipeActions(edge: .trailing, allowsFullSwipe: false)")),
               "Notification glass shares timer material without individually clipping its edges": (
                   all(x in app for x in ("let settledSpacing = FocusLiquidGlassFusion.spacing",
@@ -211,14 +212,25 @@ jobs:
               "widget intents execute in the app process": all(f"struct {name}: LiveActivityIntent" in widget_intents for name in ("StartFocusWidgetIntent", "ToggleFocusWidgetIntent", "EndFocusWidgetIntent")),
               "widget does not fake unavailable shared state": "containerURL(forSecurityApplicationGroupIdentifier:" in widget_snapshot and "FocusWidgetFallbackControls" in home_widget and "FocusWidgetFallbackControls" in today_widget,
               "health is restored on entry and replies scroll to their beginning": 'proxy.scrollTo("mori-health-top", anchor: .top)' in app and "proxy.scrollTo(last.id, anchor: .top)" in app,
-              "Mori recapture rounds the same field only during travel without clipping full displacement": all(x in metal for x in ("float2 squareSite = clamp(field / 1.12", "float2 discSite = squareSite * sqrt", "float2 roundedField = anchor + discSwirl * discRadius / physical", "if (bloom > 0.0 && bloom < 0.92)", "smoothstep(0.44, 0.92, bloom)", "projected = mix(orbPosition, travellingField, bloom)")),
-              "full-screen bloom has an actual fully dispersed interval": "smoothstep(0.015, 0.34, localProgress)" in metal and "smoothstep(0.68, 0.99, localProgress)" in metal,
+              "Intact Mori navigation flies the same packed orb on a reversible physical arc without entering a dispersed field": all(x in metal for x in (
+                  "float flight = localRenderer || progress <= 0.0 || progress >= 1.0 ? 0.0 : sin(progress",
+                  "float orbScale = mix(u.baseScale, u.targetScale, progress) * (1.0 + 0.32 * flight)",
+                  "float2 sweptAnchor = straightAnchor", "float2 travelBound", "float2 physicalProjection = projected * physical",
+                  "float sweepRoll = side * flight", "projected = orbPosition;", "float flightGlance = localRenderer ? 0.0",
+                  "float scatter = localRenderer ? max(chatScatter, u.actionRelease * 0.12) : 0.0"))
+                  and all(x not in metal for x in ("travellingField", "0.754877666", "float bloom", "recapture field"))
+                  and "MoriPortalFlightReference" in chrome_geometry,
+              "Mori uses a genuine restrained native dome sweep with zero emitted dots, independent of direct Dock pages": all(x in wave for x in (
+                  "DistortionWavePalette(", "s.particleCount = 0", "s.gatherDots = 0", "s.hairlineOpacity = 0", "s.strength = 0.44",
+                  "MoriWaveMask: View, Animatable", "MoriWaveOverlay: View, Animatable", "ShaderLibrary.default.moriPortalLens("))
+                  and all(x in metal for x in ("float band = (r - radius) / 64.0", "half4 softA = layer.sample", "float pulse = exp(-band * band) * energy"))
+                  and "guard moriOverlayFrameReady, moriTargetFrame != .zero else" in app and "guard reversing || moriOverlayFrameReady else" in app,
               "assistant Markdown regression": "testAssistantMarkdownPreservesChineseAndReadableBullets" in video_tests and "MoriMarkdownDisplay.formatted" in app,
 
               "wave reaches all corners": "testWaveActuallyReachesEveryCornerAndReturnsToSource" in video_tests,
               "Mori endpoints come from the actual window-space renderer": "captureTransitionSource: ownsPage" in app and "value: captureTransitionSource ? globe : .zero" in app and "proxy.frame(in: .global)" in app and "MoriWaveGeometry.localFrame" in wave and "testSharedRendererFramesAccountForSafeAreaExactlyOnce" in video_tests,
-              "Metal bloom advances on frame clock": "expansionMotion.value(at: frameTime)" in swift and "testMetalExpansionAdvancesAcrossTimeAndReturnsWithoutJumping" in chat_tests,
-              "Metal bloom shares the wave duration": "expansionTransitionDuration:" in app and "testMetalExpansionUsesTheAuthoredWaveDurationInBothDirections" in chat_tests,
+              "Whole-orb flight advances on the frame clock": "expansionMotion.value(at: frameTime)" in swift and "testMetalExpansionAdvancesAcrossTimeAndReturnsWithoutJumping" in chat_tests,
+              "Whole-orb flight shares the actual sweep duration": "expansionTransitionDuration:" in app and "testMetalExpansionUsesTheAuthoredWaveDurationInBothDirections" in chat_tests,
               "App and widget use logical timer ID": "sessionID: (isRunning || isPaused) ? activeSessionIdentity : nil" in app and "id ?? snapshot.sessionID ?? UUID()" in widget_snapshot and "testLogicalSessionIdentitySurvivesPauseResumeAndDuplicateFinish" in widget_tests,
               "suction binds actual expanded layer bounds and direction": ".float2(inward), .float(52), .boundingRect" in app and "float4 bounds" in metal and "bounds.zw * 0.5 - overscan" in metal,
               "widget finish immediately updates today's duration": "testWidgetFinishUpdatesTodayTotalBeforeTheAppOpens" in widget_tests,
@@ -228,7 +240,16 @@ jobs:
               "daily insight has no pie chart": "CustomTodayPieChart" not in app,
               "chat payload enforces Worker limits": "data.count <= 20_000" in ai_service and "testChineseHistoryRespectsWorkerByteLimit" in chat_tests,
               "Mori composer stays keyboard-safe over live scrolling content": "private var moriChromeHeader: some View" in app and ".contentMargins(.top, moriHeaderHeight, for: .scrollContent)" in app and ".contentMargins(.bottom, moriComposerHeight, for: .scrollContent)" in app and "FocusScrollEdgeCoverage.composerBottomInset(chrome.safeAreaInsets.bottom, keyboardFocused: chatInputFocused)" in app and "testComposerFrostDoesNotTreatKeyboardAsHomeIndicator" in interaction_tests and "chrome.safeAreaInsets.top" in app and "if !showingConversation {" in app and "Opening an empty composer must not put the first health title behind the orb." in visual_tests and "coverage: moriScrollCoverage.bottom" in app and ".focusSoftScrollEdges(top: 20, bottom: 28" not in app and "chatComposer" in app,
-              "Mori composer manually docks and returns with one native glass identity, drag safety and a real cue": all(x in app for x in ("private struct MoriComposerDockGeometry", "LongPressGesture(minimumDuration: 0.36", ".sequenced(before: DragGesture(minimumDistance: 0", "composerDockSide = destination.0", "composerDrag = drag.translation", "dockGeometry.offset(composerDrag)", "dockGeometry.destination(composerDrag)", "dockGeometry.destination(translation)", "private func restoreComposerFromEdge()", "mori.composer.docked", "MoriNativeComposer(", 'matchedGeometryEffect(id: "composer-glass"', "composerGuideLight", "composerDockSide == nil ? measuredComposerHeight : 12", "composerDockSide == nil, !composerGripActive")) and app.count('matchedGeometryEffect(id: "composer-glass"') == 2,
+              "Mori composer manually docks and returns with one native glass identity, real dragged pose and independent handoff": all(x in app for x in (
+                  "private struct MoriComposerDockGeometry", "LongPressGesture(minimumDuration: 0.36", ".sequenced(before: DragGesture(minimumDistance: 0",
+                  "composerDockSide = destination.0", "composerDrag = drag.translation", "dockGeometry.pose(composerDrag, contentWidth: composerVisualWidth)",
+                  "dockGeometry.destination(composerDrag)", "dockGeometry.destination(translation)", "private func restoreComposerFromEdge()",
+                  "mori.composer.docked", "MoriNativeComposer(", 'glassEffectID("composer-glass", in: namespace)',
+                  'matchedGeometryEffect(id: "composer-glass"', ".adaptiveGlassContainer(useLiquidGlass: useLiquidGlass, spacing: 0)",
+                  "composerDeparturePose = composerGripActive", "composerHandoffInFlight", "acceptingMeasurement ? geometry.size.height : nil",
+                  "composerMarginAtEdge ? 12 : measuredComposerHeight", "composerDockSettleTask?.cancel()", "composerGuideLight",
+                  "composerDockSide == nil, !composerGripActive")) and app.count('matchedGeometryEffect(id: "composer-glass"') == 1
+                  and app.count('glassEffectID("composer-glass"') == 1 and "MoriComposerDragPose.resolve" in app,
               "Mori dock safely returns on a measured live viewport losing room without disturbing the editor": all(x in app for x in (
                   ".onChange(of: composerDockViewport)", ".onChange(of: dockGeometry.hasRoom)", "recoverComposerDockIfNeeded()",
                   "MoriDockRecovery.resolve(live: liveChrome, measured: measured, hasRoom: dockGeometry.hasRoom",
@@ -273,14 +294,25 @@ jobs:
                   "dockGeometry.visualCenter(side: side, fraction: fraction)", ".offset(x: side == .leading ? -MoriComposerDockGeometry.visualInset",
                   "MoriComposerDockGeometry.indicatorWidth", "MoriComposerDockGeometry.indicatorHeight",
                   "MoriComposerLight(ink: composerInk, docked: true)",
-                  "canGuideComposerDock && draftMessage.isEmpty", "guard !reduceMotion else { return }",
+                  "canGuideComposerDock && draftMessage.isEmpty", "guard !reduceMotion else {",
                   "Button(action: dismissComposerKeyboard)", "mori.keyboard.dismiss", "composerInput.editor?.resignFirstResponder()")),
-              "Mori warm-violet perimeter light follows true shape while active, not a rectangle or hit layer": all(x in app for x in (
-                  ".trim(from: from, to: to)", "trace(progress: progress, length:", "AngularGradient(", "TimelineView(.animation(minimumInterval: 1.0 / 30.0))",
-                  "else if let start = sweepStart", "arc(from: 1 + start, to: 1", "arc(from: 0, to: tip", "clipShape(Capsule())",
-                  "sweepStart = nil", "Capsule().strokeBorder(ink.opacity(0.34)", "MoriComposerLight(ink: composerInk, docked: false)",
-                  "violet.opacity(0.62)", "rose.opacity(0.70)", "amber.opacity(0.56)"))
-                  and "LinearGradient" not in app.split("private struct MoriComposerLight: View {", 1)[1].split("private struct MoriDetailSpaceView", 1)[0],
+              "Mori reference-inspired broad soft ambient field, no chasing perimeter segments": all(x in app for x in (
+                  "let glow = AngularGradient(", "let border = AngularGradient(", "let diffusion = AngularGradient(",
+                  "shape.strokeBorder(glow, lineWidth: docked ? 4.8 : 15)", "shape.strokeBorder(border, lineWidth: docked ? 1.8 : 2.8)",
+                  ".mask(shape.fill(diffusion))", "TimelineView(.animation(minimumInterval: 1.0 / 30.0))",
+                  "MoriAmbientFieldProfile.sample", "reduceMotion: true", "MoriComposerLight(ink: composerInk, docked: false)",
+                  "MoriComposerLight(ink: composerInk, docked: true)", "!composerDockSettling"))
+                  and all(x not in app.split("private struct MoriComposerLight: View {",1)[1].split("private struct MoriComposerFocusOutline",1)[0]
+                          for x in (".trim(", "trace(progress:", "sweepStart", "color: .white.opacity(0.68)"))
+                  and "let period = docked ? 9.2 : 10.8" in chrome_geometry and "let angle = (docked ? -105.0 : -120.0)" in chrome_geometry,
+              "Device-relative bottom radius and the shared real visual grid are aligned without a private screen radius": (
+                  all(x in app for x in ("ConcentricRectangle(corners: .concentric(minimum: .fixed(24)), isUniform: false)",
+                      "MoriComposerChromeShape.bottom", "MoriComposerFocusOutline(focused:", "FocusVisualGrid.resolve",
+                      ".padding(.horizontal, moriGrid.horizontalMargin)", ".frame(maxWidth: moriGrid.contentMaxWidth)",
+                      ".frame(maxWidth: profile.contentMaxWidth)", "horizontal: profile.horizontalMargin", "FocusAlignedListCell",
+                      "content.padding(.horizontal, margins.horizontal)", "NativeLiquidTabBar("))
+                  and project.count("- FocusChromeGeometry.swift") == 1 and "_displayCornerRadius" not in app
+                  and "horizontalMargin: 20, contentMaxWidth: 520" in chrome_geometry),
               "Mori local appearance is independent and the real source, target, preview and traveling renderers receive its pigment": all(x in app for x in (
                   "@AppStorage(MoriAppearance.storageKey)", "MoriAppearanceSettingsCard(selectedHex: $moriColorHex", "ColorPicker(l10n.customColor, selection: pickerColor, supportsOpacity: false)",
                   "mori.appearance.reset", "mori.appearance.swatch.", "selectedHex = \"\"", "appearance: appearance", "appearance: moriAppearance",
@@ -288,11 +320,11 @@ jobs:
                   and app.count("appearance: moriAppearance") == 3 and project.count("- MoriAppearance.swift") == 1
                   and all(x in mori_appearance for x in ("focusclock.mori.appearance.color.v1", "let red: Float", "let green: Float", "let blue: Float", "red.isFinite"))
                   and all(x in swift for x in ("context.coordinator.appearance = appearance", "moriTintRed: appearance.red", "moriTintGreen: appearance.green", "moriTintBlue: appearance.blue", "moriTintEnabled: appearance.isCustom ? 1 : 0")),
-              "Mori selected color shades actual body, detached and bead points, portal and halo while retaining default pearl and dark eyes": all(x in metal for x in (
+              "Mori selected color shades actual body, compact thought ticks, detached and portal material while retaining pearl and expressive eyes": all(x in metal for x in (
                   "float pigmentStrength = clamp(u.moriTintEnabled", "float3 pigment = clamp(float3(u.moriTintRed, u.moriTintGreen, u.moriTintBlue)",
                   "max(0.16, (0.54 - pigmentLuma)", "mix(0.82, 0.66, smoothstep(0.55, 0.98", "float specular = 0.12 * pow(facingSpec, 18.0)",
                   "porcelain = mix(porcelain, tintedPearl, pigmentStrength)", "float3 detachedInk = mix(float3(0.43, 0.48, 0.57), tintedDetached, pigmentStrength)",
-                  "thoughtInk = mix(thoughtInk, tintedThought, pigmentStrength)", "portalInk = mix(portalInk, tintedPortal, pigmentStrength)",
+                  "ringInk = mix(ringInk, tintedRing, pigmentStrength * 0.65)", "portalInk = mix(portalInk, tintedPortal, pigmentStrength)",
                   "out.haloInk = mix(float3(0.38, 0.65, 0.98)", "mix(in.color.rgb, in.haloInk", "const float3 eyeColor = float3(0.06, 0.07, 0.09)")),
               "Dock cue waits for a visible usable grip, independent of one-time persistence": all(x in app for x in (
                   ".task(id: canGuideComposerDock)", "canHideComposer && composerExpanded && !healthDisclosureVisible",
@@ -300,7 +332,7 @@ jobs:
                   "guard !Task.isCancelled, canGuideComposerDock, !composerDockGuideShown")),
               "One mounted editor owns input, selection and both IME send paths": app.count("MoriNativeComposer(") == 1 and all(x in app for x in (
                   "view.isUserInteractionEnabled = available", "view.accessibilityElementsHidden = !available",
-                  ".accessibilityHidden(!liveChrome || !composerExpanded)", "editor.markedTextRange == nil", "onSubmit: sendMessage",
+                  ".accessibilityHidden(!liveChrome || !composerExpanded || composerDockSettling)", "editor.markedTextRange == nil", "onSubmit: sendMessage",
                   "Button(action: sendMessage)", "let message = (editor.text ??", "input.editor = view")),
               "Closing during preparation rolls back only the pending bubble and blocks late dispatch": all(x in app for x in (
                   "if closing { cancelPendingSuction(preservePresentation: true) }", "conversation.last?.id == pending.id",
@@ -309,17 +341,38 @@ jobs:
               "Mori travelling chrome hands off to native editable controls with passive glass and real health hit target": all(x in app for x in ("private struct MoriLiveChromeReveal: ViewModifier", "private var liveChrome: Bool", ".modifier(MoriLiveChromeReveal(settled: liveChrome", ".frame(minHeight: 44)", "Glass is the background, never an interactive host covering")) and all(x in visual_tests for x in ("local-reopened-mori-before-hit-assertions", "healthButton.frame.width, 43.5", "healthButton.frame.height, 43.5", "Actual online composer must be hittable after the particle reveal.")),
               "three-line chat draft": all(t in app for t in ("let minHeight = max(44, ceil(font.lineHeight + verticalInsets))", "ceil(3 * font.lineHeight + verticalInsets)", "min(maxHeight, max(minHeight, ceil(natural)))", "view.isScrollEnabled = true")),
               "Mori editable region is one actual UIKit text view with native focus and IME handling": all(x in app for x in ("private struct MoriNativeComposer: UIViewRepresentable", 'view.accessibilityIdentifier = "mori.composer"', "view.isAccessibilityElement = true", "view.markedTextRange == nil && view.text != text", "textView.markedTextRange == nil", "view.resignFirstResponder()", "3 * font.lineHeight", "MoriNativeComposer(")) and app.count('"mori.composer"') == 1 and "app.textViews.matching(identifier: id)" in visual_tests and "Native editable surface itself must own the full touch target." in visual_tests,
-              "Mori pearl sphere and oval eyes consist of real stable points and per-site light without separate analytic core": all(x in metal for x in ("float2 faceCoord = (orbPosition - anchor) * physical", "float3 porcelain = mix", "float3 bodyColor = mix(porcelain", "const float3 eyeColor", "mix(eyeColor, bodyColor, eyeDissolve)", "out.color = float4(color, density)", "packedRadius")) and "MoriParticleDesign.bodyPoint" in swift and "MoriParticleDesign.eyePoint" in swift and "guard u * u + v * v <= 1" in swift and "isCore" not in metal and "isSurfaceEye" not in metal and "stationarySurface" not in metal and "coreDissolve" not in metal and "testMoriPackedParticleSitesCoverTheOrbWithoutCore" in video_tests and "testMoriEyesAreDenseDeterministicOvalParticleSites" in video_tests,
+              "Mori pearl sphere and oval eyes consist of real stable points and per-site light without separate analytic core": all(x in metal for x in ("float2 faceCoord = (orbPosition - anchor) * physical", "float3 porcelain = mix", "float3 bodyColor = mix(porcelain", "const float3 eyeColor", "mix(eyeColor, thoughtEyeInk, coalescence)", "out.color = float4(color, density)", "packedRadius")) and "MoriParticleDesign.bodyPoint" in swift and "MoriParticleDesign.eyePoint" in swift and "guard u * u + v * v <= 1" in swift and "isCore" not in metal and "isSurfaceEye" not in metal and "stationarySurface" not in metal and "coreDissolve" not in metal and "testMoriPackedParticleSitesCoverTheOrbWithoutCore" in video_tests and "testMoriEyesAreDenseDeterministicOvalParticleSites" in video_tests,
               "Mori magnetic rest and movement cover actual drawable": "float packedFlow = particleMode" in metal and "u.actionRelease" in metal and "MoriMagneticRelease" in swift and "let side = 336" in video_tests and "XCTAssertEqual(filled, total" in video_tests and "testMagneticReleaseBeginsPackedAndRecapturesEverySite" in video_tests,
-              "Thinking and return physically cluster each immutable site into sixty larger orbit beads without a second renderer": all(x in metal for x in ("const uint thoughtGroups = 60u", "stableIndex % thoughtGroups", "stableIndex < thoughtGroups * 611u && stableIndex % 611u == 407u", "orbPosition = mix(orbPosition, thoughtPosition, coalescence)", "smoothstep(0.0, 0.92, particleMode)", "mix(0.48, 0.72, fract(phase * 0.6180339))", "residual * residual", "groupLeader ? 1.0 : coverage * coverage", "smoothstep(0.0, 0.16, coalescence)", "alpha < 0.005", "float thoughtRadius = mix(0.022, 0.035, groupDepth)", "out.glow = beadGlow", "u.reducedMotion > 0.5 ? 0.0 : t", "thoughtProgress")) and "static let thoughtGroupCount = 60" in swift and "reducedMotion: reduceMotion ? 1 : 0" in swift and "thoughtDot" not in metal and "MoriBlackHoleEffect" not in app,
+              "Only true chat thought morphs existing body sites into 44 rounded radial ticks with the real eyes in the open center": (
+                  all(x in metal for x in ("const uint thoughtTicks = 44u", "stableIndex % thoughtTicks",
+                      "!isEye && stableIndex < thoughtTicks * 809u && stableIndex % 809u == 317u",
+                      "smoothstep(0.0, 0.92, chatScatter)", "float2 centralEyes", "orbPosition = mix(orbPosition, thoughtPosition, coalescence)",
+                      "mix(0.32, 0.52, fract(phase * 0.6180339))", "(isEye || tickLeader) ? 1.0 : coverage * coverage",
+                      "float tickRadius = mix(0.060, 0.074, tickBreath)", "out.tickShape = tickPresence", "float capsuleR = length",
+                      "float r = mix(length(local), capsuleR, in.tickShape)", "u.reducedMotion > 0.5 ? 0.0 : t", "thoughtEyeInk", "alpha < 0.005"))
+                  and "static let thoughtTickCount = MoriThinkingRingReference.count" in swift
+                  and "static let count = 44" in chrome_geometry and "reducedMotion: reduceMotion ? 1 : 0" in swift
+                  and all(x not in metal for x in ("thoughtGroups = 60", "thoughtDot", "beadPresence"))
+                  and "MoriBlackHoleEffect" not in app),
               "Single quiet timer ring without extra waves": "FocusDialVisual(" in app and "animatesTick" in dial and "FocusDialWave" not in dial and "TimelineView(" not in dial and ".focusSurfacePulse(" not in app.split("private var actionButtons:", 1)[1].split("timer.primary", 1)[0],
-              "Five editable fields follow keyboard focus instead of tap beams": app.count(".focusFieldOutline(") == 3 and tasks.count(".focusFieldOutline(") == 2 and "FocusTapBeam" not in interaction and ".focusTapBeam(" not in app + tasks and "testOnlyFocusedFieldShowsOutline" in interaction_tests,
+              "Five editable fields follow keyboard focus instead of tap beams": app.count(".focusFieldOutline(") == 2 and app.count("MoriComposerFocusOutline(focused:") == 1 and tasks.count(".focusFieldOutline(") == 2 and "FocusTapBeam" not in interaction and ".focusTapBeam(" not in app + tasks and "testOnlyFocusedFieldShowsOutline" in interaction_tests,
               "explicit confirmation before deletion": ".confirmationDialog(Text(rowAccessibilityLabel)" in app and "Button(role: .destructive)" in app and "onConfirmDelete()" in app and "confirming = true" in app,
               "Floating chrome blurs actual scrolling content instead of clipping its viewport": "FocusFloatingChromeFrost" in app and "FocusChromeMargins" in app and app.count(".focusMainScrollMargins()") >= 4 and ".focusMainScrollMargins()" in tasks and "contentMargins(.vertical" in interaction and "FocusScrollEdgeCoverage.resolve" in interaction and "geometry.contentOffset.y" in interaction and "geometry.containerSize.height" in interaction and "coverage: coverage.bottom" in app and "if coverage.showsTopMaterial" in app and "if coverage.showsBottomMaterial" in app and "XCTAssertFalse(short.showsTopMaterial)" in interaction_tests,
               "Date detail uses New Task's system zoom sheet with actual route identity": all(t in app for t in (".sheet(item: $statsDetailRoute)", ".focusNavigationDestination(route.id, in: statsDetailNamespace", "StatsDetailRoute(date: day)", ".background { pageBackdrop }", "insights.detail.records", "insights.detail.back")) and "FocusInsightMorphSurface(progress:" not in app and "statsDetailProgress" not in app,
-              "Dock preserves the opaque outgoing composition beneath geometrically revealed pages": "FocusDockWaveStack" in app and "FocusDockRevealShape" in wave and ".clipShape(FocusDockRevealShape" in app and ".destinationOut" not in wave and "themeCanvas" in app and "testRapidDockRetargetPreservesTheActuallyVisibleComposition" in interaction_tests,
+              "Owner-approved direct Dock pages keep their identity and theme without a wave, fade or inherited animation": (
+                  "FocusDirectDockState(initial: DockTab.timer)" in app and "withTransaction(transaction) { _ = dockSelection.select(tab) }" in app
+                  and "transaction.disablesAnimations = true" in app
+                  and all(x in app for x in ("DockTab.allCases.filter { dockSelection.hasMounted($0) }",
+                      "dockSelection.owns(tab)", ".opacity(ownsPage ? 1 : 0)", ".allowsHitTesting(ownsPage)",
+                      ".accessibilityHidden(!ownsPage)", ".background { pageBackdrop }", "NativeLiquidTabBar("))
+                  and all(x not in app + wave + interaction for x in ("FocusDockWaveStack", "FocusDockRevealShape", "FocusDockWaveDesign", "FocusDockRevealMask", "dockWaveTask"))
+                  and all(x not in app.split("private func dockPages(",1)[1].split("private var mainContent",1)[0]
+                      for x in ("TimelineView(", ".mask", ".clipShape", ".transition(", ".animation("))
+                  and "testRapidDirectDockSelectionKeepsMountedIdentityWithoutCompletion" in interaction_tests
+                  and "testDirectDockSelectionMaintainsUnvisitedAndSecondaryOwnership" in interaction_tests),
+
               "All three Insight date sources match the native destination, only on active Dock page": app.count(".focusInsightNavigationSource(") == 3 and "content.focusNavigationSource(date, in: namespace, enabled: ownsPage && enabled)" in interaction and 'focusNavigationSource("task-create"' in tasks and 'focusNavigationDestination("task-create"' in tasks,
-              "GPU work uses one stable population and one vertex per moving point with viewport-wide low-discrepancy destinations": all(x in swift for x in ("particleBatch", "drawPrimitives(type: .point", "vertexCount: 1", "configureDrawableScale")) and all(x not in swift for x in ("surfaceBatch", "motionBatch", "thoughtBatch")) and "[[point_size]]" in metal and "[[point_coord]]" in metal and "float2(0.754877666, 0.569840296)" in metal and "testDispersedMoriFieldCoversEveryViewportRegion" in video_tests and "testDelayedDrawableStillTraversesDispersedStateInBothDirections" in video_tests and "waitForMoriEndpoint()" in app,
+              "GPU work retains one stable population and one vertex per real site for packed flight and radial thought": all(x in swift for x in ("particleBatch", "drawPrimitives(type: .point", "vertexCount: 1", "configureDrawableScale")) and all(x not in swift for x in ("surfaceBatch", "motionBatch", "thoughtBatch")) and "[[point_size]]" in metal and "[[point_coord]]" in metal and "testIntactMoriFlightEndpointsAndRoundedThinkingTicks" in video_tests and "testDelayedDrawableStillTraversesIntactFlightInBothDirections" in video_tests and "waitForMoriEndpoint()" in app,
               "Mori renderer ownership waits for actual completed frame": "command.addCompletedHandler" in swift and "waitForMoriFrame { moriOverlayFrameReady" in app and "waitForMoriFrame { moriTargetFrameReady }" in app and "waitForMoriFrame { moriSourceFrameReady }" in app,
               "Focused field outline preserves accessible accent hue": "focusIndicatorInk" in interaction and "testFocusIndicatorKeepsThemeHueAndNonTextContrast" in interaction_tests,
               "Mori return cannot trap navigation after its actual wave": "MoriWaveDesign.closeWatchdogDuration" in app and "static var closeWatchdogDuration" in wave and "moriCloseWatchdog?.cancel()" in app and "testMoriCloseWatchdogAllowsTheFullReturnButCannotTrapNavigation" in video_tests and "15-mori-return-before-assertion" in visual_tests and "private struct MoriCloseControl: View" in app and "if isPresented && !isClosing" in app and "onClose()" in app and "Closing Mori must release the software keyboard." in visual_tests,
@@ -388,21 +441,39 @@ jobs:
                           dock_cases += 1
           assert 160 < 168 and 160 < 136 + hit_height + 6
           print(f"Mori vertical composer: {dock_cases} edge/screen reference combinations, actual 44x60 hit vs 12x48 visual (non-rendering).")
-          # Actual closed contour trace splits at zero arc length. Check
-          # the moving beam stays continuous even at the seam for both shapes.
-          contour_samples = 0
-          for index in range(1001):
-              progress = index / 1000
-              tip = progress - math.floor(progress)
-              envelope = min(1, progress*7) * min(1, (1-progress)*7)
-              assert 0 <= envelope <= 1
-              for length in (0.30, 0.25, 0.12, 0.046, 0.014):
-                  start = tip - length
-                  segments = [(start, tip)] if start >= 0 else [(1+start, 1), (0, tip)]
-                  assert all(0 <= a <= b <= 1 for a,b in segments)
-                  assert abs(sum(b-a for a,b in segments) - length) < 1e-9
-                  contour_samples += 1
-          print(f"Mori perimeter flow: {contour_samples} real-path seam reference checks; localized glow, no rendered validation.")
+          # Actual broad continuous field and uniformly bounded held
+          # geometry references; Mac host separately executes real source.
+          ambient_samples, bounded_poses = 0, 0
+          for width in (168, 320, 390, 430, 540, 620, 768, 850, 1100):
+              for regular in (False, True):
+                  margin, cap = (28, 640) if regular and width >= 768 else ((22, 560) if width >= 540 else (20, 520))
+                  visible = min(width, cap) - 2*margin
+                  travel = width/2-22
+                  threshold = max(62, width*.20)
+                  onset = min(max(0,(width-visible)/2-3), travel*.35, threshold*.35)
+                  last = 1
+                  for i in range(65):
+                      dx = width*i/64
+                      t = min(1,max(0,(dx-onset)/max(1,travel-onset)))
+                      scale = 1-.58*t*t*(3-2*t)
+                      bound = max(0,(width-visible*scale)/2-3)
+                      held = min(bound, min(dx,travel))
+                      assert .42-1e-8 <= scale <= last+1e-8
+                      assert held+visible*scale/2 <= width/2-3+1e-8
+                      last = scale
+                      bounded_poses += 2
+          for parked in (False,True):
+              last = None
+              for i in range(1001):
+                  a = 2*math.pi*(i%1000)/1000
+                  angle = (-105 if parked else -120)+43*math.sin(a)+9*math.sin(2*a)
+                  strength = min(.88,max(.44,.66+.15*math.sin(a-.5)+.05*math.cos(2*a)))
+                  assert .44 <= strength <= .88
+                  if last is not None:
+                      assert abs(angle-last[0]) < 1 and abs(strength-last[1])<.01
+                  last=(angle,strength)
+                  ambient_samples+=1
+          print(f"Mori ambient field and visual-grid held poses: {ambient_samples} smooth light samples; {bounded_poses} symmetric non-clipping reference poses.")
           # Scalar reference for the live NotificationTravel path. Exercise
           # partial and reversed drags as well as the resting layout.
           samples = 0
@@ -470,11 +541,6 @@ jobs:
               if widget_is_paused and old_timer_expired and not foreground:
                   assert not may_write_tick
           print("Session recovery reference: 32 logical-end and 16 foreground ownership cases.")
-          # A shaped incoming opaque page always covers an intact outgoing
-          # page: at the antialiased rim total coverage must stay one.
-          for n in range(101):
-              a = n / 100
-              assert abs(a + (1 - a) * 1 - 1) < 1e-9
           # Reference the authored global spiral and inverse tidal primitive;
           # this is source-only arithmetic, not a GPU or visual test.
           import math
@@ -501,63 +567,55 @@ jobs:
                       assert min(4.8, (2.4 + 3.2 * p) * pulse) <= 4.8
                       if n == 20: assert stretch > 1.0 > squeeze
                   assert previous_radius < 1e-7
-          print("Mori tidal motion: 1,616 orbit/strain reference samples; 101 opaque Dock coverage samples.")
-          # Non-simulator numerical oracle of the square-to-disc field
-          # envelope in physical coordinates. It checks the geometry, not
-          # GPU rendering, visual timing, touch or real-device acceptance.
-          import math
+          print("Mori tidal motion: 1,616 orbit/strain reference samples; Dock now switches directly by owner request.")
+          # The owner replaced fullscreen dispersal and the former
+          # sixty-bead thought cloud. Reference the packed reversible path
+          # and short radial capsules, verified against actual source above.
+          flight_samples = 0
           for aspect in (0.44, 0.56, 0.75, 1.0, 1.33, 1.8):
-              for bloom in (0.20, 0.44, 0.68, 0.92, 1.0):
-                  f = min(1.0, max(0.0, (bloom - 0.44) / 0.48))
-                  mix = f * f * (3 - 2 * f)
-                  xx = yy = 0.0
-                  for n in range(4096):
-                      sx = ((n + 0.5) * 0.754877666 % 1) * 2 - 1
-                      sy = ((n + 0.5) * 0.569840296 % 1) * 2 - 1
-                      radius = 0.88 * max(aspect, 1.0)
-                      dx = sx * math.sqrt(1 - 0.5 * sy * sy) * radius
-                      dy = sy * math.sqrt(1 - 0.5 * sx * sx) * radius
-                      angle = bloom * (0.18 + 0.10 * math.sin(n * 0.6180339))
-                      x = (math.cos(angle)*dx - math.sin(angle)*dy) * (1-mix) + sx*1.12*aspect*mix
-                      y = (math.sin(angle)*dx + math.cos(angle)*dy) * (1-mix) + sy*1.12*mix
-                      xx += x*x
-                      yy += y*y
-                  ratio = math.sqrt(xx / yy)
-                  if bloom <= 0.44 and abs(ratio - 1.0) > 0.04:
-                      raise SystemExit(f"Mori recapture reference is not round: {aspect}, {bloom}, {ratio}")
-                  if bloom >= 0.92 and abs(ratio - aspect) > 0.04:
-                      raise SystemExit(f"Mori full-field reference does not retain viewport proportions: {aspect}, {bloom}, {ratio}")
-          print("Mori recapture field geometry: 30 aspect/bloom combinations checked (non-rendering).")
-          # The sixty group representatives are actual existing particle
-          # IDs. Every body and eye site has one stable group; after exact
-          # convergence no excess fine grain is drawn. Numeric reference
-          # distinct group and point-size checks, not rendered UI.
-          groups = [0] * 60
-          for site in range(36864 + 2 * 1401):
-              groups[site % 60] += 1
-          assert max(groups) - min(groups) <= 1 and min(groups) > 500
-          # Every group gets exactly one representative from the body.
-          # The 60 original sites must span both poles and both hemispheres.
-          leaders = [i for i in range(sum(groups)) if i < 60 * 611 and i % 611 == 407]
-          assert sorted(i % 60 for i in leaders) == list(range(60))
-          assert min(leaders) + max(leaders) == 36863 and max(leaders) < 36864
-          latitudes = [1 - 2 * i / 36863 for i in leaders]
-          assert min(latitudes) < -0.95 and max(latitudes) > 0.95
-          assert sum(y > 0 for y in latitudes) == 30
-          # Numerical bounds on the maximum per-site contribution, before
-          # source-over blending. Exact endpoints in both directions.
-          for end in (0.48, 0.60, 0.72):
+              for source, target in (((0,.2),(0,.64)), ((-.30,-.10),(.10,.42))):
+                  first, last = None, None
+                  for n in range(101):
+                      p = n/100
+                      flight = 0 if n in (0,100) else math.sin(math.pi*p)
+                      side = 1 if source[0]+target[0] <= 0 else -1
+                      scale = (.15+(.19-.15)*p)*(1+.32*flight)
+                      straight = (source[0]+(target[0]-source[0])*p, source[1]+(target[1]-source[1])*p)
+                      swept = (straight[0]+side*.13/max(.65,aspect)*flight, straight[1]+.10*flight)
+                      bounds = (max(.06,1-scale*1.08/aspect-.025),max(.06,1-scale*1.08-.025))
+                      center = tuple(s+(min(b,max(-b,s))-s)*flight for s,b in zip(swept,bounds))
+                      if last is not None: assert math.dist(center,last)<.04
+                      if n == 0: assert math.dist(center,source)<1e-8
+                      if n == 100: assert math.dist(center,target)<1e-8
+                      if n == 50: assert scale > .17 and abs(center[0]-(source[0]+target[0])/2)>.03
+                      assert all(abs(v)<1 for v in center)
+                      last=center
+                      flight_samples+=1
+          leaders = [i for i in range(36864) if i<44*809 and i%809==317]
+          assert len(leaders)==44 and sorted(i%44 for i in leaders)==list(range(44))
+          assert max(leaders)<36864
+          ring_samples=0
+          for slot in range(44):
+              theta=2*math.pi*slot/44
+              for n in range(121):
+                  t=n/10
+                  breath=.5+.5*math.sin(theta*2-t*.75)
+                  whole=.5+.5*math.sin(t*1.1)
+                  radius=.66+.028*whole+.012*math.sin(theta*3+t*.65)
+                  length=.060+.014*breath
+                  alpha=.80+.10*breath
+                  assert .648-1e-8<=radius<=.70+1e-8 and .060-1e-8<=length<=.074+1e-8
+                  assert length*2*.26 < 2*radius*math.sin(math.pi/44) and .80<=alpha<=.901
+                  ring_samples+=1
+          for end in (.32,.42,.52):
               def weight(c):
-                  u = min(1.0, c / end)
-                  return (1 - u * u * (3 - 2 * u)) ** 4
-              values = [weight(n / 1000) for n in range(1001)]
-              assert values[0] == 1 and values[-1] == 0
-              assert all(a >= b for a, b in zip(values, values[1:]))
-              assert values[360] <= 0.062501 and max(values[480:]) < 0.005
-              assert all(abs(weight(1 - n / 1000) - values[1000 - n]) < 1e-12 for n in range(1001))
-          for height in (112, 126, 134, 150):
-              assert 0.022 * height >= 2.4 - 1e-6 and 0.035 * height <= 5.25 + 1e-6
-          print("Mori: 60 distributed body representatives; follower weight below cutoff by 0.48 (non-rendering).")
+                  u=min(1.0,c/end)
+                  return (1-u*u*(3-2*u))**4
+              values=[weight(n/1000) for n in range(1001)]
+              assert values[0]==1 and values[-1]==0
+              assert all(a>=b for a,b in zip(values,values[1:]))
+              assert max(values[520:])<.005
+          print(f"Mori whole-orb flight: {flight_samples} bounded reversible reference samples; 44 unique radial leaders, {ring_samples} non-overlapping short-tick reference samples.")
           # Check the authored neutral motion color against both default
           # canvases and the dark eyes against even the low pearl tone.
           # These are color/shape reference checks, not rendered screenshots.
@@ -577,7 +635,7 @@ jobs:
           # Check the same authored sRGB pigment, diffuse shadow floor and
           # per-phase ink on a 17^3 gamut grid including the extremes. These
           # are scalar references only, not proof of an actual GPU render.
-          minimum_eye = minimum_motion_light = minimum_motion_dark = 99.0
+          minimum_eye = minimum_motion_light = minimum_motion_dark = minimum_ring_light = minimum_ring_dark = minimum_ring_eye = 99.0
           pigment_cases = 0
           for ri in range(17):
               for gi in range(17):
@@ -597,12 +655,25 @@ jobs:
                       minimum_motion_dark = min(minimum_motion_dark,
                           contrast(tuple(c*0.88 + 0.96*0.12 for c in soft), (0.115,)*3),
                           contrast(tuple(c*0.76 + 0.98*0.24 for c in soft), (0.115,)*3))
+                      # Actual new short-tick ink including alpha composition,
+                      # and visible eyes in the transparent center on both themes.
+                      def blend(a,b,t): return tuple(x+(y-x)*t for x,y in zip(a,b))
+                      for breath in (0, .25, .5, .75, 1):
+                          alpha = .80+.10*breath
+                          bright = blend((.65,.69,.76),(.86,.88,.94),breath)
+                          deep = blend((.38,.41,.48),(.25,.30,.37),breath)
+                          bright = blend(bright,blend(soft,(.98,)*3,.40),.65)
+                          deep = blend(deep,tuple(c*.42 for c in soft),.65)
+                          minimum_ring_dark = min(minimum_ring_dark, contrast(blend((.115,)*3,bright,alpha),(.115,)*3))
+                          minimum_ring_light = min(minimum_ring_light, contrast(blend((.985,)*3,deep,alpha),(.985,)*3))
+                      minimum_ring_eye = min(minimum_ring_eye, contrast(blend((.83,.86,.92),soft,.35),(.115,)*3),
+                          contrast((.11,.14,.19),(.985,)*3))
                       assert all(0 <= c <= 1 for c in soft + shadow)
                       if max(pigment) > min(pigment):
                           assert max(soft) > min(soft)
                       pigment_cases += 1
-          assert min(minimum_eye, minimum_motion_light, minimum_motion_dark) >= 3.0
-          print(f"Mori pigment: {pigment_cases} gamut cases, min eye {minimum_eye:.2f}:1, motion light {minimum_motion_light:.2f}:1 / dark {minimum_motion_dark:.2f}:1 reference contrast.")
+          assert min(minimum_eye, minimum_motion_light, minimum_motion_dark, minimum_ring_light, minimum_ring_dark, minimum_ring_eye) >= 3.0
+          print(f"Mori pigment: {pigment_cases} gamut cases, min eye {minimum_eye:.2f}:1, motion light {minimum_motion_light:.2f}:1 / dark {minimum_motion_dark:.2f}:1, radial ticks {minimum_ring_light:.2f}:1 / {minimum_ring_dark:.2f}:1 and open-center eyes {minimum_ring_eye:.2f}:1 reference contrast.")
           if ".onLongPressGesture" in tasks:
               raise SystemExit("Task editor must not return to long-press interaction.")
 
@@ -654,11 +725,11 @@ jobs:
 
       - name: Verify session recovery, Mori material, dock and local privacy using Foundation source on macOS host
         run: |
-          xcrun --sdk macosx swiftc -sdk "$(xcrun --sdk macosx --show-sdk-path)" -parse-as-library FocusWidgetSnapshot.swift FocusActivitySessionPolicy.swift MoriAppearance.swift MoriConversationStorage.swift MoriLifeSystem.swift MoriAIService.swift Scripts/FocusSessionRecoveryCheck.swift -o "$RUNNER_TEMP/focus-session-recovery-check"
+          xcrun --sdk macosx swiftc -sdk "$(xcrun --sdk macosx --show-sdk-path)" -parse-as-library FocusWidgetSnapshot.swift FocusActivitySessionPolicy.swift MoriAppearance.swift MoriConversationStorage.swift FocusChromeGeometry.swift MoriLifeSystem.swift MoriAIService.swift Scripts/FocusSessionRecoveryCheck.swift -o "$RUNNER_TEMP/focus-session-recovery-check"
           "$RUNNER_TEMP/focus-session-recovery-check"
 
       - name: Parse UI sources
-        run: xcrun swiftc -parse ContentView.swift FocusTask.swift FocusInteractionMotion.swift LiquidSwipeMotion.swift MoriWaveTransition.swift MoriParticleView.swift MoriAppearance.swift MoriConversationStorage.swift MoriAIService.swift
+        run: xcrun swiftc -parse ContentView.swift FocusTask.swift FocusInteractionMotion.swift LiquidSwipeMotion.swift MoriWaveTransition.swift MoriParticleView.swift MoriAppearance.swift MoriConversationStorage.swift FocusChromeGeometry.swift MoriAIService.swift Tests/FocusInteractionMotionTests.swift Tests/MoriVideoRegressionTests.swift
 
       - name: Generate Xcode Project
         run: xcodegen generate

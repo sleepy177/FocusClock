@@ -151,6 +151,7 @@ struct TaskBoardView: View {
     let onSelect: (FocusTask) -> Void
     @Binding var createRequested: Bool
     let ownsPage: Bool
+    let contentMaxWidth: CGFloat
     @State private var editorRoute: TaskEditorRoute?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var taskEditorNamespace
@@ -229,7 +230,7 @@ struct TaskBoardView: View {
                 }
             }
         }
-        .focusCardList(maxWidth: 620)
+        .focusCardList(maxWidth: contentMaxWidth)
         .focusMainScrollMargins()
         .scrollBounceBehavior(.basedOnSize)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

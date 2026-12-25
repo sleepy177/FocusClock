@@ -1,0 +1,176 @@
+name: "Owner requested FocusClock 776 walkthrough (one time)"
+on:
+  push:
+    branches: ['work/mori-life-system']
+    paths: ['.github/workflows/owner-demo-776-20261225.yml']
+permissions:
+  contents: read
+jobs:
+  prepare_models:
+    if: github.event.head_commit.message == 'One requested FocusClock 776 walkthrough 20261225-182156' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    outputs:
+      model_id: ${{ steps.models.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: model-cache
+        with:
+          path: OfflineModelSource
+          key: offline-bge-fp32-v2-${{ hashFiles('Scripts/prepare_offline_models.py', 'Scripts/LICENSE-BGE.txt') }}
+      - uses: actions/setup-python@v5
+        if: steps.model-cache.outputs.cache-hit != 'true'
+        with:
+          python-version: '3.11'
+      - name: Install CPU-only pinned model conversion tools
+        if: steps.model-cache.outputs.cache-hit != 'true'
+        run: |
+          python -m pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install transformers==4.48.3 coremltools==8.3.0 numpy==1.26.4 huggingface_hub==0.28.1
+      - name: Convert verified Chinese and English encoders into FP32 Core ML
+        if: steps.model-cache.outputs.cache-hit != 'true'
+        run: python Scripts/prepare_offline_models.py
+      - name: Validate full offline model assets
+        run: |
+          test -f OfflineModelSource/CoachAssets/manifest.json
+          test -f OfflineModelSource/BGEZH.mlpackage/Manifest.json
+          test -f OfflineModelSource/BGEEN.mlpackage/Manifest.json
+          test -s OfflineModelSource/CoachAssets/zh-calibration.json
+          test -s OfflineModelSource/CoachAssets/en-calibration.json
+          python3 -c 'import json; from pathlib import Path; m=json.loads(Path("OfflineModelSource/CoachAssets/manifest.json").read_text()); assert all(m[k]["precision"] == "float32" for k in ("zh","en"))'
+          du -sh OfflineModelSource/*
+      - uses: actions/upload-artifact@v4
+        id: models
+        with:
+          name: FocusClock-CoreML-${{ github.sha }}
+          path: OfflineModelSource/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
+  build:
+    permissions:
+      contents: read
+      actions: write
+    needs: prepare_models
+    if: github.event.head_commit.message == 'One requested FocusClock 776 walkthrough 20261225-182156' && github.run_attempt == 1
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: FocusClock-CoreML-${{ github.sha }}
+          path: OfflineModelSource
+
+      - name: Remove this run's temporary model archive
+        if: always() && needs.prepare_models.outputs.model_id != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODEL_ID: ${{ needs.prepare_models.outputs.model_id }}
+        run: |
+          set -euo pipefail
+          [[ "$MODEL_ID" =~ ^[0-9]+$ ]]
+          gh api --method DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$MODEL_ID"
+
+      - name: Verify hosted runner and Xcode toolchain
+        timeout-minutes: 3
+        run: |
+          echo "Runner architecture: $(uname -m)"
+          sw_vers
+          test "$(uname -m)" = "arm64"
+          python3 - <<'PY'
+          import subprocess
+
+          commands = [
+              ["xcodebuild", "-version"],
+              ["xcrun", "--sdk", "iphoneos", "--show-sdk-version"],
+          ]
+          for command in commands:
+              print("+", " ".join(command), flush=True)
+              subprocess.run(command, check=True, timeout=30)
+          PY
+      - name: Install XcodeGen from verified upstream release
+        env:
+          XCODEGEN_VERSION: 2.49.1
+          XCODEGEN_SHA256: 85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b
+        run: |
+          ZIP="$RUNNER_TEMP/xcodegen-$XCODEGEN_VERSION.zip"
+          INSTALL_ROOT="$RUNNER_TEMP/xcodegen-unpack"
+          PREFIX="$RUNNER_TEMP/xcodegen-prefix"
+          curl --fail --location --retry 3 --retry-all-errors --connect-timeout 15 --max-time 120 \
+            "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip" \
+            --output "$ZIP"
+          echo "$XCODEGEN_SHA256  $ZIP" | shasum -a 256 -c -
+          mkdir -p "$INSTALL_ROOT" "$PREFIX"
+          unzip -q "$ZIP" -d "$INSTALL_ROOT"
+          PREFIX="$PREFIX" bash "$INSTALL_ROOT/xcodegen/install.sh" "$PREFIX"
+          echo "$PREFIX/bin" >> "$GITHUB_PATH"
+          "$PREFIX/bin/xcodegen" --version
+
+      - name: Install and verify Metal Toolchain
+        timeout-minutes: 15
+        run: |
+          xcodebuild -downloadComponent metalToolchain
+          xcrun --find metal
+          xcrun metal -v
+
+      - name: Compile current app and offline walkthrough for selected iPhone
+        timeout-minutes: 30
+        run: |
+          set -euo pipefail
+          xcodegen generate
+          ID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; ds=json.load(sys.stdin)["devices"]; items=[d for k in reversed(list(ds)) if "iOS" in k for d in ds[k] if d["name"].startswith("iPhone") and d.get("isAvailable")]; print(items[0]["udid"])')
+          echo "TOUR_DEVICE=$ID" >> "$GITHUB_ENV"
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool NO
+          xcrun simctl bootstatus "$ID" -b
+          xcrun simctl status_bar "$ID" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100
+          xcodebuild build-for-testing -project FocusClock.xcodeproj -scheme FocusClockVisualQA -destination "platform=iOS Simulator,id=$ID" -derivedDataPath tour-build CODE_SIGNING_ALLOWED=NO
+      - name: Record only the requested real walkthrough
+        timeout-minutes: 14
+        run: |
+          set -euo pipefail
+          mkdir -p owner-demo
+          ID="$TOUR_DEVICE"
+          DATA="$HOME/Library/Developer/CoreSimulator/Devices/$ID/data/Containers/Data/Application"
+          xcodebuild test-without-building -project FocusClock.xcodeproj -scheme FocusClockVisualQA -destination "platform=iOS Simulator,id=$ID" -derivedDataPath tour-build -parallel-testing-enabled NO -only-testing:FocusClockUITests/OwnerDemoOnce/testWalkthrough CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/owner-tour.log" 2>&1 &
+          tester=$!
+          tail -n 0 -f "$RUNNER_TEMP/owner-tour.log" &
+          tailer=$!
+          marker=""
+          for n in $(seq 1 270); do
+            marker=$(find "$DATA" -name focusclock-owner-tour.began -print -quit 2>/dev/null || true)
+            if [ -n "$marker" ]; then break; fi
+            if ! kill -0 "$tester" 2>/dev/null; then break; fi
+            sleep 1
+          done
+          if [ -z "$marker" ]; then tail -100 "$RUNNER_TEMP/owner-tour.log"; echo "Walkthrough never reached the real focus screen"; exit 1; fi
+          docs=$(dirname "$marker")
+          xcrun simctl io "$ID" recordVideo --codec=h264 owner-demo/FocusClock-walkthrough.mp4 &
+          recorder=$!
+          finalize() {
+            kill -INT "$recorder" 2>/dev/null || true
+            wait "$recorder" || true
+          }
+          trap finalize EXIT
+          for n in $(seq 1 360); do
+            if [ -e "$docs/focusclock-owner-tour.ended" ] || ! kill -0 "$tester" 2>/dev/null; then break; fi
+            sleep 1
+          done
+          finalize
+          trap - EXIT
+          cat "$docs/focusclock-owner-tour.steps" 2>/dev/null || true
+          if [ ! -e "$docs/focusclock-owner-tour.ended" ]; then kill "$tester" 2>/dev/null || true; fi
+          kill "$tailer" 2>/dev/null || true
+          wait "$tester" || { tail -100 "$RUNNER_TEMP/owner-tour.log"; exit 1; }
+          test -e "$docs/focusclock-owner-tour.ended"
+          test -s owner-demo/FocusClock-walkthrough.mp4
+      - name: Preserve requested recording (including real partial capture on failure)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: FocusClock-776-requested-demo
+          path: owner-demo/FocusClock-walkthrough.mp4
+          if-no-files-found: warn
+          retention-days: 3

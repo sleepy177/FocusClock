@@ -323,8 +323,13 @@ vertex VertexOut moriParticleVertex(
     bool localRenderer = u.baseScale > 0.9 && u.targetScale > 0.9;
     const uint thoughtGroups = 60u;
     uint group = stableIndex % thoughtGroups;
-    bool groupLeader = stableIndex < thoughtGroups;
-    float coalescence = localRenderer ? smoothstep(0.03, 0.46, thoughtProgress) : 0.0;
+    // The first 60 Fibonacci samples form a tiny polar cap. Instead, walk
+    // the full shell at a near-golden angular interval. 611 is coprime to 60,
+    // so each orbit slot still has exactly one representative, never an eye.
+    bool groupLeader = stableIndex < thoughtGroups * 611u && stableIndex % 611u == 407u;
+    // Use the full spring travel, not a second narrow easing window that
+    // collapses the entire release into just a couple of display frames.
+    float coalescence = localRenderer ? smoothstep(0.0, 0.92, particleMode) : 0.0;
     float groupDepth = 0.5;
     if (localRenderer && coalescence > 0.0) {
         float clock = u.reducedMotion > 0.5 ? 0.0 : t;
@@ -420,20 +425,25 @@ vertex VertexOut moriParticleVertex(
     // the local avatar size, rather than the former ~one-pixel noise.
     float thoughtRadius = mix(0.022, 0.035, groupDepth) * orbScale;
     float travelRadius = (1.00 + 0.60 * (0.5 + 0.5 * sin(phase * 0.61 + t))) * 2.0 / drawableHeight;
-    float radius = mix(packedRadius, thoughtRadius, coalescence);
+    float beadPresence = groupLeader ? smoothstep(0.0, 0.55, coalescence) : coalescence;
+    float radius = mix(packedRadius, thoughtRadius, beadPresence);
     radius = mix(radius, travelRadius, bloom);
     radius = max(0.48 * 2.0 / drawableHeight, radius);
     float trailStretch = 1.0 + 0.52 * bloom;
     float trailAngle = atan2(fieldTangent.y, fieldTangent.x);
     float waveBand = 0.5 + 0.5 * cos(ringPhase);
     float eyeDissolve = max(thoughtProgress, smoothstep(0.08, 0.55, bloom));
-    // The dark oval eye sites physically join the same slate cloud and
-    // regain contrast only as those actual sites return to the face.
+    // Avoid carrying thousands of high-contrast eye samples across the face.
+    eyeDissolve = max(eyeDissolve, smoothstep(0.0, 0.16, coalescence));
     float3 color = isEye ? mix(eyeColor, bodyColor, eyeDissolve) : bodyColor;
-    // Only after physical convergence eliminate duplicate overdraw at the
-    // same aggregate center. A single existing representative per group
-    // renders the larger bead; all members still occupy and leave the group.
-    float mergedVisibility = groupLeader ? 1.0 : 1.0 - smoothstep(0.72, 0.99, coalescence);
+    // Hundreds of moving sites overlap per group with source-over blending.
+    // A small linear fade is still effectively opaque. Stagger the handoff by
+    // immutable phase, not frame time, so the same paths reverse on return.
+    // At 0.48 even the latest follower is below the fragment cutoff of 0.005.
+    float handoffEnd = mix(0.48, 0.72, fract(phase * 0.6180339));
+    float residual = 1.0 - smoothstep(0.0, handoffEnd, coalescence);
+    float coverage = residual * residual;
+    float mergedVisibility = groupLeader ? 1.0 : coverage * coverage;
     float density = mix(1.0, mix(0.78, 1.0, groupDepth), coalescence) * mergedVisibility;
     density *= mix(1.0, 0.48 + 0.52 * pow(waveBand, 1.4), bloom);
     // Quiet Siri-inspired cool illumination, with contrast on either canvas.
@@ -441,8 +451,8 @@ vertex VertexOut moriParticleVertex(
     float3 thoughtInk = u.darkBackground > 0.5
         ? mix(float3(0.38, 0.63, 0.93), float3(0.73, 0.83, 1.0), groupDepth)
         : mix(float3(0.26, 0.36, 0.62), float3(0.08, 0.28, 0.67), groupDepth);
-    color = mix(color, thoughtInk, coalescence);
-    float beadGlow = groupLeader ? coalescence * (0.55 + 0.20 * groupDepth) : 0.0;
+    color = mix(color, thoughtInk, beadPresence);
+    float beadGlow = groupLeader ? beadPresence * (0.55 + 0.20 * groupDepth) : 0.0;
 
     VertexOut out;
     float clipDepth = clamp(0.5 - pos.z * 0.12, 0.0, 1.0);

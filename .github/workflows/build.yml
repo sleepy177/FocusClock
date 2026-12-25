@@ -203,13 +203,25 @@ jobs:
               "daily insight has no pie chart": "CustomTodayPieChart" not in app,
               "chat payload enforces Worker limits": "data.count <= 20_000" in ai_service and "testChineseHistoryRespectsWorkerByteLimit" in chat_tests,
               "Mori composer stays keyboard-safe over live scrolling content": "private var moriChromeHeader: some View" in app and ".contentMargins(.top, moriHeaderHeight, for: .scrollContent)" in app and ".contentMargins(.bottom, moriComposerHeight, for: .scrollContent)" in app and "FocusScrollEdgeCoverage.composerBottomInset(chrome.safeAreaInsets.bottom, keyboardFocused: chatInputFocused)" in app and "testComposerFrostDoesNotTreatKeyboardAsHomeIndicator" in interaction_tests and "chrome.safeAreaInsets.top" in app and "if conversation.isEmpty {" in app and "Opening an empty composer must not put the first health title behind the orb." in visual_tests and "coverage: moriScrollCoverage.bottom" in app and ".focusSoftScrollEdges(top: 20, bottom: 28" not in app and "chatComposer" in app,
-              "Mori composer manually docks and returns with one native glass identity, drag safety and a real cue": all(x in app for x in ("private struct MoriComposerDockGeometry", "LongPressGesture(minimumDuration: 0.36", ".sequenced(before: DragGesture(minimumDistance: 0", "composerDockSide = destination.0", "composerDockOffset = dockGeometry.offset(drag.translation)", "private func restoreComposerFromEdge()", "mori.composer.docked", "MoriNativeComposer(", 'matchedGeometryEffect(id: "composer-glass"', "composerGuideLight", "moriComposerHeight = 12", "composerDockSide == nil, !composerGripActive")) and app.count('matchedGeometryEffect(id: "composer-glass"') == 2,
+              "Mori composer manually docks and returns with one native glass identity, drag safety and a real cue": all(x in app for x in ("private struct MoriComposerDockGeometry", "LongPressGesture(minimumDuration: 0.36", ".sequenced(before: DragGesture(minimumDistance: 0", "composerDockSide = destination.0", "composerDrag = drag.translation", "dockGeometry.offset(composerDrag)", "dockGeometry.destination(composerDrag)", "dockGeometry.destination(translation)", "private func restoreComposerFromEdge()", "mori.composer.docked", "MoriNativeComposer(", 'matchedGeometryEffect(id: "composer-glass"', "composerGuideLight", "composerDockSide == nil ? measuredComposerHeight : 12", "composerDockSide == nil, !composerGripActive")) and app.count('matchedGeometryEffect(id: "composer-glass"') == 2,
+              "Dock cue waits for a visible usable grip, independent of one-time persistence": all(x in app for x in (
+                  ".task(id: canGuideComposerDock)", "canHideComposer && composerExpanded && !healthDisclosureVisible",
+                  "dockGeometry.hasRoom && !composerGripActive && !composerDockGestureActive",
+                  "guard !Task.isCancelled, canGuideComposerDock, !composerDockGuideShown")),
+              "One mounted editor owns input, selection and both IME send paths": app.count("MoriNativeComposer(") == 1 and all(x in app for x in (
+                  "view.isUserInteractionEnabled = available", "view.accessibilityElementsHidden = !available",
+                  ".accessibilityHidden(!composerExpanded)", "editor.markedTextRange == nil", "onSubmit: sendMessage",
+                  "Button(action: sendMessage)", "let message = (editor.text ??", "input.editor = view")),
+              "Closing during preparation rolls back only the pending bubble and blocks late dispatch": all(x in app for x in (
+                  "if closing { cancelPendingSuction() }", "conversation.last?.id == pending.id",
+                  "pendingDelivery?.id == outgoing.id", "guard showMoriSpace, moriSpaceContentVisible, moriTransitionDirection != .closing",
+                  "latest.localOnly || moriAIConsentedEndpoint == resolvedMoriAIEndpoint")),
               "Mori travelling chrome hands off to native editable controls with passive glass and real health hit target": all(x in app for x in ("private struct MoriLiveChromeReveal: ViewModifier", "private var liveChrome: Bool", ".modifier(MoriLiveChromeReveal(settled: liveChrome", ".frame(minHeight: 44)", "Glass is the background, never an interactive host covering")) and all(x in visual_tests for x in ("local-reopened-mori-before-hit-assertions", "healthButton.frame.width, 43.5", "healthButton.frame.height, 43.5", "Actual online composer must be hittable after the particle reveal.")),
               "three-line chat draft": all(t in app for t in ("let minHeight = max(44, ceil(font.lineHeight + verticalInsets))", "ceil(3 * font.lineHeight + verticalInsets)", "min(maxHeight, max(minHeight, ceil(natural)))", "view.isScrollEnabled = true")),
               "Mori editable region is one actual UIKit text view with native focus and IME handling": all(x in app for x in ("private struct MoriNativeComposer: UIViewRepresentable", 'view.accessibilityIdentifier = "mori.composer"', "view.isAccessibilityElement = true", "view.markedTextRange == nil && view.text != text", "textView.markedTextRange == nil", "view.resignFirstResponder()", "3 * font.lineHeight", "MoriNativeComposer(")) and app.count('"mori.composer"') == 1 and "app.textViews.matching(identifier: id)" in visual_tests and "Native editable surface itself must own the full touch target." in visual_tests,
               "Mori pearl sphere and oval eyes consist of real stable points and per-site light without separate analytic core": all(x in metal for x in ("float2 faceCoord = (orbPosition - anchor) * physical", "float3 porcelain = mix", "float3 bodyColor = mix(porcelain", "const float3 eyeColor", "mix(eyeColor, bodyColor, eyeDissolve)", "out.color = float4(color, density)", "packedRadius")) and "MoriParticleDesign.bodyPoint" in swift and "MoriParticleDesign.eyePoint" in swift and "guard u * u + v * v <= 1" in swift and "isCore" not in metal and "isSurfaceEye" not in metal and "stationarySurface" not in metal and "coreDissolve" not in metal and "testMoriPackedParticleSitesCoverTheOrbWithoutCore" in video_tests and "testMoriEyesAreDenseDeterministicOvalParticleSites" in video_tests,
               "Mori magnetic rest and movement cover actual drawable": "float packedFlow = particleMode" in metal and "u.actionRelease" in metal and "MoriMagneticRelease" in swift and "let side = 336" in video_tests and "XCTAssertEqual(filled, total" in video_tests and "testMagneticReleaseBeginsPackedAndRecapturesEverySite" in video_tests,
-              "Thinking and return physically cluster each immutable site into sixty larger orbit beads without a second renderer": all(x in metal for x in ("const uint thoughtGroups = 60u", "stableIndex % thoughtGroups", "stableIndex < thoughtGroups", "orbPosition = mix(orbPosition, thoughtPosition, coalescence)", "1.0 - smoothstep(0.72, 0.99, coalescence)", "float thoughtRadius = mix(0.022, 0.035, groupDepth)", "out.glow = beadGlow", "u.reducedMotion > 0.5 ? 0.0 : t", "thoughtProgress")) and "static let thoughtGroupCount = 60" in swift and "reducedMotion: reduceMotion ? 1 : 0" in swift and "thoughtDot" not in metal and "MoriBlackHoleEffect" not in app,
+              "Thinking and return physically cluster each immutable site into sixty larger orbit beads without a second renderer": all(x in metal for x in ("const uint thoughtGroups = 60u", "stableIndex % thoughtGroups", "stableIndex < thoughtGroups * 611u && stableIndex % 611u == 407u", "orbPosition = mix(orbPosition, thoughtPosition, coalescence)", "smoothstep(0.0, 0.92, particleMode)", "mix(0.48, 0.72, fract(phase * 0.6180339))", "residual * residual", "groupLeader ? 1.0 : coverage * coverage", "smoothstep(0.0, 0.16, coalescence)", "alpha < 0.005", "float thoughtRadius = mix(0.022, 0.035, groupDepth)", "out.glow = beadGlow", "u.reducedMotion > 0.5 ? 0.0 : t", "thoughtProgress")) and "static let thoughtGroupCount = 60" in swift and "reducedMotion: reduceMotion ? 1 : 0" in swift and "thoughtDot" not in metal and "MoriBlackHoleEffect" not in app,
               "Single quiet timer ring without extra waves": "FocusDialVisual(" in app and "animatesTick" in dial and "FocusDialWave" not in dial and "TimelineView(" not in dial and ".focusSurfacePulse(" not in app.split("private var actionButtons:", 1)[1].split("timer.primary", 1)[0],
               "Five editable fields follow keyboard focus instead of tap beams": app.count(".focusFieldOutline(") == 3 and tasks.count(".focusFieldOutline(") == 2 and "FocusTapBeam" not in interaction and ".focusTapBeam(" not in app + tasks and "testOnlyFocusedFieldShowsOutline" in interaction_tests,
               "explicit confirmation before deletion": ".confirmationDialog(Text(rowAccessibilityLabel)" in app and "Button(role: .destructive)" in app and "onConfirmDelete()" in app and "confirming = true" in app,
@@ -254,12 +266,14 @@ jobs:
               for composer, header in ((104, 136), (136, 164), (190, 180)):
                   safe_top = min(max(38, header + 35), max(38, height - 38))
                   safe_bottom = max(safe_top, height - 36)
-                  grip_y = max(0, height - composer + 14)
+                  grip_y = max(0, height - composer + 22)
                   assert max(62, width * .20) > 20
                   for dx in (-width / 2, width / 2):
                       assert abs(dx) >= max(62, width * .20)
                       x = 55 if dx < 0 else width - 29
-                      assert 24 <= x <= width - 24
+                      assert 28 <= x - 24 and x + 24 <= width
+                      cue_x = x + (-20 if dx < 0 else 20)
+                      assert x - 24 < cue_x - 2 < cue_x + 2 < x + 24
                       for dy in (-2*height, -100, 0, height):
                           y = min(safe_bottom, max(safe_top, grip_y + dy))
                           assert 0 <= y - 29 and y + 29 <= height
@@ -311,10 +325,28 @@ jobs:
           for site in range(36864 + 2 * 1401):
               groups[site % 60] += 1
           assert max(groups) - min(groups) <= 1 and min(groups) > 500
-          assert 60 < 100
+          # Every group gets exactly one representative from the body.
+          # The 60 original sites must span both poles and both hemispheres.
+          leaders = [i for i in range(sum(groups)) if i < 60 * 611 and i % 611 == 407]
+          assert sorted(i % 60 for i in leaders) == list(range(60))
+          assert min(leaders) + max(leaders) == 36863 and max(leaders) < 36864
+          latitudes = [1 - 2 * i / 36863 for i in leaders]
+          assert min(latitudes) < -0.95 and max(latitudes) > 0.95
+          assert sum(y > 0 for y in latitudes) == 30
+          # Numerical bounds on the maximum per-site contribution, before
+          # source-over blending. Exact endpoints in both directions.
+          for end in (0.48, 0.60, 0.72):
+              def weight(c):
+                  u = min(1.0, c / end)
+                  return (1 - u * u * (3 - 2 * u)) ** 4
+              values = [weight(n / 1000) for n in range(1001)]
+              assert values[0] == 1 and values[-1] == 0
+              assert all(a >= b for a, b in zip(values, values[1:]))
+              assert values[360] <= 0.062501 and max(values[480:]) < 0.005
+              assert all(abs(weight(1 - n / 1000) - values[1000 - n]) < 1e-12 for n in range(1001))
           for height in (112, 126, 134, 150):
               assert 0.022 * height >= 2.4 - 1e-6 and 0.035 * height <= 5.25 + 1e-6
-          print("Mori thought state: sixty stable aggregates; bead cores 2.46–5.25pt; no subpixel noise.")
+          print("Mori: 60 distributed body representatives; follower weight below cutoff by 0.48 (non-rendering).")
           # Check the authored neutral motion color against both default
           # canvases and the dark eyes against even the low pearl tone.
           # These are color/shape reference checks, not rendered screenshots.
@@ -419,6 +451,7 @@ jobs:
           print("App and Widget contain independently named PrivacyInfo.xcprivacy manifests.")
           PY
           zip -r FocusClock.ipa Payload
+          unzip -tq FocusClock.ipa
           python3 -c 'from pathlib import Path; n=Path("FocusClock.ipa").stat().st_size; print(f"IPA: {n:,} bytes ({n/1000000:.2f} MB)"); assert n > 65_000_000, "Offline assets were not fully packaged"; assert n <= 500_000_000, "IPA exceeds the approved 500 MB budget"'
           printf 'commit=%s\nref=%s\nrun_id=%s\n' "$GITHUB_SHA" "$GITHUB_REF" "$GITHUB_RUN_ID" > Build-Info.txt
           shasum -a 256 FocusClock.ipa > FocusClock.ipa.sha256

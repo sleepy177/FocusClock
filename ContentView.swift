@@ -2201,12 +2201,21 @@ private struct MoriLiveChromeReveal: ViewModifier {
     }
 }
 
+// The view owns its delegate. The surrounding controls can dismiss this
+// exact editor or inspect the current IME state without owning a second copy.
+private final class MoriComposerInput {
+    weak var editor: UITextView?
+}
+
 // The editable surface itself owns the native hit target and accessibility
 // identity. A SwiftUI multiline TextField's inner label was exposed with a
 // 20-point AX frame despite a 44-point outer frame, causing intermittent taps.
 private struct MoriNativeComposer: UIViewRepresentable {
     @Binding var text: String
     @Binding var focused: Bool
+    @Binding var composing: Bool
+    let input: MoriComposerInput
+    let available: Bool
     let placeholder: String
     let accentColor: Color
     let colorScheme: ColorScheme
@@ -2229,6 +2238,7 @@ private struct MoriNativeComposer: UIViewRepresentable {
         view.returnKeyType = .send
         view.enablesReturnKeyAutomatically = true
         view.accessibilityIdentifier = "mori.composer"
+        input.editor = view
         view.isAccessibilityElement = true
         view.setContentHuggingPriority(.defaultLow, for: .horizontal)
         view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
@@ -2252,6 +2262,12 @@ private struct MoriNativeComposer: UIViewRepresentable {
 
     func updateUIView(_ view: UITextView, context: Context) {
         context.coordinator.parent = self
+        // Retain the native selection and identity during both docking and
+        // reading. A hidden editor must not intercept touches or VoiceOver.
+        if available, input.editor !== view { input.editor = view }
+        view.isUserInteractionEnabled = available
+        view.isAccessibilityElement = available
+        view.accessibilityElementsHidden = !available
         configure(view)
         // Do not replace marked Chinese/Japanese/etc. IME composition, or
         // reset the user's caret when SwiftUI updates unrelated animation state.
@@ -2259,16 +2275,8 @@ private struct MoriNativeComposer: UIViewRepresentable {
             view.text = text
             view.invalidateIntrinsicContentSize()
         }
-        // Native touches acquire focus. External close, health and send
-        // actions may dismiss it. Avoid changing SwiftUI state during update.
-        if !focused && view.isFirstResponder {
-            let coordinator = context.coordinator
-            DispatchQueue.main.async { [weak view, weak coordinator] in
-                guard let view, let coordinator, !coordinator.parent.focused,
-                      view.isFirstResponder else { return }
-                view.resignFirstResponder()
-            }
-        }
+        // Focus follows UIKit. Only explicit close, health or send actions
+        // resign it; a stale SwiftUI update cannot undo a fresh native tap.
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView view: UITextView, context: Context) -> CGSize? {
@@ -2282,6 +2290,7 @@ private struct MoriNativeComposer: UIViewRepresentable {
     }
 
     static func dismantleUIView(_ view: UITextView, coordinator: Coordinator) {
+        if coordinator.parent.input.editor === view { coordinator.parent.input.editor = nil }
         view.delegate = nil
         view.resignFirstResponder()
     }
@@ -2296,12 +2305,21 @@ private struct MoriNativeComposer: UIViewRepresentable {
         }
 
         func textViewDidEndEditing(_ textView: UITextView) {
+            parent.composing = false
             parent.focused = false
         }
 
         func textViewDidChange(_ textView: UITextView) {
+            parent.composing = textView.markedTextRange != nil
             parent.text = textView.text ?? ""
             textView.invalidateIntrinsicContentSize()
+        }
+
+        func textViewDidChangeSelection(_ textView: UITextView) {
+            // Selecting a candidate can end composition without changing text.
+            guard textView.isFirstResponder else { return }
+            let marked = textView.markedTextRange != nil
+            if parent.composing != marked { parent.composing = marked }
         }
 
         func textView(_ textView: UITextView, shouldChangeTextIn range: NSRange, replacementText replacement: String) -> Bool {
@@ -2326,8 +2344,9 @@ private struct MoriComposerDockGeometry {
     let composerHeight: CGFloat
     let headerHeight: CGFloat
 
+    var hasRoom: Bool { viewport.width >= 160 && viewport.height >= 160 }
     var horizontalLimit: CGFloat { max(0, viewport.width / 2 - 24) }
-    var gripY: CGFloat { max(0, viewport.height - composerHeight + 14) }
+    var gripY: CGFloat { max(0, viewport.height - composerHeight + 22) }
     var safeTop: CGFloat { min(max(38, headerHeight + 35), max(38, viewport.height - 38)) }
     var safeBottom: CGFloat { max(safeTop, viewport.height - 36) }
 
@@ -2337,7 +2356,7 @@ private struct MoriComposerDockGeometry {
     }
 
     func destination(_ translation: CGSize) -> (MoriComposerDockSide, CGFloat)? {
-        guard viewport.width >= 160, viewport.height >= 160,
+        guard hasRoom,
               abs(translation.width) >= max(62, viewport.width * 0.20) else { return nil }
         let side: MoriComposerDockSide = translation.width < 0 ? .leading : .trailing
         let y = min(safeBottom, max(safeTop, gripY + translation.height))
@@ -2370,6 +2389,7 @@ private struct MoriDetailSpaceView: View {
     let healthAccessRequested: Bool
     let onRequestHealthAccess: () -> Void
     let onDisableHealthAccess: () -> Void
+    let healthDisclosureVisible: Bool
     let aiEndpoint: String
     @Binding var localMode: Bool
     let useLiquidGlass: Bool
@@ -2380,13 +2400,15 @@ private struct MoriDetailSpaceView: View {
     let chatError: String?
     let onInteract: (Int) -> Void
     let onSendMessage: (String) -> Void
-    let onSubmitConversation: () -> Void
+    let onSubmitConversation: () -> Bool
     let onCancelConversation: () -> Void
     let onCreateTask: () -> Void
     let onClose: () -> Void
 
     @Binding var draftMessage: String
     @State private var chatInputFocused = false
+    @State private var composerInput = MoriComposerInput()
+    @State private var composerIsComposing = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("mori.chat.conversation.v1") private var conversationJSON: String = "[]"
     @AppStorage("focusclock.mori.ai.chatConsentEndpoint.v1") private var consentedAIEndpoint: String = ""
@@ -2398,13 +2420,14 @@ private struct MoriDetailSpaceView: View {
     @State private var isAbsorbingHealthCards = false
     @State private var cardsGathered = false
     @State private var healthCardAbsorptionTask: Task<Void, Never>?
+    @State private var pendingDelivery: (id: UUID, draft: String)?
     @State private var restoredConversation = false
     @State private var readingMotion = MoriReadingMotion()
     @Namespace private var composerDockNamespace
     @State private var composerDockSide: MoriComposerDockSide?
     @State private var composerDockFraction: CGFloat = 0.7
     @State private var composerDockViewport = CGSize.zero
-    @State private var composerDockOffset = CGSize.zero
+    @State private var composerDrag = CGSize.zero
     @State private var composerGripActive = false
     @GestureState private var composerDockGestureActive = false
     @State private var suppressGripTapUntil: CFTimeInterval = 0
@@ -2412,7 +2435,8 @@ private struct MoriDetailSpaceView: View {
     @AppStorage("mori.composer.dockGuideShown.v1") private var composerDockGuideShown = false
     @State private var healthScrollRequest = 0
     @State private var moriHeaderHeight: CGFloat = 136
-    @State private var moriComposerHeight: CGFloat = 104
+    @State private var measuredComposerHeight: CGFloat = 104
+    private var moriComposerHeight: CGFloat { composerDockSide == nil ? measuredComposerHeight : 12 }
     @State private var moriScrollCoverage = FocusScrollEdgeCoverage()
     private var moriFrostFeather: CGFloat { chatInputFocused ? 48 : 104 }
     private var liveChrome: Bool { isPresented && !isClosing }
@@ -2422,9 +2446,21 @@ private struct MoriDetailSpaceView: View {
         case retry
     }
 
+    private var preparingMessage: Bool {
+        isPreparingHealthCards || isStackingHealthCards || isAbsorbingHealthCards
+    }
+
     private var chatBusy: Bool {
-        isPreparingHealthCards || isStackingHealthCards || isAbsorbingHealthCards ||
-            chatPhase == .thinking || chatPhase == .responding
+        preparingMessage || chatPhase == .thinking || chatPhase == .responding
+    }
+
+    private var editorAvailable: Bool {
+        liveChrome && composerExpanded && !composerGripActive && !preparingMessage
+    }
+
+    private var canSubmitDraft: Bool {
+        editorAvailable && !chatBusy && !showAIConsent && !composerIsComposing &&
+            MoriAIService.canSend(draftMessage)
     }
 
     private var draftTooLong: Bool {
@@ -2438,7 +2474,7 @@ private struct MoriDetailSpaceView: View {
         moriHero
             .overlay(alignment: .topLeading) {
                 Button {
-                    chatInputFocused = false
+                    dismissComposerKeyboard()
                     setComposerHidden(false)
                     healthScrollRequest += 1
                 } label: {
@@ -2461,7 +2497,7 @@ private struct MoriDetailSpaceView: View {
                     MoriCloseControl(l10n: l10n, useLiquidGlass: useLiquidGlass, colorScheme: colorScheme) {
                         // This control lives in the same focus/keyboard
                         // hierarchy as the field, not in an outer host.
-                        chatInputFocused = false
+                        dismissComposerKeyboard()
                         onClose()
                     }
                     .padding(.trailing, 16)
@@ -2523,38 +2559,30 @@ private struct MoriDetailSpaceView: View {
         // The enclosing ZStack respects the keyboard safe area. The floating
         // composer moves with that boundary while content can scroll below it.
         .overlay(alignment: .bottom) {
-            if composerDockSide == nil {
-                chatComposer
-                    .background {
-                        GeometryReader { measure in
-                            Color.clear
-                                .onAppear { moriComposerHeight = measure.size.height }
-                                .onChange(of: measure.size.height) { _, height in moriComposerHeight = height }
-                        }
-                    }
-                    .offset(x: composerDockOffset.width, y: composerDockOffset.height)
-                    .modifier(MoriLiveChromeReveal(settled: liveChrome, progress: revealProgress, start: 0.46, end: 0.96, travel: 18))
-                    .transition(.identity)
-            }
+            chatComposer
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                    if height > 0 { measuredComposerHeight = height }
+                }
+                .offset(composerGripActive ? dockGeometry.offset(composerDrag) : .zero)
+                .modifier(MoriLiveChromeReveal(settled: liveChrome, progress: revealProgress, start: 0.46, end: 0.96, travel: 18))
         }
         .overlay {
-            if let side = composerDockSide {
-                GeometryReader { proxy in
-                    let geometry = MoriComposerDockGeometry(viewport: proxy.size,
-                        composerHeight: moriComposerHeight, headerHeight: moriHeaderHeight)
-                    composerEdgeButton
-                        .position(geometry.center(side: side, fraction: composerDockFraction))
-                }
-            }
+            composerEdgeOverlay
         }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { composerDockViewport = $0 }
         .onChange(of: composerDockGestureActive) { _, active in
             if !active && composerGripActive { cancelComposerDockDrag() }
         }
-        .task(id: liveChrome) {
-            guard liveChrome, !composerDockGuideShown else { return }
+        .task(id: canGuideComposerDock) {
+            // Retry only when the grip really becomes usable again. Keeping
+            // guideShown out of the task ID lets the light finish fading.
+            guard canGuideComposerDock else {
+                composerGuideLight = false
+                return
+            }
+            guard !composerDockGuideShown else { return }
             try? await Task.sleep(for: .milliseconds(550))
-            guard !Task.isCancelled, canHideComposer, composerDockSide == nil else { return }
+            guard !Task.isCancelled, canGuideComposerDock, !composerDockGuideShown else { return }
             composerDockGuideShown = true
             withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.28)) { composerGuideLight = true }
             try? await Task.sleep(for: .milliseconds(900))
@@ -2563,14 +2591,14 @@ private struct MoriDetailSpaceView: View {
         }
         .coordinateSpace(name: "mori-suction-space")
         .onChange(of: isClosing) { _, closing in
-            if closing { chatInputFocused = false }
+            if closing { cancelPendingSuction() }
         }
         .onChange(of: isPresented) { _, presented in
             if !presented {
                 cancelPendingSuction()
                 readingMotion.reset()
                 composerDockSide = nil
-                composerDockOffset = .zero
+                composerDrag = .zero
                 composerGripActive = false
                 composerGuideLight = false
             }
@@ -2616,12 +2644,12 @@ private struct MoriDetailSpaceView: View {
     }
 
     private func cancelPendingSuction() {
-        let hasUnsubmittedMessage = healthCardAbsorptionTask != nil
-            && chatPhase != .thinking && conversation.last?.role == "user"
         healthCardAbsorptionTask?.cancel()
         healthCardAbsorptionTask = nil
-        if hasUnsubmittedMessage {
-            draftMessage = conversation.last?.content ?? draftMessage
+        let pending = pendingDelivery
+        pendingDelivery = nil
+        if let pending, conversation.last?.id == pending.id {
+            if draftMessage.isEmpty { draftMessage = pending.draft }
             conversation.removeLast()
             if let data = try? JSONEncoder().encode(conversation),
                let json = String(data: data, encoding: .utf8) { conversationJSON = json }
@@ -2632,7 +2660,7 @@ private struct MoriDetailSpaceView: View {
         cardsGathered = false
         pendingAIAction = nil
         showAIConsent = false
-        chatInputFocused = false
+        dismissComposerKeyboard()
     }
 
     private var moriHero: some View {
@@ -2836,8 +2864,42 @@ private struct MoriDetailSpaceView: View {
         }
     }
 
+    private func dismissComposerKeyboard() {
+        composerInput.editor?.resignFirstResponder()
+        chatInputFocused = false
+    }
+
     private var canHideComposer: Bool {
-        isPresented && !chatInputFocused && !chatBusy && !showAIConsent
+        liveChrome && !chatInputFocused && !chatBusy && !showAIConsent
+    }
+
+    private var composerExpanded: Bool {
+        composerDockSide == nil && (!readingMotion.isHidden || chatInputFocused || chatBusy)
+    }
+
+    private var canGuideComposerDock: Bool {
+        isActive && canHideComposer && composerExpanded && !healthDisclosureVisible &&
+            dockGeometry.hasRoom && !composerGripActive && !composerDockGestureActive
+    }
+
+    @ViewBuilder
+    private var composerEdgeOverlay: some View {
+        if let side = composerDockSide {
+            composerEdgeButton
+                .position(dockGeometry.center(side: side, fraction: composerDockFraction))
+        } else if composerGripActive, canHideComposer,
+                  let (side, fraction) = dockGeometry.destination(composerDrag) {
+            // Use the exact release destination, including the back-swipe
+            // reserve. Withdraw immediately when the drag leaves the zone.
+            let center = dockGeometry.center(side: side, fraction: fraction)
+            Capsule()
+                .fill(focusIndicatorInk(for: accentColor, colorScheme: colorScheme, increased: false))
+                .frame(width: 4, height: 36)
+                .position(x: center.x + (side == .leading ? -20 : 20), y: center.y)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+                .transition(.identity)
+        }
     }
 
     private func setComposerHidden(_ hidden: Bool) {
@@ -2855,9 +2917,9 @@ private struct MoriDetailSpaceView: View {
 
     private func cancelComposerDockDrag() {
         if composerGripActive { suppressGripTapUntil = CACurrentMediaTime() + 0.35 }
-        composerGripActive = false
         withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.82)) {
-            composerDockOffset = .zero
+            composerGripActive = false
+            composerDrag = .zero
         }
     }
 
@@ -2867,14 +2929,14 @@ private struct MoriDetailSpaceView: View {
             cancelComposerDockDrag()
             return
         }
-        composerGripActive = false
+        composerDockGuideShown = true
         HapticCompat.selection()
         withAnimation(reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.83)) {
+            composerGripActive = false
             composerDockFraction = destination.1
             composerDockSide = destination.0
-            composerDockOffset = .zero
+            composerDrag = .zero
             readingMotion.setHidden(false)
-            moriComposerHeight = 12
         }
     }
 
@@ -2884,7 +2946,7 @@ private struct MoriDetailSpaceView: View {
         HapticCompat.selection()
         withAnimation(reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.83)) {
             composerDockSide = nil
-            composerDockOffset = .zero
+            composerDrag = .zero
             readingMotion.setHidden(false)
         }
     }
@@ -2906,7 +2968,7 @@ private struct MoriDetailSpaceView: View {
                         suppressGripTapUntil = CACurrentMediaTime() + 0.5
                         HapticCompat.selection()
                     }
-                    if let drag { composerDockOffset = dockGeometry.offset(drag.translation) }
+                    if let drag { composerDrag = drag.translation }
                 }
             }
             .onEnded { value in
@@ -2965,6 +3027,9 @@ private struct MoriDetailSpaceView: View {
             : localized(zh: "收起输入栏", en: "Hide message field", ko: "입력창 숨기기", ja: "入力欄を隠す", ru: "Скрыть поле ввода"))
         .accessibilityIdentifier("mori.composer.handle")
         .accessibilityHint(localized(zh: "长按拖向屏幕边缘，停靠后点一下恢复", en: "Hold and drag to a screen edge, tap to restore", ko: "길게 눌러 화면 가장자리로 끌고 탭하여 복원", ja: "長押しして画面端へ移動し、タップして戻す", ru: "Удерживайте и перетащите к краю экрана, нажмите, чтобы вернуть"))
+        .accessibilityAction(named: localized(zh: "停靠到屏幕左侧", en: "Dock to left edge", ko: "왼쪽에 고정", ja: "左端へ移動", ru: "Закрепить слева")) {
+            parkComposer(CGSize(width: -dockGeometry.horizontalLimit, height: 0))
+        }
         .accessibilityAction(named: localized(zh: "停靠到屏幕右侧", en: "Dock to right edge", ko: "오른쪽에 고정", ja: "右端へ移動", ru: "Закрепить справа")) {
             parkComposer(CGSize(width: dockGeometry.horizontalLimit, height: 0))
         }
@@ -2973,25 +3038,27 @@ private struct MoriDetailSpaceView: View {
 
     private var chatComposer: some View {
         VStack(spacing: 0) {
-            if canHideComposer {
+            if canHideComposer && composerDockSide == nil {
                 composerHandle
             }
-            if !readingMotion.isHidden || !canHideComposer {
-                composerContents
-                    .transition(.offset(y: reduceMotion ? 0 : 22).combined(with: .opacity))
-            }
+            // Keep the same UIKit editor and selection. Only the backing glass
+            // moves between the expanded row and the edge control.
+            composerContents
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(height: composerExpanded ? nil : 0, alignment: .bottom)
+                .allowsHitTesting(composerExpanded && !composerGripActive)
+                .accessibilityHidden(!composerExpanded)
         }
         .frame(maxWidth: .infinity)
-        // The shared, opaque theme backdrop already covers the tab. Do not
-        // introduce a white rectangular footer over a custom background.
-        .background(Color.clear)
+        .allowsHitTesting(composerDockSide == nil)
+        .accessibilityHidden(composerDockSide != nil)
     }
 
     private var composerContents: some View {
         VStack(spacing: 7) {
             // Keep the data-handling note visible at rest, but give the user's
             // draft more room while the keyboard is presented.
-            if !chatInputFocused {
+            if !chatInputFocused && composerExpanded {
                 Menu {
                     Button { localMode = true } label: {
                         Label(l10n.moriOfflineTitle, systemImage: localMode ? "checkmark" : "iphone")
@@ -3019,7 +3086,7 @@ private struct MoriDetailSpaceView: View {
                 .transition(.opacity)
             }
 
-            if draftTooLong {
+            if draftTooLong && composerExpanded {
                 Text("\(draftMessage.trimmingCharacters(in: .whitespacesAndNewlines).utf16.count) / \(MoriAIService.maximumMessageUnits)")
                     .font(.caption2.monospacedDigit())
                     .foregroundStyle(.secondary)
@@ -3029,12 +3096,16 @@ private struct MoriDetailSpaceView: View {
                 MoriNativeComposer(
                     text: $draftMessage,
                     focused: $chatInputFocused,
+                    composing: $composerIsComposing,
+                    input: composerInput,
+                    available: editorAvailable,
                     placeholder: l10n.moriChatPlaceholder,
                     accentColor: accentColor,
                     colorScheme: colorScheme,
                     onSubmit: sendMessage
                 )
                 .layoutPriority(1)
+                .frame(minWidth: 44, maxWidth: .infinity)
                 .frame(minHeight: 44)
                 .overlay(alignment: .leading) {
                     if draftMessage.isEmpty {
@@ -3057,22 +3128,25 @@ private struct MoriDetailSpaceView: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .disabled(chatBusy || !MoriAIService.canSend(draftMessage))
-                .opacity(chatBusy || !MoriAIService.canSend(draftMessage) ? 0.45 : 1)
+                .disabled(!canSubmitDraft)
+                .opacity(canSubmitDraft ? 1 : 0.45)
                 .accessibilityLabel(l10n.moriSendLabel)
                 .accessibilityIdentifier("mori.send")
             }
+            .opacity(composerExpanded ? 1 : 0)
             .padding(.horizontal, 15)
             .padding(.vertical, 8)
             // Glass is the background, never an interactive host covering
             // the native text field and send control. The focus outline
             // supplies the material response to actual text input.
             .background {
-                Color.clear
-                    .adaptiveCapsuleSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme)
-                    .matchedGeometryEffect(id: "composer-glass", in: composerDockNamespace, properties: .frame)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
+                if composerExpanded {
+                    Color.clear
+                        .adaptiveCapsuleSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme)
+                        .matchedGeometryEffect(id: "composer-glass", in: composerDockNamespace, properties: .frame)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
             }
             .focusFieldOutline(chatInputFocused, accent: accentColor)
             .overlay {
@@ -3080,6 +3154,7 @@ private struct MoriDetailSpaceView: View {
                     .strokeBorder(accentColor.opacity(composerGripActive ? 0.85 : (composerGuideLight ? 0.55 : 0)), lineWidth: composerGripActive ? 2 : 1.25)
                     .shadow(color: accentColor.opacity(composerGripActive ? 0.30 : (composerGuideLight ? 0.18 : 0)), radius: 6)
                     .allowsHitTesting(false)
+                    .opacity(composerExpanded ? 1 : 0)
                     .accessibilityHidden(true)
             }
             .shadow(color: Color.black.opacity(useLiquidGlass ? 0 : (colorScheme == .dark ? 0.16 : 0.06)),
@@ -3309,8 +3384,12 @@ private struct MoriDetailSpaceView: View {
     }
 
     private func sendMessage() {
-        let message = draftMessage.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard MoriAIService.canSend(message), !chatBusy else { return }
+        // Both Return and the arrow read the live native text. Never send
+        // intermediate phonetic input while a candidate is being selected.
+        guard editorAvailable, !showAIConsent, !chatBusy, let editor = composerInput.editor,
+              editor.isUserInteractionEnabled, editor.markedTextRange == nil else { return }
+        let message = (editor.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard MoriAIService.canSend(message) else { return }
         if localMode { performSend(message); return }
         guard consentedAIEndpoint == aiEndpoint else {
             pendingAIAction = .send(message)
@@ -3320,13 +3399,19 @@ private struct MoriDetailSpaceView: View {
         performSend(message)
     }
 
+    @discardableResult
+    private func trySubmitConversation() -> Bool {
+        guard liveChrome else { return false }
+        return onSubmitConversation()
+    }
+
     private func retryLastMessage() {
         guard !chatBusy, let latest = conversation.last, latest.role == "user" else { return }
         if latest.localOnly || localMode {
             if !latest.localOnly {
                 conversation[conversation.count - 1] = MoriChatMessage(role: "user", content: latest.content, localOnly: true)
             }
-            onSubmitConversation()
+            trySubmitConversation()
             return
         }
         guard consentedAIEndpoint == aiEndpoint else {
@@ -3334,7 +3419,7 @@ private struct MoriDetailSpaceView: View {
             showAIConsent = true
             return
         }
-        onSubmitConversation()
+        trySubmitConversation()
     }
 
     private func grantAIConsentAndContinue() {
@@ -3345,15 +3430,19 @@ private struct MoriDetailSpaceView: View {
         case .send(let message):
             performSend(message)
         case .retry:
-            onSubmitConversation()
+            trySubmitConversation()
         }
     }
 
     private func performSend(_ message: String) {
-        guard !chatBusy, MoriAIService.canSend(message) else { return }
+        guard liveChrome, !chatBusy, MoriAIService.canSend(message) else { return }
+        dismissComposerKeyboard()
+        let outgoing = MoriChatMessage(role: "user", content: message, localOnly: localMode)
+        // Until dispatch, the outgoing bubble owns this draft. Keep the
+        // original (including whitespace) for exact cancellation rollback.
+        pendingDelivery = (outgoing.id, draftMessage)
         isPreparingHealthCards = true
-        chatInputFocused = false
-        conversation.append(MoriChatMessage(role: "user", content: message, localOnly: localMode))
+        conversation.append(outgoing)
         draftMessage = ""
         onSendMessage(message)
 
@@ -3378,11 +3467,16 @@ private struct MoriDetailSpaceView: View {
             // completed, so Mori does not enter the thinking state prematurely.
             try? await Task.sleep(nanoseconds: UInt64(absorptionDuration * 1_000_000_000))
             guard !Task.isCancelled else { return }
+            guard pendingDelivery?.id == outgoing.id, conversation.last?.id == outgoing.id,
+                  trySubmitConversation() else {
+                cancelPendingSuction()
+                return
+            }
+            pendingDelivery = nil
+            healthCardAbsorptionTask = nil
             cardsGathered = true
             isAbsorbingHealthCards = false
             isStackingHealthCards = false
-            onSubmitConversation()
-            healthCardAbsorptionTask = nil
         }
     }
 
@@ -4087,8 +4181,12 @@ struct ContentView: View {
         moriTouchUntil = Date().addingTimeInterval(1.4)
     }
 
-    private func submitMoriConversation() {
-        guard moriChatPhase != .thinking, moriConversation.last?.role == "user" else { return }
+    private func submitMoriConversation() -> Bool {
+        // Check live root state synchronously. The card animation may finish
+        // while close is waiting for its first Metal frame or consent changed.
+        guard showMoriSpace, moriSpaceContentVisible, moriTransitionDirection != .closing,
+              moriChatPhase != .thinking, let latest = moriConversation.last, latest.role == "user",
+              latest.localOnly || moriAIConsentedEndpoint == resolvedMoriAIEndpoint else { return false }
         activeChatTask?.cancel()
         let requestID = UUID()
         activeChatRequestID = requestID
@@ -4102,12 +4200,11 @@ struct ContentView: View {
             interruptions: recent.filter { $0.wasInterrupted == true }.count,
             pendingTasks: tasks.filter { !$0.isCompleted }.count)
         let preferChinese = l10n.lang == .zhHans
-        let endpoint = moriAIEndpoint.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            ? "https://zhixu-mori-ai.zhixu-mori.workers.dev"
-            : moriAIEndpoint
+        let endpoint = resolvedMoriAIEndpoint
 
         activeChatTask = Task { @MainActor in
             do {
+                guard !Task.isCancelled, activeChatRequestID == requestID else { return }
                 let response: String
                 if isLocal {
                     response = try await MoriOfflineCoach.shared.reply(
@@ -4137,6 +4234,7 @@ struct ContentView: View {
                 activeChatTask = nil
             }
         }
+        return true
     }
 
     private func cancelMoriConversation() {
@@ -4189,6 +4287,7 @@ struct ContentView: View {
                 readinessSnapshot = nil
                 readinessSnapshotJSON = ""
             },
+            healthDisclosureVisible: showHealthPermissionIntro,
             aiEndpoint: resolvedMoriAIEndpoint,
             localMode: $moriOfflineMode,
             useLiquidGlass: useLiquidGlass,

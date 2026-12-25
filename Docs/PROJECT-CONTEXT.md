@@ -7,8 +7,16 @@
 档案创建时分支 HEAD：`e39747130c82322a7ad95bfae041cdd82bd0a869`
 仓库：`sleepy177/FocusClock`  
 工作分支：`work/mori-life-system`  
-最近已验证设备编译源码 `2b40b030dcaa0349142134f03113fcb23d330e60`
+最近已验证设备编译源码 `e5f93a954b9c3443565c6f0c561e4cb0cd7543f5`
 稳定分支：`main`（禁止擅自修改、合并或重置）
+
+## 12 月 26 日 03:26 · #805真实终止投影/前台音效回归与设备IPA验收
+
+- 源 `e5f93a954b9c3443565c6f0c561e4cb0cd7543f5`，[#805 run51834990662](https://github.com/sleepy177/FocusClock/actions/runs/51834990662) 两job真正terminal success；55份实际Git源/资源/manifest/workflow当地逐blob一致、全旧静态，原Mac恢复/通知/隐私38秒、206几何/151控件4秒、网络67合成6秒，新独立5秒 `Host journaled Activity retirement and foreground sound: 52 actual owner, raw-publication failure, durable terminal, no-history and foreground-window cases; no ActivityKit or notifications invoked.` 原Mac CPU双模型/私有历史54另25秒重复真实推理中文源cosine1.0/英文0.99999964、已知意图/域外均过，Swift parse/XcodeGen成功。Xcode26.6/iPhoneOS26.5 ARM64 Release实际 **BUILD SUCCEEDED**（303秒），无编译warning（GitHub Actions Node20工具迁移提示仍独立）。
+
+- [实际 artifact17868171789](https://github.com/sleepy177/FocusClock/actions/runs/51834990662/artifacts/17868171789) 外ZIP135839603 bytes SHA `62ebedc7df630e4807bae9882a50171bfa0dd0a4a531acf72e2c40f1096ac015`；唯一IPA实两CRC通过，IPA136116318 bytes（136.12MB）SHA `268d9b5459952166071f12aaebad474fd683a709c9df99a77c015e34e81fd90c` 与实际CI一致。两端实际Info.plist版本1.0/build805、两个ARM64可执行无签名/profile、双PrivacyInfo源相等、Metal93004、双BGE FP32实metadata/独立词元/原型中512/英384、两MIT许可、五语言健康/两端系统元数据15表135值逐项一致、Widget无健康用途、提醒namespace仅App，五语言线上/本机错误真实二进制、合成Host-only测试没进产品。已保留Library候选由主Dot统一交付，不重复发旧#804。
+
+- 真实效果边界：合成宿主验证经真实存储独立journal、第二次raw提交失败仍可允许旧同ID终止投影，而活跃新ID/未知/损坏不会误结束，journal acknowledgement与历史仍按真实提交；包括自然、休息、短/零终止不伪造统计。连续已知前台迟到不再因后台预约启发误压App选声，跨后台/未知保留旧去重、禁用仍不播放。实际用户签名设备锁屏/灵动岛、通知/声音/共享和真正App Store审查仍待；未调用ActivityKit/UNUserNotificationCenter、模拟器/录屏或线上服务，不改Worker/main。用户固定原生视觉不动。
 
 ## 12 月 26 日 · 精确终止journal独立退休旧灵动岛、已知连续前台完成声（待设备CI）
 

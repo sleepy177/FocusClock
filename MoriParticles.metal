@@ -89,7 +89,7 @@ vertex VertexOut moriParticleVertex(
     bool isEye = p.position.w > 0.5;
 
     float breathe = sin(t * (u.energy == 0 ? 0.42 : 0.72) + phase * 0.08);
-    // At rest the black sphere should have a clean continuous contour.
+    // At rest the pearl sphere has a clean continuous contour.
     // High-frequency per-dot jitter belongs to the thinking/transition field,
     // not the idle silhouette; coherent breathing remains visible.
     float flow = (sin(t * 0.83 + phase) * 0.012 + cos(t * 0.37 + phase * 1.7) * 0.008) * u.intensity;
@@ -132,7 +132,7 @@ vertex VertexOut moriParticleVertex(
 
     float3 pos = base;
     // Soft-body deformation: low-frequency breathing, lateral sway and a
-    // subtle travelling surface wave keep the single black orb alive at rest.
+    // subtle travelling surface wave keep the single orb alive at rest.
     float bodyBreath = sin(t * (u.energy == 0 ? 0.42 : 0.72)) * 0.018 * u.intensity
         + breathe * 0.006 * u.intensity * particleMode;
     float chatBodyPulse = bodyPulsePose * (0.94 + 0.06 * sin(t * 2.35));
@@ -223,7 +223,7 @@ vertex VertexOut moriParticleVertex(
         float eyeCenterY = 0.18 + eyeRaisePose + gazeY + faceDriftY;
         float localX = base.x - eyeCenterXBase;
         float localY = base.y - 0.17;
-        // The original eye capsules are rotated by the mood delta, not
+        // The original oval eyes are rotated by the mood delta, not
         // replaced by separate expression sprites.
         float eyeRotation = eyeAnglePose + eyeSide * eyeAsymmetryPose * 0.32;
         float rotatedEyeX = localX * cos(eyeRotation) - localY * sin(eyeRotation);
@@ -372,10 +372,31 @@ vertex VertexOut moriParticleVertex(
     }
 
     // Pixel-sized point sprites submit one vertex per site. The same
-    // packed black sites reduce their footprint and travel apart when
+    // packed shell sites reduce their footprint and travel apart when
     // thinking or entering/exiting the conversation; no analytic sphere,
     // painted dot overlay, or opacity crossfade between different bodies.
-    const float3 bodyColor = float3(0.0);
+    // A quiet porcelain-like finish, computed per existing point, not on
+    // a separate circular layer. Shade in projected physical coordinates:
+    // front/back sites that overlap on screen receive consistent lighting
+    // even though the particle renderer does not depth-sort its instances.
+    float2 faceCoord = (orbPosition - anchor) * physical / max(0.001, orbScale * 0.88);
+    float faceRadius = length(faceCoord);
+    float2 radialCoord = faceCoord / max(1.0, faceRadius);
+    float3 viewNormal = normalize(float3(radialCoord,
+        sqrt(max(0.0, 1.0 - dot(radialCoord, radialCoord)))) + float3(0.0, 0.0, 0.0001));
+    float3 softKey = normalize(float3(-0.46, 0.56, 0.78));
+    float diffuse = smoothstep(-0.25, 1.0, dot(viewNormal, softKey));
+    float3 porcelain = mix(float3(0.59, 0.64, 0.74), float3(0.91, 0.93, 0.97), diffuse);
+    float3 halfVector = normalize(softKey + float3(0.0, 0.0, 1.0));
+    float highlight = 0.08 * pow(max(0.0, dot(viewNormal, halfVector)), 12.0);
+    porcelain = min(float3(0.985), porcelain + highlight);
+    float edgeShade = smoothstep(0.78, 1.03, faceRadius);
+    porcelain *= 1.0 - 0.09 * edgeShade;
+    // The same sites darken to a restrained slate while they physically
+    // separate so they remain legible on both white and charcoal canvases.
+    float detached = max(thoughtProgress, smoothstep(0.06, 0.65, bloom));
+    float3 bodyColor = mix(porcelain, float3(0.43, 0.48, 0.57), detached);
+    const float3 eyeColor = float3(0.06, 0.07, 0.09);
     float drawableHeight = 720.0 / max(0.001, u.viewportScale);
     // Deliberate overlap in the interior removes the pinholes visible on
     // the real device. The densely sampled silhouette gets a smaller
@@ -391,9 +412,9 @@ vertex VertexOut moriParticleVertex(
     float trailAngle = atan2(fieldTangent.y, fieldTangent.x);
     float waveBand = 0.5 + 0.5 * cos(ringPhase);
     float eyeDissolve = max(thoughtProgress, smoothstep(0.08, 0.55, bloom));
-    // The white eye sites are part of the same field and darken as they
-    // move into the dispersed cloud. Black body sites never vanish.
-    float3 color = isEye ? mix(float3(1.0), bodyColor, eyeDissolve) : bodyColor;
+    // The dark oval eye sites physically join the same slate cloud and
+    // regain contrast only as those actual sites return to the face.
+    float3 color = isEye ? mix(eyeColor, bodyColor, eyeDissolve) : bodyColor;
     float density = mix(1.0, 0.65 + 0.28 * sin(phase * 0.43 + t * 1.3), thoughtProgress);
     density *= mix(1.0, 0.48 + 0.52 * pow(waveBand, 1.4), bloom);
 

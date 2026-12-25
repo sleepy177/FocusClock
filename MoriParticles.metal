@@ -334,7 +334,28 @@ vertex VertexOut moriParticleVertex(
         float2 thoughtPosition = anchor + route * float2(1.0 / max(0.2, u.aspect), 1.0);
         orbPosition = mix(orbPosition, thoughtPosition, thoughtProgress);
     }
-    projected = mix(orbPosition, swirledField, bloom);
+    // The full-screen field is rectangular only while it actually occupies
+    // the viewport. A direct linear contraction of that rectangle produces a
+    // narrow portrait-shaped curtain during recapture. Map the SAME stable
+    // sites through a continuous square-to-disc transform in physical
+    // coordinates during release/recapture, then blend to the unmodified
+    // viewport field at full displacement. No clipping, extra particles,
+    // texture, opacity substitution or change to the endpoint anchors.
+    float2 travellingField = swirledField;
+    if (bloom > 0.0 && bloom < 0.92) {
+        float2 squareSite = clamp(field / 1.12, float2(-1.0), float2(1.0));
+        float2 discSite = squareSite * sqrt(max(float2(0.0), 1.0 - 0.5 * squareSite.yx * squareSite.yx));
+        float discRadius = 0.88 * max(physical.x, physical.y);
+        float discAngle = bloom * (0.18 + 0.10 * sin(phase));
+        float2 discSwirl = float2(
+            cos(discAngle) * discSite.x - sin(discAngle) * discSite.y,
+            sin(discAngle) * discSite.x + cos(discAngle) * discSite.y
+        );
+        float2 roundedField = anchor + discSwirl * discRadius / physical;
+        float rectangularCoverage = smoothstep(0.44, 0.92, bloom);
+        travellingField = mix(roundedField, swirledField, rectangularCoverage);
+    }
+    projected = mix(orbPosition, travellingField, bloom);
 
     // On the 112pt local renderer, the thinking cloud must have a feathered
     // circular envelope, not be hard-clipped at the square MTKView edges.

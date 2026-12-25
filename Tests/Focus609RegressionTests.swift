@@ -23,11 +23,14 @@ final class Focus609RegressionTests: XCTestCase {
             for height in [CGFloat(64), 88, 108, 140] {
                 let layout = LiquidSwipeGeometry(width: width, height: height, count: 3, gap: 10)
                 XCTAssertGreaterThanOrEqual(layout.cardWidth(layout.fullReveal) + 0.001, min(128, width * 0.38))
-                XCTAssertGreaterThanOrEqual(layout.actionWidth(layout.fullReveal), 44)
+                XCTAssertGreaterThanOrEqual(layout.buttonWidth, 44)
                 for fraction in [CGFloat(0), 0.2, 0.5, 0.8, 1] {
                     let pull = layout.fullReveal * fraction
-                    let total = layout.cardWidth(pull) + 3 * (layout.actionWidth(pull) + 10 * layout.fraction(pull))
-                    XCTAssertEqual(total, width, accuracy: 0.01)
+                    XCTAssertEqual(layout.cardWidth(pull) + pull, width, accuracy: 0.01)
+                    for item in layout.actions(pull) {
+                        XCTAssertGreaterThanOrEqual(item.rect.minX, 0)
+                        XCTAssertLessThanOrEqual(item.rect.maxX, width)
+                    }
                 }
             }
         }
@@ -35,7 +38,7 @@ final class Focus609RegressionTests: XCTestCase {
 
     func testSingleActionRailContinuesToUseFullRowHeight() {
         let layout = LiquidSwipeGeometry(width: 340, height: 90, count: 1, gap: 10)
-        XCTAssertEqual(layout.actionWidth(layout.fullReveal), 90)
+        XCTAssertEqual(layout.buttonWidth, 90)
         XCTAssertEqual(layout.cardWidth(layout.fullReveal), 240)
     }
 }

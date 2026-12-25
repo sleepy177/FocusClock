@@ -3,16 +3,18 @@ import CoreGraphics
 @testable import FocusClock
 
 final class MoriVideoRegressionTests: XCTestCase {
-    func testRailPreservesCardAndSquareActionsAtEveryProgress() {
+    func testRailPreservesRigidCardAndActionsAtEveryProgress() {
         for count in [CGFloat(1), 2, 3] {
             let rail = LiquidSwipeGeometry(width: 352, height: 64, count: count, gap: 10)
             for fraction in [CGFloat(0), 0.2, 0.5, 0.8, 1] {
                 let pull = rail.fullReveal * fraction
-                let occupied = rail.cardWidth(pull) + count * (rail.actionWidth(pull) + rail.gap * fraction)
-                XCTAssertEqual(occupied, rail.width, accuracy: 0.001)
+                for item in rail.actions(pull) {
+                    XCTAssertEqual(item.rect.height, rail.height)
+                    XCTAssertEqual(item.rect.width, rail.buttonWidth)
+                }
                 XCTAssertGreaterThanOrEqual(rail.cardWidth(pull), 72)
             }
-            XCTAssertEqual(rail.actionWidth(rail.fullReveal), rail.height, accuracy: 0.001)
+            XCTAssertEqual(rail.buttonWidth, rail.height, accuracy: 0.001)
         }
     }
 
@@ -37,8 +39,10 @@ final class MoriVideoRegressionTests: XCTestCase {
         for fraction in [CGFloat(0), 0.33, 0.8, 1] {
             let pull = rail.fullReveal * fraction
             XCTAssertGreaterThanOrEqual(rail.cardWidth(pull), 72)
-            XCTAssertEqual(rail.cardWidth(pull) + rail.count * (rail.gap * fraction + rail.actionWidth(pull)),
-                           rail.width, accuracy: 0.001)
+            for item in rail.actions(pull) {
+                XCTAssertGreaterThanOrEqual(item.rect.minX, 0)
+                XCTAssertLessThanOrEqual(item.rect.maxX, rail.width)
+            }
         }
     }
 
@@ -48,14 +52,15 @@ final class MoriVideoRegressionTests: XCTestCase {
                 for count in [CGFloat(1), 2, 3] {
                     let gap = LiquidSwipeGeometry.spacing(width: width, height: height, count: count)
                     let rail = LiquidSwipeGeometry(width: width, height: height, count: count, gap: gap)
-                    XCTAssertEqual(rail.cornerRadius, min(height * 0.44, rail.minimumVisibleCard * 0.5), accuracy: 0.001)
+                    XCTAssertEqual(rail.cornerRadius, min(height * 0.35, rail.minimumVisibleCard * 0.5), accuracy: 0.001)
                     XCTAssertEqual(rail.buttonRadius, min(rail.cornerRadius, rail.buttonWidth * 0.5), accuracy: 0.001)
                     XCTAssertLessThanOrEqual(rail.cornerRadius * 2, rail.cardWidth(rail.fullReveal) + 0.001)
                     for fraction in [CGFloat(0.1), 0.25, 0.5, 0.9, 1] {
                         let pull = rail.fullReveal * fraction
-                        XCTAssertEqual(rail.actionWidth(pull), rail.buttonWidth * fraction, accuracy: 0.001)
-                        XCTAssertEqual(rail.actionHeight(pull), height * fraction, accuracy: 0.001)
-                        XCTAssertLessThanOrEqual(rail.buttonRadius * fraction * 2, rail.actionWidth(pull) + 0.001)
+                        for item in rail.actions(pull) {
+                            XCTAssertEqual(item.rect.height, height)
+                            XCTAssertLessThanOrEqual(rail.buttonRadius * 2, item.rect.width + 0.001)
+                        }
                     }
                 }
             }

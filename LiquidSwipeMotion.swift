@@ -43,58 +43,81 @@ struct LiquidSwipeGeometry {
     let height: CGFloat
     let count: CGFloat
     let gap: CGFloat
-    var actionSize: CGFloat { max(1, height) }
-    var minimumVisibleCard: CGFloat {
-        // Three actions stay as tall as the original row, but may be
-        // narrower on phone layouts. Reserve useful leading title space
-        // instead of reducing every tall task to a 72-point sliver.
-        min(max(0, width), max(72, min(128, width * 0.38)))
-    }
-    var fullReveal: CGFloat {
-        min(max(0, width - minimumVisibleCard), max(0, count) * (actionSize + gap))
-    }
-    func fraction(_ pull: CGFloat) -> CGFloat { min(1, max(0, pull / max(1, fullReveal))) }
-    // The visible width is a viewport for a constant-size card, not a
-    // proposal to reflow its contents. This measures the trailing-edge displacement.
-    func cardTranslation(_ pull: CGFloat) -> CGFloat { -fullReveal * fraction(pull) }
-    func cardWidth(_ pull: CGFloat) -> CGFloat { max(1, width + cardTranslation(pull)) }
-    var buttonWidth: CGFloat { max(0, fullReveal / max(1, count) - gap) }
-    func actionWidth(_ pull: CGFloat) -> CGFloat { buttonWidth * fraction(pull) }
-    func actionHeight(_ pull: CGFloat) -> CGFloat { actionSize * fraction(pull) }
 
-    // The reference has ~1/10 row spacing, and the same curvature on both sides.
+    /// Keep a visible trailing portion of the notification when parked.
+    var minimumVisibleCard: CGFloat { min(max(0, width), max(72, min(128, width * 0.38))) }
+    var fullReveal: CGFloat {
+        min(max(0, width - minimumVisibleCard), max(0, count) * (max(1, height) + gap))
+    }
+    var step: CGFloat { fullReveal / max(1, count) }
+    var buttonWidth: CGFloat { max(0, step - gap) }
+    var cornerRadius: CGFloat { min(height * 0.35, minimumVisibleCard * 0.5) }
+    var buttonRadius: CGFloat { min(cornerRadius, buttonWidth * 0.5) }
+    var maximumPull: CGFloat { max(0, width + gap) }
+    var confirmationPull: CGFloat {
+        min(maximumPull, max(fullReveal + mergeDistance, width * 0.69))
+    }
+    private var mergeDistance: CGFloat { max(1, min(step * 0.66, (maximumPull - fullReveal) * 0.54)) }
+
     static func spacing(width: CGFloat, height: CGFloat, count: CGFloat) -> CGFloat {
         let available = width - min(128, max(72, width * 0.38))
-        return max(0, min(10, height * 0.10, available / max(1, count) - 44))
+        return max(0, min(10, height * 0.115, available / max(1, count) - 44))
     }
-    // Notification-style controls keep a continuous, generously rounded
-    // silhouette even on a narrow phone. Clamp by the remaining card and
-    // action widths so neither shape degenerates into a clipped rectangle.
-    var cornerRadius: CGFloat { min(actionSize * 0.44, minimumVisibleCard * 0.5) }
-    var buttonRadius: CGFloat { min(cornerRadius, buttonWidth * 0.5) }
 
-    // Work incrementally so reversing immediately after overdrag has no dead zone.
+    func cardTranslation(_ pull: CGFloat) -> CGFloat { -min(maximumPull, max(0, pull)) }
+    func cardWidth(_ pull: CGFloat) -> CGFloat { max(0, width + cardTranslation(pull)) }
+
+    /// Keep the distance incremental so the first reversed point always counts.
     func drag(from visible: CGFloat, previousX: CGFloat, currentX: CGFloat) -> CGFloat {
-        min(fullReveal, max(0, visible + previousX - currentX))
+        min(maximumPull, max(0, visible + previousX - currentX))
     }
-    // Keep a visible neck attached during most of the finger travel,
-    // then let each lobe separate only as the rail reaches its resting gap.
-    // The same geometry is sampled on either drag direction.
-    func bridgeStrength(_ pull: CGFloat) -> CGFloat {
-        let t = fraction(pull)
-        guard t > 0, t < 1 else { return 0 }
-        func smooth(_ value: CGFloat) -> CGFloat {
-            let x = min(1, max(0, value))
-            return x * x * (3 - 2 * x)
+
+    // Swipes only choose between two non-destructive resting positions.
+    func restingPull(_ pull: CGFloat, origin: CGFloat, projected: CGFloat) -> CGFloat {
+        let threshold = fullReveal * (origin > fullReveal * 0.5 ? 0.43 : 0.48)
+        guard pull > 0, projected > threshold,
+              origin > 0 || pull > min(20, fullReveal * 0.22) else { return 0 }
+        return fullReveal
+    }
+
+    private func smooth(_ value: CGFloat) -> CGFloat {
+        let x = min(1, max(0, value))
+        return x * x * (3 - 2 * x)
+    }
+
+    struct Item {
+        /// Index zero is always delete. All frames are in stationary row coordinates.
+        let index: Int
+        let rect: CGRect
+        let exposure: CGFloat
+        let neck: CGFloat
+        let glyphOpacity: Double
+    }
+
+    /// In the reference, stationary actions emerge from underneath the passing
+    /// card, one at a time. A deeper pull then expands Clear from the right
+    /// edge, using exactly the same geometry when scrubbing backwards.
+    func actions(_ pull: CGFloat) -> [Item] {
+        let distance = -cardTranslation(pull)
+        guard distance > 0, buttonWidth > 0, count >= 1 else { return [] }
+        let extra = max(0, distance - fullReveal)
+        let absorbed = smooth(extra / mergeDistance) * (fullReveal - step)
+        var right = width
+        var result: [Item] = []
+        for index in 0..<Int(count) {
+            let w = buttonWidth + (index == 0 ? extra + absorbed : 0)
+            let exposed = right - (width - distance)
+            guard exposed > 0.001 else { break }
+            let t = min(1, exposed / (w + gap))
+            let rect = CGRect(x: right - w, y: 0, width: w, height: height)
+            // Stretch briefly at the shoulder, then leave a true air gap.
+            let neck = smooth((t - 0.46) / 0.23) * smooth((1 - t) / 0.23)
+            let ink = smooth((exposed - w / 2 - 7) / min(14, w * 0.28))
+            result.append(Item(index: index, rect: rect, exposure: t,
+                               neck: neck, glyphOpacity: Double(ink)))
+            right = rect.minX - gap
         }
-        return smooth(t / 0.20) * smooth((1 - t) / 0.36)
-    }
-    func bridgeOverlap(_ pull: CGFloat) -> CGFloat {
-        let w = actionWidth(pull)
-        let h = actionHeight(pull)
-        // Extend under the actual curved silhouette; a fixed 6pt
-        // overlap often stopped short of a large continuous corner.
-        return min(w * 0.42, max(6, h * 0.32))
+        return result
     }
 }
 

@@ -159,62 +159,66 @@ final class FocusInteractionMotionTests: XCTestCase {
                     let row = LiquidSwipeGeometry(width: width, height: height, count: count, gap: gap)
                     XCTAssertGreaterThanOrEqual(row.buttonWidth + 0.001, 44)
                     XCTAssertGreaterThanOrEqual(row.buttonRadius, 0.3 * min(row.buttonWidth, height))
-                    XCTAssertEqual(row.actionHeight(row.fullReveal), height, accuracy: 0.001)
-                    XCTAssertEqual(row.bridgeStrength(0), 0)
-                    XCTAssertEqual(row.bridgeStrength(row.fullReveal), 0)
-                    XCTAssertGreaterThan(row.bridgeStrength(row.fullReveal * 0.42), 0.95)
-                    for step in 0...100 {
-                        let t = CGFloat(step) / 100
-                        let pull = row.fullReveal * t
-                        XCTAssertEqual(row.actionHeight(pull), height * t, accuracy: 0.001)
-                        XCTAssertEqual(row.actionWidth(pull), row.buttonWidth * t, accuracy: 0.001)
-                        let span = row.cardWidth(pull) + count * (row.actionWidth(pull) + gap * t)
-                        XCTAssertEqual(span, width, accuracy: 0.001)
+                    XCTAssertTrue(row.actions(0).isEmpty)
+                    XCTAssertEqual(row.actions(row.fullReveal).count, Int(count))
+                    for step in 1...150 {
+                        let pull = row.maximumPull * CGFloat(step) / 150
+                        let items = row.actions(pull)
+                        XCTAssertEqual(items.first?.index, 0)
+                        var right = width
+                        for item in items {
+                            XCTAssertEqual(item.rect.height, height)
+                            XCTAssertEqual(item.rect.maxX, right, accuracy: 0.001)
+                            XCTAssertGreaterThanOrEqual(item.rect.width + 0.001, row.buttonWidth)
+                            XCTAssertGreaterThanOrEqual(item.rect.minX, -0.001)
+                            XCTAssertTrue((0...1).contains(item.neck))
+                            XCTAssertTrue((0...1).contains(item.glyphOpacity))
+                            right = item.rect.minX - gap
+                        }
                     }
                 }
             }
         }
     }
 
-    func testLiquidNeckStaysConnectedUntilRoundedActionsSeparate() {
-        for width: CGFloat in [250, 320, 393, 768] {
-            for count: CGFloat in [1, 3] {
-                let height: CGFloat = 68
-                let gap = LiquidSwipeGeometry.spacing(width: width, height: height, count: count)
-                let row = LiquidSwipeGeometry(width: width, height: height, count: count, gap: gap)
-                XCTAssertEqual(row.bridgeStrength(0), 0)
-                XCTAssertEqual(row.bridgeStrength(row.fullReveal), 0)
-                for progress: CGFloat in [0.20, 0.40, 0.60] {
-                    let pull = row.fullReveal * progress
-                    XCTAssertGreaterThanOrEqual(row.bridgeStrength(pull), 0.95)
-                    XCTAssertGreaterThanOrEqual(row.bridgeOverlap(pull), row.actionWidth(pull) * 0.30)
-                    XCTAssertLessThanOrEqual(row.bridgeOverlap(pull), row.actionWidth(pull) * 0.5)
-                }
-                let almostOpen = row.bridgeStrength(row.fullReveal * 0.90)
-                XCTAssertGreaterThan(almostOpen, 0)
-                XCTAssertLessThan(almostOpen, 0.40)
-                let half = row.fullReveal * 0.5
-                let reversed = row.drag(from: half, previousX: -half, currentX: -half + 1)
-                XCTAssertEqual(reversed, half - 1, accuracy: 0.001)
-                XCTAssertEqual(row.bridgeStrength(reversed), row.bridgeStrength(half), accuracy: 0.03)
+    func testNotificationClearsFromRightAndRetracesOnReversal() throws {
+        for count: CGFloat in [1, 2, 3] {
+            let row = LiquidSwipeGeometry(width: 352, height: 68, count: count, gap: 8)
+            for n in 1...Int(count) {
+                let items = row.actions(row.step * CGFloat(n))
+                XCTAssertEqual(items.map { $0.index }, Array(0..<n))
+                XCTAssertEqual(items.first?.rect.maxX, row.width)
+                XCTAssertEqual(items.last?.glyphOpacity, 1)
+                XCTAssertEqual(items.last?.neck, 0)
             }
+            let partial = row.actions(row.step * 0.8)
+            XCTAssertEqual(partial.count, 1)
+            XCTAssertGreaterThan(try XCTUnwrap(partial.first).neck, 0.5)
+            let deep = row.actions(row.confirmationPull)
+            XCTAssertEqual(deep.count, 1)
+            XCTAssertEqual(try XCTUnwrap(deep.first).rect.width, row.confirmationPull - row.gap, accuracy: 0.001)
+            let travel = row.drag(from: row.confirmationPull, previousX: 0, currentX: row.confirmationPull - row.fullReveal)
+            XCTAssertEqual(row.actions(travel).map { $0.rect }, row.actions(row.fullReveal).map { $0.rect })
+            XCTAssertEqual(row.restingPull(row.maximumPull, origin: 0, projected: 1200), row.fullReveal)
+            XCTAssertEqual(row.restingPull(0, origin: row.fullReveal, projected: 1200), 0)
+            XCTAssertEqual(row.restingPull(9, origin: 0, projected: 1200), 0)
         }
     }
 
     func testFusionNeckTangentsFollowActualNativeRoundedShoulders() {
         for height: CGFloat in [44, 64, 94] {
-            for progress: CGFloat in [0.2, 0.46, 0.72, 0.9] {
+            for progress: CGFloat in [0.91, 0.93, 0.96, 0.98] {
                 for count: CGFloat in [1, 3] {
                     let width: CGFloat = 362
                     let layout = LiquidSwipeGeometry(width: width, height: height, count: count,
                                                       gap: LiquidSwipeGeometry.spacing(width: width, height: height, count: count))
-                    let pull = layout.fullReveal * progress
-                    let card = CGRect(x: 0, y: 0, width: layout.cardWidth(pull), height: height)
-                    let lobe = CGRect(x: card.maxX + layout.gap * progress, y: (height - layout.actionHeight(pull)) / 2,
-                                      width: layout.actionWidth(pull), height: layout.actionHeight(pull))
+                    let pull = layout.step * progress
+                    let card = CGRect(x: -pull, y: 0, width: width, height: height)
+                    let item = layout.actions(pull)[0]
+                    let lobe = item.rect
                     let l = RoundedRectangle(cornerRadius: layout.cornerRadius, style: .continuous).path(in: card)
-                    let r = RoundedRectangle(cornerRadius: layout.buttonRadius * progress, style: .continuous).path(in: lobe)
-                    let bridge = FocusGooeyBridge(strength: layout.bridgeStrength(pull))
+                    let r = RoundedRectangle(cornerRadius: layout.buttonRadius, style: .continuous).path(in: lobe)
+                    let bridge = FocusGooeyBridge(strength: item.neck)
                     guard let c = bridge.upperContour(left: l, leftBounds: card, right: r, rightBounds: lobe),
                           let p = bridge.path(left: l, leftBounds: card, right: r, rightBounds: lobe) else {
                         XCTFail("An intermediate neck must exist."); continue
@@ -236,25 +240,32 @@ final class FocusInteractionMotionTests: XCTestCase {
     }
 
     func testFusedNotificationPathActuallyContainsNecksAndSeparatesAtRest() {
-        for count: CGFloat in [1, 3] {
+        for count: CGFloat in [1, 2, 3] {
             let height: CGFloat = 64
             let width: CGFloat = 352
             let gap = LiquidSwipeGeometry.spacing(width: width, height: height, count: count)
             let row = LiquidSwipeGeometry(width: width, height: height, count: count, gap: gap)
-            let rect = CGRect(x: 0, y: 0, width: width, height: height)
-            let half = row.fullReveal * 0.5
-            let active = FocusSwipeFusionShape(layout: row, pull: half).path(in: rect)
-            let open = FocusSwipeFusionShape(layout: row, pull: row.fullReveal).path(in: rect)
-            XCTAssertFalse(active.contains(CGPoint(x: 1, y: 1)), "Keep rounded card corners.")
             for index in 0..<Int(count) {
-                let activeSeam = row.cardWidth(half) + CGFloat(index) * (row.actionWidth(half) + gap * 0.5)
-                XCTAssertTrue(active.contains(CGPoint(x: activeSeam + gap * 0.25, y: height / 2)),
-                              "Intermediate glass must be one connected material, not just separate lobes.")
-                let openSeam = row.cardWidth(row.fullReveal) + CGFloat(index) * (row.buttonWidth + gap)
-                XCTAssertFalse(open.contains(CGPoint(x: openSeam + gap / 2, y: height / 2)),
-                               "Fully open controls must remain distinct.")
-                XCTAssertTrue(open.contains(CGPoint(x: openSeam + gap + row.buttonWidth / 2, y: height / 2)))
+                let activePull = row.step * (CGFloat(index) + 0.93)
+                let rect = CGRect(x: -activePull, y: 0, width: width + activePull, height: height)
+                let active = FocusSwipeFusionShape(layout: row, pull: activePull).path(in: rect)
+                let last = row.actions(activePull)[index]
+                let seam = (row.cardWidth(activePull) + last.rect.minX) / 2
+                XCTAssertFalse(active.contains(CGPoint(x: rect.minX + 1, y: 1)))
+                XCTAssertTrue(active.contains(CGPoint(x: seam, y: height / 2)))
+                XCTAssertFalse(active.contains(CGPoint(x: seam, y: 1)))
             }
+            let openBounds = CGRect(x: -row.fullReveal, y: 0, width: width + row.fullReveal, height: height)
+            let open = FocusSwipeFusionShape(layout: row, pull: row.fullReveal).path(in: openBounds)
+            for item in row.actions(row.fullReveal) {
+                XCTAssertFalse(open.contains(CGPoint(x: item.rect.minX - gap / 2, y: height / 2)))
+                XCTAssertFalse(open.contains(CGPoint(x: item.rect.minX + 1, y: 1)))
+                XCTAssertTrue(open.contains(CGPoint(x: item.rect.midX, y: height / 2)))
+            }
+            let bounds = CGRect(x: 0, y: 0, width: row.buttonWidth, height: height)
+            let clipped = FocusSwipeTint(layout: row, covered: 40).path(in: bounds)
+            XCTAssertFalse(clipped.contains(CGPoint(x: 32, y: height / 2)))
+            XCTAssertTrue(clipped.contains(CGPoint(x: 50, y: height / 2)))
         }
     }
 
@@ -299,7 +310,8 @@ final class FocusInteractionMotionTests: XCTestCase {
     func testOverdragReversesOnFirstPointWithoutJump() {
         let row = LiquidSwipeGeometry(width: 352, height: 68, count: 3, gap: 7)
         let open = row.drag(from: 0, previousX: 0, currentX: -310)
-        XCTAssertEqual(open, row.fullReveal)
+        XCTAssertEqual(open, 310)
+        XCTAssertGreaterThan(open, row.fullReveal)
         XCTAssertEqual(row.drag(from: open, previousX: -310, currentX: -309), open - 1)
         XCTAssertEqual(row.drag(from: 37, previousX: -14, currentX: -14), 37)
         XCTAssertEqual(row.drag(from: 37, previousX: -14, currentX: 88), 0)

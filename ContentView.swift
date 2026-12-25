@@ -959,43 +959,6 @@ private struct StandByClockDigits: View {
 
 // MARK: - Notification-Style Swipe Actions (Liquid Glass Preserved)
 
-private extension View {
-    @ViewBuilder
-    func swipeLobeSurface(fusion: Bool, useLiquidGlass: Bool, colorScheme: ColorScheme,
-                          radius: CGFloat, tint: Color? = nil, tintOpacity: Double = 0.16,
-                          interactive: Bool = false) -> some View {
-        if fusion {
-            // The connected contour owns the glass. Individual lobes draw
-            // only their foreground and optional action tint, not separate
-            // white surfaces that would hide the neck.
-            self.background {
-                if let tint {
-                    RoundedRectangle(cornerRadius: radius, style: .continuous).fill(tint.opacity(tintOpacity))
-                }
-            }
-        } else {
-            let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-            self
-                // Keep the separated neutral lobes at the same tonal weight
-                // as the connected native contour. In the real dark/light
-                // stills the plain glass almost disappeared into the page.
-                .background {
-                    if #available(iOS 26.0, *), useLiquidGlass, tint == nil {
-                        shape.fill(Color.primary.opacity(colorScheme == .dark ? 0.055 : 0.035))
-                            .overlay {
-                                shape.strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.20 : 0.15), lineWidth: 0.75)
-                            }
-                            .allowsHitTesting(false)
-                            .accessibilityHidden(true)
-                    }
-                }
-                .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme,
-                                        cornerRadius: radius, tint: tint, tintOpacity: tintOpacity,
-                                        interactive: interactive)
-        }
-    }
-}
-
 #if DEBUG && targetEnvironment(simulator)
 /// Static QA may render a deterministic fixture through the actual native
 /// rail at a requested geometry fraction. It is not a gesture test and is
@@ -1011,6 +974,7 @@ private enum FocusStaticQARail {
         switch route {
         case "tasks-mid": return 0.46
         case "tasks-open": return 1
+        case "tasks-deep": return 1.26
         default: return nil
         }
     }
@@ -1104,7 +1068,7 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
     }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 60, paused: motion == nil)) { _ in
+        TimelineView(.animation(paused: motion == nil)) { _ in
             let livePull = motion?.value(at: CACurrentMediaTime()) ?? pullAmount
 #if DEBUG && targetEnvironment(simulator)
             let fixturePull = FocusStaticQARail.fraction(for: rowKey).map { openPull * $0 }
@@ -1150,9 +1114,9 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                         // Sample the in-flight presentation on retouch.
                         gestureOriginPull = visible
                         pullAmount = visible
-                        // Include the initial recognition distance on a closed row;
+                        // Count the recognition distance on any stationary row;
                         // preserve the sampled position when interrupting a settle.
-                        lastDragX = visible < 0.5 && motion == nil ? 0 : dx
+                        lastDragX = motion == nil ? 0 : dx
                         settleTask?.cancel()
                         motion = nil
                         if activeSwipedKey != rowKey {
@@ -1169,14 +1133,9 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                     gestureOriginPull = nil
                     lastDragX = nil
                     let projected = pullAmount - (value.predictedEndTranslation.width - value.translation.width)
-                    // A fast flick may reveal the rail, but a tiny horizontal
-                    // movement must never trigger one of its actions.
-                    let open = projected > openPull * (origin > openPull * 0.5 ? 0.43 : 0.48)
-                        && (origin > 0 || pullAmount > min(20, openPull * 0.22) || value.translation.width < -34)
-                    // Preserve physical direction and velocity at release, rather
-                    // than restarting with an arbitrary easing curve.
+                    let target = layout.restingPull(pullAmount, origin: origin, projected: projected)
                     let releaseVelocity = -value.velocity.width
-                    if open { settle(to: openPull, initialVelocity: releaseVelocity) }
+                    if target > 0 { settle(to: target, initialVelocity: releaseVelocity) }
                     else { closeRow(initialVelocity: releaseVelocity) }
                 }
         )
@@ -1207,52 +1166,34 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
     }
 
     private func rowSurface(pull: CGFloat) -> some View {
-        let fraction = layout.fraction(pull)
-        let gap = actionGap * fraction
-        let width = layout.actionWidth(pull)
-        let cardWidth = layout.cardWidth(pull)
-        let fusion = !reduceMotion && fraction > 0 && fraction < 1 && layout.bridgeStrength(pull) > 0.001
-        return HStack(spacing: gap) {
-            // A notification-like card travels as a single rigid surface.
-            // Its text and glass do not reflow into a tiny, clipped column.
-            // The outer vertical scroll viewport clips only at the screen edge.
-            Color.clear
-                .frame(width: cardWidth, height: measuredRowHeight)
-                .overlay(alignment: .leading) {
-                    content()
-                        // Let native single-line labels truncate at the actual
-                        // material boundary instead of fading glyphs under
-                        // an artificial gradient mask. The original canvas,
-                        // leading anchor and frozen row height never move.
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .frame(width: cardWidth, alignment: .leading)
-                        .frame(width: layout.width, alignment: .leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(minHeight: 64)
-                        .background {
-                            GeometryReader { proxy in
-                                Color.clear
-                                    .onAppear { measuredRowHeight = proxy.size.height }
-                                    .onChange(of: proxy.size.height) { _, value in
-                                        // Freeze row height while it compresses; text
-                                        // wrapping never makes action buttons jump.
-                                        if fraction < 0.001 { measuredRowHeight = value }
-                                    }
+        let travel = -layout.cardTranslation(pull)
+        let items = layout.actions(pull)
+        return ZStack(alignment: .leading) {
+            // The original notification canvas, including its trailing time,
+            // translates rigidly. Only the accessible viewport gets smaller.
+            content()
+                .frame(width: layout.width, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(minHeight: 64)
+                .background {
+                    GeometryReader { proxy in
+                        Color.clear
+                            .onAppear { measuredRowHeight = proxy.size.height }
+                            .onChange(of: proxy.size.height) { _, value in
+                                guard abs(value - measuredRowHeight) > 0.5 else { return }
+                                measuredRowHeight = value
+                                resetSwipeImmediately()
                             }
-                        }
-                        .frame(height: measuredRowHeight)
-                        // The actual rounded material boundary is the only clip.
-                        // Native text truncation has already kept glyphs inside it.
-                        .frame(width: cardWidth, alignment: .leading)
-
-                    // The constant-width drawing may extend beyond the viewport;
-                    // it must not contribute a larger VoiceOver or hit-test frame.
-                    .accessibilityHidden(true)
-                    .allowsHitTesting(false)
+                    }
                 }
-                .swipeLobeSurface(fusion: fusion, useLiquidGlass: useLiquidGlass, colorScheme: colorScheme,
-                                  radius: layout.cornerRadius, interactive: interactiveContent)
+                .frame(height: measuredRowHeight)
                 .clipShape(rowShape)
+                .offset(x: -travel)
+                .accessibilityHidden(true)
+                .allowsHitTesting(false)
+
+            Color.clear
+                .frame(width: layout.cardWidth(pull), height: measuredRowHeight)
                 .contentShape(rowShape)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(rowAccessibilityLabel)
@@ -1265,46 +1206,49 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                     if isOpen || pull > 4 || motion != nil { closeRow() } else { onTapCard?() }
                 }
 
-            if fraction > 0 && width > 0 {
-                if let onComplete {
-                    notificationAction(key: "complete", symbol: "checkmark",
-                        accessibilityTitle: completeTitle ?? l10n.done,
-                        width: width, fraction: fraction, fusion: fusion) { closeRow(); onComplete() }
+            ForEach(items, id: \.index) { item in
+                if item.index == 0 {
+                    notificationAction(item, pull: pull, key: "delete",
+                        symbol: isConfirmingDelete ? "checkmark.circle.fill" : "trash.fill",
+                        accessibilityTitle: isConfirmingDelete ? l10n.confirmDelete : l10n.swipeClear,
+                        isDestructive: true) { handleClearTap() }
+                } else if item.index == 1, let onEdit {
+                    notificationAction(item, pull: pull, key: "edit", symbol: "pencil",
+                        accessibilityTitle: editTitle ?? l10n.taskEditAction) { closeRow(); onEdit() }
+                } else if let onComplete {
+                    notificationAction(item, pull: pull, key: "complete", symbol: "checkmark",
+                        accessibilityTitle: completeTitle ?? l10n.done) { closeRow(); onComplete() }
                 }
-                if let onEdit {
-                    notificationAction(key: "edit", symbol: "pencil",
-                        accessibilityTitle: editTitle ?? l10n.taskEditAction,
-                        width: width, fraction: fraction, fusion: fusion) { closeRow(); onEdit() }
-                }
-                notificationAction(key: "delete",
-                    symbol: isConfirmingDelete ? "checkmark.circle.fill" : "trash.fill",
-                    accessibilityTitle: isConfirmingDelete ? l10n.confirmDelete : l10n.swipeClear,
-                    width: width, fraction: fraction, fusion: fusion, isDestructive: true) { handleClearTap() }
             }
         }
-        // While dragging, the physical union path draws one glass contour.
-        // At rest the individual controls separate cleanly.
         .frame(width: measuredRowWidth, height: measuredRowHeight, alignment: .leading)
-        .background { if fusion { fusedNotificationSurface(pull: pull) } }
+        .background(alignment: .leading) {
+            fusedNotificationSurface(pull: pull, travel: travel)
+                .offset(x: -travel)
+        }
+        .contentShape(Rectangle())
         .opacity(isDeleting ? 0 : 1)
-        .scaleEffect(isDeleting ? 0.93 : 1)
         .accessibilityHidden(isDeleting)
     }
 
-    private func fusedNotificationSurface(pull: CGFloat) -> some View {
-        let silhouette = FocusSwipeFusionShape(layout: layout, pull: pull)
+    private func fusedNotificationSurface(pull: CGFloat, travel: CGFloat) -> some View {
+        let size = CGSize(width: measuredRowWidth + travel, height: measuredRowHeight)
+        // Compute the union once per frame. Use the same path for refraction,
+        // edge, material fallback and the final clip, including at rest.
+        let silhouette = FocusSwipeFusionShape(layout: layout, pull: pull, showsNecks: !reduceMotion)
+            .path(in: CGRect(origin: .zero, size: size))
         return ZStack {
             if #available(iOS 26.0, *), useLiquidGlass {
-                Color.clear.glassEffect(.regular, in: silhouette)
+                Color.clear.glassEffect(interactiveContent ? .regular.interactive() : .regular, in: silhouette)
             } else {
                 silhouette.fill(.ultraThinMaterial)
+                silhouette.fill((colorScheme == .dark ? Color.black : Color.white).opacity(0.32))
             }
-            // A quiet, unified edge preserves the visible neck even against
-            // a white wallpaper; there are no internal dividing strokes.
             silhouette.fill(Color.primary.opacity(colorScheme == .dark ? 0.055 : 0.035))
-            silhouette.stroke(Color.primary.opacity(colorScheme == .dark ? 0.22 : 0.16),
-                              lineWidth: 0.85)
+            silhouette.stroke(Color.primary.opacity(colorScheme == .dark ? 0.22 : 0.16), lineWidth: 1.25)
         }
+        .frame(width: size.width, height: size.height)
+        .clipShape(silhouette)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
@@ -1315,9 +1259,9 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
         let visible = motion?.value(at: now) ?? pullAmount
         pullAmount = target
         if reduceMotion || abs(target - visible) < 0.5 { motion = nil; return }
-        let duration = 0.24 + 0.12 * Double(abs(target - visible) / max(1, openPull))
+        let duration = 0.23 + 0.12 * Double(min(1, abs(target - visible) / max(1, openPull)))
         motion = LiquidSwipeMotion(from: visible, to: target, start: now, duration: duration,
-                                  initialVelocity: initialVelocity, upperBound: openPull)
+                                  initialVelocity: initialVelocity, upperBound: max(visible, target, openPull))
         settleTask = Task { @MainActor in
             try? await Task.sleep(for: .seconds(duration))
             guard !Task.isCancelled else { return }
@@ -1326,67 +1270,68 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
     }
 
     private func notificationAction(
-        key: String, symbol: String, accessibilityTitle: String,
-        width: CGFloat, fraction: CGFloat, fusion: Bool, isDestructive: Bool = false,
+        _ item: LiquidSwipeGeometry.Item, pull: CGFloat,
+        key: String, symbol: String, accessibilityTitle: String, isDestructive: Bool = false,
         action: @escaping () -> Void
     ) -> some View {
-        Button(action: action) {
+        let ready = isOpen && motion == nil && !gestureInProgress && gestureOriginPull == nil
+            && item.exposure >= 0.999 && (!isConfirmingDelete || isDestructive)
+        let covered = measuredRowWidth + layout.cardTranslation(pull) - item.rect.minX
+        return Button {
+            guard ready, !isDeleting, gestureOriginPull == nil, !gestureInProgress else { return }
+            action()
+        } label: {
             Image(systemName: symbol)
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(isDestructive ? Color.white : Color.primary)
                 .contentTransition(.symbolEffect(.replace))
-                .opacity(min(1, max(0, (Double(width) - 12) / 18)))
-                // Render a full-size rounded control, then scale BOTH dimensions.
-                // The outer slot reserves the measured height throughout the drag.
-                .frame(width: layout.buttonWidth, height: measuredRowHeight)
-                .swipeLobeSurface(fusion: fusion, useLiquidGlass: useLiquidGlass, colorScheme: colorScheme,
-                    radius: layout.buttonRadius,
-                    tint: isDestructive ? Color(red: 1, green: 0.12, blue: 0.19) : nil,
-                    tintOpacity: isDestructive ? 0.92 : 0.16, interactive: false)
+                .opacity(item.glyphOpacity)
+                .frame(width: item.rect.width, height: item.rect.height)
+                .background {
+                    if isDestructive {
+                        FocusSwipeTint(layout: layout, covered: covered)
+                            .fill(Color(red: 1, green: 0.12, blue: 0.19).opacity(0.92))
+                            .opacity(min(1, Double(item.exposure * 3)))
+                    }
+                }
                 .clipShape(actionShape)
                 .contentShape(actionShape)
         }
-        .buttonStyle(SpringCapsuleStyle(shape: actionShape, pressedScale: 0.93))
-        .scaleEffect(fraction)
-        .opacity(min(1, Double(width / 14)))
-        .frame(width: width, height: measuredRowHeight)
+        .buttonStyle(SpringCapsuleStyle(shape: actionShape, pressedScale: 0.97))
+        .offset(x: item.rect.minX)
         .transition(.identity)
-        .allowsHitTesting(isOpen && motion == nil && !gestureInProgress && fraction >= 0.999)
-        .accessibilityHidden(!isOpen || motion != nil || gestureInProgress || fraction < 0.999)
+        .allowsHitTesting(ready)
+        .accessibilityHidden(!ready)
         .accessibilityLabel(accessibilityTitle)
         .accessibilityIdentifier("swipe.\(key).\(rowKey)")
     }
 
     private func handleClearTap() {
+        guard !isDeleting, motion == nil else { return }
         if isConfirmingDelete {
             deleteRow()
             return
         }
-
         lightTrigger += 1
-        withAnimation(.spring(response: 0.28, dampingFraction: 0.76)) {
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
             isConfirmingDelete = true
         }
-        // Confirmation remains armed only while this rail is open. A new
-        // swipe, closure or background transition disarms it. No race with
-        // accessibility/gesture settling or slow deliberate second taps.
+        settle(to: layout.confirmationPull)
     }
 
     private func deleteRow() {
         guard !isDeleting else { return }
         mediumTrigger += 1
-        withAnimation(.timingCurve(0.22, 1.0, 0.36, 1.0, duration: 0.26)) {
-            isConfirmingDelete = false
-            // Fade the same open geometry. Collapsing the slot here briefly
-            // repainted the full-width card underneath the delete icon.
+        settle(to: layout.maximumPull)
+        // Preserve the expanded confirmation surface while the next row
+        // moves into place. Never paint the resting card on the way out.
+        withAnimation(.easeOut(duration: reduceMotion ? 0.10 : 0.21)) {
             isDeleting = true
             activeSwipedKey = nil
-            motion = nil
         }
-
         Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 270_000_000)
-            withAnimation(.spring(response: 0.40, dampingFraction: 0.88)) {
+            try? await Task.sleep(for: .milliseconds(reduceMotion ? 100 : 175))
+            withAnimation(reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.88)) {
                 onConfirmDelete()
             }
         }
@@ -4423,7 +4368,7 @@ struct ContentView: View {
     private func prepareStaticQARoute() async {
         guard !staticQAStarted,
               let route = FocusStaticQARail.route,
-              ["focus", "tasks", "tasks-mid", "tasks-open", "settings", "insights-month", "mori"].contains(route),
+              ["focus", "tasks", "tasks-mid", "tasks-open", "tasks-deep", "settings", "insights-month", "mori"].contains(route),
               let cache = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first else { return }
         staticQAStarted = true
         try? FileManager.default.createDirectory(at: cache, withIntermediateDirectories: true)
@@ -4442,7 +4387,7 @@ struct ContentView: View {
         markStage("selecting-route")
         switch route {
         case "tasks": selectTab(.tasks, animated: false)
-        case "tasks-mid", "tasks-open":
+        case "tasks-mid", "tasks-open", "tasks-deep":
             // This in-memory fixture is deliberately not saved by the debug
             // task-change observer and never reaches a widget or network.
             tasks = [FocusTask(id: FocusStaticQARail.taskID, title: "Reading and reviewing tomorrow's plan",

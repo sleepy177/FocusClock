@@ -166,7 +166,7 @@ jobs:
               "Only the newest live dock page owns anchors, renderer, and task commands": "func owns(_ id: UUID)" in interaction and "focusDockLayerOwner" in interaction and "captureTransitionSource: ownsPage" in app and "guard ownsPage && createRequested" in tasks and "testOnlyNewestDockLayerOwnsSharedCommandsAndRenderer" in interaction_tests,
               "Mori foreground stays whole while only its background reveals radially": "MoriComponentReveal" in wave and app.count(".mask(MoriWaveMask(progress: moriRevealProgress, source: moriSourceFrame))") == 1 and "testMoriForegroundRevealsWholeComponentsAndReverses" in interaction_tests,
               "slide rail remains bounded and interruptible": "LiquidSwipeGeometry" in rails and "motion?.value(at: CACurrentMediaTime())" in app and "testRetouchStartsFromVisiblePositionAndReverses" in video_tests,
-              "card canvas and leading anchor stay fixed while native text truncates without a gradient mask": ".frame(width: layout.width, alignment: .leading)" in app and ".frame(width: cardWidth, alignment: .leading)" in app and ".mask {" not in app.split("private func rowSurface(pull:", 1)[1].split("private func fusedNotificationSurface", 1)[0] and "cardTranslation" in rails and "testRailTranslatesConstantWidthCardInsteadOfReflowingIt" in video_tests and "Leading card anchor must stay fixed." in visual_tests,
+              "notification content translates as one rigid card with a stationary accessible viewport": ".frame(width: layout.width, alignment: .leading)" in app and ".frame(width: layout.cardWidth(pull), height: measuredRowHeight)" in app and ".offset(x: -travel)" in app and "cardTranslation" in rails and "testRailTranslatesConstantWidthCardInsteadOfReflowingIt" in video_tests and "remove.frame.width, restingDeleteWidth * 2" in visual_tests,
               "widget intents execute in the app process": all(f"struct {name}: LiveActivityIntent" in widget_intents for name in ("StartFocusWidgetIntent", "ToggleFocusWidgetIntent", "EndFocusWidgetIntent")),
               "widget does not fake unavailable shared state": "containerURL(forSecurityApplicationGroupIdentifier:" in widget_snapshot and "FocusWidgetFallbackControls" in home_widget and "FocusWidgetFallbackControls" in today_widget,
               "health is restored on entry and replies scroll to their beginning": 'proxy.scrollTo("mori-health-top", anchor: .top)' in app and "proxy.scrollTo(last.id, anchor: .top)" in app,
@@ -193,7 +193,7 @@ jobs:
               "Thinking and return move every site continuously rather than switching particle populations": "thoughtPosition" in metal and "float slot = float(stableIndex)" in metal and "thoughtProgress" in metal and "thoughtDot" not in metal and "MoriBlackHoleEffect" not in app,
               "Single quiet timer ring without extra waves": "FocusDialVisual(" in app and "animatesTick" in dial and "FocusDialWave" not in dial and "TimelineView(" not in dial and ".focusSurfacePulse(" not in app.split("private var actionButtons:", 1)[1].split("timer.primary", 1)[0],
               "Five editable fields follow keyboard focus instead of tap beams": app.count(".focusFieldOutline(") == 3 and tasks.count(".focusFieldOutline(") == 2 and "FocusTapBeam" not in interaction and ".focusTapBeam(" not in app + tasks and "testOnlyFocusedFieldShowsOutline" in interaction_tests,
-              "Notification actions keep their roundness and true fusion while opening": ".clipShape(actionShape)" in app and ".clipShape(rowShape)" in app and ".scaleEffect(fraction)" in app and "FocusSwipeFusionShape(layout:" in app and "FocusGooeyBridge(strength:" in interaction and "merged.union(connection)" in interaction and "testNotificationButtonsNeverBecomeFullHeightStripes" in interaction_tests and "testFusedNotificationPathActuallyContainsNecksAndSeparatesAtRest" in interaction_tests and "testFusionNeckTangentsFollowActualNativeRoundedShoulders" in interaction_tests and "upperContour(left:" in interaction,
+              "Notification actions keep their roundness and true fusion while opening": ".clipShape(actionShape)" in app and ".clipShape(rowShape)" in app and ".clipShape(silhouette)" in app and "testNotificationClearsFromRightAndRetracesOnReversal" in interaction_tests and "FocusSwipeTint(layout:" in app and "FocusSwipeFusionShape(layout:" in app and "FocusGooeyBridge(strength:" in interaction and "merged.union(connection)" in interaction and "testNotificationButtonsNeverBecomeFullHeightStripes" in interaction_tests and "testFusedNotificationPathActuallyContainsNecksAndSeparatesAtRest" in interaction_tests and "testFusionNeckTangentsFollowActualNativeRoundedShoulders" in interaction_tests and "upperContour(left:" in interaction,
               "Floating chrome blurs actual scrolling content instead of clipping its viewport": "FocusFloatingChromeFrost" in app and "FocusChromeMargins" in app and app.count(".focusMainScrollMargins()") >= 4 and ".focusMainScrollMargins()" in tasks and "contentMargins(.vertical" in interaction and "FocusScrollEdgeCoverage.resolve" in interaction and "geometry.contentOffset.y" in interaction and "geometry.containerSize.height" in interaction and "coverage: coverage.bottom" in app and "if coverage.showsTopMaterial" in app and "if coverage.showsBottomMaterial" in app and "XCTAssertFalse(short.showsTopMaterial)" in interaction_tests,
               "Detail open and return preserve source and never scale the whole wallpaper or glyphs": ".overlayPreferenceValue(FocusInsightAnchorKey.self)" in app and "FocusInsightMorphSurface(progress:" in app and "FocusInsightContentReveal(progress:" in app and ".background { pageBackdrop }" in app and ".opacity(1 - Double(statsDetailProgress))" in app and "insights.detail.records" in visual_tests and "date.frame.midY" in visual_tests and "insights.detail.back" in visual_tests and "swipeReturned" in visual_tests and "testInsightMaterialMorphPreservesExactSourceAndDestination" in interaction_tests,
               "Dock waves preserve the outgoing composition": "FocusDockWaveStack" in app and "FocusDockLayerMask" in wave and ".destinationOut" in wave and "testRapidDockRetargetPreservesTheActuallyVisibleComposition" in interaction_tests,
@@ -208,7 +208,7 @@ jobs:
               "health cards remain present before access": "if !healthAccessRequested" in app,
               "Mori close cancels delayed health-card suction": "healthCardAbsorptionTask?.cancel()" in app,
               "active task completion swipe action": "onComplete: task.isCompleted ? nil : {" in tasks,
-              "visible destructive swipe tint": "tintOpacity: isDestructive ? 0.92 : 0.16" in app and "Color(red: 1, green: 0.12, blue: 0.19)" in app,
+              "visible destructive swipe tint": "Color(red: 1, green: 0.12, blue: 0.19).opacity(0.92)" in app and "action.subtracting(surface)" in interaction,
               "task edit swipe action": "onEdit: {" in tasks,
               "analytic spring uses explicit Float math": "let omega: Float = sqrt(Float(170.0))" in swift,
               "widget timer intent uses shared snapshot": "FocusWidgetSharedStore.save(snapshot)" in widget_intents,
@@ -291,12 +291,21 @@ jobs:
                       precondition(abs(row.drag(from: end, previousX: -1000, currentX: -999) - (end - 1)) < 0.001)
                       for step in 0...360 {
                           let t = CGFloat(step) / 360
-                          let pull = row.fullReveal * t
-                          let extent = row.cardWidth(pull) + count * (row.actionWidth(pull) + gap * t)
-                          precondition(abs(extent - width) < 0.001)
-                          precondition(abs(row.actionHeight(pull) - height * t) < 0.001)
-                          precondition(abs(row.actionWidth(pull) - row.buttonWidth * t) < 0.001)
-                          precondition((0...1).contains(row.bridgeStrength(pull)))
+                          let pull = row.maximumPull * t
+                          precondition(abs(row.cardTranslation(pull) + pull) < 0.001)
+                          let items = row.actions(pull)
+                          if step > 0 { precondition(items.first?.index == 0) }
+                          var right = width
+                          for item in items {
+                              precondition(abs(item.rect.maxX - right) < 0.001)
+                              precondition(item.rect.minX >= -0.001)
+                              precondition(item.rect.width + 0.001 >= row.buttonWidth)
+                              precondition(item.rect.height == height)
+                              precondition((0...1).contains(item.neck))
+                              right = item.rect.minX - gap
+                          }
+                          if pull >= row.confirmationPull { precondition(items.count == 1) }
+                          precondition(row.restingPull(pull, origin: 0, projected: width * 2) <= row.fullReveal)
                           samples += 1
                       }
                   }
@@ -484,7 +493,7 @@ jobs:
               "Only the newest live dock page owns anchors, renderer, and task commands": "func owns(_ id: UUID)" in interaction and "focusDockLayerOwner" in interaction and "captureTransitionSource: ownsPage" in app and "guard ownsPage && createRequested" in tasks and "testOnlyNewestDockLayerOwnsSharedCommandsAndRenderer" in interaction_tests,
               "Mori foreground stays whole while only its background reveals radially": "MoriComponentReveal" in wave and app.count(".mask(MoriWaveMask(progress: moriRevealProgress, source: moriSourceFrame))") == 1 and "testMoriForegroundRevealsWholeComponentsAndReverses" in interaction_tests,
               "slide rail remains bounded and interruptible": "LiquidSwipeGeometry" in rails and "motion?.value(at: CACurrentMediaTime())" in app and "testRetouchStartsFromVisiblePositionAndReverses" in video_tests,
-              "card canvas and leading anchor stay fixed while native text truncates without a gradient mask": ".frame(width: layout.width, alignment: .leading)" in app and ".frame(width: cardWidth, alignment: .leading)" in app and ".mask {" not in app.split("private func rowSurface(pull:", 1)[1].split("private func fusedNotificationSurface", 1)[0] and "cardTranslation" in rails and "testRailTranslatesConstantWidthCardInsteadOfReflowingIt" in video_tests and "Leading card anchor must stay fixed." in visual_tests,
+              "notification content translates as one rigid card with a stationary accessible viewport": ".frame(width: layout.width, alignment: .leading)" in app and ".frame(width: layout.cardWidth(pull), height: measuredRowHeight)" in app and ".offset(x: -travel)" in app and "cardTranslation" in rails and "testRailTranslatesConstantWidthCardInsteadOfReflowingIt" in video_tests and "remove.frame.width, restingDeleteWidth * 2" in visual_tests,
               "widget intents execute in the app process": all(f"struct {name}: LiveActivityIntent" in widget_intents for name in ("StartFocusWidgetIntent", "ToggleFocusWidgetIntent", "EndFocusWidgetIntent")),
               "widget does not fake unavailable shared state": "containerURL(forSecurityApplicationGroupIdentifier:" in widget_snapshot and "FocusWidgetFallbackControls" in home_widget and "FocusWidgetFallbackControls" in today_widget,
               "health is restored on entry and replies scroll to their beginning": 'proxy.scrollTo("mori-health-top", anchor: .top)' in app and "proxy.scrollTo(last.id, anchor: .top)" in app,
@@ -511,7 +520,7 @@ jobs:
               "Thinking and return move every site continuously rather than switching particle populations": "thoughtPosition" in metal and "float slot = float(stableIndex)" in metal and "thoughtProgress" in metal and "thoughtDot" not in metal and "MoriBlackHoleEffect" not in app,
               "Single quiet timer ring without extra waves": "FocusDialVisual(" in app and "animatesTick" in dial and "FocusDialWave" not in dial and "TimelineView(" not in dial and ".focusSurfacePulse(" not in app.split("private var actionButtons:", 1)[1].split("timer.primary", 1)[0],
               "Five editable fields follow keyboard focus instead of tap beams": app.count(".focusFieldOutline(") == 3 and tasks.count(".focusFieldOutline(") == 2 and "FocusTapBeam" not in interaction and ".focusTapBeam(" not in app + tasks and "testOnlyFocusedFieldShowsOutline" in interaction_tests,
-              "Notification actions keep their roundness and true fusion while opening": ".clipShape(actionShape)" in app and ".clipShape(rowShape)" in app and ".scaleEffect(fraction)" in app and "FocusSwipeFusionShape(layout:" in app and "FocusGooeyBridge(strength:" in interaction and "merged.union(connection)" in interaction and "testNotificationButtonsNeverBecomeFullHeightStripes" in interaction_tests and "testFusedNotificationPathActuallyContainsNecksAndSeparatesAtRest" in interaction_tests and "testFusionNeckTangentsFollowActualNativeRoundedShoulders" in interaction_tests and "upperContour(left:" in interaction,
+              "Notification actions keep their roundness and true fusion while opening": ".clipShape(actionShape)" in app and ".clipShape(rowShape)" in app and ".clipShape(silhouette)" in app and "testNotificationClearsFromRightAndRetracesOnReversal" in interaction_tests and "FocusSwipeTint(layout:" in app and "FocusSwipeFusionShape(layout:" in app and "FocusGooeyBridge(strength:" in interaction and "merged.union(connection)" in interaction and "testNotificationButtonsNeverBecomeFullHeightStripes" in interaction_tests and "testFusedNotificationPathActuallyContainsNecksAndSeparatesAtRest" in interaction_tests and "testFusionNeckTangentsFollowActualNativeRoundedShoulders" in interaction_tests and "upperContour(left:" in interaction,
               "Floating chrome blurs actual scrolling content instead of clipping its viewport": "FocusFloatingChromeFrost" in app and "FocusChromeMargins" in app and app.count(".focusMainScrollMargins()") >= 4 and ".focusMainScrollMargins()" in tasks and "contentMargins(.vertical" in interaction and "FocusScrollEdgeCoverage.resolve" in interaction and "geometry.contentOffset.y" in interaction and "geometry.containerSize.height" in interaction and "coverage: coverage.bottom" in app and "if coverage.showsTopMaterial" in app and "if coverage.showsBottomMaterial" in app and "XCTAssertFalse(short.showsTopMaterial)" in interaction_tests,
               "Detail open and return preserve source and never scale the whole wallpaper or glyphs": ".overlayPreferenceValue(FocusInsightAnchorKey.self)" in app and "FocusInsightMorphSurface(progress:" in app and "FocusInsightContentReveal(progress:" in app and ".background { pageBackdrop }" in app and ".opacity(1 - Double(statsDetailProgress))" in app and "insights.detail.records" in visual_tests and "date.frame.midY" in visual_tests and "insights.detail.back" in visual_tests and "swipeReturned" in visual_tests and "testInsightMaterialMorphPreservesExactSourceAndDestination" in interaction_tests,
               "Dock waves preserve the outgoing composition": "FocusDockWaveStack" in app and "FocusDockLayerMask" in wave and ".destinationOut" in wave and "testRapidDockRetargetPreservesTheActuallyVisibleComposition" in interaction_tests,
@@ -526,7 +535,7 @@ jobs:
               "health cards remain present before access": "if !healthAccessRequested" in app,
               "Mori close cancels delayed health-card suction": "healthCardAbsorptionTask?.cancel()" in app,
               "active task completion swipe action": "onComplete: task.isCompleted ? nil : {" in tasks,
-              "visible destructive swipe tint": "tintOpacity: isDestructive ? 0.92 : 0.16" in app and "Color(red: 1, green: 0.12, blue: 0.19)" in app,
+              "visible destructive swipe tint": "Color(red: 1, green: 0.12, blue: 0.19).opacity(0.92)" in app and "action.subtracting(surface)" in interaction,
               "task edit swipe action": "onEdit: {" in tasks,
               "analytic spring uses explicit Float math": "let omega: Float = sqrt(Float(170.0))" in swift,
               "widget timer intent uses shared snapshot": "FocusWidgetSharedStore.save(snapshot)" in widget_intents,
@@ -720,7 +729,7 @@ jobs:
                   except Exception as exc:
                       report.append({"appearance":appearance,"status":"appearance_failed", **error_details(exc)})
                       continue
-                  for route in ("insights-month", "mori", "focus", "tasks", "tasks-mid", "tasks-open", "settings"):
+                  for route in ("insights-month", "mori", "focus", "tasks", "tasks-mid", "tasks-open", "tasks-deep", "settings"):
                       name = f"{appearance}-{route}"
                       try:
                           marker.unlink(missing_ok=True)
@@ -752,7 +761,7 @@ jobs:
                           sim("io", device, "screenshot", str(image), timeout=20)
                           assert image.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
                           report.append({"route":route,"appearance":appearance,"status":"captured","file":image.name,
-                                         "fixture":route in ("tasks-mid", "tasks-open")})
+                                         "fixture":route in ("tasks-mid", "tasks-open", "tasks-deep")})
                       except Exception as exc:
                           report.append({"route":route,"appearance":appearance,"status":"failed", **error_details(exc)})
                           print(f"{name}: {exc}", flush=True)
@@ -767,7 +776,7 @@ jobs:
               except Exception: pass
               try: sim("ui", device, "appearance", "light", check=False, timeout=10)
               except Exception: pass
-          assert len(report) == 14 and all(x["status"] == "captured" for x in report), "Some native stills unavailable; inspect results"
+          assert len(report) == 16 and all(x["status"] == "captured" for x in report), "Some native stills unavailable; inspect results"
           PY
 
       - name: Upload directly captured native static pages
@@ -791,6 +800,36 @@ jobs:
             -scheme FocusClockVisualQA \
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
             -derivedDataPath build-tests CODE_SIGNING_ALLOWED=NO
+
+      - name: Test task swipe regression on restarted simulator
+        if: ${{ !cancelled() && steps.local_ui_build.outcome == 'success' }}
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          python3 Scripts/run_bounded_qa.py --seconds 35 -- xcrun simctl shutdown "$SIMULATOR_ID" || true
+          python3 Scripts/run_bounded_qa.py --seconds 35 -- xcrun simctl boot "$SIMULATOR_ID" || true
+          python3 Scripts/run_bounded_qa.py --seconds 240 -- xcrun simctl bootstatus "$SIMULATOR_ID" -b
+          python3 Scripts/run_bounded_qa.py --seconds 30 -- xcrun simctl uninstall "$SIMULATOR_ID" com.focusclock.user.app || true
+          xcrun simctl status_bar "$SIMULATOR_ID" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100 || true
+          mkdir -p visual-swipe
+          python3 Scripts/run_bounded_qa.py --seconds 360 -- xcodebuild test-without-building \
+            -project FocusClock.xcodeproj \
+            -scheme FocusClockVisualQA \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
+            -destination-timeout 120 \
+            -derivedDataPath build-tests \
+            -parallel-testing-enabled NO \
+            -only-testing:FocusClockUITests/MoriVisualUITests/testTaskSwipeRevealsActionsAndRequiresConfirmation \
+            -resultBundlePath visual-swipe/FocusClockSwipeQA.xcresult \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Upload independent swipe diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: FocusClock-Swipe-QA-${{ github.sha }}
+          path: visual-swipe/
+          if-no-files-found: warn
 
       - name: Capture independent native design audit (light)
         if: ${{ !cancelled() && steps.local_ui_build.outcome == 'success' }}
@@ -903,36 +942,6 @@ jobs:
         with:
           name: FocusClock-Local-QA-${{ github.sha }}
           path: visual-qa/
-          if-no-files-found: warn
-
-      - name: Test task swipe regression on restarted simulator
-        if: ${{ !cancelled() && steps.local_ui_build.outcome == 'success' }}
-        timeout-minutes: 15
-        run: |
-          set -euo pipefail
-          python3 Scripts/run_bounded_qa.py --seconds 35 -- xcrun simctl shutdown "$SIMULATOR_ID" || true
-          python3 Scripts/run_bounded_qa.py --seconds 35 -- xcrun simctl boot "$SIMULATOR_ID" || true
-          python3 Scripts/run_bounded_qa.py --seconds 240 -- xcrun simctl bootstatus "$SIMULATOR_ID" -b
-          python3 Scripts/run_bounded_qa.py --seconds 30 -- xcrun simctl uninstall "$SIMULATOR_ID" com.focusclock.user.app || true
-          xcrun simctl status_bar "$SIMULATOR_ID" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100 || true
-          mkdir -p visual-swipe
-          python3 Scripts/run_bounded_qa.py --seconds 360 -- xcodebuild test-without-building \
-            -project FocusClock.xcodeproj \
-            -scheme FocusClockVisualQA \
-            -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
-            -destination-timeout 120 \
-            -derivedDataPath build-tests \
-            -parallel-testing-enabled NO \
-            -only-testing:FocusClockUITests/MoriVisualUITests/testTaskSwipeRevealsActionsAndRequiresConfirmation \
-            -resultBundlePath visual-swipe/FocusClockSwipeQA.xcresult \
-            CODE_SIGNING_ALLOWED=NO
-
-      - name: Upload independent swipe diagnostics
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: FocusClock-Swipe-QA-${{ github.sha }}
-          path: visual-swipe/
           if-no-files-found: warn
 
       - name: Test optional rhythm suggestions on clean simulator

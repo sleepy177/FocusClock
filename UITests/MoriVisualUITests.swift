@@ -187,7 +187,7 @@ final class MoriVisualUITests: XCTestCase {
     /// independently checks the real drag, reverse and confirmation.
     @MainActor
     func testVisual05NotificationFixtureForReview() throws {
-        for route in ["tasks-mid", "tasks-open"] {
+        for route in ["tasks-mid", "tasks-open", "tasks-deep"] {
             let app = visualReviewApp(route: route)
             let row = app.descendants(matching: .any).matching(
                 identifier: "swipe.card.task_DAB0999F-9D5A-4A70-83E9-8DAF6F152735").firstMatch
@@ -560,10 +560,10 @@ final class MoriVisualUITests: XCTestCase {
         keepFrame("notification-actions-before-assertions")
         XCTAssertTrue(edit.isHittable)
         XCTAssertTrue(complete.isHittable)
-        XCTAssertGreaterThanOrEqual(row.frame.width, 96, "Keep a readable leading title viewport.")
-        XCTAssertEqual(row.frame.minX, originalCardFrame.minX, accuracy: 2, "Leading card anchor must stay fixed.")
-        XCTAssertEqual(row.frame.height, originalCardFrame.height, accuracy: 3, "Text truncation cannot reflow the rail.")
-        XCTAssertTrue(row.label.contains("Swipe QA long reading task"), "Full title stays accessible when the visible text truncates.")
+        XCTAssertGreaterThanOrEqual(row.frame.width, 96, "Keep the trailing duration visible.")
+        XCTAssertEqual(row.frame.minX, originalCardFrame.minX, accuracy: 2, "Only the accessible viewport stays anchored.")
+        XCTAssertEqual(row.frame.height, originalCardFrame.height, accuracy: 3, "Rigid translation must not reflow the rail.")
+        XCTAssertTrue(row.label.contains("Swipe QA long reading task"), "Full title stays accessible when the leading text moves offscreen.")
         XCTAssertEqual(remove.frame.height, row.frame.height, accuracy: 4)
         XCTAssertEqual(edit.frame.height, row.frame.height, accuracy: 4)
         XCTAssertEqual(complete.frame.height, row.frame.height, accuracy: 4)
@@ -571,6 +571,9 @@ final class MoriVisualUITests: XCTestCase {
             XCTAssertEqual(action.frame.midY, row.frame.midY, accuracy: 3)
             XCTAssertGreaterThanOrEqual(action.frame.width, 43)
         }
+        XCTAssertLessThan(row.frame.maxX, originalCardFrame.maxX - 100)
+        XCTAssertEqual(remove.frame.maxX, originalCardFrame.maxX, accuracy: 2)
+        let restingDeleteWidth = remove.frame.width
         XCTAssertLessThan(row.frame.maxX, complete.frame.minX)
         XCTAssertLessThan(complete.frame.maxX, edit.frame.minX)
         XCTAssertLessThan(edit.frame.maxX, remove.frame.minX)
@@ -592,6 +595,11 @@ final class MoriVisualUITests: XCTestCase {
         // Deliberately exceed the old 3-second auto-reset window.
         sleep(4)
         XCTAssertEqual(remove.label, "确认删除")
+        XCTAssertFalse(complete.exists)
+        XCTAssertFalse(edit.exists)
+        XCTAssertGreaterThan(remove.frame.width, restingDeleteWidth * 2)
+        XCTAssertEqual(remove.frame.maxX, originalCardFrame.maxX, accuracy: 2)
+        XCTAssertEqual(remove.frame.height, originalCardFrame.height, accuracy: 3)
         keepFrame("notification-delete-confirm")
         remove.tap()
         let deleted = NSPredicate(format: "exists == false")

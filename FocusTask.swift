@@ -337,22 +337,20 @@ struct TaskBoardView: View {
                                 Spacer(minLength: 4)
                             }
 
-                            HStack(spacing: 6) {
-                                if !task.category.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                                    Text(task.category)
-                                        .lineLimit(1)
-                                    Text("·")
-                                        .foregroundStyle(.tertiary)
-                                }
-                                Text(l10n.formatMinutes(task.estimatedMinutes))
-                                    .monospacedDigit()
+                            if !task.category.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                Text(task.category)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
                                     .lineLimit(1)
-                                    .layoutPriority(1)
-                                Spacer(minLength: 0)
                             }
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
                         }
+                        // Like a notification timestamp, this remains visible as
+                        // the leading portion travels off the screen.
+                        Text(l10n.formatMinutes(task.estimatedMinutes))
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .layoutPriority(1)
                     }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 14)

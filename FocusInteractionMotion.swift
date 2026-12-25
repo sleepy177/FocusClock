@@ -491,40 +491,47 @@ enum FocusCalendarDayRole: Equatable {
     }
 }
 
-/// A single connected filled path for the actual card, expanding button
-/// lobes and the intervening necks. Boolean union removes the internal seams
-/// between the overlapped paths so light glass shows one continuous contour.
+/// One native glass surface from closed through fully extended. The canvas
+/// travels with the card, extending only on its trailing side. No rectangle
+/// is used to crop the visible part of a rounded button.
 struct FocusSwipeFusionShape: Shape {
     let layout: LiquidSwipeGeometry
     let pull: CGFloat
+    var showsNecks = true
 
     func path(in rect: CGRect) -> Path {
-        let fraction = layout.fraction(pull)
-        let cardWidth = layout.cardWidth(pull)
-        let width = layout.actionWidth(pull)
-        let height = layout.actionHeight(pull)
-        let gap = layout.gap * fraction
-        let strength = layout.bridgeStrength(pull)
-        let card = CGRect(x: rect.minX, y: rect.minY, width: cardWidth, height: rect.height)
-        var previousBounds = card
-        var previous = RoundedRectangle(cornerRadius: layout.cornerRadius, style: .continuous).path(in: card)
-        var merged = previous
-        guard fraction > 0, width > 0, height > 0 else { return merged }
-        let radius = layout.buttonRadius * fraction
-        for index in 0..<Int(layout.count) {
-            let seamX = rect.minX + cardWidth + CGFloat(index) * (width + gap)
-            let lobe = CGRect(x: seamX + gap, y: rect.midY - height / 2,
-                              width: width, height: height)
-            let rounded = RoundedRectangle(cornerRadius: radius, style: .continuous).path(in: lobe)
-            if let connection = FocusGooeyBridge(strength: strength).path(
-                left: previous, leftBounds: previousBounds, right: rounded, rightBounds: lobe) {
+        let card = CGRect(origin: rect.origin, size: CGSize(width: layout.width, height: layout.height))
+        let base = RoundedRectangle(cornerRadius: layout.cornerRadius, style: .continuous).path(in: card)
+        let travel = -layout.cardTranslation(pull)
+        var merged = base
+        for item in layout.actions(pull) {
+            let frame = item.rect.offsetBy(dx: rect.minX + travel, dy: rect.minY)
+            let rounded = RoundedRectangle(cornerRadius: layout.buttonRadius, style: .continuous).path(in: frame)
+            // Only the innermost emerging action is connected to the card.
+            // Fully exposed earlier actions have already separated.
+            if showsNecks, item.neck > 0.001,
+               let connection = FocusGooeyBridge(strength: item.neck).path(
+                    left: base, leftBounds: card, right: rounded, rightBounds: frame) {
                 merged = merged.union(connection)
             }
             merged = merged.union(rounded)
-            previous = rounded
-            previousBounds = lobe
         }
         return merged
+    }
+}
+
+/// Subtract the actual moving card contour from the tint, so its trailing
+/// corners stay clear even when a partly revealed action overlaps it.
+struct FocusSwipeTint: Shape {
+    let layout: LiquidSwipeGeometry
+    let covered: CGFloat
+    func path(in rect: CGRect) -> Path {
+        let action = RoundedRectangle(cornerRadius: layout.buttonRadius, style: .continuous).path(in: rect)
+        guard covered > 0 else { return action }
+        let card = CGRect(x: rect.minX + covered - layout.width, y: rect.minY,
+                          width: layout.width, height: rect.height)
+        let surface = RoundedRectangle(cornerRadius: layout.cornerRadius, style: .continuous).path(in: card)
+        return action.subtracting(surface)
     }
 }
 

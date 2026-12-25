@@ -149,7 +149,6 @@ struct TaskBoardView: View {
     let useLiquidGlass: Bool
     let colorScheme: ColorScheme
     let onSelect: (FocusTask) -> Void
-    @Binding var activeSwipedKey: String?
     @Binding var createRequested: Bool
     let ownsPage: Bool
     @State private var editorRoute: TaskEditorRoute?
@@ -160,8 +159,8 @@ struct TaskBoardView: View {
     private var completedTasks: [FocusTask] { tasks.filter { $0.isCompleted } }
 
     var body: some View {
-        ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 14) {
+        List {
+            Section {
                 Button {
                     editorRoute = TaskEditorRoute(task: nil)
                 } label: {
@@ -189,8 +188,10 @@ struct TaskBoardView: View {
                 .focusSurfacePulse(accent: accentColor, cornerRadius: 20)
                 .focusNavigationSource("task-create", in: taskEditorNamespace, enabled: !reduceMotion)
                 .accessibilityIdentifier("task.new")
-
-                if activeTasks.isEmpty {
+                .focusListCell()
+            }
+            if activeTasks.isEmpty {
+                Section {
                     VStack(spacing: 8) {
                         Image(systemName: "checklist")
                             .font(.system(size: 30))
@@ -206,26 +207,29 @@ struct TaskBoardView: View {
                     .frame(maxWidth: .infinity)
                     .padding(22)
                     .focusContentSurface(colorScheme: colorScheme, cornerRadius: 20)
-                } else {
-                    sectionHeader(l10n.taskActive, count: activeTasks.count)
-                    ForEach(activeTasks) { task in
-                        taskRow(task)
-                    }
+                    .focusListCell()
                 }
-
-                if !completedTasks.isEmpty {
-                    sectionHeader(l10n.taskCompleted, count: completedTasks.count)
-                    ForEach(completedTasks) { task in
-                        taskRow(task)
-                    }
+            } else {
+                Section {
+                    sectionHeader(l10n.taskActive, count: activeTasks.count)
+                        .focusListCell()
+                }
+                ForEach(activeTasks) { task in
+                    Section { taskRow(task) }
                 }
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 8)
-            .padding(.bottom, 20)
-            .frame(maxWidth: 620)
-            .frame(maxWidth: .infinity)
+
+            if !completedTasks.isEmpty {
+                Section {
+                    sectionHeader(l10n.taskCompleted, count: completedTasks.count)
+                        .focusListCell()
+                }
+                ForEach(completedTasks) { task in
+                    Section { taskRow(task) }
+                }
+            }
         }
+        .focusCardList(maxWidth: 620)
         .focusMainScrollMargins()
         .scrollBounceBehavior(.basedOnSize)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -283,20 +287,16 @@ struct TaskBoardView: View {
                         task.priority == .normal ? "" : l10n.priorityName(task.priority),
                         l10n.formatMinutes(task.estimatedMinutes)]
             .filter { !$0.isEmpty }.joined(separator: ", ")
-        return LiquidSwipeDeleteRow(
+        return NativeSwipeRow(
             rowKey: "task_\(task.id.uuidString)",
             rowAccessibilityLabel: rowLabel,
             useLiquidGlass: useLiquidGlass,
             colorScheme: colorScheme,
-            interactiveContent: true,
-            swipeMinimumDistance: 12,
-            horizontalIntentRatio: 1.45,
             l10n: l10n,
-            activeSwipedKey: $activeSwipedKey,
             onTapCard: task.isCompleted ? nil : { onSelect(task) },
             onComplete: task.isCompleted ? nil : {
                 guard let index = tasks.firstIndex(where: { $0.id == task.id }) else { return }
-                withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) {
+                withAnimation(reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.82)) {
                     tasks[index].isCompleted = true
                 }
             },
@@ -304,7 +304,6 @@ struct TaskBoardView: View {
                 editorRoute = TaskEditorRoute(task: task)
             },
             completeTitle: l10n.taskMarkComplete,
-            editTitle: l10n.taskEditAction,
             onConfirmDelete: {
                 tasks.removeAll { $0.id == task.id }
             }

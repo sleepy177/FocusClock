@@ -957,412 +957,108 @@ private struct StandByClockDigits: View {
     }
 }
 
-// MARK: - Notification-Style Swipe Actions (Liquid Glass Preserved)
+// MARK: - System list actions
 
-#if DEBUG && targetEnvironment(simulator)
-/// Static QA may render a deterministic fixture through the actual native
-/// rail at a requested geometry fraction. It is not a gesture test and is
-/// never included in a Release app or used with users' task data.
-private enum FocusStaticQARail {
-    static let taskID = UUID(uuidString: "DAB0999F-9D5A-4A70-83E9-8DAF6F152735")!
-    static var route: String? {
-        ProcessInfo.processInfo.environment["FOCUSCLOCK_QA_STATIC_ROUTE"]
-            ?? UserDefaults.standard.string(forKey: "focusclock.qa.route")
+extension View {
+    /// Each card is its own inset group. The list owns the scroll axis,
+    /// corner clipping, swipe tracking, velocity and open-row coordination.
+    func focusCardList(maxWidth: CGFloat) -> some View {
+        self.listStyle(.insetGrouped)
+            .listSectionSpacing(12)
+            .scrollContentBackground(.hidden)
+            .scrollIndicators(.hidden)
+            .environment(\.defaultMinListRowHeight, 0)
+            .frame(maxWidth: maxWidth)
+            .frame(maxWidth: .infinity)
     }
-    static func fraction(for rowKey: String) -> CGFloat? {
-        guard rowKey == "task_\(taskID.uuidString)" else { return nil }
-        switch route {
-        case "tasks-mid": return 0.46
-        case "tasks-open": return 1
-        case "tasks-deep": return 1.26
-        default: return nil
-        }
+
+    func focusListCell() -> some View {
+        self.listRowInsets(EdgeInsets())
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
     }
 }
-#endif
 
-struct LiquidSwipeDeleteRow<RowContent: View>: View {
+struct NativeSwipeRow<RowContent: View>: View {
     let rowKey: String
     let rowAccessibilityLabel: String
     let useLiquidGlass: Bool
     let colorScheme: ColorScheme
-    let interactiveContent: Bool
-    let swipeMinimumDistance: CGFloat
-    let horizontalIntentRatio: CGFloat
     let l10n: L10n
-    @Binding var activeSwipedKey: String?
     let onTapCard: (() -> Void)?
     let onComplete: (() -> Void)?
     let onEdit: (() -> Void)?
-    let completeTitle: String?
-    let editTitle: String?
+    let completeTitle: String
     let onConfirmDelete: () -> Void
     @ViewBuilder let content: () -> RowContent
 
-    init(
-        rowKey: String,
-        rowAccessibilityLabel: String,
-        useLiquidGlass: Bool,
-        colorScheme: ColorScheme,
-        interactiveContent: Bool = false,
-        swipeMinimumDistance: CGFloat = 24,
-        horizontalIntentRatio: CGFloat = 1.75,
-        l10n: L10n,
-        activeSwipedKey: Binding<String?>,
-        onTapCard: (() -> Void)?,
-        onComplete: (() -> Void)? = nil,
-        onEdit: (() -> Void)? = nil,
-        completeTitle: String? = nil,
-        editTitle: String? = nil,
-        onConfirmDelete: @escaping () -> Void,
-        @ViewBuilder content: @escaping () -> RowContent
-    ) {
-        self.rowKey = rowKey
-        self.rowAccessibilityLabel = rowAccessibilityLabel
-        self.useLiquidGlass = useLiquidGlass
-        self.colorScheme = colorScheme
-        self.interactiveContent = interactiveContent
-        self.swipeMinimumDistance = swipeMinimumDistance
-        self.horizontalIntentRatio = horizontalIntentRatio
-        self.l10n = l10n
-        self._activeSwipedKey = activeSwipedKey
-        self.onTapCard = onTapCard
-        self.onComplete = onComplete
-        self.onEdit = onEdit
-        self.completeTitle = completeTitle
-        self.editTitle = editTitle
-        self.onConfirmDelete = onConfirmDelete
-        self.content = content
-    }
-
-    @State private var pullAmount: CGFloat = 0
-    @State private var gestureOriginPull: CGFloat?
-    @State private var swipeIntent: Bool?
-    @State private var measuredRowHeight: CGFloat = 64
-    @State private var measuredRowWidth: CGFloat = 320
-    @State private var isConfirmingDelete = false
-    @State private var isDeleting = false
-    @State private var settleTask: Task<Void, Never>?
-    @State private var motion: LiquidSwipeMotion?
-    @State private var lightTrigger: Int = 0
-    @State private var mediumTrigger: Int = 0
-    @GestureState private var gestureInProgress = false
+    @State private var confirming = false
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.scenePhase) private var rowScenePhase
-    @State private var lastDragX: CGFloat?
 
-    private var actionGap: CGFloat {
-        LiquidSwipeGeometry.spacing(width: measuredRowWidth, height: measuredRowHeight, count: actionCount)
-    }
-    private var actionCount: CGFloat { 1 + (onComplete == nil ? 0 : 1) + (onEdit == nil ? 0 : 1) }
-    private var layout: LiquidSwipeGeometry {
-        LiquidSwipeGeometry(width: measuredRowWidth, height: measuredRowHeight, count: actionCount, gap: actionGap)
-    }
-    private var openPull: CGFloat { layout.fullReveal }
-    private var isOpen: Bool { activeSwipedKey == rowKey }
-    private var actionShape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: layout.buttonRadius, style: .continuous)
-    }
-    private var rowShape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: layout.cornerRadius, style: .continuous)
+    private var card: some View {
+        content()
+            .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
+            .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme,
+                                    cornerRadius: 22)
+            .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 
     var body: some View {
-        TimelineView(.animation(paused: motion == nil)) { _ in
-            let livePull = motion?.value(at: CACurrentMediaTime()) ?? pullAmount
-#if DEBUG && targetEnvironment(simulator)
-            let fixturePull = FocusStaticQARail.fraction(for: rowKey).map { openPull * $0 }
-            rowSurface(pull: fixturePull ?? livePull)
-#else
-            rowSurface(pull: livePull)
-#endif
-        }
-        .frame(maxWidth: .infinity, minHeight: 64)
-        .background {
-            GeometryReader { proxy in
-                Color.clear
-                    .onAppear { measuredRowWidth = proxy.size.width }
-                    .onChange(of: proxy.size.width) { _, value in
-                        guard abs(measuredRowWidth - value) > 0.5 else { return }
-                        measuredRowWidth = value
-                        // Rotation or split-view resizing invalidates the
-                        // previous rail geometry. Never replay its old motion.
-                        resetSwipeImmediately()
-                    }
-            }
-        }
-        .compatHapticLight(lightTrigger)
-        .compatHapticMedium(mediumTrigger)
-        .allowsHitTesting(!isDeleting)
-        .simultaneousGesture(
-            DragGesture(minimumDistance: swipeMinimumDistance, coordinateSpace: .global)
-                .updating($gestureInProgress) { _, state, _ in state = true }
-                .onChanged { value in
-                    guard !isDeleting else { return }
-                    let dx = value.translation.width
-                    let dy = value.translation.height
-                    if swipeIntent == nil {
-                        swipeIntent = abs(dx) > abs(dy) * horizontalIntentRatio && abs(dx) > 8
-                    }
-                    guard swipeIntent == true, openPull > 1 else { return }
-                    if gestureOriginPull == nil {
-                        let visible = motion?.value(at: CACurrentMediaTime()) ?? pullAmount
-                        // A right-facing drag on a completely closed row is
-                        // not an action rail gesture.
-                        guard dx < 0 || visible > 0.5 else { return }
-                        isConfirmingDelete = false
-                        // Sample the in-flight presentation on retouch.
-                        gestureOriginPull = visible
-                        pullAmount = visible
-                        // Count the recognition distance on any stationary row;
-                        // preserve the sampled position when interrupting a settle.
-                        lastDragX = motion == nil ? 0 : dx
-                        settleTask?.cancel()
-                        motion = nil
-                        if activeSwipedKey != rowKey {
-                            activeSwipedKey = rowKey
-                        }
-                    }
-                    pullAmount = layout.drag(from: pullAmount, previousX: lastDragX ?? dx, currentX: dx)
-                    lastDragX = dx
-                }
-                .onEnded { value in
-                    let wasHorizontal = swipeIntent == true
-                    swipeIntent = nil
-                    guard wasHorizontal, let origin = gestureOriginPull else { return }
-                    gestureOriginPull = nil
-                    lastDragX = nil
-                    let projected = pullAmount - (value.predictedEndTranslation.width - value.translation.width)
-                    let target = layout.restingPull(pullAmount, origin: origin, projected: projected)
-                    let releaseVelocity = -value.velocity.width
-                    if target > 0 { settle(to: target, initialVelocity: releaseVelocity) }
-                    else { closeRow(initialVelocity: releaseVelocity) }
-                }
-        )
-        .onChange(of: gestureInProgress) { _, active in
-            guard !active, !isDeleting else { return }
-            Task { @MainActor in
-                await Task.yield()
-                guard !gestureInProgress else { return }
-                // ScrollView can cancel a vertical recognizer without calling
-                // onEnded. Always clear the intent, even if no pull began.
-                swipeIntent = nil
-                guard gestureOriginPull != nil else { return }
-                gestureOriginPull = nil
-                lastDragX = nil
-                if pullAmount >= openPull * 0.5 { settle(to: openPull) }
-                else { closeRow() }
-            }
-        }
-        .onChange(of: activeSwipedKey) { _, value in
-            if value != rowKey && !isDeleting && (pullAmount > 0 || isConfirmingDelete) {
-                closeRow()
-            }
-        }
-        .onChange(of: rowScenePhase) { _, phase in
-            if phase != .active && !isDeleting { resetSwipeImmediately() }
-        }
-        .onDisappear { resetSwipeImmediately() }
-    }
-
-    private func rowSurface(pull: CGFloat) -> some View {
-        let travel = -layout.cardTranslation(pull)
-        let items = layout.actions(pull)
-        return ZStack(alignment: .leading) {
-            // The original notification canvas, including its trailing time,
-            // translates rigidly. Only the accessible viewport gets smaller.
-            content()
-                .frame(width: layout.width, alignment: .leading)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(minHeight: 64)
-                .background {
-                    GeometryReader { proxy in
-                        Color.clear
-                            .onAppear { measuredRowHeight = proxy.size.height }
-                            .onChange(of: proxy.size.height) { _, value in
-                                guard abs(value - measuredRowHeight) > 0.5 else { return }
-                                measuredRowHeight = value
-                                resetSwipeImmediately()
-                            }
-                    }
-                }
-                .frame(height: measuredRowHeight)
-                .clipShape(rowShape)
-                .offset(x: -travel)
-                .accessibilityHidden(true)
-                .allowsHitTesting(false)
-
-            Color.clear
-                .frame(width: layout.cardWidth(pull), height: measuredRowHeight)
-                .contentShape(rowShape)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(rowAccessibilityLabel)
-                .accessibilityIdentifier("swipe.card.\(rowKey)")
-                .onTapGesture {
-                    if isOpen || pull > 4 || motion != nil { closeRow() } else { onTapCard?() }
-                }
-                .accessibilityAddTraits(onTapCard == nil ? [] : .isButton)
-                .accessibilityAction {
-                    if isOpen || pull > 4 || motion != nil { closeRow() } else { onTapCard?() }
-                }
-
-            ForEach(items, id: \.index) { item in
-                if item.index == 0 {
-                    notificationAction(item, pull: pull, key: "delete",
-                        symbol: isConfirmingDelete ? "checkmark.circle.fill" : "trash.fill",
-                        accessibilityTitle: isConfirmingDelete ? l10n.confirmDelete : l10n.swipeClear,
-                        isDestructive: true) { handleClearTap() }
-                } else if item.index == 1, let onEdit {
-                    notificationAction(item, pull: pull, key: "edit", symbol: "pencil",
-                        accessibilityTitle: editTitle ?? l10n.taskEditAction) { closeRow(); onEdit() }
-                } else if let onComplete {
-                    notificationAction(item, pull: pull, key: "complete", symbol: "checkmark",
-                        accessibilityTitle: completeTitle ?? l10n.done) { closeRow(); onComplete() }
-                }
-            }
-        }
-        .frame(width: measuredRowWidth, height: measuredRowHeight, alignment: .leading)
-        .background(alignment: .leading) {
-            fusedNotificationSurface(pull: pull, travel: travel)
-                .offset(x: -travel)
-        }
-        .contentShape(Rectangle())
-        .opacity(isDeleting ? 0 : 1)
-        .accessibilityHidden(isDeleting)
-    }
-
-    private func fusedNotificationSurface(pull: CGFloat, travel: CGFloat) -> some View {
-        let size = CGSize(width: measuredRowWidth + travel, height: measuredRowHeight)
-        // Compute the union once per frame. Use the same path for refraction,
-        // edge, material fallback and the final clip, including at rest.
-        let silhouette = FocusSwipeFusionShape(layout: layout, pull: pull, showsNecks: !reduceMotion)
-            .path(in: CGRect(origin: .zero, size: size))
-        return ZStack {
-            if #available(iOS 26.0, *), useLiquidGlass {
-                Color.clear.glassEffect(interactiveContent ? .regular.interactive() : .regular, in: silhouette)
+        HStack(spacing: 0) {
+            if let onTapCard {
+                Button(action: onTapCard) { card }
+                    .buttonStyle(.plain)
             } else {
-                silhouette.fill(.ultraThinMaterial)
-                silhouette.fill((colorScheme == .dark ? Color.black : Color.white).opacity(0.32))
+                card
             }
-            silhouette.fill(Color.primary.opacity(colorScheme == .dark ? 0.055 : 0.035))
-            silhouette.stroke(Color.primary.opacity(colorScheme == .dark ? 0.22 : 0.16), lineWidth: 1.25)
         }
-        .frame(width: size.width, height: size.height)
-        .clipShape(silhouette)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(rowAccessibilityLabel)
+        .accessibilityIdentifier("swipe.card.\(rowKey)")
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            // The first button is closest to the trailing edge. Only the
+            // confirmation below is destructive, so cancelling never removes
+            // or reinserts a cell, even transiently.
+            Button {
+                confirming = true
+            } label: {
+                Label(l10n.swipeClear, systemImage: "trash.fill")
+            }
+            .tint(Color(red: 1, green: 0.12, blue: 0.19))
+            .accessibilityIdentifier("swipe.delete.\(rowKey)")
 
-    private func settle(to target: CGFloat, initialVelocity: CGFloat = 0) {
-        settleTask?.cancel()
-        let now = CACurrentMediaTime()
-        let visible = motion?.value(at: now) ?? pullAmount
-        pullAmount = target
-        if reduceMotion || abs(target - visible) < 0.5 { motion = nil; return }
-        let duration = 0.23 + 0.12 * Double(min(1, abs(target - visible) / max(1, openPull)))
-        motion = LiquidSwipeMotion(from: visible, to: target, start: now, duration: duration,
-                                  initialVelocity: initialVelocity, upperBound: max(visible, target, openPull))
-        settleTask = Task { @MainActor in
-            try? await Task.sleep(for: .seconds(duration))
-            guard !Task.isCancelled else { return }
-            motion = nil
-        }
-    }
-
-    private func notificationAction(
-        _ item: LiquidSwipeGeometry.Item, pull: CGFloat,
-        key: String, symbol: String, accessibilityTitle: String, isDestructive: Bool = false,
-        action: @escaping () -> Void
-    ) -> some View {
-        let ready = isOpen && motion == nil && !gestureInProgress && gestureOriginPull == nil
-            && item.exposure >= 0.999 && (!isConfirmingDelete || isDestructive)
-        let covered = measuredRowWidth + layout.cardTranslation(pull) - item.rect.minX
-        return Button {
-            guard ready, !isDeleting, gestureOriginPull == nil, !gestureInProgress else { return }
-            action()
-        } label: {
-            Image(systemName: symbol)
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(isDestructive ? Color.white : Color.primary)
-                .contentTransition(.symbolEffect(.replace))
-                .opacity(item.glyphOpacity)
-                .frame(width: item.rect.width, height: item.rect.height)
-                .background {
-                    if isDestructive {
-                        FocusSwipeTint(layout: layout, covered: covered)
-                            .fill(Color(red: 1, green: 0.12, blue: 0.19).opacity(0.92))
-                            .opacity(min(1, Double(item.exposure * 3)))
-                    }
+            if let onEdit {
+                Button(action: onEdit) {
+                    Label(l10n.taskEditAction, systemImage: "pencil")
                 }
-                .clipShape(actionShape)
-                .contentShape(actionShape)
-        }
-        .buttonStyle(SpringCapsuleStyle(shape: actionShape, pressedScale: 0.97))
-        .offset(x: item.rect.minX)
-        .transition(.identity)
-        .allowsHitTesting(ready)
-        .accessibilityHidden(!ready)
-        .accessibilityLabel(accessibilityTitle)
-        .accessibilityIdentifier("swipe.\(key).\(rowKey)")
-    }
-
-    private func handleClearTap() {
-        guard !isDeleting, motion == nil else { return }
-        if isConfirmingDelete {
-            deleteRow()
-            return
-        }
-        lightTrigger += 1
-        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
-            isConfirmingDelete = true
-        }
-        settle(to: layout.confirmationPull)
-    }
-
-    private func deleteRow() {
-        guard !isDeleting else { return }
-        mediumTrigger += 1
-        settle(to: layout.maximumPull)
-        // Preserve the expanded confirmation surface while the next row
-        // moves into place. Never paint the resting card on the way out.
-        withAnimation(.easeOut(duration: reduceMotion ? 0.10 : 0.21)) {
-            isDeleting = true
-            activeSwipedKey = nil
-        }
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(reduceMotion ? 100 : 175))
-            withAnimation(reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.88)) {
-                onConfirmDelete()
+                .tint(.gray)
+                .accessibilityIdentifier("swipe.edit.\(rowKey)")
+            }
+            if let onComplete {
+                Button(action: onComplete) {
+                    Label(completeTitle, systemImage: "checkmark")
+                }
+                .tint(.green)
+                .accessibilityIdentifier("swipe.complete.\(rowKey)")
             }
         }
+        .confirmationDialog(Text(rowAccessibilityLabel), isPresented: $confirming, titleVisibility: .visible) {
+            Button(role: .destructive) {
+                withAnimation(reduceMotion ? nil : .default) { onConfirmDelete() }
+            } label: {
+                Text(l10n.confirmDelete)
+            }
+            .accessibilityIdentifier("swipe.confirm.\(rowKey)")
+            Button(role: .cancel) { confirming = false } label: { Text(l10n.cancel) }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { confirming = false }
+        }
+        .onChange(of: rowKey) { _, _ in confirming = false }
+        .focusListCell()
     }
-
-    private func resetSwipeImmediately() {
-        settleTask?.cancel()
-        settleTask = nil
-        motion = nil
-        gestureOriginPull = nil
-        lastDragX = nil
-        swipeIntent = nil
-        pullAmount = 0
-        isConfirmingDelete = false
-        if activeSwipedKey == rowKey { activeSwipedKey = nil }
-    }
-
-    private func closeRow(initialVelocity: CGFloat = 0) {
-        gestureOriginPull = nil
-        lastDragX = nil
-        swipeIntent = nil
-        if activeSwipedKey == rowKey { activeSwipedKey = nil }
-        isConfirmingDelete = false
-        settle(to: 0, initialVelocity: initialVelocity)
-    }
-
 }
-
-// MARK: - Color Swatch Row
-
-// MARK: - Color Swatch Row
 
 // MARK: - Color Swatch Row
 
@@ -3383,9 +3079,6 @@ struct ContentView: View {
     @StateObject private var healthKit = HealthKitService()
 
     @State private var didLoadData: Bool = false
-#if DEBUG && targetEnvironment(simulator)
-    @State private var staticQAStarted = false
-#endif
     @State private var selectedTab: DockTab = .timer
     @State private var floatingHeaderHeight: CGFloat = 56
     @State private var floatingDockHeight: CGFloat = 58
@@ -3439,7 +3132,6 @@ struct ContentView: View {
     @State private var statsDetailDragging = false
     @State private var statsDetailAnimationTask: Task<Void, Never>?
     private var timelineDetailActive: Bool { statsDetailDate != nil || !timelinePath.isEmpty }
-    @State private var activeSwipedKey: String? = nil
     @State private var confirmDeleteBgID: String? = nil
     @State private var mottoDraft: String = ""
     @State private var mottoJustSaved: Bool = false
@@ -3660,7 +3352,6 @@ struct ContentView: View {
     }
     private func openStatsDayDetail(_ date: Date) {
         guard !timelineDetailActive, !dockWaveStack.isAnimating else { return }
-        activeSwipedKey = nil
         let day = Calendar.current.startOfDay(for: date)
         selectedStatsDetailDate = day
         statsDetailProgress = 0
@@ -3676,13 +3367,11 @@ struct ContentView: View {
         statsDetailProgress = 0
         statsDetailAnimating = false
         statsDetailDragging = false
-        activeSwipedKey = nil
     }
 
     private func animateStatsDetail(to target: CGFloat, dismiss: Bool = false) {
         statsDetailAnimationTask?.cancel()
         statsDetailDragging = false
-        if dismiss { activeSwipedKey = nil }
         guard !accessibilityReduceMotion else {
             statsDetailProgress = target
             statsDetailAnimating = false
@@ -4136,16 +3825,13 @@ struct ContentView: View {
             .compatHapticSelection(glassAppearanceRaw)
             .modifier(ActionHapticsModifier(mediumTrigger: hapticMediumTrigger, successTrigger: hapticSuccessTrigger, warningTrigger: hapticWarningTrigger))
             .onChange(of: tasks) { _, _ in
-#if DEBUG && targetEnvironment(simulator)
-                if staticQAStarted { return }
-#endif
                 syncSelectedTaskAfterTaskMutation()
                 if scenePhase == .active { syncHomeWidget() }
                 saveTasks()
             }
             .onChange(of: selectedTab) { _, _ in
             pendingEndSessionID = nil
-            activeSwipedKey = nil; confirmDeleteBgID = nil; confirmDeleteBgTask?.cancel()
+            confirmDeleteBgID = nil; confirmDeleteBgTask?.cancel()
             showDurationWheel = false; isDraggingWheel = false
             timelinePath.removeAll()
             resetStatsDayPresentation()
@@ -4214,18 +3900,11 @@ struct ContentView: View {
                 await healthKit.refresh()
             }
             }
-            .task {
-#if DEBUG && targetEnvironment(simulator)
-                // The diagnostic task must survive the layout changes it
-                // itself starts (tab selection and keyboard-safe geometry).
-                Task { @MainActor in await prepareStaticQARoute() }
-#endif
-            }
             .simultaneousGesture(
                 DragGesture(minimumDistance: 26, coordinateSpace: .local)
                     .onEnded { value in
                         guard !showMoriSpace, !moriWaveIsActive, !isDraggingWheel,
-                              activeSwipedKey == nil, selectedTab != .readiness,
+                              selectedTab != .readiness,
                               selectedTab != .tasks, selectedTab != .timeline,
                               !timelineDetailActive else { return }
                         let dx = value.translation.width
@@ -4242,7 +3921,7 @@ struct ContentView: View {
                         guard tabs.indices.contains(nextIndex) else { return }
                         selectTab(tabs[nextIndex])
                     },
-                including: timelineDetailActive ? .none : .all
+                including: (timelineDetailActive || selectedTab == .tasks || selectedTab == .timeline) ? .subviews : .all
             )
                 if showMoriSpace {
                     // The wave reveals only the live background material.
@@ -4359,70 +4038,6 @@ struct ContentView: View {
             Text(l10n.healthPermissionIntroMessage)
         }
     }
-
-#if DEBUG && targetEnvironment(simulator)
-    /// CI fallback uses the actual compiled native screens, not a mock or
-    /// image composition. This is absent from the shipped Release binary.
-    /// It is separate from XCTest; it cannot certify any gesture or transition.
-    @MainActor
-    private func prepareStaticQARoute() async {
-        guard !staticQAStarted,
-              let route = FocusStaticQARail.route,
-              ["focus", "tasks", "tasks-mid", "tasks-open", "tasks-deep", "settings", "insights-month", "mori"].contains(route),
-              let cache = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first else { return }
-        staticQAStarted = true
-        try? FileManager.default.createDirectory(at: cache, withIntermediateDirectories: true)
-        func markStage(_ stage: String) {
-            try? "\(route):\(stage)".write(to: cache.appendingPathComponent("focusclock-static-qa-stage"),
-                                             atomically: true, encoding: .utf8)
-        }
-        markStage("waiting-for-active")
-        for _ in 0..<100 {
-            if UIApplication.shared.applicationState == .active { break }
-            if Task.isCancelled { markStage("cancelled"); return }
-            try? await Task.sleep(for: .milliseconds(50))
-        }
-        guard UIApplication.shared.applicationState == .active else { markStage("not-active"); return }
-        loadDataIfNeeded()
-        markStage("selecting-route")
-        switch route {
-        case "tasks": selectTab(.tasks, animated: false)
-        case "tasks-mid", "tasks-open", "tasks-deep":
-            // This in-memory fixture is deliberately not saved by the debug
-            // task-change observer and never reaches a widget or network.
-            tasks = [FocusTask(id: FocusStaticQARail.taskID, title: "Reading and reviewing tomorrow's plan",
-                               category: "Reading", priority: .high, estimatedMinutes: 25)]
-            selectTab(.tasks, animated: false)
-        case "settings": selectTab(.settings, animated: false)
-        case "insights-month":
-            statsRange = .month
-            selectTab(.timeline, animated: false)
-        case "mori":
-            selectTab(.timeline, animated: false)
-            for _ in 0..<80 {
-                if Task.isCancelled { return }
-                if UIApplication.shared.applicationState == .active && moriSourceFrame != .zero { break }
-                try? await Task.sleep(for: .milliseconds(50))
-            }
-            guard UIApplication.shared.applicationState == .active, moriSourceFrame != .zero else { return }
-            openMoriSpace()
-            for _ in 0..<100 {
-                if Task.isCancelled { return }
-                if moriSpaceContentVisible && !moriWaveIsActive { break }
-                try? await Task.sleep(for: .milliseconds(50))
-            }
-            guard moriSpaceContentVisible && !moriWaveIsActive else { return }
-        default: selectTab(.timer, animated: false)
-        }
-        // Wait for settled layout, then acknowledge the route in the clean
-        // simulator's own cache. No real user data or network involved.
-        markStage("settling-view")
-        try? await Task.sleep(for: .milliseconds(750))
-        guard !Task.isCancelled, UIApplication.shared.applicationState == .active else { markStage("interrupted"); return }
-        try? route.write(to: cache.appendingPathComponent("focusclock-static-qa-ready"), atomically: true, encoding: .utf8)
-        markStage("ready")
-    }
-#endif
 
     private func selectTab(_ tab: DockTab, animated: Bool = true) {
         guard tab != selectedTab else { return }
@@ -4592,7 +4207,6 @@ struct ContentView: View {
                         syncHomeWidget()
                         selectTab(.timer)
                     },
-                    activeSwipedKey: $activeSwipedKey,
                     createRequested: $taskEditorRequestedFromMori,
                     ownsPage: ownsPage
                 )
@@ -5176,9 +4790,13 @@ struct ContentView: View {
 
     private func timelineOverviewView(profile: DeviceLayoutProfile, ownsPage: Bool) -> some View {
         let rangeRecords = filteredStatsRecords
-        return ScrollView(.vertical, showsIndicators: false) {
-            VStack(spacing: 16) {
+        return List {
+            Section {
                 insightsBuddyEntryCard(ownsPage: ownsPage)
+                    .buttonStyle(.plain)
+                    .focusListCell()
+            }
+            Section {
                 // Card 3: Focus Duration Distribution with Day / Week / Month
                 VStack(spacing: 14) {
                     HStack(spacing: 8) {
@@ -5244,11 +4862,7 @@ struct ContentView: View {
 
                     switch statsRange {
                     case .day:
-                        if !rangeRecords.isEmpty {
-                            statsRecordRows(date: statsAnchorDate)
-                        } else {
-                            statsEmptyState
-                        }
+                        if rangeRecords.isEmpty { statsEmptyState }
                     case .week:
                         statsWeekList
                     case .month:
@@ -5264,16 +4878,21 @@ struct ContentView: View {
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
-
-                // Card 4: Monthly Hourly Focus Distribution Bar Chart (番茄 ToDo style)
-                hourlyBarChartCard
-
+                .buttonStyle(.plain)
+                .focusListCell()
             }
-            .padding(.top, 8)
-            .padding(.horizontal, profile.horizontalMargin)
-            .padding(.bottom, 12)
-            .frame(maxWidth: profile.contentMaxWidth).frame(maxWidth: .infinity)
+
+            if statsRange == .day && !rangeRecords.isEmpty {
+                statsRecordRows(date: statsAnchorDate)
+            }
+
+            Section {
+                hourlyBarChartCard
+                    .buttonStyle(.plain)
+                    .focusListCell()
+            }
         }
+        .focusCardList(maxWidth: profile.contentMaxWidth)
         .scrollDisabled(false)
         .focusMainScrollMargins()
         .scrollBounceBehavior(.always, axes: .vertical)
@@ -5428,30 +5047,23 @@ struct ContentView: View {
 
     @ViewBuilder
     private func statsRecordRows(date: Date) -> some View {
-        let dayRecords = records(on: date)
-        if dayRecords.isEmpty {
-            Text(l10n.statsEmptyDayRecords)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 12)
-        } else {
-            ForEach(dayRecords) { rec in
+        ForEach(records(on: date)) { rec in
+            Section {
                 let linkedTask = rec.taskTitleSnapshot ?? tasks.first(where: { $0.id == rec.taskID })?.title
                 let rowLabel = [rec.title, rec.completedAt.formatted(.dateTime.hour().minute().locale(currentLocale)),
                                 l10n.modeLabel(rec.mode), linkedTask != rec.title ? (linkedTask ?? "") : "",
                                 l10n.formatShortDuration(rec.durationSeconds)]
                     .filter { !$0.isEmpty }.joined(separator: ", ")
-                LiquidSwipeDeleteRow(
+                NativeSwipeRow(
                     rowKey: "rec_\(rec.id.uuidString)",
                     rowAccessibilityLabel: rowLabel,
                     useLiquidGlass: useLiquidGlass,
                     colorScheme: effectiveColorScheme,
-                    swipeMinimumDistance: 12,
-                    horizontalIntentRatio: 1.45,
                     l10n: l10n,
-                    activeSwipedKey: $activeSwipedKey,
                     onTapCard: nil,
+                    onComplete: nil,
+                    onEdit: nil,
+                    completeTitle: l10n.done,
                     onConfirmDelete: {
                         records.removeAll { $0.id == rec.id }
                         saveRecords()
@@ -5503,7 +5115,7 @@ struct ContentView: View {
         return ZStack {
             ZStack {
                 statsDayDetailScreen(date: date, profile: profile)
-                    .contentMargins(.top, headerHeight, for: .scrollContent)
+                    .contentMargins(.top, headerHeight + 16, for: .scrollContent)
                     .modifier(FocusScrollCoverageObserver(onChange: { detailScrollCoverage = $0 }))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 if detailScrollCoverage.showsTopMaterial {
@@ -5586,8 +5198,8 @@ struct ContentView: View {
     private func statsDayDetailScreen(date: Date, profile: DeviceLayoutProfile) -> some View {
         let dayRecords = records(on: date)
         let total = dayRecords.reduce(0) { $0 + $1.durationSeconds }
-        return ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 16) {
+        return List {
+            Section {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(date.formatted(.dateTime.year().month(.wide).day().weekday(.wide).locale(currentLocale)))
                         .font(.title3.weight(.bold))
@@ -5605,26 +5217,28 @@ struct ContentView: View {
                 .padding(16)
                 .focusContentSurface(colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
 
-                VStack(alignment: .leading, spacing: 12) {
-                    Text(l10n.statsDetailSectionTitle)
-                        .accessibilityIdentifier("insights.detail.records")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.primary)
-                    if dayRecords.isEmpty {
-                        statsEmptyState
-                    } else {
-                        statsRecordRows(date: date)
-                    }
-                }
-                .padding(16)
-                .focusContentSurface(colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
+                .focusListCell()
             }
-            .padding(.top, 16)
-            .padding(.horizontal, profile.horizontalMargin)
-            .padding(.bottom, 28)
-            .frame(maxWidth: profile.contentMaxWidth)
-            .frame(maxWidth: .infinity)
+            Section {
+                Text(l10n.statsDetailSectionTitle)
+                    .accessibilityIdentifier("insights.detail.records")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 4)
+                    .focusListCell()
+            }
+            if dayRecords.isEmpty {
+                Section {
+                    statsEmptyState
+                        .focusContentSurface(colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
+                        .focusListCell()
+                }
+            } else {
+                statsRecordRows(date: date)
+            }
         }
+        .focusCardList(maxWidth: profile.contentMaxWidth)
         .scrollDisabled(false)
         .scrollBounceBehavior(.always, axes: .vertical)
     }

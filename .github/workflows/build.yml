@@ -9,8 +9,6 @@ on:
       - 'Docs/**'
       - 'Design/**'
 
-# Isolate validation by commit SHA. A later source-only push must not evict
-# an XCTest job that is still waiting for a hosted simulator runner.
 concurrency:
   group: focusclock-v11-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: false
@@ -20,6 +18,8 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build-ipa]')
     runs-on: ubuntu-latest
     timeout-minutes: 35
+    outputs:
+      model_id: ${{ steps.models.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
@@ -49,6 +49,7 @@ jobs:
           python3 -c 'import json; from pathlib import Path; m=json.loads(Path("OfflineModelSource/CoachAssets/manifest.json").read_text()); assert all(m[k]["precision"] == "float32" for k in ("zh","en"))'
           du -sh OfflineModelSource/*
       - uses: actions/upload-artifact@v4
+        id: models
         with:
           name: FocusClock-CoreML-${{ github.sha }}
           path: OfflineModelSource/
@@ -64,7 +65,7 @@ jobs:
     # Intermediate source commits do not package an IPA.
     # Build only on a deliberate final marker or manual dispatch.
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build-ipa]')
-    # Compile and package on Intel; no simulator testing.
+    # Device Release builds only.
     runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
@@ -73,6 +74,16 @@ jobs:
         with:
           name: FocusClock-CoreML-${{ github.sha }}
           path: OfflineModelSource
+
+      - name: Remove this run's temporary model archive
+        if: always() && needs.prepare_models.outputs.model_id != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODEL_ID: ${{ needs.prepare_models.outputs.model_id }}
+        run: |
+          set -euo pipefail
+          [[ "$MODEL_ID" =~ ^[0-9]+$ ]]
+          gh api --method DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$MODEL_ID"
 
       - name: Verify hosted runner and Xcode toolchain
         timeout-minutes: 3
@@ -134,7 +145,7 @@ jobs:
           grep -q "moriCardSuction" ContentView.swift
           grep -q "expansionTarget" MoriParticleView.swift
           grep -q "targetAnchor" MoriParticles.metal
-          grep -q "LiquidSwipeGeometry" ContentView.swift
+          grep -Fq '.swipeActions(edge: .trailing, allowsFullSwipe: false)' ContentView.swift
           grep -q "MoriWaveOverlay" ContentView.swift
           test -s Vendor/DistortionWavesKit/DistortionWaveShaders.metal
           test -s Vendor/DistortionWavesKit/LICENSE
@@ -156,7 +167,6 @@ jobs:
           mori_tests = pathlib.Path("Tests/MoriLifeSystemTests.swift").read_text()
           widget_tests = pathlib.Path("Tests/FocusWidgetSnapshotTests.swift").read_text()
           wave = pathlib.Path("MoriWaveTransition.swift").read_text()
-          rails = pathlib.Path("LiquidSwipeMotion.swift").read_text()
           interaction = pathlib.Path("FocusInteractionMotion.swift").read_text()
           dial = pathlib.Path("FocusDialMotion.swift").read_text()
           interaction_tests = pathlib.Path("Tests/FocusInteractionMotionTests.swift").read_text()
@@ -168,8 +178,8 @@ jobs:
               "vendor wave front and live mask are wired": "DistortionWave(" in wave and "ShaderLibrary.default.waveLens(" in wave and "MoriWaveMask(" in app,
               "Only the newest live dock page owns anchors, renderer, and task commands": "func owns(_ id: UUID)" in interaction and "focusDockLayerOwner" in interaction and "captureTransitionSource: ownsPage" in app and "guard ownsPage && createRequested" in tasks and "testOnlyNewestDockLayerOwnsSharedCommandsAndRenderer" in interaction_tests,
               "Mori foreground stays whole while only its background reveals radially": "MoriComponentReveal" in wave and app.count(".mask(MoriWaveMask(progress: moriRevealProgress, source: moriSourceFrame))") == 1 and "testMoriForegroundRevealsWholeComponentsAndReverses" in interaction_tests,
-              "slide rail remains bounded and interruptible": "LiquidSwipeGeometry" in rails and "motion?.value(at: CACurrentMediaTime())" in app and "testRetouchStartsFromVisiblePositionAndReverses" in video_tests,
-              "notification content translates as one rigid card with a stationary accessible viewport": ".frame(width: layout.width, alignment: .leading)" in app and ".frame(width: layout.cardWidth(pull), height: measuredRowHeight)" in app and ".offset(x: -travel)" in app and "cardTranslation" in rails and "testRailTranslatesConstantWidthCardInsteadOfReflowingIt" in video_tests and "remove.frame.width, restingDeleteWidth * 2" in visual_tests,
+              "native rows in tasks and both history lists": "NativeSwipeRow(" in app and "NativeSwipeRow(" in tasks and app.count(".focusCardList(maxWidth:") == 2 and ".focusCardList(maxWidth: 620)" in tasks and "LiquidSwipeDeleteRow" not in app+tasks,
+              "system swipe actions reject full swipe": ".swipeActions(edge: .trailing, allowsFullSwipe: false)" in app and ".listStyle(.insetGrouped)" in app and ".listRowInsets(EdgeInsets())" in app,
               "widget intents execute in the app process": all(f"struct {name}: LiveActivityIntent" in widget_intents for name in ("StartFocusWidgetIntent", "ToggleFocusWidgetIntent", "EndFocusWidgetIntent")),
               "widget does not fake unavailable shared state": "containerURL(forSecurityApplicationGroupIdentifier:" in widget_snapshot and "FocusWidgetFallbackControls" in home_widget and "FocusWidgetFallbackControls" in today_widget,
               "health is restored on entry and replies scroll to their beginning": 'proxy.scrollTo("mori-health-top", anchor: .top)' in app and "proxy.scrollTo(last.id, anchor: .top)" in app,
@@ -196,7 +206,7 @@ jobs:
               "Thinking and return move every site continuously rather than switching particle populations": "thoughtPosition" in metal and "float slot = float(stableIndex)" in metal and "thoughtProgress" in metal and "thoughtDot" not in metal and "MoriBlackHoleEffect" not in app,
               "Single quiet timer ring without extra waves": "FocusDialVisual(" in app and "animatesTick" in dial and "FocusDialWave" not in dial and "TimelineView(" not in dial and ".focusSurfacePulse(" not in app.split("private var actionButtons:", 1)[1].split("timer.primary", 1)[0],
               "Five editable fields follow keyboard focus instead of tap beams": app.count(".focusFieldOutline(") == 3 and tasks.count(".focusFieldOutline(") == 2 and "FocusTapBeam" not in interaction and ".focusTapBeam(" not in app + tasks and "testOnlyFocusedFieldShowsOutline" in interaction_tests,
-              "Notification actions keep their roundness and true fusion while opening": ".clipShape(actionShape)" in app and ".clipShape(rowShape)" in app and ".clipShape(silhouette)" in app and "testNotificationClearsFromRightAndRetracesOnReversal" in interaction_tests and "FocusSwipeTint(layout:" in app and "FocusSwipeFusionShape(layout:" in app and "FocusGooeyBridge(strength:" in interaction and "merged.union(connection)" in interaction and "testNotificationButtonsNeverBecomeFullHeightStripes" in interaction_tests and "testFusedNotificationPathActuallyContainsNecksAndSeparatesAtRest" in interaction_tests and "testFusionNeckTangentsFollowActualNativeRoundedShoulders" in interaction_tests and "upperContour(left:" in interaction,
+              "explicit confirmation before deletion": ".confirmationDialog(Text(rowAccessibilityLabel)" in app and "Button(role: .destructive)" in app and "onConfirmDelete()" in app and "confirming = true" in app,
               "Floating chrome blurs actual scrolling content instead of clipping its viewport": "FocusFloatingChromeFrost" in app and "FocusChromeMargins" in app and app.count(".focusMainScrollMargins()") >= 4 and ".focusMainScrollMargins()" in tasks and "contentMargins(.vertical" in interaction and "FocusScrollEdgeCoverage.resolve" in interaction and "geometry.contentOffset.y" in interaction and "geometry.containerSize.height" in interaction and "coverage: coverage.bottom" in app and "if coverage.showsTopMaterial" in app and "if coverage.showsBottomMaterial" in app and "XCTAssertFalse(short.showsTopMaterial)" in interaction_tests,
               "Detail open and return preserve source and never scale the whole wallpaper or glyphs": ".overlayPreferenceValue(FocusInsightAnchorKey.self)" in app and "FocusInsightMorphSurface(progress:" in app and "FocusInsightContentReveal(progress:" in app and ".background { pageBackdrop }" in app and ".opacity(1 - Double(statsDetailProgress))" in app and "insights.detail.records" in visual_tests and "date.frame.midY" in visual_tests and "insights.detail.back" in visual_tests and "swipeReturned" in visual_tests and "testInsightMaterialMorphPreservesExactSourceAndDestination" in interaction_tests,
               "Dock waves preserve the outgoing composition": "FocusDockWaveStack" in app and "FocusDockLayerMask" in wave and ".destinationOut" in wave and "testRapidDockRetargetPreservesTheActuallyVisibleComposition" in interaction_tests,
@@ -211,7 +221,7 @@ jobs:
               "health cards remain present before access": "if !healthAccessRequested" in app,
               "Mori close cancels delayed health-card suction": "healthCardAbsorptionTask?.cancel()" in app,
               "active task completion swipe action": "onComplete: task.isCompleted ? nil : {" in tasks,
-              "visible destructive swipe tint": "Color(red: 1, green: 0.12, blue: 0.19).opacity(0.92)" in app and "FocusSwipeTint(layout: layout, covered: covered)" in app and "visible.addCurve" in interaction,
+              "red delete action and native SF Symbols": ".tint(Color(red: 1, green: 0.12, blue: 0.19))" in app and all('systemImage: "' + name + '"' in app for name in ("trash.fill","pencil","checkmark")),
               "task edit swipe action": "onEdit: {" in tasks,
               "analytic spring uses explicit Float math": "let omega: Float = sqrt(Float(170.0))" in swift,
               "widget timer intent uses shared snapshot": "FocusWidgetSharedStore.save(snapshot)" in widget_intents,
@@ -272,87 +282,8 @@ jobs:
           )
           PY
 
-      # Exercise production drag math on the build host even when the
-      # independent ARM simulator queue is busy. No test data enters the IPA.
-      - name: Verify round action layout and immediate drag reversal
-        timeout-minutes: 3
-        run: |
-          set -euo pipefail
-          xcrun swiftc -parse Tests/*.swift UITests/*.swift
-          mkdir -p "$RUNNER_TEMP/rail-check"
-          cat > "$RUNNER_TEMP/rail-check/main.swift" <<'SWIFT'
-          import Foundation
-          import CoreGraphics
-          import SwiftUI
-          var samples = 0
-          for width: CGFloat in [240, 280, 320, 360, 393, 540, 768] {
-              for height: CGFloat in [64, 72, 88, 118] {
-                  for count: CGFloat in [1, 2, 3] {
-                      let gap = LiquidSwipeGeometry.spacing(width: width, height: height, count: count)
-                      let row = LiquidSwipeGeometry(width: width, height: height, count: count, gap: gap)
-                      precondition(row.buttonWidth >= 43.999 && row.buttonRadius > 0)
-                      let end = row.drag(from: 0, previousX: 0, currentX: -1000)
-                      precondition(abs(row.drag(from: end, previousX: -1000, currentX: -999) - (end - 1)) < 0.001)
-                      for step in 0...360 {
-                          let t = CGFloat(step) / 360
-                          let pull = row.maximumPull * t
-                          precondition(abs(row.cardTranslation(pull) + pull) < 0.001)
-                          let items = row.actions(pull)
-                          if step > 0 { precondition(items.first?.index == 0) }
-                          var right = width
-                          for item in items {
-                              precondition(abs(item.rect.maxX - right) < 0.001)
-                              precondition(item.rect.minX >= -0.001)
-                              precondition(item.rect.width + 0.001 >= row.buttonWidth)
-                              precondition(item.rect.height == height)
-                              precondition((0...1).contains(item.neck))
-                              right = item.rect.minX - gap
-                          }
-                          if pull >= row.confirmationPull { precondition(items.count == 1) }
-                          precondition(row.restingPull(pull, origin: 0, projected: width * 2) <= row.fullReveal)
-                          samples += 1
-                      }
-                  }
-              }
-          }
-          for v: CGFloat in [-600, 0, 600] {
-              let spring = LiquidSwipeMotion(from: 72, to: 140, start: 0, duration: 0.34,
-                                             initialVelocity: v, upperBound: 140)
-              precondition(abs((spring.value(at: 0.000001) - 72) / 0.000001 - v) < 0.15)
-              for frame in 0...120 {
-                  precondition((0...140).contains(spring.value(at: Double(frame) / 240)))
-              }
-              precondition(spring.value(at: 0.34) == 140)
-          }
-          let inFlight = LiquidSwipeMotion(from: 0, to: 220, start: 1, duration: 0.3).value(at: 1.12)
-          let reversed = LiquidSwipeMotion(from: inFlight, to: 0, start: 1.12, duration: 0.3)
-          precondition(reversed.value(at: 1.12) == inFlight)
-          precondition(reversed.value(at: 1.42) == 0)
-          print("Verified \(samples) notification layout samples and spring release velocities.")
-          SWIFT
-          # Exercise the actual SwiftUI path on macOS before packaging, too.
-          # The simulator independently runs the full XCTest suite.
-          echo 'import SwiftUI' > "$RUNNER_TEMP/rail-check/Tint.swift"
-          sed -n '/^struct FocusSwipeTint: Shape {/,/^}/p' FocusInteractionMotion.swift >> "$RUNNER_TEMP/rail-check/Tint.swift"
-          cat >> "$RUNNER_TEMP/rail-check/main.swift" <<'SWIFT'
-          for count: CGFloat in [1, 2, 3] {
-              let row = LiquidSwipeGeometry(width: 352, height: 68, count: count, gap: 8)
-              for index in 1...Int(count) {
-                  let actions = row.actions(row.step * CGFloat(index))
-                  precondition(actions.count == index && actions.last?.neck == 0)
-              }
-              let rect = CGRect(x: 0, y: 0, width: row.buttonWidth, height: 68)
-              for i in 1...60 {
-                  let x = CGFloat(i)
-                  let tint = FocusSwipeTint(layout: row, covered: x).path(in: rect)
-                  precondition(!tint.contains(CGPoint(x: x - 0.5, y: 34)))
-                  precondition(tint.contains(CGPoint(x: x + 0.5, y: 34)))
-              }
-          }
-          print("Verified 180 tint boundaries and exact separation at all parked positions.")
-          SWIFT
-          xcrun swiftc LiquidSwipeMotion.swift "$RUNNER_TEMP/rail-check/Tint.swift" "$RUNNER_TEMP/rail-check/main.swift" -o "$RUNNER_TEMP/rail-check/check"
-          "$RUNNER_TEMP/rail-check/check"
+      - name: Parse UI sources
+        run: xcrun swiftc -parse ContentView.swift FocusTask.swift FocusInteractionMotion.swift LiquidSwipeMotion.swift
 
       - name: Generate Xcode Project
         run: xcodegen generate
@@ -381,6 +312,7 @@ jobs:
           python3 -c 'from pathlib import Path; n=Path("FocusClock.ipa").stat().st_size; print(f"IPA: {n:,} bytes ({n/1000000:.2f} MB)"); assert n > 65_000_000, "Offline assets were not fully packaged"; assert n <= 500_000_000, "IPA exceeds the approved 500 MB budget"'
           printf 'commit=%s\nref=%s\nrun_id=%s\n' "$GITHUB_SHA" "$GITHUB_REF" "$GITHUB_RUN_ID" > Build-Info.txt
           shasum -a 256 FocusClock.ipa > FocusClock.ipa.sha256
+          cat Build-Info.txt FocusClock.ipa.sha256
 
       # User-facing delivery must contain exactly the unsigned IPA.
       - name: Upload unsigned IPA
@@ -390,37 +322,3 @@ jobs:
           path: FocusClock.ipa
           if-no-files-found: error
           retention-days: 14
-
-      - name: Remove temporary model artifact after successful IPA upload
-        env:
-          GH_TOKEN: ${{ github.token }}
-          MODEL_ARTIFACT: FocusClock-CoreML-${{ github.sha }}
-        run: |
-          set -euo pipefail
-          ids="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --paginate --jq '.artifacts[] | select(.name == env.MODEL_ARTIFACT) | .id')"
-          for id in $ids; do
-            gh api --method DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id"
-          done
-          cat Build-Info.txt FocusClock.ipa.sha256
-
-  cancel_legacy_simulators:
-    if: github.ref == 'refs/heads/work/mori-life-system' && contains(github.event.head_commit.message, '[stop-legacy-tests]')
-    permissions:
-      actions: write
-    runs-on: ubuntu-latest
-    timeout-minutes: 3
-    steps:
-      - name: Force stop only the two remaining pre-change simulator runs
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          for run in 51718453096 51721717289; do
-            endpoint="repos/$GITHUB_REPOSITORY/actions/runs/$run"
-            metadata="$(gh api "$endpoint")"
-            jq -e '.head_branch == "work/mori-life-system" and .name == "Build Unsigned IPA"' <<<"$metadata" >/dev/null
-            if jq -e '.status == "in_progress" or .status == "queued"' <<<"$metadata" >/dev/null; then
-              echo "Cancelling $run"
-              gh api -X POST "$endpoint/force-cancel" --silent
-            fi
-          done

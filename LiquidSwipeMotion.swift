@@ -34,10 +34,68 @@ struct LiquidSwipeMotion {
         // Exact solution for x'' + 2ωx' + ω²x = 0.
         // Its derivative at t=0 is the actual release velocity.
         let displacement = (offset + (initialVelocity + omega * offset) * t) * exp(-omega * t)
-        return min(upperBound, max(0, to + displacement))
+        return min(upperBound, max(min(0, from), to + displacement))
     }
 }
 
+
+/// Scalar layout in points. The notification stays at its original width.
+/// Distances are measured leftwards from the fixed trailing margin.
+struct NotificationTravel {
+    let width: CGFloat
+    let height: CGFloat
+    let count: Int
+
+    var corner: CGFloat { min(26, height * 0.35) }
+    var gap: CGFloat { min(9, max(6, height * 0.115)) }
+    var step: CGFloat {
+        // Reserve a tappable piece of the original card in the resting state.
+        let available = (width - min(100, width * 0.27)) / CGFloat(count)
+        return min(available, min(108, max(82, height * 1.28 + gap)))
+    }
+    var open: CGFloat { step * CGFloat(count) }
+    var merged: CGFloat { open + min(60, (width - open) * 0.60) }
+    var confirm: CGFloat { max(merged, width * 0.78) }
+    var limit: CGFloat { width + gap }
+    var threshold: CGFloat { max(merged, width * 0.72) }
+
+    func drag(_ distance: CGFloat) -> CGFloat {
+        if distance >= 0 { return min(distance, limit) }
+        let range = max(1, width * 0.35)
+        return -range * (1 - 1 / (1 - distance / range))
+    }
+
+    struct Slot {
+        let trailing: CGFloat
+        let width: CGFloat
+        let visibility: Double
+        let symbol: Double
+    }
+
+    func slot(_ index: Int, at distance: CGFloat) -> Slot {
+        func ease(_ x: CGFloat) -> CGFloat {
+            let t = min(1, max(0, x))
+            return t * t * (3 - 2 * t)
+        }
+        let d = min(limit, max(0, distance))
+        // In the recording the trailing control appears first. Once all
+        // controls are visible, their space transfers to the trailing one.
+        let fold = ease((d - open) / max(1, merged - open))
+        let base = max(0, min(step, d - CGFloat(index) * step))
+        let retained = (1 - fold) * step
+        let first = min(step, d) + max(0, d - open) + fold * (open - step)
+        let portion = index == 0 ? first : min(base, retained)
+        let trailing = index == 0 ? 0 : first + CGFloat(index - 1) * retained
+        let fraction = portion / max(1, step)
+        // The small overlap connects the two native glass surfaces at the
+        // neck. Never draw a very thin rectangle or scale a symbol.
+        let separation = gap * (2 * ease((fraction - 0.42) / 0.56) - 1)
+        let span = max(min(step - gap, height * 0.84), portion - separation)
+        return Slot(trailing: trailing, width: min(width, span),
+                    visibility: Double(ease((fraction - 0.18) / 0.47)),
+                    symbol: Double(ease((fraction - 0.39) / 0.30)))
+    }
+}
 struct LiquidSwipeGeometry {
     let width: CGFloat
     let height: CGFloat

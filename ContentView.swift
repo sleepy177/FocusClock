@@ -957,25 +957,90 @@ private struct StandByClockDigits: View {
     }
 }
 
-// MARK: - System list actions
+// MARK: - Notification cards
+
+private struct OpenNotificationKey: EnvironmentKey {
+    static let defaultValue: Binding<String?> = .constant(nil)
+}
+
+private extension EnvironmentValues {
+    var openNotification: Binding<String?> {
+        get { self[OpenNotificationKey.self] }
+        set { self[OpenNotificationKey.self] = newValue }
+    }
+}
+
+private struct NotificationList: ViewModifier {
+    @State private var active: String?
+    func body(content: Content) -> some View {
+        let list = content.environment(\.openNotification, $active)
+        if #available(iOS 18.0, *) {
+            list.onScrollPhaseChange { _, phase in
+                if phase == .interacting { active = nil }
+            }
+        } else {
+            list
+        }
+    }
+}
 
 extension View {
-    /// Each card is its own inset group. The list owns the scroll axis,
-    /// corner clipping, swipe tracking, velocity and open-row coordination.
     func focusCardList(maxWidth: CGFloat) -> some View {
-        self.listStyle(.insetGrouped)
-            .listSectionSpacing(12)
+        // The viewport is edge to edge. Inset grouped cells clip the moving
+        // card at the margin, leaving a vertical cut inside the screen.
+        self.listStyle(.plain)
+            .listSectionSpacing(0)
             .scrollContentBackground(.hidden)
             .scrollIndicators(.hidden)
             .environment(\.defaultMinListRowHeight, 0)
+            .modifier(NotificationList())
             .frame(maxWidth: maxWidth)
             .frame(maxWidth: .infinity)
     }
 
     func focusListCell() -> some View {
-        self.listRowInsets(EdgeInsets())
+        self.padding(.horizontal, 16)
+            .padding(.vertical, 5)
+            .listRowInsets(EdgeInsets())
             .listRowSeparator(.hidden)
+            .listSectionSeparator(.hidden)
             .listRowBackground(Color.clear)
+    }
+}
+
+@available(iOS 18.0, *)
+private struct NotificationPan: UIGestureRecognizerRepresentable {
+    let move: (CGFloat) -> Void
+    let finish: (CGFloat, Bool) -> Void
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            guard let pan = gestureRecognizer as? UIPanGestureRecognizer else { return false }
+            let v = pan.velocity(in: nil)
+            return abs(v.x) > abs(v.y) * 1.24
+        }
+    }
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.maximumNumberOfTouches = 1
+        pan.delegate = context.coordinator
+        return pan
+    }
+
+    func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
+        switch pan.state {
+        case .began, .changed:
+            move(-pan.translation(in: nil).x)
+        case .ended:
+            move(-pan.translation(in: nil).x)
+            finish(-pan.velocity(in: nil).x, false)
+        case .cancelled, .failed:
+            finish(0, true)
+        default: break
+        }
     }
 }
 
@@ -996,6 +1061,232 @@ struct NativeSwipeRow<RowContent: View>: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    @Environment(\.openNotification) private var openRow
+    @State private var size = CGSize.zero
+    @State private var distance: CGFloat = 0
+    @State private var startDistance: CGFloat?
+    @State private var settling: LiquidSwipeMotion?
+    @State private var committing = false
+    @State private var deletionToken: UUID?
+
+    private var layout: NotificationTravel {
+        NotificationTravel(width: max(1, size.width), height: max(64, size.height),
+                           count: 1 + (onEdit == nil ? 0 : 1) + (onComplete == nil ? 0 : 1))
+    }
+
+    private func currentReveal() -> CGFloat {
+        settling?.value(at: CACurrentMediaTime()) ?? distance
+    }
+
+    private func settle(_ target: CGFloat, velocity: CGFloat = 0) {
+        let from = currentReveal()
+        startDistance = nil
+        distance = target
+        if reduceMotion || abs(from - target) < 0.5 {
+            settling = nil
+        } else {
+            settling = LiquidSwipeMotion(from: from, to: target, start: CACurrentMediaTime(),
+                                         duration: 0.43, initialVelocity: velocity, upperBound: layout.limit)
+        }
+    }
+
+    private func close() {
+        guard !committing else { return }
+        confirming = false
+        if openRow.wrappedValue == rowKey { openRow.wrappedValue = nil }
+        settle(0)
+    }
+
+    private func reset() {
+        if openRow.wrappedValue == rowKey { openRow.wrappedValue = nil }
+        confirming = false
+        settling = nil
+        distance = 0
+        startDistance = nil
+    }
+
+    private func move(_ dx: CGFloat) {
+        guard !committing, size.width > 0 else { return }
+        let origin = startDistance ?? currentReveal()
+        if startDistance == nil {
+            startDistance = origin
+            settling = nil
+            confirming = false
+            openRow.wrappedValue = rowKey
+        }
+        distance = layout.drag(origin + dx)
+    }
+
+    private func finish(_ velocity: CGFloat, cancelled: Bool) {
+        guard startDistance != nil, !committing else { return }
+        if cancelled || openRow.wrappedValue != rowKey { close(); return }
+        if distance >= layout.threshold && velocity > -240 {
+            // A long pull exposes the confirmation. It never mutates data.
+            confirming = true
+            settle(layout.confirm, velocity: velocity)
+        } else if distance > 10 && distance + velocity * 0.12 > layout.step * 0.47 {
+            settle(layout.open, velocity: velocity)
+        } else {
+            close()
+        }
+    }
+
+    private func requestDelete() {
+        guard !committing, startDistance == nil else { return }
+        if !confirming {
+            openRow.wrappedValue = rowKey
+            confirming = true
+            settle(layout.confirm)
+            return
+        }
+        guard openRow.wrappedValue == rowKey, abs(currentReveal() - layout.confirm) < 2 else { return }
+        committing = true
+        let token = UUID()
+        deletionToken = token
+        // Carry the entire glass surface off the leading edge, then let
+        // List close the gap. A validated tap must survive row recycling.
+        withAnimation(reduceMotion ? nil : .easeIn(duration: 0.17)) {
+            leaving = true
+        } completion: {
+            guard deletionToken == token else { return }
+            deletionToken = nil
+            if openRow.wrappedValue == rowKey { openRow.wrappedValue = nil }
+            withAnimation(reduceMotion ? nil : .snappy(duration: 0.28)) { onConfirmDelete() }
+        }
+    }
+
+    @State private var leaving = false
+
+    @ViewBuilder
+    private func control(_ slot: NotificationTravel.Slot, icon: String, title: String,
+                         identifier: String, destructive: Bool = false, action: @escaping () -> Void) -> some View {
+        if slot.visibility > 0 {
+            let shape = RoundedRectangle(cornerRadius: layout.corner, style: .continuous)
+            let wide = destructive && confirming && slot.width > 132
+            Button(action: action) {
+                HStack(spacing: 6) {
+                    Image(systemName: icon)
+                        .font(.system(size: 19, weight: .semibold))
+                    if wide {
+                        Text(l10n.confirmDelete)
+                            .font(.subheadline.weight(.semibold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                            .transition(.opacity)
+                    }
+                }
+                .foregroundStyle(destructive ? Color(red: 1, green: 0.12, blue: 0.19) : Color.primary)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.13), value: wide)
+                .opacity(slot.symbol)
+                .frame(width: slot.width, height: layout.height)
+                .contentShape(shape)
+            }
+            .buttonStyle(.plain)
+            .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme,
+                                    cornerRadius: layout.corner, interactive: true)
+            .opacity(slot.visibility)
+            .offset(x: -slot.trailing)
+            .transition(.identity)
+            .accessibilityLabel(destructive && confirming ? l10n.confirmDelete : title)
+            .accessibilityIdentifier("swipe.\(identifier).\(rowKey)")
+            .accessibilityHidden(slot.symbol < 0.99 || startDistance != nil)
+            .allowsHitTesting(slot.symbol > 0.99 && startDistance == nil && !committing &&
+                              openRow.wrappedValue == rowKey && (!confirming || destructive))
+        }
+    }
+
+    private func tapCard() {
+        guard !committing, startDistance == nil else { return }
+        if openRow.wrappedValue != nil || currentReveal() > 0.5 {
+            openRow.wrappedValue = nil
+            close()
+        } else {
+            onTapCard?()
+        }
+    }
+
+    private func notification(at x: CGFloat) -> some View {
+        ZStack(alignment: .trailing) {
+            if x > 0 {
+                if let onComplete {
+                    control(layout.slot(layout.count - 1, at: x), icon: "checkmark",
+                            title: completeTitle, identifier: "complete") {
+                        close()
+                        onComplete()
+                    }
+                }
+                if let onEdit {
+                    control(layout.slot(1, at: x), icon: "pencil",
+                            title: l10n.taskEditAction, identifier: "edit") {
+                        close()
+                        onEdit()
+                    }
+                }
+                control(layout.slot(0, at: x), icon: "trash.fill", title: l10n.swipeClear,
+                        identifier: confirming ? "confirm" : "delete", destructive: true,
+                        action: requestDelete)
+            }
+
+            Button(action: tapCard) {
+                content()
+                    .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
+                    .contentShape(RoundedRectangle(cornerRadius: layout.corner, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme,
+                                    cornerRadius: layout.corner)
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { newSize in
+                if size != .zero && size != newSize && !committing { reset() }
+                size = newSize
+            }
+            .accessibilityLabel(rowAccessibilityLabel)
+            .accessibilityIdentifier("swipe.card.\(rowKey)")
+            .accessibilityActions {
+                if let onComplete { Button(completeTitle) { close(); onComplete() } }
+                if let onEdit { Button(l10n.taskEditAction) { close(); onEdit() } }
+                Button(confirming ? l10n.confirmDelete : l10n.swipeClear, action: requestDelete)
+                if x > 0 { Button(l10n.cancel, action: close) }
+            }
+            .offset(x: -x)
+        }
+        .adaptiveGlassContainer(useLiquidGlass: useLiquidGlass, spacing: max(1, layout.gap - 1))
+        .frame(maxWidth: .infinity)
+        .contentShape(Rectangle())
+        .offset(x: leaving ? -layout.width - 32 : 0)
+        .opacity(leaving ? 0 : 1)
+    }
+
+    @available(iOS 18.0, *)
+    private var trackingRow: some View {
+        TimelineView(.animation(paused: settling == nil)) { _ in
+            notification(at: currentReveal())
+        }
+        .gesture(NotificationPan(move: move, finish: finish))
+        .task(id: settling?.start) {
+            guard let motion = settling else { return }
+            try? await Task.sleep(for: .seconds(motion.duration))
+            if !Task.isCancelled && settling?.start == motion.start { settling = nil }
+        }
+        .onChange(of: openRow.wrappedValue) { _, key in
+            if key != rowKey && (distance != 0 || confirming || startDistance != nil) { close() }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { reset() }
+        }
+        .onChange(of: rowKey) { _, _ in reset() }
+        .onDisappear { reset() }
+        .focusListCell()
+    }
+
+    @ViewBuilder var body: some View {
+        if #available(iOS 18.0, *) {
+            trackingRow
+        } else {
+            standardListRow
+        }
+    }
+
+    // iOS 17 predates the native SwiftUI gesture recognizer bridge.
     private var card: some View {
         content()
             .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
@@ -1004,7 +1295,7 @@ struct NativeSwipeRow<RowContent: View>: View {
             .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 
-    var body: some View {
+    private var standardListRow: some View {
         HStack(spacing: 0) {
             if let onTapCard {
                 Button(action: onTapCard) { card }

@@ -12,6 +12,55 @@ struct FocusActivityPartition: Equatable {
     let obsolete: [String]
 }
 
+/// The plan rendered on a signed WidgetKit timeline, not an authorization
+/// to start a different task or duration after that cached entry is obsolete.
+/// The wire value contains only local IDs, mode and durations, never the
+/// user's task text, theme, history, personal statistics, or health data.
+struct FocusWidgetIdleStartExpectation: Codable, Equatable {
+    struct Next: Codable, Equatable {
+        let taskID: UUID?
+        let mode: String
+        let seconds: Int
+    }
+
+    let schema: Int
+    let previousSessionID: UUID?
+    let taskID: UUID?
+    let mode: String
+    let seconds: Int
+    let restoreSeconds: Int?
+    let isFocus: Bool
+    let next: Next?
+
+    init(snapshot: FocusWidgetSnapshot) {
+        schema = 1
+        previousSessionID = snapshot.sessionID
+        taskID = snapshot.taskID
+        mode = snapshot.modeRaw
+        seconds = snapshot.totalSeconds
+        restoreSeconds = snapshot.restoreAfterFocusSeconds
+        isFocus = snapshot.isFocusSession ?? true
+        next = snapshot.nextPlan.map { Next(taskID: $0.taskID, mode: $0.modeRaw, seconds: $0.totalSeconds) }
+    }
+
+    var token: String {
+        guard let data = try? JSONEncoder().encode(self) else { return "" }
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    static func decode(_ token: String) -> Self? {
+        guard !token.isEmpty, token.utf8.count <= 1024,
+              let value = try? JSONDecoder().decode(Self.self, from: Data(token.utf8)),
+              value.schema == 1 else { return nil }
+        return value
+    }
+
+    func matches(_ snapshot: FocusWidgetSnapshot) -> Bool {
+        schema == 1 && snapshot.hasUsableClock && !snapshot.isRunning && !snapshot.isPaused
+            && self == Self(snapshot: snapshot)
+    }
+}
+
 enum FocusActivitySessionPolicy {
     static func matches(_ attributeID: String, sessionID: UUID) -> Bool {
         UUID(uuidString: attributeID) == sessionID

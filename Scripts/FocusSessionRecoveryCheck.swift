@@ -5,6 +5,97 @@ import CoreGraphics
 /// simulator, real container, or personal records are accessed.
 @main
 struct FocusSessionRecoveryCheck {
+    static func checkDisplayedWidgetStart(at now: Date) throws {
+        let suite = "focusclock.synthetic.widget-start." + UUID().uuidString
+        guard let defaults = UserDefaults(suiteName: suite) else { preconditionFailure("synthetic start suite") }
+        defer { defaults.removePersistentDomain(forName: suite) }
+        var checks = 0
+        func require(_ value: Bool, _ detail: String) {
+            precondition(value, detail)
+            checks += 1
+        }
+        // A genuine first-install absence is still a valid idle plan.
+        let first = FocusWidgetSharedStore.readForMutation(in: defaults)!
+        let initial = FocusWidgetIdleStartExpectation(snapshot: first.snapshot)
+        require(!first.wasStored && initial.matches(first.snapshot), "fresh signed default can start")
+        require(FocusWidgetIdleStartExpectation.decode(initial.token) == initial, "first token exact round trip")
+
+        var planA = first.snapshot
+        planA.title = "synthetic private task A"
+        planA.taskID = UUID()
+        planA.totalSeconds = 25 * 60
+        planA.frozenSeconds = planA.totalSeconds
+        planA.updatedAt = now
+        require(FocusWidgetSharedStore.commit(planA, basedOn: first, in: defaults), "store real plan A")
+        let observedA = FocusWidgetSharedStore.readForMutation(in: defaults)!
+        let cachedA = FocusWidgetIdleStartExpectation(snapshot: observedA.snapshot)
+        require(FocusWidgetIdleStartExpectation.decode(cachedA.token) == cachedA, "task token exact round trip")
+        let tokenFields = try JSONSerialization.jsonObject(with: Data(cachedA.token.utf8)) as! [String: Any]
+        require(!cachedA.token.contains(planA.title) && tokenFields["title"] == nil && tokenFields["colorHex"] == nil,
+                "display token excludes private title and theme")
+        require(!initial.matches(observedA.snapshot), "first-install cached Start cannot start newly selected A")
+
+        var planB = observedA.snapshot
+        planB.taskID = UUID()
+        planB.title = "synthetic private task B"
+        planB.totalSeconds = 60 * 60
+        planB.frozenSeconds = planB.totalSeconds
+        planB.updatedAt = now.addingTimeInterval(1)
+        require(FocusWidgetSharedStore.commit(planB, basedOn: observedA, in: defaults), "store real updated plan B")
+        let observedB = FocusWidgetSharedStore.readForMutation(in: defaults)!
+        require(!cachedA.matches(observedB.snapshot), "cached A/25 minutes cannot start current B/60")
+        let tokenB = FocusWidgetIdleStartExpectation(snapshot: observedB.snapshot)
+        require(tokenB.matches(observedB.snapshot), "fresh B is not permanently disabled")
+
+        // Metadata refreshes and language/theme switches must not make
+        // the unchanged actual plan unusable.
+        var metadata = observedB.snapshot
+        metadata.title = "renamed synthetic task"
+        metadata.colorHex = "ABCDEF"
+        metadata.languageRaw = "ja"
+        metadata.todayFocusSeconds = 55
+        metadata.updatedAt = now.addingTimeInterval(2)
+        require(tokenB.matches(metadata), "unrelated metadata change preserves the same plan")
+
+        var other = metadata
+        other.totalSeconds = 1800
+        require(!tokenB.matches(other), "changed countdown with the same task is not the displayed plan")
+        other = metadata; other.modeRaw = "stopwatch"
+        require(!tokenB.matches(other), "same task mode switch rejected")
+        other = metadata; other.taskID = nil
+        require(!tokenB.matches(other), "unlinked plan is genuinely different")
+        other = metadata; other.restoreAfterFocusSeconds = 1200
+        require(!tokenB.matches(other), "one-time duration restore is part of the actual plan")
+        other = metadata; other.isFocusSession = false
+        require(!tokenB.matches(other), "changed focus/rest kind rejected")
+        other = metadata
+        other.nextPlan = FocusNextPlan(taskID: nil, title: "synthetic hidden plan", colorHex: "123456",
+                                       modeRaw: "countdown", totalSeconds: 900)
+        require(!tokenB.matches(other), "changed next plan rejected")
+        let nextToken = FocusWidgetIdleStartExpectation(snapshot: other)
+        let nextFields = try JSONSerialization.jsonObject(with: Data(nextToken.token.utf8)) as! [String: Any]
+        let nextPlanFields = nextFields["next"] as! [String: Any]
+        require(!nextToken.token.contains("synthetic hidden plan") && nextPlanFields["title"] == nil && nextPlanFields["colorHex"] == nil,
+                "next token excludes private title and theme")
+
+        var active = observedB.snapshot
+        active.start(at: now.addingTimeInterval(2))
+        require(!tokenB.matches(active), "active new owner not touched")
+        require(active.hasExpiredCountdown(at: now.addingTimeInterval(7_200)) && !tokenB.matches(active),
+                "stale idle button cannot settle a later expired owner")
+        require(active.toggle(at: now.addingTimeInterval(3)) && !tokenB.matches(active), "paused owner not touched")
+        _ = active.finish(at: now.addingTimeInterval(4))
+        let ended = active.idleAfterOneTimeFocus()
+        require(!tokenB.matches(ended), "same-duration later finished owner still invalidates old Start")
+        require(FocusWidgetIdleStartExpectation(snapshot: ended).matches(ended), "fresh post-end token can start")
+        require(FocusWidgetIdleStartExpectation.decode("") == nil &&
+                FocusWidgetIdleStartExpectation.decode("{not JSON}") == nil, "missing/malformed hidden token is not a current action")
+        let incompatible = tokenB.token.replacingOccurrences(of: "\"schema\":1", with: "\"schema\":2")
+        require(incompatible != tokenB.token && FocusWidgetIdleStartExpectation.decode(incompatible) == nil, "incompatible token rejected; fresh entry recovers")
+        require(FocusWidgetIdleStartExpectation.decode(String(repeating: "x", count: 1025)) == nil, "oversized hidden token rejected")
+        print("Host displayed Widget Start: \(checks) synthetic real stored observations, token round trips/privacy, stale duration/task/owner rejection and fresh-plan recovery.")
+    }
+
     static func checkIndependentPlans(at now: Date, defaults: UserDefaults) throws {
         let task = UUID()
         for linked in [false, true] {
@@ -903,6 +994,7 @@ struct FocusSessionRecoveryCheck {
             let suite = "focusclock-history-host-" + UUID().uuidString
             guard let defaults = UserDefaults(suiteName: suite) else { preconditionFailure("test defaults unavailable") }
             defer { defaults.removePersistentDomain(forName: suite) }
+            try checkDisplayedWidgetStart(at: now)
             try checkIndependentPlans(at: now, defaults: defaults)
             try checkCompletionJournal(at: now, defaults: defaults)
             try checkNoHistoryEndsAndLegacyOrdering(at: now, defaults: defaults)

@@ -14,6 +14,28 @@ struct StartFocusWidgetIntent: LiveActivityIntent {
     }
 }
 
+/// Only a timeline-owned Start uses this hidden intent. The existing
+/// discoverable Start shortcut and explicit free-signing fallback remain
+/// unbound current-plan actions. Never turn malformed old tokens into those.
+struct StartDisplayedFocusWidgetIntent: LiveActivityIntent {
+    static var title: LocalizedStringResource = "开始专注"
+    static var description = IntentDescription("开始一轮专注。可共享计时数据时同步 App；灵动岛取决于系统的可用性。")
+    static var openAppWhenRun: Bool = false
+    static var isDiscoverable: Bool = false
+
+    @Parameter(title: "Displayed Plan", default: "") var displayedPlanToken: String
+
+    init() {}
+    init(snapshot: FocusWidgetSnapshot) {
+        displayedPlanToken = FocusWidgetIdleStartExpectation(snapshot: snapshot).token
+    }
+
+    func perform() async throws -> some IntentResult {
+        await FocusWidgetIntentController.start(displayedPlanToken: displayedPlanToken)
+        return .result()
+    }
+}
+
 struct ToggleFocusWidgetIntent: LiveActivityIntent {
     static var title: LocalizedStringResource = "暂停或继续"
     static var description = IntentDescription("暂停或继续当前专注，需要可用的计时状态。")
@@ -68,12 +90,25 @@ struct EndFocusWidgetIntent: LiveActivityIntent {
 // initiated by the WidgetKit button while the app is not foregrounded.
 @MainActor
 private enum FocusWidgetIntentController {
-    static func start() async {
+    static func start(displayedPlanToken: String? = nil) async {
         guard let observed = FocusWidgetSharedStore.readForMutation() else {
             WidgetCenter.shared.reloadAllTimelines()
             return
         }
         var snapshot = observed.snapshot
+        // The exact signed timeline plan is checked before even settling an
+        // expired active timer: a stale Start must not touch a newer owner.
+        // Reload the actual widget plan for a fresh tap instead of silently
+        // starting a different duration/task. A missing/invalid token never
+        // falls through to the explicitly current, unbound action.
+        if let displayedPlanToken {
+            guard FocusWidgetSharedStore.isSharedContainerAvailable,
+                  let expectation = FocusWidgetIdleStartExpectation.decode(displayedPlanToken),
+                  expectation.matches(snapshot) else {
+                WidgetCenter.shared.reloadAllTimelines()
+                return
+            }
+        }
         let now = Date()
         let expiredCountdown = snapshot.hasExpiredCountdown(at: now)
         if expiredCountdown {

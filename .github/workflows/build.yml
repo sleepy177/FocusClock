@@ -327,7 +327,7 @@ jobs:
                       "buttonWidth + extra + absorbed", "inset - absorbed", "var confirm: CGFloat { limit }"))
                   and 'focusNavigationSource("task-create"' in tasks and 'focusNavigationDestination("task-create"' in tasks),
               "a gesture cannot commit a deletion": "onConfirmDelete" not in app.split("private func finish(_ velocity: CGFloat, cancelled: Bool)")[1].split("private func requestDelete()")[0] and "guard openRow.wrappedValue == rowKey, abs(currentReveal() - layout.confirm) < 2" in app and "settle(layout.confirm)" in app,
-              "widget intents execute in the app process": all(f"struct {name}: LiveActivityIntent" in widget_intents for name in ("StartFocusWidgetIntent", "ToggleFocusWidgetIntent", "EndFocusWidgetIntent")),
+              "widget intents execute in the app process": all(f"struct {name}: LiveActivityIntent" in widget_intents for name in ("StartFocusWidgetIntent", "StartDisplayedFocusWidgetIntent", "ToggleFocusWidgetIntent", "EndFocusWidgetIntent")),
               "widget does not fake unavailable shared state": "containerURL(forSecurityApplicationGroupIdentifier:" in widget_snapshot and "FocusWidgetFallbackControls" in home_widget and "FocusWidgetFallbackControls" in today_widget,
               "health is restored on entry and replies scroll to their beginning": 'proxy.scrollTo("mori-health-top", anchor: .top)' in app and "proxy.scrollTo(last.id, anchor: .top)" in app,
               "Intact Mori navigation flies the same packed orb on a reversible physical arc without entering a dispersed field": all(x in metal for x in (
@@ -382,6 +382,16 @@ jobs:
                       "cosine > 0.98", "tokenized.ids == fixture.ids", "tokenized.mask == fixture.mask",
                       "coach.classify(fixture.text", "outsideIntent == .outside", "true local reply adapts",
                       "Host actual CPU Core ML", "pre-cancelled real local reply"))),
+              "offline local context overflow abstains before model prediction and notices follow their app language": (
+                  all(x in offline_coach for x in ("let exceedsContext: Bool", "if available == 0", "if pieces.count > available",
+                      "guard !encoded.exceedsContext else { return .exceedsContext }", "MoriOfflineNotice.questionTooLong.localized",
+                      "MoriOfflineNotice.unsupportedLanguage.localized", "preferredLanguage: String", "case (.questionTooLong, \"ko\")",
+                      "case (.unsupportedLanguage, \"ja\")", "case (.questionTooLong, \"ru\")"))
+                  and offline_coach.index("guard !encoded.exceedsContext else { return .exceedsContext }") < offline_coach.index("unit = try embedding(encoded, loaded: loaded)")
+                  and "preferredLanguage: preferredLanguage" in app and "let preferredLanguage = l10n.lang.rawValue" in app
+                  and all(x in offline_host for x in ("same model-visible prefix conceals meaningful suffix",
+                      "real vocabulary exposes identical visible prefix with unseen suffix",
+                      "actual local reply abstains on unseen suffix", "long notice is localized with no automatic online request"))),
               "local failure and uncommitted private history are safe": (all(x in app for x in (
                   "var moriLocalReplyUnavailable: String", "moriChatError = l10n.moriLocalReplyUnavailable",
                   "This message has no reply yet. You can try again.", ".frame(minWidth: 44, minHeight: 44)"))
@@ -816,6 +826,19 @@ jobs:
                   and "readForMutation()?.knownIdle == true" in activity_coordinator and "FocusWidgetSharedStore.load()" not in activity_coordinator,
               "App and widget publish through the one logical ActivityKit coordinator": all(t in app for t in ("FocusLiveActivityCoordinator.refresh(sessionID: id", "FocusLiveActivityCoordinator.finish(sessionID: event.id", "FocusLiveActivityCoordinator.clearOrphansIfIdle()", "snapshot.sessionID = UUID()")) and "FocusLiveActivityManager" not in app and all(t in widget_intents for t in ("FocusLiveActivityCoordinator.refresh(sessionID: id", "FocusLiveActivityCoordinator.finish(sessionID: committed.id")) and "FocusWidgetActivityBridge" not in widget_intents and project.count("- FocusActivitySessionPolicy.swift") == 2 and project.count("- FocusLiveActivityCoordinator.swift") == 2,
               "Cached signed widget controls are bound to their rendered session and phase": "func acceptsWidgetCommand" in activity_policy and "guard hasSharedContainer" in activity_policy and "expectedPhase == (snapshot.isPaused" in activity_policy and "if currentFallback { return true }" in activity_policy and "FocusActivitySessionPolicy.acceptsWidgetCommand" in widget_intents and "ToggleFocusWidgetIntent(snapshot: snapshot)" in home_widget and "ToggleFocusWidgetIntent(snapshot: snapshot)" in today_widget and "EndFocusWidgetIntent(snapshot: snapshot)" in home_widget and "EndFocusWidgetIntent(snapshot: snapshot)" in today_widget and "ToggleFocusWidgetIntent(currentFallback: true)" in home_widget and "EndFocusWidgetIntent(currentFallback: true)" in home_widget,
+              "Both signed Widget Starts are bound to their displayed plan, without private text or weakening the explicit current action": (
+                  "StartDisplayedFocusWidgetIntent(snapshot: snapshot)" in home_widget and "StartDisplayedFocusWidgetIntent(snapshot: snapshot)" in today_widget
+                  and home_widget.count("StartFocusWidgetIntent()") == 1 and "StartFocusWidgetIntent()" not in today_widget
+                  and "static var isDiscoverable: Bool = false" in widget_intents[widget_intents.index("struct StartDisplayedFocusWidgetIntent"):widget_intents.index("struct ToggleFocusWidgetIntent")]
+                  and "FocusWidgetIdleStartExpectation.decode(displayedPlanToken)" in widget_intents and "expectation.matches(snapshot)" in widget_intents
+                  and widget_intents.index("expectation.matches(snapshot)") < widget_intents.index("if expiredCountdown") < widget_intents.index("snapshot.start(at: now)")
+                  and "schema == 1 && snapshot.hasUsableClock && !snapshot.isRunning && !snapshot.isPaused" in activity_policy
+                  and "self == Self(snapshot: snapshot)" in activity_policy
+                  and "snapshot.title" not in activity_policy[activity_policy.index("struct FocusWidgetIdleStartExpectation"):activity_policy.index("enum FocusActivitySessionPolicy")]
+                  and "snapshot.colorHex" not in activity_policy[activity_policy.index("struct FocusWidgetIdleStartExpectation"):activity_policy.index("enum FocusActivitySessionPolicy")]
+                  and all(x in recovery_host for x in ("cached A/25 minutes cannot start current B/60",
+                      "stale idle button cannot settle a later expired owner", "fresh B is not permanently disabled",
+                      "next token excludes private title and theme", "missing/malformed hidden token is not a current action"))),
               "ActivityKit writes are serialized across await and use current persistent session ownership": all(t in activity_policy for t in ("FocusActivitySerialQueue", "await predecessor.value", "await operation()", "snapshot.sessionID == sessionID", "UUID(uuidString: attributeID) == sessionID", "func partition")) and all(t in activity_coordinator for t in ("private static let queue = FocusActivitySerialQueue()", "queue.enqueue", "FocusWidgetSharedStore.readForMutation()", "current(sessionID) != nil", "let latest = current(sessionID)", "FocusActivitySessionPolicy.partition", "FocusActivityAttributes(sessionID: sessionID.uuidString)", "FocusActivitySessionPolicy.matches", "mayRetireActivity(sessionID) == true", "clearIdleActivities(preserve:")) and "Activity<FocusActivityAttributes>.activities.first" not in activity_coordinator and "UUID().uuidString" not in activity_coordinator,
               "Live Activity finish requires verified raw idle or exact committed journal and effective owner": (
                   all(x in app for x in ("if syncHomeWidget(ending: event) {", "pendingIdlePublication = event",

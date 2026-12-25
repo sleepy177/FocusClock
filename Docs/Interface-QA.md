@@ -3,6 +3,11 @@
 Date: 2026-12-25  
 Branch: `work/mori-life-system`
 
+## 12 月 26 日 07:54 · 候选二审的真实交互／离线限制（待真实Mac/设备编译）
+
+- 两签名主屏Widget中缓存闲置A/25min但App实际B/60min的旧开始动作不能直接启动B、不能先结算别的活动/到期owner；更新真实timeline后可重新点击，绑定的控制token只含必要本机ID/数值，不含用户任务名称等。原快捷指令/签名无组的“当前”Start及诚实降级保持，不额外UI或远端；升级后的旧无参timeline必须更新才能新绑定。依据 [Apple interactivity](https://developer.apple.com/documentation/WidgetKit/Adding-interactivity-to-widgets-and-Live-Activities)，不保证跨设备实际刷新时延，真机按[发布清单](Release-Candidate-Plan.md)复现。
+- Mori本机原短中英文模型及真实思考/回复/键盘/健康吸入/原历史保留；长问超过完整96总token（94正文）或过长UNK片段，说明无法完整读取，不只看前缀出建议；不支持语言/长问说明跟当前五语App语言，拆短或本人主动线上且需原真实授权。真两词表及真实Mac CPU新回归待CI；不在模拟器、真实数据或线上验证。用户确定的原生视觉不改。
+
 ## 12 月 26 日 05:04 · #810 真实设备编译/真机验收候选
 
 - #810 两实际CI job成功，ARM64 App/Widget iPhoneOS Release 280s；新增Mac普通轮发布26例、结构健康理由23例及既有Host/双真实CPU BGE、几何/控件、在线、历史/照片/健康回归通过，整包/五语言内容实证见 [项目接续档](PROJECT-CONTEXT.md)。实际完整136.20MB未签1.0/build810已由主Dot交付用户；不将编译、源合同和Mac CPU当设备帧率、实际Widget同步或最终视觉。

@@ -43,6 +43,14 @@ struct MoriWordPiece {
     let vocab: [String: Int]
     static let length = 96
 
+    struct Encoding {
+        let ids: [Int32]
+        let mask: [Int32]
+        /// 96 includes CLS and SEP. An identical padded prefix does not
+        /// mean the model has seen the rest of the user's real question.
+        let exceedsContext: Bool
+    }
+
     private static func isHan(_ scalar: Unicode.Scalar) -> Bool {
         let v = scalar.value
         return (0x3400...0x4DBF).contains(v) || (0x4E00...0x9FFF).contains(v) ||
@@ -55,7 +63,7 @@ struct MoriWordPiece {
         return text.unicodeScalars.contains(where: { (65...90).contains($0.value) || (97...122).contains($0.value) }) ? "en" : nil
     }
 
-    func encode(_ text: String) -> (ids: [Int32], mask: [Int32]) {
+    func encode(_ text: String) -> Encoding {
         let unknown = vocab["[UNK]"] ?? 100
         let normalized = text.lowercased().decomposedStringWithCanonicalMapping
         var words: [String] = []
@@ -76,9 +84,24 @@ struct MoriWordPiece {
         }
         flush()
         var tokens = [vocab["[CLS]"] ?? 101]
+        var exceedsContext = false
         for word in words {
+            // Preserve the exact old BERT prefix for calibration, but
+            // distinguish an exact 94-content-token fit from a truncated
+            // 95th word or a multi-piece word crossing the final slot.
+            let available = Self.length - 1 - tokens.count
+            if available == 0 {
+                exceedsContext = true
+                break
+            }
             let chars = Array(word.unicodeScalars)
-            if chars.count > 100 { tokens.append(unknown); continue }
+            if chars.count > 100 {
+                // BERT maps an overlength word to a single UNK. The
+                // encoder cannot actually read that entire fragment.
+                tokens.append(unknown)
+                exceedsContext = true
+                continue
+            }
             var start = 0
             var pieces: [Int] = []
             while start < chars.count {
@@ -94,15 +117,53 @@ struct MoriWordPiece {
                 pieces.append(match)
                 start = end
             }
+            if pieces.count > available {
+                tokens += pieces.prefix(available)
+                exceedsContext = true
+                break
+            }
             tokens += pieces
-            if tokens.count >= Self.length - 1 { break }
         }
-        tokens = Array(tokens.prefix(Self.length - 1))
         tokens.append(vocab["[SEP]"] ?? 102)
         let count = tokens.count
         tokens += Array(repeating: vocab["[PAD]"] ?? 0, count: Self.length - count)
-        return (tokens.map(Int32.init), Array(repeating: Int32(1), count: count) +
-            Array(repeating: Int32(0), count: Self.length - count))
+        return Encoding(ids: tokens.map(Int32.init),
+            mask: Array(repeating: Int32(1), count: count) +
+                Array(repeating: Int32(0), count: Self.length - count),
+            exceedsContext: exceedsContext)
+    }
+}
+
+/// These honest local limitations follow the chosen app language. Accepted
+/// short Chinese/English model inputs retain their existing input-language
+/// advice. Neither outcome makes an online request or changes the user's mode.
+enum MoriOfflineNotice {
+    case unsupportedLanguage, questionTooLong
+
+    func localized(preferredLanguage: String) -> String {
+        let language = String(preferredLanguage.lowercased().prefix(2))
+        switch (self, language) {
+        case (.unsupportedLanguage, "zh"):
+            return "**设备端说明**\n\n本机模型目前只支持中文和英文。你可以换用中文或英文短句询问专注、休息或任务，也可以自行切换联网模式并在发送前确认数据用途。不会自动联网或发送消息。"
+        case (.unsupportedLanguage, "ko"):
+            return "**기기 내 안내**\n\n기기 내 모델은 현재 중국어와 영어만 지원합니다. 집중, 휴식, 작업에 대해 중국어나 영어의 짧은 문장으로 질문할 수 있습니다. 온라인 대화를 직접 선택하고 전송 전에 데이터 이용 내용을 확인할 수도 있습니다. 자동으로 연결하거나 메시지를 보내지 않습니다."
+        case (.unsupportedLanguage, "ja"):
+            return "**デバイス内のご案内**\n\nデバイス内モデルが現在対応しているのは中国語と英語です。集中、休憩、タスクについて中国語か英語の短い文で質問できます。オンラインモードを自分で選び、送信前にデータの利用内容を確認することもできます。自動で接続したりメッセージを送信したりすることはありません。"
+        case (.unsupportedLanguage, "ru"):
+            return "**Обработка на устройстве**\n\nЛокальная модель пока поддерживает только китайский и английский языки. Можно задать короткий вопрос о фокусе, отдыхе или задачах на одном из них либо самостоятельно выбрать онлайн-режим и подтвердить условия обработки до отправки. Автоматического подключения или отправки сообщений не будет."
+        case (.unsupportedLanguage, _):
+            return "**On-device information**\n\nThe local model currently supports Chinese and English only. You can ask a short focus, break or task question in either language, or choose online mode yourself and confirm how your data is used before sending. I will not send it online automatically."
+        case (.questionTooLong, "zh"):
+            return "**设备端说明**\n\n这条问题超出本机模型一次能够完整理解的范围。我不会只看开头就给出建议。你可以把问题拆成短句，也可以自行选择联网模式并在发送前确认数据用途。不会自动联网或发送消息。"
+        case (.questionTooLong, "ko"):
+            return "**기기 내 안내**\n\n질문이 기기 내 모델이 한 번에 이해할 수 있는 범위를 넘었습니다. 앞부분만 보고 답하지 않겠습니다. 질문을 짧게 나누거나 온라인 대화를 직접 선택하고 전송 전에 데이터 이용 내용을 확인할 수 있습니다. 자동으로 연결하거나 메시지를 보내지 않습니다."
+        case (.questionTooLong, "ja"):
+            return "**デバイス内のご案内**\n\nこの質問はデバイス内モデルが一度に理解できる範囲を超えています。冒頭だけで判断することはしません。短い質問に分けるか、自分でオンラインモードを選び、送信前にデータの利用内容を確認できます。自動で接続したりメッセージを送信したりすることはありません。"
+        case (.questionTooLong, "ru"):
+            return "**Обработка на устройстве**\n\nВопрос слишком длинный для полного понимания локальной моделью за один раз. Я не буду отвечать только по его началу. Можно разделить вопрос на короткие части либо самостоятельно выбрать онлайн-режим и подтвердить условия обработки до отправки. Автоматического подключения или отправки сообщений не будет."
+        case (.questionTooLong, _):
+            return "**On-device information**\n\nThis question exceeds what the local model can read in full. I will not give advice based only on its beginning. You can split it into shorter questions, or choose online mode yourself and confirm how your data is used before sending. I will not send it online automatically."
+        }
     }
 }
 
@@ -156,9 +217,9 @@ actor MoriOfflineCoach {
         return value
     }
 
-    private func embedding(_ question: String, loaded: Loaded) throws -> [Float] {
+    private func embedding(_ encoded: MoriWordPiece.Encoding, loaded: Loaded) throws -> [Float] {
         try Task.checkCancellation()
-        let encoded = MoriWordPiece(vocab: loaded.assets.vocab).encode(question)
+        guard !encoded.exceedsContext else { throw Failure.invalidOutput }
         let ids = try MLMultiArray(shape: [1, NSNumber(value: MoriWordPiece.length)], dataType: .int32)
         let mask = try MLMultiArray(shape: [1, NSNumber(value: MoriWordPiece.length)], dataType: .int32)
         for index in 0..<MoriWordPiece.length {
@@ -182,15 +243,31 @@ actor MoriOfflineCoach {
     /// CI probes use only fixed bundled calibration phrases. Nothing is
     /// logged from production queries; this entry point is not in Release.
     func calibrationEmbedding(_ question: String, language: String) throws -> [Float] {
-        try embedding(question, loaded: load(language, requireCPU: true))
+        let loaded = try load(language, requireCPU: true)
+        let encoded = MoriWordPiece(vocab: loaded.assets.vocab).encode(question)
+        return try embedding(encoded, loaded: loaded)
     }
 #endif
 
+    private enum Classification {
+        case intent(MoriOfflineIntent), exceedsContext
+    }
+
     func classify(_ question: String, language: String) throws -> MoriOfflineIntent {
+        switch try classifyCompleteQuestion(question, language: language) {
+        case .intent(let intent): return intent
+        case .exceedsContext: return .outside
+        }
+    }
+
+    private func classifyCompleteQuestion(_ question: String, language: String) throws -> Classification {
+        try Task.checkCancellation()
         let loaded = try load(language)
+        let encoded = MoriWordPiece(vocab: loaded.assets.vocab).encode(question)
+        guard !encoded.exceedsContext else { return .exceedsContext }
         let unit: [Float]
         do {
-            unit = try embedding(question, loaded: loaded)
+            unit = try embedding(encoded, loaded: loaded)
         } catch is CancellationError {
             throw CancellationError()
         } catch {
@@ -199,7 +276,7 @@ actor MoriOfflineCoach {
             // exact same model and input local. Never fall back to the network.
             guard !loaded.cpuOnly else { throw error }
             try Task.checkCancellation()
-            unit = try embedding(question, loaded: load(language, requireCPU: true))
+            unit = try embedding(encoded, loaded: load(language, requireCPU: true))
         }
         var scores: [MoriOfflineIntent: Float] = [:]
         for p in loaded.assets.prototypes where p.embedding.count == unit.count {
@@ -207,24 +284,29 @@ actor MoriOfflineCoach {
             scores[p.intent] = max(scores[p.intent] ?? -1, score)
         }
         let ranking = scores.sorted { $0.value > $1.value }
-        guard let best = ranking.first, best.value >= 0.55, best.key != .outside else { return .outside }
+        guard let best = ranking.first, best.value >= 0.55, best.key != .outside else { return .intent(.outside) }
         // Abstain rather than invent advice when the model is uncertain.
-        if ranking.count > 1 && best.value - ranking[1].value < 0.025 { return .outside }
-        return best.key
+        if ranking.count > 1 && best.value - ranking[1].value < 0.025 { return .intent(.outside) }
+        return .intent(best.key)
     }
 
-    func reply(question: String, context: MoriOfflineContext, preferChinese: Bool) throws -> String {
+    func reply(question: String, context: MoriOfflineContext, preferredLanguage: String) throws -> String {
         try Task.checkCancellation()
         guard let language = MoriWordPiece.language(question) else {
-            return Self.advice(.outside, context: context, chinese: preferChinese)
+            return MoriOfflineNotice.unsupportedLanguage.localized(preferredLanguage: preferredLanguage)
         }
         // The encoder is intentionally not a generative chat model. Answer
         // a handful of clear capability and greeting questions honestly before
         // classification, instead of repeating an unrelated focus template.
         if let reply = Self.directReply(question, chinese: language == "zh") { return reply }
-        let intent = try classify(question, language: language)
+        let result = try classifyCompleteQuestion(question, language: language)
         try Task.checkCancellation()
-        return Self.advice(intent, context: context, chinese: language == "zh")
+        switch result {
+        case .exceedsContext:
+            return MoriOfflineNotice.questionTooLong.localized(preferredLanguage: preferredLanguage)
+        case .intent(let intent):
+            return Self.advice(intent, context: context, chinese: language == "zh")
+        }
     }
 
     static func directReply(_ question: String, chinese: Bool) -> String? {

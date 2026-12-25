@@ -5363,7 +5363,7 @@ struct ContentView: View {
             interruptions: recent.filter { $0.wasInterrupted == true }.count,
             pendingTasks: tasks.filter { !$0.isCompleted }.count,
             knownInterruptionSessions: recent.filter { $0.wasInterrupted != nil }.count)
-        let preferChinese = l10n.lang == .zhHans
+        let preferredLanguage = l10n.lang.rawValue
 
         activeChatTask = Task { @MainActor in
             do {
@@ -5376,7 +5376,7 @@ struct ContentView: View {
                 if isLocal {
                     response = try await MoriOfflineCoach.shared.reply(
                         question: requestMessages.last?.content ?? "",
-                        context: offlineContext, preferChinese: preferChinese)
+                        context: offlineContext, preferredLanguage: preferredLanguage)
                 } else {
                     response = try await MoriAIService.reply(endpoint: endpoint, messages: requestMessages)
                 }

@@ -2,13 +2,20 @@
 
 > 本文件是跨聊天接续工作的入口。每次开始工作先核对 GitHub 当前分支与 commit，再读取本文件；若本文件与代码冲突，以代码和最新用户明确要求为准，并立即修订本文件。不要仅凭聊天摘要推断代码现状。
 
-最后核对：2026-12-26 05:04（北京）
+最后核对：2026-12-26 07:54（北京）
 档案创建提交：`e39747130c82322a7ad95bfae041cdd82bd0a869`（仅文档变更）  
 档案创建时分支 HEAD：`e39747130c82322a7ad95bfae041cdd82bd0a869`
 仓库：`sleepy177/FocusClock`  
 工作分支：`work/mori-life-system`  
 最近已验证设备编译源码 `31d453aac62f06cc75b55b218745cd23354d17f0`
 稳定分支：`main`（禁止擅自修改、合并或重置）
+
+## 12 月 26 日 07:54 · 发布候选有证据二审：Widget闲置计划绑定及Mori离线上下文边界（待真实设备CI）
+
+- 在#810真实候选及发布清单后进行第二次源码审查，复查iPad/动态字号几何、原生单编辑器/键盘/发送/IME/停靠有效区、两Widget真实owner/阶段、Mori在线模式/接收方同意与有界响应、离线BGE。未发现足以无依据重做用户已确认的普通UI/动画的具体新证据；实际两处故障值得合并修正。
+- **真实根因一：** 两已签主屏Widget的闲置开始按钮原来都使用无参数 `StartFocusWidgetIntent()`。若缓存还显示任务A/25分钟，用户已在App改B/60，真实intent只见当前闲置就直接开始B，旧Start甚至可能先结束一个后来已到期的不同owner。现新隐藏timeline-only `StartDisplayedFocusWidgetIntent`，两真实Widget按实际展示snapshot编码schema1有限token（前轮sessionID、任务ID、mode、秒数、focus/rest、一次恢复/next plan的ID/模式/秒数），无标题/颜色/个人统计/健康或聊天。真实app-process `LiveActivityIntent` 首次从实际存储校验shared group、解码与同一闲置计划，必须先于到期/开始路径；失配、旧格式、空非法token或新活动owner只请求真实两端timeline刷新，不执行或结束任何其他owner，下一次新鲜实际计划的tap可用。颜色/语言/统计/同任务名称等无关更新不使同一个实际计划永久失效。旧discoverable主动Shortcut与明确无Group静态fallback的“当前”Start保原语义，无未经授权系统能力；旧安装尚未刷新旧无参数按钮不能回溯变为绑定，签名后要实际等到新timeline。依据 [Apple WidgetKit interactivity](https://developer.apple.com/documentation/WidgetKit/Adding-interactivity-to-widgets-and-Live-Activities)：交互的LiveActivityIntent在App进程执行，按钮完成会触发timeline更新，实际设备显示时间不在此静态证明。保原UI及owner提交、ActivityKit、末轮journal、前台/本机通知。
+- **真实根因二：** 旧 `MoriWordPiece.encode` 把输入超出96总token（CLS/SEP占2）的内容静默截断，模型无法完整读后半句仍可能给确定专注建议；超过100字符的单词也被BERT折为UNK且原流程不知；韩/日/俄等不支持的本机输入以前只由布尔preferChinese选择中/英。现保固定原双语BGE/词表、模型/校准、短有效中英输入既有阈值/建议及域外弃答，明确编码标记是否真实超94内容token、词片跨边界或过长UNK词，不在其截断前缀上运行预测或以部分内容给建议。真实App选择的zh-Hans/en/ko/ja/ru显示完整的长问/不支持语言说明，可拆短/选择支持的中英，或用户自行选择线上及同意；不自动发送、不改联网默认或权限/历史，已处理短中英仍按原输入语言输出。#810实际词表 `专` id683，`focus` id3579 已读取验包准确；不称模型支持其他语言。真实Mac新增旧前缀完全相同但有未读尾句、精确94 vs95、跨词片、过长word、两实际词表、五语实际回复和取消合成回归，与既有模型校准及历史保留，本次无真实个人数据/真实服务。
+- 本地完整源静态与workflow YAML已实际通过（含新增上述两个明确源合同），仍使用单次iPhoneOS Release，待真正Mac合成、设备编译与实包。任何黑洞/定稿Mori穹光与44刻线眼睛、竖条/柔光/主题环/玻璃/任务与日周月/主Dock直切不动。不模拟器/主动demo、不发旧包、不改Worker/main、不正式分发或迁移旧健康字段；当前正常模型可用代理单线写，尊重用户原模型优先与实际账户可用性，不假称6.3。
 
 ## 12 月 26 日 05:04 · #810 普通时长轮/健康五语真实验包与发布准备审计
 

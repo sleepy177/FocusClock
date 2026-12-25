@@ -59,6 +59,24 @@ struct MoriOfflineModelCheck {
         require(steady.nextMinutes == 30, "known uninterrupted records retain existing recommendation")
     }
 
+    static func checkTokenBudget() {
+        let tokenizer = MoriWordPiece(vocab: ["[CLS]": 101, "[SEP]": 102, "[UNK]": 100, "[PAD]": 0,
+            "focus": 41, "weather": 52, "##ing": 53])
+        let prefix = Array(repeating: "focus", count: 94).joined(separator: " ")
+        let exact = tokenizer.encode(prefix)
+        let truncated = tokenizer.encode(prefix + " weather")
+        require(!exact.exceedsContext && exact.mask.reduce(0, +) == 96, "94 content tokens exactly fit CLS and SEP")
+        require(truncated.exceedsContext && exact.ids == truncated.ids && exact.mask == truncated.mask,
+                "same model-visible prefix conceals meaningful suffix; distinguish truncation")
+        let crossing = tokenizer.encode(Array(repeating: "focus", count: 93).joined(separator: " ") + " focusing")
+        require(crossing.exceedsContext && crossing.ids == exact.ids, "multi-piece final word crossing budget is incomplete")
+        let fits = tokenizer.encode(Array(repeating: "focus", count: 92).joined(separator: " ") + " focusing")
+        require(!fits.exceedsContext && fits.ids[94] == 53 && fits.ids[95] == 102, "multi-piece final word exact fit")
+        let unknown = tokenizer.encode("focus " + String(repeating: "x", count: 101))
+        require(unknown.exceedsContext && unknown.ids[2] == 100, "BERT overlength word is unread content, not dependable advice")
+        require(!tokenizer.encode("focus\n  weather").exceedsContext, "normal whitespace and small query unaffected")
+    }
+
     static func checkHistory() throws {
         let manager = FileManager.default
         let folder = manager.temporaryDirectory.appendingPathComponent("focusclock-mori-host-" + UUID().uuidString, isDirectory: true)
@@ -145,6 +163,7 @@ struct MoriOfflineModelCheck {
     static func main() async throws {
         require(Bundle.main.bundleURL.pathExtension == "app", "native host bundle, not product app or simulator")
         checkContext()
+        checkTokenBudget()
         try checkHistory()
 
         let coach = MoriOfflineCoach()
@@ -156,6 +175,7 @@ struct MoriOfflineModelCheck {
             let tokenized = MoriWordPiece(vocab: assets.vocab).encode(fixture.text)
             require(tokenized.ids == fixture.ids && tokenized.ids.count == 96, "\(language) exact independent BERT IDs")
             require(tokenized.mask == fixture.mask && tokenized.mask.count == 96, "\(language) exact independent attention mask")
+            require(!tokenized.exceedsContext, "\(language) real calibration prompt is fully represented")
             // The pinned BGE-small Chinese model is 512-dimensional,
             // while the English model is 384-dimensional. Independently
             // verified in both published specifications and the exact
@@ -173,22 +193,37 @@ struct MoriOfflineModelCheck {
 
             let intent = try await coach.classify(fixture.text, language: language)
             require(intent == .distraction, "\(language) known intent classified by actual native model")
-            let advice = try await coach.reply(question: fixture.text, context: context, preferChinese: language == "zh")
+            let advice = try await coach.reply(question: fixture.text, context: context, preferredLanguage: language == "zh" ? "zh-Hans" : "en")
             require(advice.contains(language == "zh" ? "**10 分钟**" : "**10-minute**"),
                     "\(language) true local reply adapts to observed interruptions")
             let outside = language == "zh" ? "今天外面天气怎么样" : "What's the weather today?"
             let outsideIntent = try await coach.classify(outside, language: language)
             require(outsideIntent == .outside, "\(language) known domain-outside input is not invented advice")
-            let refused = try await coach.reply(question: outside, context: context, preferChinese: language == "zh")
+            let refused = try await coach.reply(question: outside, context: context, preferredLanguage: language == "zh" ? "zh-Hans" : "en")
             require(refused.contains(language == "zh" ? "不会自动发送到联网服务" : "will not send it online automatically"),
                     "\(language) no silent online fallback for an out-of-domain prompt")
-            print("Host actual CPU Core ML \(language): known distraction, personalized 10-minute advice, out-of-domain abstention passed.")
+            // Real bundled vocabulary with two different user questions
+            // that formerly reached the model as the same 96 IDs/mask.
+            let word = language == "zh" ? "专" : "focus"
+            let visible = Array(repeating: word, count: 94).joined(separator: language == "zh" ? "" : " ")
+            let longer = visible + (language == "zh" ? "今天外面天气怎么样" : " What's the weather today?")
+            let tokenizer = MoriWordPiece(vocab: assets.vocab)
+            let first = tokenizer.encode(visible)
+            let second = tokenizer.encode(longer)
+            require(!first.exceedsContext && second.exceedsContext && first.ids == second.ids && first.mask == second.mask,
+                    "\(language) real vocabulary exposes identical visible prefix with unseen suffix")
+            let localLimit = try await coach.reply(question: longer, context: context, preferredLanguage: language == "zh" ? "zh-Hans" : "en")
+            require(localLimit.contains(language == "zh" ? "不会只看开头" : "will not give advice based only on its beginning"),
+                    "\(language) actual local reply abstains on unseen suffix")
+            let longIntent = try await coach.classify(longer, language: language)
+            require(longIntent == .outside, "\(language) long classification cannot imply a recognized intent")
+            print("Host actual CPU Core ML \(language): known distraction, personalized 10-minute advice, out-of-domain abstention and real-vocabulary context-boundary passed.")
         }
 
         let cancelled = await Task {
             withUnsafeCurrentTask { $0?.cancel() }
             do {
-                _ = try await coach.reply(question: "synthetic cancelled", context: context, preferChinese: false)
+                _ = try await coach.reply(question: "synthetic cancelled", context: context, preferredLanguage: "en")
                 return false
             } catch is CancellationError {
                 return true
@@ -197,8 +232,22 @@ struct MoriOfflineModelCheck {
             }
         }.value
         require(cancelled, "pre-cancelled real local reply does not execute inference")
-        let unsupported = try await coach.reply(question: "これはテストです", context: context, preferChinese: false)
-        require(unsupported.contains("will not send it online automatically"), "unsupported local language abstains without network")
+        let localizedChecks = [
+            ("zh-Hans", "不会自动联网或发送消息", "本机模型目前只支持中文和英文", "不会只看开头"),
+            ("en", "will not send it online automatically", "Chinese and English only", "will not give advice based only on its beginning"),
+            ("ko", "자동으로 연결하거나 메시지를 보내지 않습니다", "중국어와 영어만 지원", "앞부분만 보고 답하지 않겠습니다"),
+            ("ja", "自動で接続したりメッセージを送信したりすることはありません", "中国語と英語です", "冒頭だけで判断することはしません"),
+            ("ru", "Автоматического подключения или отправки сообщений не будет", "только китайский и английский", "не буду отвечать только по его началу")
+        ]
+        for (language, noSend, unsupportedText, longText) in localizedChecks {
+            for question in ["これはテストです", "집중하고 싶어요", "Как сосредоточиться?"] {
+                let unsupported = try await coach.reply(question: question, context: context, preferredLanguage: language)
+                require(unsupported.contains(noSend) && unsupported.contains(unsupportedText), "\(language) unsupported language notice is honest and localized")
+            }
+            let long = try await coach.reply(question: Array(repeating: "focus", count: 95).joined(separator: " "),
+                                             context: context, preferredLanguage: language)
+            require(long.contains(noSend) && long.contains(longText), "\(language) long notice is localized with no automatic online request")
+        }
         print("Host actual bilingual offline models and private history: \(assertions) synthetic CPU, context, synchronization and cancellation checks; no simulator or network service.")
     }
 }

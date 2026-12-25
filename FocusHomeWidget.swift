@@ -159,7 +159,7 @@ private struct FocusStartWidgetView: View {
                 .accessibilityLabel(snapshot.localized("结束专注", "End focus", "집중 종료", "集中を終了", "Завершить фокус"))
             }
         } else {
-            Button(intent: StartFocusWidgetIntent()) {
+            Button(intent: StartDisplayedFocusWidgetIntent(snapshot: snapshot)) {
                 Label(snapshot.localized("开始计时", "Start focus", "집중 시작", "集中を開始", "Начать фокус"), systemImage: "play.fill")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(focusContrastForeground(for: tint, colorScheme: colorScheme))

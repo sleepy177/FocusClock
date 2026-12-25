@@ -69,11 +69,12 @@ final class MoriChatPhaseTests: XCTestCase {
         XCTAssertEqual(MoriChatPhase.cancelled.rawValue, "cancelled")
     }
     func testLongPriorReplyDoesNotBlockNextQuestion() throws {
+        let recipient = "https://example.com/chat"
         let messages = [
-            MoriChatMessage(role: "assistant", content: String(repeating: "测", count: 3_000)),
-            MoriChatMessage(role: "user", content: "继续")
+            MoriChatMessage(role: "assistant", content: String(repeating: "测", count: 3_000), recipientEndpoint: recipient),
+            MoriChatMessage(role: "user", content: "继续", recipientEndpoint: recipient)
         ]
-        let body = try MoriAIService.makeRequestBody(messages: messages)
+        let body = try MoriAIService.makeRequestBody(messages: messages, recipientEndpoint: recipient)
         let object = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
         let sent = try XCTUnwrap(object["messages"] as? [[String: String]])
         XCTAssertEqual(sent.last?["content"], "继续")
@@ -81,8 +82,9 @@ final class MoriChatPhaseTests: XCTestCase {
     }
 
     func testChineseHistoryRespectsWorkerByteLimit() throws {
-        let old = (0..<19).map { _ in MoriChatMessage(role: "assistant", content: String(repeating: "测", count: 2_000)) }
-        let body = try MoriAIService.makeRequestBody(messages: old + [MoriChatMessage(role: "user", content: "继续")])
+        let recipient = "https://example.com/chat"
+        let old = (0..<19).map { _ in MoriChatMessage(role: "assistant", content: String(repeating: "测", count: 2_000), recipientEndpoint: recipient) }
+        let body = try MoriAIService.makeRequestBody(messages: old + [MoriChatMessage(role: "user", content: "继续", recipientEndpoint: recipient)], recipientEndpoint: recipient)
         XCTAssertLessThanOrEqual(body.count, 20_000)
         let object = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
         let sent = try XCTUnwrap(object["messages"] as? [[String: String]])
@@ -94,9 +96,10 @@ final class MoriChatPhaseTests: XCTestCase {
         XCTAssertTrue(MoriAIService.canSend(String(repeating: "😀", count: 1_000)))
         let tooLong = String(repeating: "😀", count: 1_001)
         XCTAssertFalse(MoriAIService.canSend(tooLong))
+        let recipient = "https://example.com/chat"
         XCTAssertThrowsError(try MoriAIService.makeRequestBody(messages: [
-            MoriChatMessage(role: "user", content: tooLong)
-        ]))
+            MoriChatMessage(role: "user", content: tooLong, recipientEndpoint: recipient)
+        ], recipientEndpoint: recipient))
     }
     func testMetalExpansionAdvancesAcrossTimeAndReturnsWithoutJumping() {
         var motion = MoriExpansionMotion(initial: 0, now: 10)

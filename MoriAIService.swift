@@ -31,35 +31,6 @@ struct MoriThinkingMotionProfile: Equatable {
     }
 }
 
-struct MoriChatMessage: Codable, Identifiable, Equatable {
-    let id: UUID = UUID()
-    let role: String
-    let content: String
-    let localOnly: Bool
-
-    init(role: String, content: String, localOnly: Bool = false) {
-        self.role = role
-        self.content = content
-        self.localOnly = localOnly
-    }
-
-    enum CodingKeys: String, CodingKey { case role, content, localOnly }
-
-    init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        role = try c.decode(String.self, forKey: .role)
-        content = try c.decode(String.self, forKey: .content)
-        localOnly = try c.decodeIfPresent(Bool.self, forKey: .localOnly) ?? false
-    }
-
-    func encode(to encoder: Encoder) throws {
-        var c = encoder.container(keyedBy: CodingKeys.self)
-        try c.encode(role, forKey: .role)
-        try c.encode(content, forKey: .content)
-        if localOnly { try c.encode(true, forKey: .localOnly) }
-    }
-}
-
 // Assistant output uses a small readable Markdown surface in native Text.
 // Keep original conversation data untouched for persistence / requests.
 enum MoriMarkdownDisplay {
@@ -126,6 +97,8 @@ final class MoriChatRedirectDelegate: NSObject, URLSessionTaskDelegate, @uncheck
 }
 
 enum MoriAIService {
+    static let defaultEndpoint = "https://zhixu-mori-ai.zhixu-mori.workers.dev/chat"
+
     private static let redirectDelegate = MoriChatRedirectDelegate()
     private static let session: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral
@@ -135,8 +108,13 @@ enum MoriAIService {
         return URLSession(configuration: configuration, delegate: redirectDelegate, delegateQueue: nil)
     }()
 
+    private struct WireMessage: Encodable {
+        let role: String
+        let content: String
+    }
+
     private struct RequestBody: Encodable {
-        let messages: [MoriChatMessage]
+        let messages: [WireMessage]
     }
 
     private struct ResponseBody: Decodable {
@@ -152,8 +130,10 @@ enum MoriAIService {
         return !trimmed.isEmpty && trimmed.utf16.count <= maximumMessageUnits
     }
 
-    static func makeRequestBody(messages: [MoriChatMessage]) throws -> Data {
+    static func makeRequestBody(messages: [MoriChatMessage], recipientEndpoint: String) throws -> Data {
+        let recipient = try normalizedChatURL(endpoint: recipientEndpoint).absoluteString
         guard let latest = messages.last, latest.role == "user", !latest.localOnly,
+              latest.recipientEndpoint == recipient,
               !latest.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw MoriAIServiceError.invalidResponse
         }
@@ -162,7 +142,11 @@ enum MoriAIService {
         // Preserve the new user message verbatim. Older history is optional;
         // skip invalid entries and shorten overlong historical text by whole
         // characters so emoji and composed characters remain valid.
-        var recentMessages: [MoriChatMessage] = messages.dropLast().filter { !$0.localOnly }.suffix(19).compactMap { message in
+        // Local-only, older untagged or other-recipient history is never
+        // forwarded, even after the user approves a different service.
+        var recentMessages: [WireMessage] = messages.dropLast().filter {
+            !$0.localOnly && $0.recipientEndpoint == recipient
+        }.suffix(19).compactMap { message in
             guard ["user", "assistant"].contains(message.role),
                   !message.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
             var units = 0
@@ -174,9 +158,9 @@ enum MoriAIService {
             }
             let content = String(prefix)
             guard !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-            return MoriChatMessage(role: message.role, content: content)
+            return WireMessage(role: message.role, content: content)
         }
-        recentMessages.append(latest)
+        recentMessages.append(WireMessage(role: latest.role, content: latest.content))
         let encoder = JSONEncoder()
         while true {
             let data = try encoder.encode(RequestBody(messages: recentMessages))
@@ -196,6 +180,9 @@ enum MoriAIService {
             throw MoriAIServiceError.invalidEndpoint
         }
 
+        components.scheme = "https"
+        components.host = host.lowercased()
+        if components.port == 443 { components.port = nil }
         let normalizedPath = components.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         if normalizedPath == "chat" || normalizedPath.hasSuffix("/chat") {
             components.path = "/" + normalizedPath
@@ -210,7 +197,7 @@ enum MoriAIService {
 
     static func reply(endpoint: String, messages: [MoriChatMessage]) async throws -> String {
         let url = try normalizedChatURL(endpoint: endpoint)
-        let body = try makeRequestBody(messages: messages)
+        let body = try makeRequestBody(messages: messages, recipientEndpoint: url.absoluteString)
 
         var request = URLRequest(url: url, timeoutInterval: 40)
         request.httpMethod = "POST"

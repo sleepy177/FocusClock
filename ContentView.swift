@@ -288,14 +288,36 @@ struct L10n {
     var moriOfflineTitle: String { t(zh: "设备端建议", en: "On-device suggestions", ko: "기기 내 제안", ja: "端末内の提案", ru: "Советы на устройстве") }
     var moriOfflineHint: String { t(zh: "离线识别中英文专注、任务与复盘问题，参考近七天专注总量、中断次数和待办数量。不会读取健康数据或上传聊天，不是通用聊天模型。", en: "Offline Chinese/English focus, task and review suggestions use seven-day focus totals, interruptions and pending task count. No health data or chat is uploaded; not a general chat model.", ko: "중국어·영어 집중 및 과제 제안. 최근 7일 집중 기록과 중단·미완료 수만 사용하며 건강 데이터나 대화를 전송하지 않습니다.", ja: "中国語・英語の集中・タスクに対応。過去7日の集中時間、中断数、未完了数を端末内のみで利用し、健康情報や会話は送信しません。", ru: "Офлайн-советы на китайском и английском. Используются итоги за семь дней, число прерываний и задач; сообщения и данные о здоровье не отправляются.") }
     var moriOfflineNote: String { t(zh: "设备端 · 不上传消息或健康数据", en: "On-device · No messages or health data uploaded", ko: "기기 내 처리 · 데이터 전송 없음", ja: "端末内処理 · データ送信なし", ru: "На устройстве · без отправки данных") }
-    var moriChatPreparing: String { t(zh: "聊天消息发送至 AI 服务；健康数据不会发送。", en: "Chat messages go to the AI service; Health data is not sent.", ko: "채팅 메시지만 AI 서비스로 전송되며 건강 데이터는 전송되지 않습니다.", ja: "チャットメッセージのみAIサービスに送信され、健康データは送信されません。", ru: "В ИИ-сервис отправляются только сообщения чата; данные о здоровье не передаются.") }
+    var moriChatPreparing: String { t(zh: "在线消息发给已选服务，不自动附带健康或专注数据。", en: "Online messages go to the chosen service. Health and focus data are not attached.", ko: "온라인 메시지는 선택한 서비스로 전송되며 건강·집중 데이터는 자동 첨부되지 않습니다.", ja: "オンラインメッセージは選択したサービスへ送信され、健康・集中データは自動添付されません。", ru: "Онлайн-сообщения отправляются выбранному сервису без автоматического добавления данных о здоровье и фокусе.") }
     var moriAIConsentTitle: String { t(zh: "Mori AI 对话授权", en: "Mori AI chat permission", ko: "Mori AI 대화 권한", ja: "Mori AI チャットの許可", ru: "Разрешение на чат Mori AI") }
     var moriAIConsentGranted: String { t(zh: "已允许向当前 AI 服务发送聊天内容", en: "Chat content is allowed for the current AI service", ko: "현재 AI 서비스로 채팅 내용을 보내도록 허용됨", ja: "現在のAIサービスへのチャット送信を許可済み", ru: "Отправка сообщений в текущий ИИ-сервис разрешена") }
     var moriAIConsentPending: String { t(zh: "首次发送前会请求授权", en: "Permission is requested before the first message", ko: "첫 메시지 전 권한을 요청합니다", ja: "初回送信前に許可を確認します", ru: "Разрешение будет запрошено перед первой отправкой") }
     var moriAIConsentRevoke: String { t(zh: "撤销授权", en: "Revoke", ko: "권한 취소", ja: "許可を取り消す", ru: "Отозвать") }
-    var moriAIConsentHint: String { t(zh: "发送前会说明聊天内容的处理方式。健康数据和专注记录不会随聊天消息发送；更换服务地址后需要重新授权。", en: "You will be told how chat content is processed before sending. Health data and focus records are not included. Changing the service URL requires new permission.", ko: "전송 전에 채팅 내용의 처리 방식을 안내합니다. 건강 데이터와 집중 기록은 전송되지 않으며 서비스 주소를 바꾸면 다시 허용해야 합니다.", ja: "送信前にチャット内容の処理方法を説明します。健康データや集中記録は送信されません。サービスURLを変更すると再度許可が必要です。", ru: "Перед отправкой будет объяснена обработка сообщений. Данные о здоровье и фокус-сессиях не отправляются. При смене адреса сервиса потребуется новое разрешение.") }
+    var moriAIConsentHint: String { t(zh: "发送前会说明实际接收方及处理方式；更换服务需要再次同意。撤销只停止今后的在线发送，不会删除服务端已有数据。", en: "The actual recipient and processing are explained before sending. A new service requires fresh permission. Revoking stops future online sending, not past service-side data.", ko: "전송 전 실제 수신자와 처리 방식을 안내합니다. 서비스를 변경하면 새 동의가 필요합니다. 철회는 이후 전송만 중단하며 서버의 기존 데이터는 삭제하지 않습니다.", ja: "送信前に実際の送信先と処理方法を説明します。サービス変更時は再同意が必要です。取り消しは今後の送信を止めるもので、サーバー上の過去のデータは削除しません。", ru: "Перед отправкой объясняются получатель и обработка. Новый сервис требует нового согласия. Отзыв прекращает будущие отправки, но не удаляет прежние данные на сервере.") }
     var moriAIConsentDialogTitle: String { t(zh: "允许沐芽使用 AI 回复吗？", en: "Allow Mori to reply using AI?", ko: "Mori가 AI로 답변하도록 허용할까요?", ja: "MoriのAI返信を許可しますか？", ru: "Разрешить Mori отвечать с помощью ИИ?") }
-    var moriAIConsentDialogMessage: String { t(zh: "你发送的消息及最近的对话上下文会发送到设置中的 Mori AI 服务，并由该服务转交给 DeepSeek 生成回复。健康数据、专注记录和设备数据不会随消息发送。你可以随时在设置中撤销授权。", en: "Your message and recent conversation context will be sent to the Mori AI service configured in Settings, which forwards them to DeepSeek. Health data, focus records and device data are not sent. You can revoke permission in Settings at any time.", ko: "메시지와 최근 대화 내용은 설정된 Mori AI 서비스로 전송되고 DeepSeek로 전달되어 답변을 생성합니다. 건강 데이터, 집중 기록 및 기기 데이터는 전송되지 않습니다. 설정에서 언제든 권한을 취소할 수 있습니다.", ja: "メッセージと直近の会話内容は、設定したMori AIサービスに送信され、DeepSeekに転送されて返信が生成されます。健康データ、集中記録、端末データは送信されません。許可は設定からいつでも取り消せます。", ru: "Ваше сообщение и недавний контекст беседы будут отправлены в настроенный сервис Mori AI, который передаст их DeepSeek для ответа. Данные о здоровье, фокус-сессиях и устройстве не отправляются. Разрешение можно отозвать в настройках.") }
+    func moriAIConsentDialogMessage(endpoint: String) -> String {
+        let known = endpoint == MoriAIService.defaultEndpoint
+        let recipient = known
+            ? t(zh: "接收方：知序的 Cloudflare Worker（转交 DeepSeek 生成回复）。", en: "Recipient: Zhixu's Cloudflare Worker, which forwards messages to DeepSeek for replies.", ko: "수신자: Zhixu의 Cloudflare Worker이며 DeepSeek에 메시지를 전달합니다.", ja: "送信先：知序の Cloudflare Worker（返信生成のため DeepSeek に転送）。", ru: "Получатель: Cloudflare Worker Zhixu, передающий сообщения DeepSeek для ответа.")
+            : t(zh: "接收方：你设置的自定义服务。知序无法验证其后端、保存期限或后续分享。", en: "Recipient: your custom service. Zhixu cannot verify its backend, retention, or onward sharing.", ko: "수신자: 사용자 지정 서비스입니다. 백엔드, 보관 기간, 추가 공유를 Zhixu는 확인할 수 없습니다.", ja: "送信先：指定したカスタムサービス。知序はそのバックエンド、保存期間、再共有を確認できません。", ru: "Получатель: ваш пользовательский сервис. Zhixu не может проверить его обработку, хранение и передачу дальше.")
+        let transport = known
+            ? t(zh: "默认 Worker 使用来源 IP 限制请求频率。云服务可能保留消息或连接元数据，实际保留期限未核实。", en: "The default Worker uses the source IP to rate-limit requests. Cloud services may retain messages or connection metadata; actual retention has not been verified.", ko: "기본 Worker는 출발지 IP로 요청을 제한합니다. 클라우드는 메시지나 연결 메타데이터를 보관할 수 있으며 기간은 확인되지 않았습니다.", ja: "既定の Worker は送信元 IP で頻度を制限します。クラウドでメッセージや接続情報が保持される可能性があり、期間は未確認です。", ru: "Worker по умолчанию ограничивает частоту по IP. Облачные сервисы могут хранить сообщения и метаданные; срок не подтверждён.")
+            : t(zh: "自定义网络服务会处理连接元数据（例如 IP），也可能保留你发出的内容。", en: "The custom network service handles connection metadata such as IP and may retain your messages.", ko: "사용자 지정 네트워크 서비스는 IP 등 연결 정보를 처리하고 메시지를 저장할 수 있습니다.", ja: "カスタムネットワークサービスは IP などの接続情報を処理し、メッセージを保持する可能性があります。", ru: "Пользовательский сетевой сервис обрабатывает данные подключения, например IP, и может хранить сообщения.")
+        let body = t(zh: "只发送你确认发出的在线消息和同一接收方近期的线上上下文（最多20条）。本机模式的内容、更旧的未标记记录及其他服务的对话不会上传。不会自动附带健康、专注或任务数据；请勿输入不必要的敏感信息。", en: "Only the online message you choose to send and recent online context for the same recipient (up to 20 messages) are sent. On-device, untagged legacy and other-service history stays local. Health, focus and task records are not attached automatically. Avoid unnecessary sensitive information.", ko: "직접 보낸 온라인 메시지와 같은 수신자의 최근 온라인 대화(최대 20개)만 전송됩니다. 기기 내 대화, 이전 미분류 기록, 다른 서비스 기록은 전송하지 않습니다. 건강·집중·과제 데이터는 첨부되지 않습니다. 민감한 정보 입력을 피하세요.", ja: "送信を確認したオンラインメッセージと同じ送信先の直近のオンライン会話（最大20件）のみ送ります。端末内、送信先未記録、他のサービスの履歴は送られません。健康・集中・タスク情報は自動添付しません。不要な機微情報の入力は避けてください。", ru: "Отправляются только выбранное онлайн-сообщение и недавний онлайн-контекст тому же получателю (до 20 сообщений). Локальные, прежние без отметки и чужие сервису записи не отправляются. Здоровье, фокус и задачи автоматически не добавляются. Избегайте лишних чувствительных данных.")
+        let choice = t(zh: "你可以拒绝，继续使用设备端建议，也可在设置撤销。清除本机记录不等于删除已发送内容。", en: "You can decline and use on-device suggestions, or revoke in Settings. Clearing local history does not erase sent content from a service.", ko: "거부하고 기기 내 제안을 이용하거나 설정에서 철회할 수 있습니다. 로컬 삭제는 서버 데이터를 지우지 않습니다.", ja: "拒否して端末内提案を使い続けたり、設定から取り消せます。端末の履歴削除は送信済みの内容を削除するものではありません。", ru: "Можно отказаться и использовать локальные советы или отозвать согласие в настройках. Локальная очистка не удаляет отправленные данные.")
+        return [recipient, endpoint, body, transport, choice].joined(separator: "\n\n")
+    }
+    var moriInvalidEndpoint: String { t(zh: "请先填写有效的 HTTPS 服务地址。", en: "Enter a valid HTTPS service URL first.", ko: "유효한 HTTPS 서비스 주소를 입력하세요.", ja: "有効な HTTPS サービスURLを入力してください。", ru: "Сначала введите действительный HTTPS-адрес сервиса.") }
+    var moriHistoryTitle: String { t(zh: "本机对话记录", en: "Local conversation history", ko: "기기 내 대화 기록", ja: "端末内の会話履歴", ru: "Локальная история") }
+    var moriHistoryHint: String { t(zh: "本机记录使用系统文件保护，新记录设置为不进入系统备份。已发送到服务的内容或之前存在的备份不会随本机清除而删除。", en: "Local history uses system file protection; new records are marked to be excluded from system backups. Clearing this device does not erase sent content or earlier backups.", ko: "기기 내 기록은 시스템 파일 보호를 사용하며 새 기록은 시스템 백업에서 제외됩니다. 이미 전송된 내용이나 이전 백업은 삭제되지 않습니다.", ja: "端末内履歴はシステムのファイル保護を使用し、新規記録はバックアップ対象外に設定します。送信済み内容や古いバックアップは端末の削除では消えません。", ru: "Локальная история использует системную защиту файлов; новые записи исключаются из резервных копий. Очистка устройства не удаляет отправленные данные и прежние копии.") }
+    var moriHistoryClear: String { t(zh: "清除本机对话", en: "Clear local history", ko: "기기 내 대화 삭제", ja: "端末内履歴を削除", ru: "Очистить историю") }
+    var moriHistoryClearTitle: String { t(zh: "清除本机 Mori 对话？", en: "Clear Mori history on this device?", ko: "이 기기의 Mori 대화를 삭제할까요?", ja: "この端末の Mori 履歴を削除しますか？", ru: "Очистить историю Mori на устройстве?") }
+    var moriHistoryClearMessage: String { t(zh: "删除本机已保存的 Mori 消息和当前未发送草稿，不能撤销。不会影响专注记录、任务、健康数据、角色颜色或在线授权，也不会删除服务端已有内容及以前的系统备份。", en: "Permanently remove Mori messages saved here and the unsent draft. Focus records, tasks, Health data, avatar color and online permission stay unchanged. This cannot erase service-side copies or earlier system backups.", ko: "기기에 저장된 Mori 메시지와 미전송 초안을 복구할 수 없게 삭제합니다. 집중·과제·건강·캐릭터 색상과 온라인 권한은 유지되며 서버 복사본과 이전 백업은 삭제되지 않습니다.", ja: "この端末の Mori メッセージと未送信の下書きを元に戻せない形で削除します。集中記録、タスク、健康データ、色、オンライン許可は変わりません。サーバー上の内容や以前のバックアップは削除されません。", ru: "Безвозвратно удалить сохранённые здесь сообщения Mori и черновик. Записи фокуса, задачи, здоровье, цвет и онлайн-разрешение сохранятся. Серверные копии и прежние резервные копии не удаляются.") }
+    var moriHistoryUnavailable: String { t(zh: "本机对话暂时无法读取，原记录未覆盖；请重试。", en: "Local history is temporarily unreadable. Existing records were not overwritten; retry.", ko: "기록을 읽을 수 없습니다. 기존 기록은 유지됩니다. 다시 시도하세요.", ja: "端末内履歴を読み込めません。既存記録は上書きしていません。再試行してください。", ru: "История временно недоступна. Прежние записи не перезаписаны; повторите попытку.") }
+    var moriHistorySaveFailed: String { t(zh: "本机对话暂未保存，请重试；当前内容仍保留。", en: "Local history has not been saved yet; retry. Current contents are retained.", ko: "기록이 아직 저장되지 않았습니다. 현재 내용은 유지됩니다. 다시 시도하세요.", ja: "端末内に保存できていません。現在の内容は保持しています。再試行してください。", ru: "История пока не сохранена; повторите попытку. Текущее содержимое сохранено в памяти.") }
+    var moriHistoryClearFailed: String { t(zh: "未能确认本机清除，请重试；当前记录未主动抹去。", en: "Local deletion was not confirmed. Retry; current records have not been deliberately discarded.", ko: "로컬 삭제를 확인하지 못했습니다. 다시 시도하세요. 현재 기록은 의도적으로 지워지지 않았습니다.", ja: "端末内の削除を確認できませんでした。再試行してください。現在の記録を意図的に消去していません。", ru: "Локальное удаление не подтверждено. Повторите попытку; текущие записи не были намеренно отброшены.") }
+    var moriHistoryRetry: String { t(zh: "重试", en: "Retry", ko: "다시 시도", ja: "再試行", ru: "Повторить") }
+    var moriHistoryEmpty: String { t(zh: "暂无本机对话记录", en: "No local conversation history", ko: "기기 내 대화 기록 없음", ja: "端末内の会話履歴なし", ru: "Локальная история пуста") }
     var moriAIConsentAgree: String { t(zh: "同意并发送", en: "Allow and send", ko: "허용하고 보내기", ja: "許可して送信", ru: "Разрешить и отправить") }
     var moriAIConsentCancel: String { t(zh: "暂不发送", en: "Not now", ko: "지금은 안 함", ja: "今は送信しない", ru: "Не сейчас") }
     var moriAIEndpointTitle: String { t(zh: "沐芽 AI 服务地址", en: "Mori AI service URL", ko: "Mori AI 서비스 주소", ja: "Mori AI サービス URL", ru: "Адрес сервиса Mori AI") }
@@ -2607,6 +2629,7 @@ private struct MoriDetailSpaceView: View {
     let healthDisclosureVisible: Bool
     let aiEndpoint: String
     @Binding var localMode: Bool
+    @Binding var consentedAIEndpoint: String
     let useLiquidGlass: Bool
     let colorScheme: ColorScheme
     @Binding var conversation: [MoriChatMessage]
@@ -2617,6 +2640,9 @@ private struct MoriDetailSpaceView: View {
     let onSendMessage: (String) -> Void
     let onSubmitConversation: () -> Bool
     let onCancelConversation: () -> Void
+    let historyReady: Bool
+    let historyIssue: Bool
+    let onRetryHistory: () -> Void
     let onCreateTask: () -> Void
     let onClose: () -> Void
 
@@ -2625,9 +2651,8 @@ private struct MoriDetailSpaceView: View {
     @State private var composerInput = MoriComposerInput()
     @State private var composerIsComposing = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @AppStorage("mori.chat.conversation.v1") private var conversationJSON: String = "[]"
-    @AppStorage("focusclock.mori.ai.chatConsentEndpoint.v1") private var consentedAIEndpoint: String = ""
     @State private var showAIConsent = false
+    @State private var showInvalidAIEndpoint = false
     @State private var pendingAIAction: PendingAIAction?
     @State private var isPreparingHealthCards = false
     @State private var suctionCenter: CGPoint = .zero
@@ -2636,7 +2661,6 @@ private struct MoriDetailSpaceView: View {
     private var healthVisible: Bool { !showingConversation || preparingMessage }
     @State private var healthCardAbsorptionTask: Task<Void, Never>?
     @State private var pendingDelivery: (id: UUID, draft: String)?
-    @State private var restoredConversation = false
     @State private var readingMotion = MoriReadingMotion()
     @Namespace private var composerDockNamespace
     @State private var composerDockSide: MoriComposerDockSide?
@@ -2677,8 +2701,18 @@ private struct MoriDetailSpaceView: View {
     }
 
     private enum PendingAIAction {
-        case send(String)
-        case retry
+        case send(String, String)
+        case retry(String)
+
+        var endpoint: String {
+            switch self {
+            case .send(_, let endpoint), .retry(let endpoint): return endpoint
+            }
+        }
+    }
+
+    private var verifiedOnlineEndpoint: String? {
+        (try? MoriAIService.normalizedChatURL(endpoint: aiEndpoint))?.absoluteString
     }
 
     private var preparingMessage: Bool {
@@ -2694,7 +2728,7 @@ private struct MoriDetailSpaceView: View {
     }
 
     private var canSubmitDraft: Bool {
-        editorAvailable && !chatBusy && !showAIConsent && !composerIsComposing &&
+        editorAvailable && historyReady && !chatBusy && !showAIConsent && !composerIsComposing &&
             MoriAIService.canSend(draftMessage)
     }
 
@@ -2810,6 +2844,8 @@ private struct MoriDetailSpaceView: View {
             composerEdgeOverlay
         }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { composerDockViewport = $0 }
+        .onChange(of: composerDockViewport) { _, _ in recoverComposerDockIfNeeded() }
+        .onChange(of: dockGeometry.hasRoom) { _, _ in recoverComposerDockIfNeeded() }
         .onChange(of: composerDockGestureActive) { _, active in
             if liveChrome && !active && composerGripActive { cancelComposerDockDrag() }
         }
@@ -2834,7 +2870,10 @@ private struct MoriDetailSpaceView: View {
             if liveChrome { lastLiveChrome = chrome }
         }
         .onChange(of: liveChrome) { _, active in
-            if active { lastLiveChrome = currentChrome }
+            if active {
+                lastLiveChrome = currentChrome
+                recoverComposerDockIfNeeded()
+            }
         }
         .onChange(of: isClosing) { _, closing in
             if closing { cancelPendingSuction(preservePresentation: true) }
@@ -2848,21 +2887,8 @@ private struct MoriDetailSpaceView: View {
         .onChange(of: chatBusy) { _, busy in
             if liveChrome && busy { setComposerHidden(false) }
         }
-        // A completed reply never recreates health cards over the chat.
-        .onAppear {
-            if conversation.isEmpty,
-               let data = conversationJSON.data(using: .utf8),
-               let saved = try? JSONDecoder().decode([MoriChatMessage].self, from: data) {
-                restoredConversation = !saved.isEmpty
-                conversation = saved
-            }
-        }
-        .onChange(of: conversation) { _, messages in
-            if let data = try? JSONEncoder().encode(messages),
-               let json = String(data: data, encoding: .utf8) {
-                conversationJSON = json
-            }
-        }
+        // The parent owns local persistence even across removal of this
+        // detail surface. The health-only initial presentation is unchanged.
         .onDisappear { cancelPendingSuction() }
         .confirmationDialog(
             l10n.moriAIConsentDialogTitle,
@@ -2872,7 +2898,10 @@ private struct MoriDetailSpaceView: View {
             Button(l10n.moriAIConsentAgree) { grantAIConsentAndContinue() }
             Button(l10n.moriAIConsentCancel, role: .cancel) { pendingAIAction = nil }
         } message: {
-            Text(l10n.moriAIConsentDialogMessage)
+            Text(l10n.moriAIConsentDialogMessage(endpoint: pendingAIAction?.endpoint ?? aiEndpoint))
+        }
+        .alert(l10n.moriInvalidEndpoint, isPresented: $showInvalidAIEndpoint) {
+            Button(l10n.cancel, role: .cancel) {}
         }
     }
 
@@ -2884,8 +2913,6 @@ private struct MoriDetailSpaceView: View {
         if let pending, conversation.last?.id == pending.id {
             if draftMessage.isEmpty { draftMessage = pending.draft }
             conversation.removeLast()
-            if let data = try? JSONEncoder().encode(conversation),
-               let json = String(data: data, encoding: .utf8) { conversationJSON = json }
         }
         if !preservePresentation {
             isPreparingHealthCards = false
@@ -3002,10 +3029,6 @@ private struct MoriDetailSpaceView: View {
                 }
             }
             .onChange(of: conversation.count) { _, _ in
-                if restoredConversation {
-                    restoredConversation = false
-                    return
-                }
                 guard liveChrome, showingConversation, !preparingMessage else { return }
                 withAnimation(.easeOut(duration: 0.22)) {
                     if let last = conversation.last, last.role == "assistant" {
@@ -3179,10 +3202,25 @@ private struct MoriDetailSpaceView: View {
     }
 
     private func restoreComposerFromEdge() {
-        // The draft always lives in draftMessage, not in the compact button.
-        // Restoring does not begin typing or force the keyboard open.
-        HapticCompat.selection()
+        restoreComposerToBottom(userInitiated: true)
+    }
+
+    private func recoverComposerDockIfNeeded() {
+        let measured = composerDockViewport.width > 0 && composerDockViewport.height > 0
+        switch MoriDockRecovery.resolve(live: liveChrome, measured: measured, hasRoom: dockGeometry.hasRoom,
+                                        parked: composerDockSide != nil, dragging: composerGripActive) {
+        case .none: break
+        case .restoreBottom: restoreComposerToBottom(userInitiated: false)
+        case .cancelDrag: cancelComposerDockDrag()
+        }
+    }
+
+    private func restoreComposerToBottom(userInitiated: Bool) {
+        // Both explicit and constrained-viewport returns preserve the one
+        // native editor, its draft and selection; never force the keyboard.
+        if userInitiated { HapticCompat.selection() }
         withAnimation(reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.83)) {
+            composerGripActive = false
             composerDockSide = nil
             composerDrag = .zero
             readingMotion.setHidden(false)
@@ -3199,7 +3237,7 @@ private struct MoriDetailSpaceView: View {
                 }
             }
             .onChanged { value in
-                guard canHideComposer, composerDockSide == nil else { return }
+                guard canHideComposer, composerDockSide == nil, dockGeometry.hasRoom else { return }
                 if case .second(true, let drag) = value {
                     if !composerGripActive {
                         composerGripActive = true
@@ -3310,6 +3348,20 @@ private struct MoriDetailSpaceView: View {
 
     private var composerContents: some View {
         VStack(spacing: 7) {
+            if displayedChrome.expanded && (!historyReady || historyIssue) {
+                HStack(spacing: 8) {
+                    Text(historyReady ? l10n.moriHistorySaveFailed : l10n.moriHistoryUnavailable)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    Button(l10n.moriHistoryRetry, action: onRetryHistory)
+                        .font(.caption.weight(.semibold))
+                        .frame(minWidth: 44, minHeight: 44)
+                        .buttonStyle(.plain)
+                }
+                .padding(.horizontal, 18)
+            }
             // Keep the data-handling note visible at rest, but give the user's
             // draft more room while the keyboard is presented.
             if !displayedChrome.keyboardFocused && displayedChrome.expanded {
@@ -3662,13 +3714,14 @@ private struct MoriDetailSpaceView: View {
     private func sendMessage() {
         // Both Return and the arrow read the live native text. Never send
         // intermediate phonetic input while a candidate is being selected.
-        guard editorAvailable, !showAIConsent, !chatBusy, let editor = composerInput.editor,
+        guard editorAvailable, historyReady, !showAIConsent, !chatBusy, let editor = composerInput.editor,
               editor.isUserInteractionEnabled, editor.markedTextRange == nil else { return }
         let message = (editor.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard MoriAIService.canSend(message) else { return }
         if localMode { performSend(message); return }
-        guard consentedAIEndpoint == aiEndpoint else {
-            pendingAIAction = .send(message)
+        guard let endpoint = verifiedOnlineEndpoint else { showInvalidAIEndpoint = true; return }
+        guard consentedAIEndpoint == endpoint else {
+            pendingAIAction = .send(message, endpoint)
             showAIConsent = true
             return
         }
@@ -3682,39 +3735,57 @@ private struct MoriDetailSpaceView: View {
     }
 
     private func retryLastMessage() {
-        guard !chatBusy, let latest = conversation.last, latest.role == "user" else { return }
+        guard historyReady, !chatBusy, let latest = conversation.last, latest.role == "user" else { return }
         if latest.localOnly || localMode {
             if !latest.localOnly {
-                conversation[conversation.count - 1] = MoriChatMessage(role: "user", content: latest.content, localOnly: true)
+                conversation[conversation.count - 1] = MoriChatMessage(role: "user", content: latest.content, localOnly: true, id: latest.id)
             }
-            trySubmitConversation()
+            if !trySubmitConversation(), conversation.last?.id == latest.id {
+                conversation[conversation.count - 1] = latest
+            }
             return
         }
-        guard consentedAIEndpoint == aiEndpoint else {
-            pendingAIAction = .retry
+        guard let endpoint = verifiedOnlineEndpoint else { showInvalidAIEndpoint = true; return }
+        guard consentedAIEndpoint == endpoint else {
+            pendingAIAction = .retry(endpoint)
             showAIConsent = true
             return
         }
-        trySubmitConversation()
+        retryOnline(to: endpoint)
+    }
+
+    private func retryOnline(to endpoint: String) {
+        // An explicit retry is permission for this latest message only.
+        // Other old-recipient and untagged messages stay local.
+        guard liveChrome, historyReady, !chatBusy, !localMode,
+              verifiedOnlineEndpoint == endpoint, consentedAIEndpoint == endpoint,
+              let latest = conversation.last, latest.role == "user", !latest.localOnly else { return }
+        conversation[conversation.count - 1] = MoriChatMessage(role: "user", content: latest.content,
+            recipientEndpoint: endpoint, id: latest.id)
+        if !trySubmitConversation(), conversation.last?.id == latest.id {
+            conversation[conversation.count - 1] = latest
+        }
     }
 
     private func grantAIConsentAndContinue() {
-        consentedAIEndpoint = aiEndpoint
         guard let action = pendingAIAction else { return }
         pendingAIAction = nil
+        // The confirmation is bound to the exact recipient displayed.
+        guard liveChrome, historyReady, !localMode, verifiedOnlineEndpoint == action.endpoint else { return }
+        consentedAIEndpoint = action.endpoint
         switch action {
-        case .send(let message):
-            performSend(message)
-        case .retry:
-            trySubmitConversation()
+        case .send(let message, _): performSend(message)
+        case .retry(let endpoint): retryOnline(to: endpoint)
         }
     }
 
     private func performSend(_ message: String) {
-        guard liveChrome, !chatBusy, MoriAIService.canSend(message) else { return }
+        guard liveChrome, historyReady, !chatBusy, MoriAIService.canSend(message) else { return }
+        let recipient = localMode ? nil : verifiedOnlineEndpoint
+        guard localMode || (recipient != nil && consentedAIEndpoint == recipient) else { return }
         let absorbVisibleCards = !showingConversation
         dismissComposerKeyboard()
-        let outgoing = MoriChatMessage(role: "user", content: message, localOnly: localMode)
+        let outgoing = MoriChatMessage(role: "user", content: message, localOnly: localMode, recipientEndpoint: recipient)
         // Failed synchronous submission rolls back the exact draft. Once
         // accepted, closing cancels the AI task without erasing sent history.
         pendingDelivery = (outgoing.id, draftMessage)
@@ -4009,7 +4080,7 @@ struct ContentView: View {
     @AppStorage(MoriAppearance.storageKey) private var moriColorHex: String = ""
     private var moriAppearance: MoriAppearance { MoriAppearance(storedHex: moriColorHex) }
     @AppStorage("focusclock.mori.aiEndpoint.v1") private var moriAIEndpoint: String = ""
-    @AppStorage("focusclock.mori.ai.chatConsentEndpoint.v1") private var moriAIConsentedEndpoint: String = ""
+    @AppStorage("focusclock.mori.ai.chatConsentEndpoint.v2") private var moriAIConsentedEndpoint: String = ""
     @AppStorage("zilvzhong.v7.manualReadiness") private var manualReadinessRaw: String = ""
     @AppStorage("zilvzhong.v7.readinessSnapshotJSON") private var readinessSnapshotJSON: String = ""
     @AppStorage("focusclock.mori.individualState.v1") private var moriIndividualStateJSON: String = ""
@@ -4095,11 +4166,17 @@ struct ContentView: View {
     @State private var showMoriSpace: Bool = false
     @State private var moriSpaceContentVisible: Bool = false
     @State private var moriConversation: [MoriChatMessage] = []
+    @State private var moriHistoryReady = false
+    @State private var moriHistoryIssue = false
+    @State private var moriPersistedConversation: [MoriChatMessage]? = nil
+    @State private var showMoriHistoryClearConfirmation = false
+    @State private var moriHistoryClearFailed = false
     @State private var moriDraftMessage = ""
     @State private var moriChatPhase: MoriChatPhase = .idle
     @State private var moriChatError: String? = nil
     @State private var activeChatRequestID: UUID? = nil
     @State private var activeChatTask: Task<Void, Never>? = nil
+    @State private var activeChatRecipient: String? = nil
     @State private var moriSourceFrame: CGRect = .zero
     @State private var moriTargetFrame: CGRect = .zero
     @State private var moriWaveIsActive: Bool = false
@@ -4131,7 +4208,8 @@ struct ContentView: View {
     private var l10n: L10n { L10n(lang: appLanguage) }
     private var resolvedMoriAIEndpoint: String {
         let configured = moriAIEndpoint.trimmingCharacters(in: .whitespacesAndNewlines)
-        return configured.isEmpty ? "https://zhixu-mori-ai.zhixu-mori.workers.dev" : configured
+        let candidate = configured.isEmpty ? MoriAIService.defaultEndpoint : configured
+        return (try? MoriAIService.normalizedChatURL(endpoint: candidate))?.absoluteString ?? candidate
     }
     private var glassAppearance: GlassAppearance {
         guard GlassAppearance.supportsLiquidGlass else { return .frosted }
@@ -4419,30 +4497,124 @@ struct ContentView: View {
         moriTouchUntil = Date().addingTimeInterval(1.4)
     }
 
+    // The active app, never a temporary presentation or a widget intent,
+    // owns the local conversation. A failed read must not overwrite data.
+    private func loadMoriHistoryIfNeeded() {
+        guard scenePhase == .active else { return }
+        // v1 disclosure did not cover the actual network recipient/metadata.
+        // Retiring it causes a new explicit prompt only on a requested send.
+        UserDefaults.standard.removeObject(forKey: "focusclock.mori.ai.chatConsentEndpoint.v1")
+        if moriHistoryReady {
+            if moriHistoryIssue { _ = persistMoriHistory() }
+            return
+        }
+        do {
+            let saved = try MoriConversationStore.live().load()
+            moriPersistedConversation = saved
+            moriConversation = saved
+            moriHistoryReady = true
+            moriHistoryIssue = false
+        } catch {
+            moriHistoryIssue = true
+        }
+    }
+
+    @discardableResult
+    private func persistMoriHistory() -> Bool {
+        guard moriHistoryReady else { return false }
+        if moriPersistedConversation == moriConversation && !moriHistoryIssue { return true }
+        do {
+            try MoriConversationStore.live().save(moriConversation)
+            moriPersistedConversation = moriConversation
+            moriHistoryIssue = false
+            return true
+        } catch {
+            // Retain the in-memory content; retry without substituting an
+            // empty history or dropping the older canonical file.
+            moriHistoryIssue = true
+            return false
+        }
+    }
+
+    private func revokeMoriAIConsent() {
+        moriAIConsentedEndpoint = ""
+        UserDefaults.standard.removeObject(forKey: "focusclock.mori.ai.chatConsentEndpoint.v1")
+        // Revocation stops future online sends and invalidates any pending
+        // online result; an on-device suggestion is unaffected.
+        if activeChatRecipient != nil {
+            let task = activeChatTask
+            activeChatRequestID = nil
+            activeChatTask = nil
+            activeChatRecipient = nil
+            moriChatPhase = moriChatPhase == .thinking ? .cancelled : .idle
+            task?.cancel()
+        }
+    }
+
+    private func clearConfirmedMoriHistory() {
+        // Only the confirmed action in the active Settings page reaches
+        // this function, even if a frozen Dock layer remains on screen.
+        guard scenePhase == .active, selectedTab == .settings, !showMoriSpace, !moriWaveIsActive else { return }
+        do {
+            try MoriConversationStore.live().clear()
+            // The device-local empty record has been committed. A late
+            // asynchronous reply must never resurrect cleared content.
+            let task = activeChatTask
+            activeChatRequestID = nil
+            activeChatTask = nil
+            activeChatRecipient = nil
+            task?.cancel()
+            moriPersistedConversation = []
+            moriConversation = []
+            moriDraftMessage = ""
+            moriChatPhase = .idle
+            moriChatError = nil
+            moriHistoryReady = true
+            moriHistoryIssue = false
+            moriHistoryClearFailed = false
+        } catch {
+            // Keep the current records and draft when the actual clear
+            // could not commit. The user can explicitly try again.
+            moriHistoryClearFailed = true
+            moriHistoryIssue = true
+        }
+    }
+
     private func submitMoriConversation() -> Bool {
         // Check live root state synchronously. The card animation may finish
         // while close is waiting for its first Metal frame or consent changed.
+        let endpoint = resolvedMoriAIEndpoint
         guard showMoriSpace, moriSpaceContentVisible, moriTransitionDirection != .closing,
-              moriChatPhase != .thinking, let latest = moriConversation.last, latest.role == "user",
-              latest.localOnly || moriAIConsentedEndpoint == resolvedMoriAIEndpoint else { return false }
+              moriHistoryReady, moriChatPhase != .thinking, let latest = moriConversation.last, latest.role == "user",
+              latest.localOnly || (latest.recipientEndpoint == endpoint && moriAIConsentedEndpoint == endpoint) else { return false }
+        // Do not accept/upload an outgoing message while its local record
+        // could overwrite inaccessible history or fail to be committed.
+        guard persistMoriHistory() else { return false }
         activeChatTask?.cancel()
         let requestID = UUID()
         activeChatRequestID = requestID
         moriChatError = nil
         moriChatPhase = .thinking
         let requestMessages = moriConversation
-        let isLocal = requestMessages.last?.localOnly == true
+        let isLocal = latest.localOnly
+        activeChatRecipient = isLocal ? nil : endpoint
         let recent = records.filter { $0.completedAt >= Date().addingTimeInterval(-7 * 24 * 60 * 60) }
         let offlineContext = MoriOfflineContext(sessionCount: recent.count,
             totalMinutes: recent.reduce(0) { $0 + $1.durationSeconds } / 60,
             interruptions: recent.filter { $0.wasInterrupted == true }.count,
             pendingTasks: tasks.filter { !$0.isCompleted }.count)
         let preferChinese = l10n.lang == .zhHans
-        let endpoint = resolvedMoriAIEndpoint
 
         activeChatTask = Task { @MainActor in
             do {
                 guard !Task.isCancelled, activeChatRequestID == requestID else { return }
+                guard isLocal || (activeChatRecipient == endpoint && moriAIConsentedEndpoint == endpoint && resolvedMoriAIEndpoint == endpoint) else {
+                    moriChatPhase = .cancelled
+                    activeChatRequestID = nil
+                    activeChatTask = nil
+                    activeChatRecipient = nil
+                    return
+                }
                 let response: String
                 if isLocal {
                     response = try await MoriOfflineCoach.shared.reply(
@@ -4452,24 +4624,29 @@ struct ContentView: View {
                     response = try await MoriAIService.reply(endpoint: endpoint, messages: requestMessages)
                 }
                 guard activeChatRequestID == requestID else { return }
-                moriConversation.append(MoriChatMessage(role: "assistant", content: response, localOnly: isLocal))
+                moriConversation.append(MoriChatMessage(role: "assistant", content: response,
+                    localOnly: isLocal, recipientEndpoint: isLocal ? nil : endpoint))
+                _ = persistMoriHistory()
                 moriChatPhase = .responding
                 try? await Task.sleep(nanoseconds: 420_000_000)
                 guard activeChatRequestID == requestID else { return }
                 moriChatPhase = .idle
                 activeChatRequestID = nil
                 activeChatTask = nil
+                activeChatRecipient = nil
             } catch is CancellationError {
                 guard activeChatRequestID == requestID else { return }
                 moriChatPhase = .cancelled
                 activeChatRequestID = nil
                 activeChatTask = nil
+                activeChatRecipient = nil
             } catch {
                 guard activeChatRequestID == requestID else { return }
                 moriChatError = error.localizedDescription
                 moriChatPhase = .failed
                 activeChatRequestID = nil
                 activeChatTask = nil
+                activeChatRecipient = nil
             }
         }
         return true
@@ -4480,6 +4657,7 @@ struct ContentView: View {
         let task = activeChatTask
         activeChatRequestID = nil
         activeChatTask = nil
+        activeChatRecipient = nil
         moriChatPhase = .cancelled
         task?.cancel()
     }
@@ -4531,6 +4709,7 @@ struct ContentView: View {
             healthDisclosureVisible: showHealthPermissionIntro,
             aiEndpoint: resolvedMoriAIEndpoint,
             localMode: $moriOfflineMode,
+            consentedAIEndpoint: $moriAIConsentedEndpoint,
             useLiquidGlass: useLiquidGlass,
             colorScheme: effectiveColorScheme,
             conversation: $moriConversation,
@@ -4541,6 +4720,9 @@ struct ContentView: View {
             onSendMessage: { _ in interactWithMori() },
             onSubmitConversation: { submitMoriConversation() },
             onCancelConversation: { cancelMoriConversation() },
+            historyReady: moriHistoryReady,
+            historyIssue: moriHistoryIssue,
+            onRetryHistory: { loadMoriHistoryIfNeeded() },
             onCreateTask: {
                 taskEditorRequestedFromMori = true
                 closeMoriSpace()
@@ -4590,6 +4772,7 @@ struct ContentView: View {
     /// Warm the destination again before that renderer relinquishes visibility.
     private func openMoriSpace() {
         guard !showMoriSpace, !moriWaveIsActive else { return }
+        loadMoriHistoryIfNeeded()
         moriTransitionTask?.cancel()
         moriCloseWatchdog?.cancel()
         moriCloseWatchdog = nil
@@ -4753,7 +4936,11 @@ struct ContentView: View {
                 if scenePhase == .active { syncHomeWidget() }
                 saveTasks()
             }
+            .onChange(of: moriConversation) { _, _ in
+                if moriHistoryReady { _ = persistMoriHistory() }
+            }
             .onChange(of: selectedTab) { _, _ in
+            showMoriHistoryClearConfirmation = false
             pendingEndSessionID = nil
             confirmDeleteBgID = nil; confirmDeleteBgTask?.cancel()
             showDurationWheel = false; isDraggingWheel = false
@@ -4766,10 +4953,11 @@ struct ContentView: View {
             resetStatsDayPresentation()
             }
             .onChange(of: scenePhase) { _, newPhase in
-            if newPhase != .active { pendingEndSessionID = nil }
+            if newPhase != .active { pendingEndSessionID = nil; showMoriHistoryClearConfirmation = false }
             if newPhase == .background { settleInterruptedMoriTransition() }
             if newPhase == .active {
             loadDataIfNeeded()
+            loadMoriHistoryIfNeeded()
             handleWidgetCommand()
             syncTimerWithClock()
             syncHomeWidget()
@@ -4806,6 +4994,7 @@ struct ContentView: View {
             // specifically to write the timer. The initial inactive UI must
             // not replace that snapshot with a stale idle state.
             if scenePhase == .active {
+                loadMoriHistoryIfNeeded()
                 handleWidgetCommand()
                 syncHomeWidget()
                 reconcileLiveActivityAfterRestore()
@@ -4944,6 +5133,12 @@ struct ContentView: View {
         // Present permission disclosure above the full-screen Mori layer as well
         // as the main tab content; attaching it to the hidden main view caused
         // the dialog to be obscured when the user tapped a Mori health card.
+        .confirmationDialog(l10n.moriHistoryClearTitle, isPresented: $showMoriHistoryClearConfirmation, titleVisibility: .visible) {
+            Button(l10n.moriHistoryClear, role: .destructive) { clearConfirmedMoriHistory() }
+            Button(l10n.cancel, role: .cancel) {}
+        } message: {
+            Text(l10n.moriHistoryClearMessage)
+        }
         .alert(
             Text(l10n.healthPermissionIntroTitle),
             isPresented: $showHealthPermissionIntro
@@ -6302,9 +6497,7 @@ struct ContentView: View {
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 4)
                         if !moriAIConsentedEndpoint.isEmpty {
-                            Button(l10n.moriAIConsentRevoke) {
-                                moriAIConsentedEndpoint = ""
-                            }
+                            Button(l10n.moriAIConsentRevoke, action: revokeMoriAIConsent)
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(focusReadableAccent(for: .red, colorScheme: effectiveColorScheme))
                             .buttonStyle(.plain)
@@ -6314,6 +6507,39 @@ struct ContentView: View {
                         .font(.caption2)
                         .foregroundStyle(.tertiary)
                         .fixedSize(horizontal: false, vertical: true)
+                    Divider()
+                    Text(l10n.moriHistoryTitle).font(.subheadline.weight(.semibold))
+                    Text(l10n.moriHistoryHint)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if moriHistoryClearFailed {
+                        Text(l10n.moriHistoryClearFailed).font(.caption).foregroundStyle(.secondary)
+                    }
+                    if moriHistoryIssue || !moriHistoryReady {
+                        HStack {
+                            Text(moriHistoryReady ? l10n.moriHistorySaveFailed : l10n.moriHistoryUnavailable)
+                                .font(.caption).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 0)
+                            Button(l10n.moriHistoryRetry, action: loadMoriHistoryIfNeeded)
+                                .font(.caption.weight(.semibold))
+                                .frame(minWidth: 44, minHeight: 44)
+                                .buttonStyle(.plain)
+                        }
+                    } else if moriConversation.isEmpty && moriDraftMessage.isEmpty {
+                        Text(l10n.moriHistoryEmpty).font(.caption).foregroundStyle(.secondary)
+                    }
+                    Button(l10n.moriHistoryClear, role: .destructive) {
+                        guard ownsPage, scenePhase == .active, selectedTab == .settings else { return }
+                        showMoriHistoryClearConfirmation = true
+                    }
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(focusReadableAccent(for: .red, colorScheme: effectiveColorScheme))
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("mori.history.clear-local")
                 }
                 .padding(16)
                 .focusContentSurface(colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)

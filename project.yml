@@ -40,6 +40,7 @@ targets:
       - FocusWidgetIntents.swift
       - MoriLifeSystem.swift
       - MoriAIService.swift
+      - MoriConversationStorage.swift
       - MoriOfflineCoach.swift
       - path: OfflineModelSource/BGEZH.mlpackage
         type: file

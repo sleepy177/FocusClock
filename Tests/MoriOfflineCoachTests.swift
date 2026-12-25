@@ -13,19 +13,32 @@ final class MoriOfflineCoachTests: XCTestCase {
     }
 
     func testLocalMessagesPersistAndNeverEnterCloudRequest() throws {
+        let recipient = "https://example.com/chat"
+        let other = "https://other.example/chat"
         let localUser = MoriChatMessage(role: "user", content: "private local question", localOnly: true)
         let localReply = MoriChatMessage(role: "assistant", content: "private local reply", localOnly: true)
         let decoded = try JSONDecoder().decode(MoriChatMessage.self, from: JSONEncoder().encode(localUser))
         XCTAssertTrue(decoded.localOnly)
+        XCTAssertEqual(decoded.id, localUser.id)
         let legacy = try JSONDecoder().decode(MoriChatMessage.self, from: Data(#"{"role":"user","content":"legacy"}"#.utf8))
         XCTAssertFalse(legacy.localOnly)
-        XCTAssertThrowsError(try MoriAIService.makeRequestBody(messages: [localUser]))
+        XCTAssertNil(legacy.recipientEndpoint)
+        XCTAssertThrowsError(try MoriAIService.makeRequestBody(messages: [localUser], recipientEndpoint: recipient))
         let data = try MoriAIService.makeRequestBody(messages: [legacy, localUser, localReply,
-            .init(role: "user", content: "cloud question")])
+            .init(role: "user", content: "other recipient", recipientEndpoint: other),
+            .init(role: "assistant", content: "same recipient", recipientEndpoint: recipient),
+            .init(role: "user", content: "cloud question", recipientEndpoint: recipient)], recipientEndpoint: recipient)
         let json = try XCTUnwrap(String(data: data, encoding: .utf8))
         XCTAssertFalse(json.contains("private local"))
+        XCTAssertFalse(json.contains("legacy"))
+        XCTAssertFalse(json.contains("other recipient"))
+        XCTAssertTrue(json.contains("same recipient"))
         XCTAssertTrue(json.contains("cloud question"))
-        XCTAssertTrue(json.contains("legacy"))
+        XCTAssertFalse(json.contains("recipientEndpoint"))
+        XCTAssertFalse(json.contains("localOnly"))
+        XCTAssertThrowsError(try MoriAIService.makeRequestBody(messages: [
+            .init(role: "user", content: "wrong service", recipientEndpoint: other)
+        ], recipientEndpoint: recipient))
     }
 
     func testContextUsesRecordsWithoutHealthAndAdaptsNextSession() {

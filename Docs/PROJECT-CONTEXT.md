@@ -10,6 +10,16 @@
 最近已验证设备编译源码 `bac29931b0032eb6e947476d6c85c0d896c1c2de`
 稳定分支：`main`（禁止擅自修改、合并或重置）
 
+## 12 月 25 日 · 已停靠空间变化与本地聊天/明确同意核心可靠性
+
+- 现有#781用户认可的主题圈、通知玻璃、日周月、四Dock、Mori珍珠球/个性化颜色、流光与竖胶囊不重做。实际旧源 hasRoom 只阻止初次停靠，已停靠后极端分屏/大字号造成不足空间无监听；正在拖动也可能恢复后重新进入。新 MoriDockRecovery 只在活跃且已测得有效视口、确实不足时回底部/取消未完成拖动，监听实际视口/hasRoom与live chrome，保留原单一UIKit编辑器、草稿、选区，自动回位无额外触感/不弹键盘、Reduce Motion仍遵循；不改变正常用户认可效果。32组纯Foundation实际策略待CI验证。
+- 旧聊天 JSON 在 Mori 子视图 AppStorage/onChange 中，关闭后父级请求结果保存依赖子视图存在，设置无清除入口。新父级单一保存归属，活跃App安全读取，不能覆盖不可读记录；旧 mori.chat.conversation.v1 JSON成功迁移（保留本地内容、localOnly并分配/持久稳定消息ID），新 Application Support/MoriPrivateHistory 文件，iOS文件及目录显式 Data Protection completeUntilFirstUserAuthentication，目录与每次受保护的临时替换文件设置备份排除，校验实际内容并同目录POSIX原子rename成功后才移除旧重复偏好。损坏/权限或写失败不以空值覆盖；权威空文件阻止旧重复复活。实际属性需签名真机验证，不宣称擦除以前备份。
+- 设置新增独立“清除本机对话”和必要隐私提示，明确再次确认，提交真实权威空文件后清消息、未发送草稿、取消/使在途ID失效及删除已知临时副本。失败不主动抹掉现内存或旧正规文件，保持可重试。专注记录、任务、健康、Mori颜色、在线授权独立，不自动清实际记录。已发服务器和旧备份不由此删除；实际远端保留/删除与支持渠道仍提审前独立核实。
+- 旧授权文案过度简化：默认Worker明确用Cloudflare来源IP限频并转交DeepSeek；自定义服务未必转DeepSeek。新v2以单一父级AppStorage绑定，旧v1不再授权网络，只有用户主动在线发送/重试时显示规范实际HTTPS接收方、默认链路/IP连接处理/保留不确定性、自定义后端未知、可拒绝继续本机或撤回。授权绑定精确接收地址；线上上下文只选同一接收方明确发送的线上内容，旧无接收方标记、本机、其他服务历史留本地，不自动分享。显式重试仅重标记用户选择的最后一条；真实wire只有role/content，无id/provenance/健康或专注任务字段。真实发送前复查许可，撤回/清除拒绝迟到的结果；保持禁止重定向重放、真实设备端助手不上传。
+- 实读 Worker代码/config与自动部署触发条件：work/** 的 worker/** 或部署workflow push会真的写Secret/deploy/在线烟测；本轮不改这些路径、不调用真实服务/密钥。官方Cloudflare配额为地域近似，不是严格全局/认证；生产观测/日志/IP保留、DeepSeek下游API约定未核实。消费端隐私政策不等同下游约定，stateless上下文不是零保留，见 [独立Worker/本机隐私实证](Worker-Privacy-Audit.md)。提审前须核查实际部署、第三方保留/支持、公开隐私/签名/真机权限。
+- 最终source-only门槛实际检查31个源/配置通过，保留既有144停靠、5005周线、4913色域、51参数、通知/潮汐/Dock合同。新纯Foundation迁移/清除/失败保留、接收方过滤/必要wire、32停靠状态回归定义，待唯一正常iPhoneOS Release真实宿主与设备编译后才报告实际CI。除用户明确本次真实#781演示，严格禁正常模拟器/截图/UI测试/录像，不发布、不部署、不改main。
+
+
 ## 12 月 25 日 20:18 · 用户主动要求的 #781 单次真实演示已完成
 
 - [本次实际录制 run 51781170844](https://github.com/sleepy177/FocusClock/actions/runs/51781170844)，实际 Apple Silicon macOS 26 / iOS Simulator 编译成功、录制与artifact上传完成。临时 wrapper ada2a4007efb9713f8099edcb0c583f75075b50f 与已交付 bac29931 源码区别只有临时演示驱动、workflow 和项目说明；产品源码未改。普通设备 IPA run 51781170824 跳过。

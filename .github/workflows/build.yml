@@ -168,6 +168,10 @@ jobs:
           today_widget = pathlib.Path("FocusTodayWidget.swift").read_text()
           behavior = pathlib.Path("MoriLifeSystem.swift").read_text()
           ai_service = pathlib.Path("MoriAIService.swift").read_text()
+          mori_storage = pathlib.Path("MoriConversationStorage.swift").read_text()
+          offline_tests = pathlib.Path("Tests/MoriOfflineCoachTests.swift").read_text()
+          worker_source = pathlib.Path("worker/src/index.ts").read_text()
+          worker_config = pathlib.Path("worker/wrangler.toml").read_text()
           chat_tests = pathlib.Path("Tests/MoriChatPhaseTests.swift").read_text()
           mori_tests = pathlib.Path("Tests/MoriLifeSystemTests.swift").read_text()
           widget_tests = pathlib.Path("Tests/FocusWidgetSnapshotTests.swift").read_text()
@@ -225,6 +229,43 @@ jobs:
               "chat payload enforces Worker limits": "data.count <= 20_000" in ai_service and "testChineseHistoryRespectsWorkerByteLimit" in chat_tests,
               "Mori composer stays keyboard-safe over live scrolling content": "private var moriChromeHeader: some View" in app and ".contentMargins(.top, moriHeaderHeight, for: .scrollContent)" in app and ".contentMargins(.bottom, moriComposerHeight, for: .scrollContent)" in app and "FocusScrollEdgeCoverage.composerBottomInset(chrome.safeAreaInsets.bottom, keyboardFocused: chatInputFocused)" in app and "testComposerFrostDoesNotTreatKeyboardAsHomeIndicator" in interaction_tests and "chrome.safeAreaInsets.top" in app and "if !showingConversation {" in app and "Opening an empty composer must not put the first health title behind the orb." in visual_tests and "coverage: moriScrollCoverage.bottom" in app and ".focusSoftScrollEdges(top: 20, bottom: 28" not in app and "chatComposer" in app,
               "Mori composer manually docks and returns with one native glass identity, drag safety and a real cue": all(x in app for x in ("private struct MoriComposerDockGeometry", "LongPressGesture(minimumDuration: 0.36", ".sequenced(before: DragGesture(minimumDistance: 0", "composerDockSide = destination.0", "composerDrag = drag.translation", "dockGeometry.offset(composerDrag)", "dockGeometry.destination(composerDrag)", "dockGeometry.destination(translation)", "private func restoreComposerFromEdge()", "mori.composer.docked", "MoriNativeComposer(", 'matchedGeometryEffect(id: "composer-glass"', "composerGuideLight", "composerDockSide == nil ? measuredComposerHeight : 12", "composerDockSide == nil, !composerGripActive")) and app.count('matchedGeometryEffect(id: "composer-glass"') == 2,
+              "Mori dock safely returns on a measured live viewport losing room without disturbing the editor": all(x in app for x in (
+                  ".onChange(of: composerDockViewport)", ".onChange(of: dockGeometry.hasRoom)", "recoverComposerDockIfNeeded()",
+                  "MoriDockRecovery.resolve(live: liveChrome, measured: measured, hasRoom: dockGeometry.hasRoom",
+                  "case .restoreBottom: restoreComposerToBottom(userInitiated: false)", "case .cancelDrag: cancelComposerDockDrag()", "guard canHideComposer, composerDockSide == nil, dockGeometry.hasRoom",
+                  "if userInitiated { HapticCompat.selection() }", "readingMotion.setHidden(false)"))
+                  and "guard live, measured, !hasRoom else { return .none }" in mori_storage
+                  and "if parked { return .restoreBottom }" in mori_storage,
+              "Mori history has one active parent persistence owner, protected atomic local store and explicit clear": all(x in app for x in (
+                  "private func loadMoriHistoryIfNeeded()", "guard scenePhase == .active else { return }", "MoriConversationStore.live().load()",
+                  "private func persistMoriHistory()", "MoriConversationStore.live().save(moriConversation)", ".onChange(of: moriConversation)",
+                  "guard persistMoriHistory() else { return false }", "moriPersistedConversation = saved",
+                  ".confirmationDialog(l10n.moriHistoryClearTitle", "Button(l10n.moriHistoryClear, role: .destructive) { clearConfirmedMoriHistory() }",
+                  "guard scenePhase == .active, selectedTab == .settings, !showMoriSpace, !moriWaveIsActive else { return }",
+                  "try MoriConversationStore.live().clear()", "moriPersistedConversation = []", "moriDraftMessage = \"\"",
+                  "mori.history.clear-local", "let historyReady: Bool", "historyReady && !chatBusy"))
+                  and "conversationJSON" not in app and app.count("MoriConversationStore.live().clear()") == 1
+                  and project.count("- MoriConversationStorage.swift") == 1
+                  and all(x in mori_storage for x in ("mori.chat.conversation.v1", "MoriPrivateHistory", "conversation-v2.json",
+                  "CocoaError.Code.fileReadNoSuchFile.rawValue", "JSONDecoder().decode([MoriChatMessage].self, from: canonical)", "FileProtectionType.completeUntilFirstUserAuthentication",
+                  "values.isExcludedFromBackup = true", "resourceValues(forKeys: [.isExcludedFromBackupKey])", "Data(contentsOf: temporary) == bytes",
+                  "Darwin.rename(source, destination)", "guard status == 0", "defaults.removeObject(forKey: Self.legacyKey)", "try save([])"))
+                  and mori_storage.index("guard status == 0") < mori_storage.rindex("defaults.removeObject(forKey: Self.legacyKey)"),
+              "Mori explicit new recipient consent never assumes prior authorization or sends other history": all(x in app for x in (
+                  "@AppStorage(\"focusclock.mori.ai.chatConsentEndpoint.v2\")", "UserDefaults.standard.removeObject(forKey: \"focusclock.mori.ai.chatConsentEndpoint.v1\")",
+                  "verifiedOnlineEndpoint == action.endpoint", "consentedAIEndpoint = action.endpoint", "pendingAIAction = .send(message, endpoint)",
+                  "latest.recipientEndpoint == endpoint && moriAIConsentedEndpoint == endpoint", "activeChatRecipient == endpoint && moriAIConsentedEndpoint == endpoint",
+                  "moriAIConsentDialogMessage(endpoint: pendingAIAction?.endpoint ?? aiEndpoint)", "知序无法验证其后端、保存期限或后续分享",
+                  "默认 Worker 使用来源 IP 限制请求频率", "private func revokeMoriAIConsent()", "activeChatRequestID = nil"))
+                  and app.count("@AppStorage(\"focusclock.mori.ai.chatConsentEndpoint.v2\")") == 1 and "consentedAIEndpoint: $moriAIConsentedEndpoint" in app
+                  and "@AppStorage(\"focusclock.mori.ai.chatConsentEndpoint.v1\")" not in app
+                  and all(x in ai_service for x in ("private struct WireMessage: Encodable", "let messages: [WireMessage]",
+                      "latest.recipientEndpoint == recipient", "!$0.localOnly && $0.recipientEndpoint == recipient",
+                      "WireMessage(role: latest.role, content: latest.content)", "recipientEndpoint: url.absoluteString"))
+                  and "XCTAssertFalse(json.contains(\"legacy\"))" in offline_tests and "XCTAssertFalse(json.contains(\"other recipient\"))" in offline_tests,
+              "Consent wording matches checked Worker source facts, not unverified production telemetry": all(x in worker_source for x in (
+                  'request.headers.get("CF-Connecting-IP")', "env.CHAT_LIMITER.limit({ key: ip })", "https://api.deepseek.com/chat/completions",
+                  'console.error("DeepSeek upstream returned HTTP", upstream.status)')) and "simple = { limit = 10, period = 60 }" in worker_config,
               "Mori vertical parked bar has a real independent touch target, matched visible preview and keyboard action": all(x in app for x in (
                   "static let visualWidth: CGFloat = 12", "static let visualHeight: CGFloat = 48",
                   "static let indicatorWidth: CGFloat = 3", "static let indicatorHeight: CGFloat = 34",
@@ -264,7 +305,7 @@ jobs:
               "Closing during preparation rolls back only the pending bubble and blocks late dispatch": all(x in app for x in (
                   "if closing { cancelPendingSuction(preservePresentation: true) }", "conversation.last?.id == pending.id",
                   "pendingDelivery?.id == outgoing.id", "guard showMoriSpace, moriSpaceContentVisible, moriTransitionDirection != .closing",
-                  "latest.localOnly || moriAIConsentedEndpoint == resolvedMoriAIEndpoint")),
+                  "latest.localOnly || (latest.recipientEndpoint == endpoint && moriAIConsentedEndpoint == endpoint)")),
               "Mori travelling chrome hands off to native editable controls with passive glass and real health hit target": all(x in app for x in ("private struct MoriLiveChromeReveal: ViewModifier", "private var liveChrome: Bool", ".modifier(MoriLiveChromeReveal(settled: liveChrome", ".frame(minHeight: 44)", "Glass is the background, never an interactive host covering")) and all(x in visual_tests for x in ("local-reopened-mori-before-hit-assertions", "healthButton.frame.width, 43.5", "healthButton.frame.height, 43.5", "Actual online composer must be hittable after the particle reveal.")),
               "three-line chat draft": all(t in app for t in ("let minHeight = max(44, ceil(font.lineHeight + verticalInsets))", "ceil(3 * font.lineHeight + verticalInsets)", "min(maxHeight, max(minHeight, ceil(natural)))", "view.isScrollEnabled = true")),
               "Mori editable region is one actual UIKit text view with native focus and IME handling": all(x in app for x in ("private struct MoriNativeComposer: UIViewRepresentable", 'view.accessibilityIdentifier = "mori.composer"', "view.isAccessibilityElement = true", "view.markedTextRange == nil && view.text != text", "textView.markedTextRange == nil", "view.resignFirstResponder()", "3 * font.lineHeight", "MoriNativeComposer(")) and app.count('"mori.composer"') == 1 and "app.textViews.matching(identifier: id)" in visual_tests and "Native editable surface itself must own the full touch target." in visual_tests,
@@ -611,13 +652,13 @@ jobs:
           )
           PY
 
-      - name: Verify session recovery, serial Activity ownership and Mori pigment using Foundation source on macOS host
+      - name: Verify session recovery, Mori material, dock and local privacy using Foundation source on macOS host
         run: |
-          xcrun --sdk macosx swiftc -sdk "$(xcrun --sdk macosx --show-sdk-path)" -parse-as-library FocusWidgetSnapshot.swift FocusActivitySessionPolicy.swift MoriAppearance.swift Scripts/FocusSessionRecoveryCheck.swift -o "$RUNNER_TEMP/focus-session-recovery-check"
+          xcrun --sdk macosx swiftc -sdk "$(xcrun --sdk macosx --show-sdk-path)" -parse-as-library FocusWidgetSnapshot.swift FocusActivitySessionPolicy.swift MoriAppearance.swift MoriConversationStorage.swift MoriLifeSystem.swift MoriAIService.swift Scripts/FocusSessionRecoveryCheck.swift -o "$RUNNER_TEMP/focus-session-recovery-check"
           "$RUNNER_TEMP/focus-session-recovery-check"
 
       - name: Parse UI sources
-        run: xcrun swiftc -parse ContentView.swift FocusTask.swift FocusInteractionMotion.swift LiquidSwipeMotion.swift MoriWaveTransition.swift MoriParticleView.swift MoriAppearance.swift
+        run: xcrun swiftc -parse ContentView.swift FocusTask.swift FocusInteractionMotion.swift LiquidSwipeMotion.swift MoriWaveTransition.swift MoriParticleView.swift MoriAppearance.swift MoriConversationStorage.swift MoriAIService.swift
 
       - name: Generate Xcode Project
         run: xcodegen generate

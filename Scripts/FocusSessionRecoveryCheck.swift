@@ -135,5 +135,111 @@ struct FocusSessionRecoveryCheck {
         precondition(MoriAppearance.hex(red: -1, green: 0.5, blue: 2) == "#0080FF")
         precondition(MoriAppearance.hex(red: .nan, green: 0, blue: 0) == nil)
         print("Host Mori pigment passed: default, 6 invalid inputs, canonical RGB, 6 round trips, gamut clamp and invalid component guard.")
+
+        var dockCases = 0
+        for live in [false, true] {
+            for measured in [false, true] {
+                for room in [false, true] {
+                    for parked in [false, true] {
+                        for dragging in [false, true] {
+                            let result = MoriDockRecovery.resolve(live: live, measured: measured, hasRoom: room,
+                                                                  parked: parked, dragging: dragging)
+                            let expected: MoriDockRecovery = !live || !measured || room ? .none
+                                : (parked ? .restoreBottom : (dragging ? .cancelDrag : .none))
+                            precondition(result == expected)
+                            dockCases += 1
+                        }
+                    }
+                }
+            }
+        }
+        print("Host Mori dock recovery passed: \(dockCases) actual policy combinations, no UI.")
+
+        // Real Foundation file transactions in a fresh, private host test
+        // location, never an actual iOS container or user's conversation.
+        do {
+            let fm = FileManager.default
+            let root = fm.temporaryDirectory.appendingPathComponent("focusclock-history-host-" + UUID().uuidString, isDirectory: true)
+            try fm.createDirectory(at: root, withIntermediateDirectories: true)
+            defer { try? fm.removeItem(at: root) }
+            let suite = "focusclock-history-host-" + UUID().uuidString
+            guard let defaults = UserDefaults(suiteName: suite) else { preconditionFailure("test defaults unavailable") }
+            defer { defaults.removePersistentDomain(forName: suite) }
+            let legacy = #"[{"role":"user","content":"legacy synthetic"},{"role":"assistant","content":"local synthetic","localOnly":true}]"#
+            let store = MoriConversationStore(directory: root.appendingPathComponent("history", isDirectory: true), defaults: defaults)
+
+            let empty = try store.load()
+            precondition(empty.isEmpty)
+            defaults.set(legacy, forKey: MoriConversationStore.legacyKey)
+            let migrated = try store.load()
+            precondition(migrated.count == 2 && migrated[0].content == "legacy synthetic")
+            precondition(migrated[0].recipientEndpoint == nil && migrated[1].localOnly)
+            precondition(defaults.object(forKey: MoriConversationStore.legacyKey) == nil)
+            let reloaded = try store.load()
+            precondition(reloaded == migrated) // including stable local IDs
+
+            let recipient = try MoriAIService.normalizedChatURL(endpoint: "https://EXAMPLE.com:443/api/chat?ignored=yes#fragment").absoluteString
+            precondition(recipient == "https://example.com/api/chat")
+            let other = "https://other.example/chat"
+            let tagged = MoriChatMessage(role: "user", content: "consented synthetic", recipientEndpoint: recipient)
+            try store.save(migrated + [tagged])
+            defaults.set(legacy, forKey: MoriConversationStore.legacyKey) // simulated interrupted preference cleanup
+            let committed = try store.load()
+            precondition(committed == migrated + [tagged])
+            precondition(defaults.object(forKey: MoriConversationStore.legacyKey) == nil)
+            // Explicit clear must remove abandoned private staging copies
+            // and commit an authoritative empty file; unrelated app files stay.
+            let pending = store.fileURL.deletingLastPathComponent().appendingPathComponent(".pending-synthetic")
+            let unrelated = store.fileURL.deletingLastPathComponent().appendingPathComponent("unrelated-test-marker")
+            try Data("temporary synthetic".utf8).write(to: pending)
+            try Data("not history".utf8).write(to: unrelated)
+            try store.clear()
+            precondition(!fm.fileExists(atPath: pending.path) && fm.fileExists(atPath: unrelated.path))
+            defaults.set(legacy, forKey: MoriConversationStore.legacyKey)
+            let cleared = try store.load()
+            precondition(cleared.isEmpty && defaults.object(forKey: MoriConversationStore.legacyKey) == nil)
+            precondition(fm.fileExists(atPath: store.fileURL.path))
+
+            // A corrupt canonical record must never fall back to or discard
+            // the old preference, and malformed migration must not create a file.
+            let corrupt = MoriConversationStore(directory: root.appendingPathComponent("corrupt"), defaults: defaults)
+            try fm.createDirectory(at: corrupt.fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            let invalid = Data("not a conversation".utf8)
+            try invalid.write(to: corrupt.fileURL)
+            defaults.set(legacy, forKey: MoriConversationStore.legacyKey)
+            do { _ = try corrupt.load(); preconditionFailure("corrupt canonical fell back") } catch {}
+            let unchanged = try Data(contentsOf: corrupt.fileURL)
+            precondition(unchanged == invalid && defaults.string(forKey: MoriConversationStore.legacyKey) == legacy)
+            let malformed = MoriConversationStore(directory: root.appendingPathComponent("malformed"), defaults: defaults)
+            defaults.set("not JSON", forKey: MoriConversationStore.legacyKey)
+            do { _ = try malformed.load(); preconditionFailure("invalid legacy migrated") } catch {}
+            precondition(defaults.string(forKey: MoriConversationStore.legacyKey) == "not JSON")
+            precondition(!fm.fileExists(atPath: malformed.fileURL.path))
+
+            let blocker = root.appendingPathComponent("blocked")
+            try Data("blocking file".utf8).write(to: blocker)
+            let blocked = MoriConversationStore(directory: blocker, defaults: defaults)
+            defaults.set(legacy, forKey: MoriConversationStore.legacyKey)
+            do { _ = try blocked.load(); preconditionFailure("blocked migration unexpectedly succeeded") } catch {}
+            precondition(defaults.string(forKey: MoriConversationStore.legacyKey) == legacy)
+            do { try blocked.clear(); preconditionFailure("blocked clear unexpectedly succeeded") } catch {}
+            precondition(defaults.string(forKey: MoriConversationStore.legacyKey) == legacy)
+
+            // Exercise the real request encoder without calling URLSession,
+            // Worker or any other network endpoint.
+            let same = MoriChatMessage(role: "assistant", content: "same synthetic", recipientEndpoint: recipient)
+            let otherHistory = MoriChatMessage(role: "assistant", content: "other synthetic", recipientEndpoint: other)
+            let latest = MoriChatMessage(role: "user", content: "latest synthetic", recipientEndpoint: recipient)
+            let wire = try MoriAIService.makeRequestBody(messages: migrated + [otherHistory, same, latest], recipientEndpoint: recipient)
+            guard let object = try JSONSerialization.jsonObject(with: wire) as? [String: Any],
+                  let sent = object["messages"] as? [[String: String]] else { preconditionFailure("invalid wire") }
+            precondition(sent.count == 2 && sent[0]["content"] == "same synthetic" && sent[1]["content"] == "latest synthetic")
+            precondition(sent.allSatisfy { Set($0.keys) == Set(["role", "content"]) })
+            do { _ = try MoriAIService.makeRequestBody(messages: [latest], recipientEndpoint: other); preconditionFailure("wrong recipient forwarded") } catch {}
+            do { _ = try MoriAIService.makeRequestBody(messages: [MoriChatMessage(role: "user", content: "local synthetic", localOnly: true)], recipientEndpoint: recipient); preconditionFailure("local item forwarded") } catch {}
+            print("Host Mori local history passed: empty, legacy migration, stable IDs, authoritative reload/clear, orphan cleanup, malformed/corrupt/blocked retention, isolated recipient-only wire.")
+        } catch {
+            preconditionFailure("Host Mori storage regression: \(error)")
+        }
     }
 }

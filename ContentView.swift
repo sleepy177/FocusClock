@@ -2538,7 +2538,7 @@ private struct MoriComposerGlass: View {
     }
 
     @ViewBuilder
-    private func surface<S: InsettableShape>(_ shape: S) -> some View {
+    private func surface<S: Shape>(_ shape: S) -> some View {
         if useLiquidGlass, #available(iOS 26.0, macOS 26.0, *) {
             Color.clear
                 .glassEffect(.regular, in: shape)
@@ -2549,7 +2549,7 @@ private struct MoriComposerGlass: View {
         } else {
             shape.fill(.ultraThinMaterial)
                 .overlay(shape.fill((colorScheme == .dark ? Color.black : Color.white).opacity(0.32)))
-                .overlay(shape.strokeBorder(Color.primary.opacity(0.16), lineWidth: 0.75))
+                .overlay(shape.stroke(Color.primary.opacity(0.16), lineWidth: 1.5).clipShape(shape))
                 .matchedGeometryEffect(id: "composer-glass", in: namespace, properties: .frame)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
@@ -2581,7 +2581,7 @@ private struct MoriComposerLight: View {
     }
 
     @ViewBuilder
-    private func illuminate<S: InsettableShape>(_ shape: S) -> some View {
+    private func illuminate<S: Shape>(_ shape: S) -> some View {
         if reduceMotion {
             field(shape, motion: MoriAmbientFieldProfile.sample(elapsed: 0, docked: docked, reduceMotion: true))
         } else {
@@ -2592,7 +2592,7 @@ private struct MoriComposerLight: View {
         }
     }
 
-    private func field<S: InsettableShape>(_ shape: S, motion: MoriAmbientFieldProfile) -> some View {
+    private func field<S: Shape>(_ shape: S, motion: MoriAmbientFieldProfile) -> some View {
         let angle = Angle.degrees(motion.angleDegrees)
         let dark = scheme == .dark
         let violet = Color(red: 0.68, green: 0.53, blue: 0.86)
@@ -2627,12 +2627,12 @@ private struct MoriComposerLight: View {
             .init(color: .clear, location: 1)
         ]), center: .center, angle: angle)
         return ZStack {
-            shape.strokeBorder(ink.opacity(0.10), lineWidth: 0.75)
+            shape.stroke(ink.opacity(0.10), lineWidth: 1.5).clipShape(shape)
             ZStack {
                 // Broad inward light, not a line with a bright leading bead.
-                shape.strokeBorder(glow, lineWidth: docked ? 4.8 : 15)
+                shape.stroke(glow, lineWidth: docked ? 9.6 : 30)
                     .blur(radius: docked ? 2.2 : 8.0)
-                shape.strokeBorder(border, lineWidth: docked ? 1.8 : 2.8)
+                shape.stroke(border, lineWidth: docked ? 3.6 : 5.6)
                     .blur(radius: docked ? 0.6 : 1.4)
             }
             .mask(shape.fill(diffusion))
@@ -2659,10 +2659,11 @@ private struct MoriComposerFocusOutline: View {
         .accessibilityHidden(true)
     }
 
-    private func outline<S: InsettableShape>(_ shape: S) -> some View {
+    private func outline<S: Shape>(_ shape: S) -> some View {
         let ink = focusIndicatorInk(for: accent, colorScheme: scheme, increased: contrast == .increased)
-        return shape.strokeBorder(ink.opacity(gripping && !focused ? 0.60 : 1),
-                                  lineWidth: focused ? (contrast == .increased ? 3 : 2) : 1.6)
+        return shape.stroke(ink.opacity(gripping && !focused ? 0.60 : 1),
+                            lineWidth: focused ? (contrast == .increased ? 6 : 4) : 3.2)
+            .clipShape(shape)
             .opacity(focused || gripping ? 1 : 0)
     }
 }

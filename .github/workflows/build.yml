@@ -298,7 +298,7 @@ jobs:
                   "Button(action: dismissComposerKeyboard)", "mori.keyboard.dismiss", "composerInput.editor?.resignFirstResponder()")),
               "Mori reference-inspired broad soft ambient field, no chasing perimeter segments": all(x in app for x in (
                   "let glow = AngularGradient(", "let border = AngularGradient(", "let diffusion = AngularGradient(",
-                  "shape.strokeBorder(glow, lineWidth: docked ? 4.8 : 15)", "shape.strokeBorder(border, lineWidth: docked ? 1.8 : 2.8)",
+                  "shape.stroke(glow, lineWidth: docked ? 9.6 : 30)", "shape.stroke(border, lineWidth: docked ? 3.6 : 5.6)",
                   ".mask(shape.fill(diffusion))", "TimelineView(.animation(minimumInterval: 1.0 / 30.0))",
                   "MoriAmbientFieldProfile.sample", "reduceMotion: true", "MoriComposerLight(ink: composerInk, docked: false)",
                   "MoriComposerLight(ink: composerInk, docked: true)", "!composerDockSettling"))

@@ -13,7 +13,7 @@
 - **线上Mori真实客户端安全与服务发布必须分开验收**：本轮源将成功回复限制在128KiB解码字节/12,000 UTF-16、禁止隐式cookie/cache/credential，失败仅本机五语言与真实HTTP，取消及同接收方明确同意保留。#801旧源实时接收无上界。真实Worker `/health` 是固定ok而非生产LLM检查，`/chat` 只有IP限频、无可证准入/全局费用配额。独立服务端滥用/花费控制、生产实际成功回复与保留证据仍是上线前门槛，未调用/部署任何真实服务，不以内嵌secret替代。见 [Worker-Privacy-Audit.md](Worker-Privacy-Audit.md)。
 
 - 最新 #802 (`85549e0`/run51828681304) 两实际job成功、原宿主与206/151几何控件保留、新67真实合成联网字节/UTF16/HTTP/取消通过；实包136107068 bytes、ARM64未签名、两端实际1.0/build802与双PrivacyInfo/五语言15表135值/Metal/双模型/两许可核验，App二进制实际五语言错误文案。无真实生产请求、模拟器或Worker改动；签名/实机/线上服务/正式提审仍待。
-- 新增真实macOS Intel CPU双BGE校准/固定意图与域外弃答、原生本机失败五语、不伪造自动联网、私有对话同步及有效权威后清理的宿主验收（真实CI待结果）；不当iPhone GPU/NE性能/线上DeepSeek或提审验收。正式签名/生产/地区要求不变。
+- 新增真实macOS Intel CPU双BGE校准（#802真实中512维/英384维；#803先验384错误一次纠正）/固定意图与域外弃答、原生本机失败五语、不伪造自动联网、私有对话同步及有效权威后清理的宿主验收（真实CI待结果）；不当iPhone GPU/NE性能/线上DeepSeek或提审验收。正式签名/生产/地区要求不变。
 ## 2026-12-26 · 精确第三方源码/模型、权限本地化及实际二进制隐私核对（正式分发仍待实际审查）
 
 - **本机双语编码器授权与来源已实证。** #798 实际 `CoachAssets/manifest.json` 指向 [BAAI/bge-small-zh-v1.5 固定 7999e1d…](https://huggingface.co/BAAI/bge-small-zh-v1.5/blob/7999e1d3359715c523056ef9478215996d62a620/README.md) 和 [BAAI/bge-small-en-v1.5 固定 5c38ec7…](https://huggingface.co/BAAI/bge-small-en-v1.5/blob/5c38ec7c405ec4b44b94cc5a9bb96e735b38267a/README.md)；2026-12-26实际查阅两精确版本官方模型卡，均标MIT且允许免费商业使用。[官方 FlagEmbedding MIT](https://github.com/FlagOpen/FlagEmbedding/blob/master/LICENSE) 与工程/实包 `CoachAssets/LICENSE-BGE.txt` 1065 bytes SHA256 `587a673933425dbc36ec61268d3b954051b2d3ef3c9b322ede357976055ffdd5` 含版权许可。编译锁原始weights SHA256中文 `354763b9b1357bc9c44f62c6be2276321081ed2567773608c0d0785b61d5a026`，英文 `3c9f31665447c8911517620762200d2245a2518d6e7208acc78cd9db317e21ad` 与实包元数据一致；转换FP32、96 token、端侧语义分类非文本生成，不替代线上DeepSeek/产线/大陆备案证明。

@@ -156,7 +156,12 @@ struct MoriOfflineModelCheck {
             let tokenized = MoriWordPiece(vocab: assets.vocab).encode(fixture.text)
             require(tokenized.ids == fixture.ids && tokenized.ids.count == 96, "\(language) exact independent BERT IDs")
             require(tokenized.mask == fixture.mask && tokenized.mask.count == 96, "\(language) exact independent attention mask")
-            require(fixture.embedding.count == 384 && fixture.embedding.allSatisfy(\.isFinite), "\(language) independent FP32 fixture")
+            // The pinned BGE-small Chinese model is 512-dimensional,
+            // while the English model is 384-dimensional. Independently
+            // verified in both published specifications and the exact
+            // previously packaged calibration / Core ML output metadata.
+            let expectedDimension = language == "zh" ? 512 : 384
+            require(fixture.embedding.count == expectedDimension && fixture.embedding.allSatisfy(\.isFinite), "\(language) independent FP32 fixture")
             // The production source's DEBUG-only calibration explicitly
             // requests CPU. Subsequent inference reuses the same language's
             // CPU-loaded model; no iPhone Neural Engine is being exercised.
@@ -164,7 +169,7 @@ struct MoriOfflineModelCheck {
             require(actual.count == fixture.embedding.count && actual.allSatisfy(\.isFinite), "\(language) actual native FP32 embedding")
             let cosine = zip(actual, fixture.embedding).reduce(Float(0)) { $0 + $1.0 * $1.1 }
             require(cosine.isFinite && cosine > 0.98, "\(language) actual Core ML/source cosine \(cosine)")
-            print("Host actual CPU Core ML \(language): 96 IDs/mask, 384 finite embedding elements, source cosine \(cosine).")
+            print("Host actual CPU Core ML \(language): 96 IDs/mask, \(expectedDimension) finite embedding elements, source cosine \(cosine).")
 
             let intent = try await coach.classify(fixture.text, language: language)
             require(intent == .distraction, "\(language) known intent classified by actual native model")

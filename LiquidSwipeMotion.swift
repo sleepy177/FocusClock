@@ -114,7 +114,8 @@ struct LiquidSwipeGeometry {
             let w = buttonWidth + (index == 0 ? extra + absorbed : 0)
             let exposed = right - (width - distance)
             guard exposed > 0.001 else { break }
-            let t = min(1, exposed / (w + gap))
+            // Snap only subpixel subtraction noise at a fully parked slot.
+            let t: CGFloat = exposed + 1e-8 >= w + gap ? 1 : exposed / (w + gap)
             let rect = CGRect(x: right - w, y: 0, width: w, height: height)
             // Stretch briefly at the shoulder, then leave a true air gap.
             let neck = smooth((t - 0.46) / 0.23) * smooth((1 - t) / 0.23)

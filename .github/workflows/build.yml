@@ -208,7 +208,7 @@ jobs:
               "health cards remain present before access": "if !healthAccessRequested" in app,
               "Mori close cancels delayed health-card suction": "healthCardAbsorptionTask?.cancel()" in app,
               "active task completion swipe action": "onComplete: task.isCompleted ? nil : {" in tasks,
-              "visible destructive swipe tint": "Color(red: 1, green: 0.12, blue: 0.19).opacity(0.92)" in app and "action.subtracting(surface)" in interaction,
+              "visible destructive swipe tint": "Color(red: 1, green: 0.12, blue: 0.19).opacity(0.92)" in app and "FocusSwipeTint(layout: layout, covered: covered)" in app and "visible.addCurve" in interaction,
               "task edit swipe action": "onEdit: {" in tasks,
               "analytic spring uses explicit Float math": "let omega: Float = sqrt(Float(170.0))" in swift,
               "widget timer intent uses shared snapshot": "FocusWidgetSharedStore.save(snapshot)" in widget_intents,
@@ -280,6 +280,7 @@ jobs:
           cat > "$RUNNER_TEMP/rail-check/main.swift" <<'SWIFT'
           import Foundation
           import CoreGraphics
+          import SwiftUI
           var samples = 0
           for width: CGFloat in [240, 280, 320, 360, 393, 540, 768] {
               for height: CGFloat in [64, 72, 88, 118] {
@@ -326,7 +327,28 @@ jobs:
           precondition(reversed.value(at: 1.42) == 0)
           print("Verified \(samples) notification layout samples and spring release velocities.")
           SWIFT
-          xcrun swiftc LiquidSwipeMotion.swift "$RUNNER_TEMP/rail-check/main.swift" -o "$RUNNER_TEMP/rail-check/check"
+          # Exercise the actual SwiftUI path on macOS before packaging, too.
+          # The simulator independently runs the full XCTest suite.
+          echo 'import SwiftUI' > "$RUNNER_TEMP/rail-check/Tint.swift"
+          sed -n '/^struct FocusSwipeTint: Shape {/,/^}/p' FocusInteractionMotion.swift >> "$RUNNER_TEMP/rail-check/Tint.swift"
+          cat >> "$RUNNER_TEMP/rail-check/main.swift" <<'SWIFT'
+          for count: CGFloat in [1, 2, 3] {
+              let row = LiquidSwipeGeometry(width: 352, height: 68, count: count, gap: 8)
+              for index in 1...Int(count) {
+                  let actions = row.actions(row.step * CGFloat(index))
+                  precondition(actions.count == index && actions.last?.neck == 0)
+              }
+              let rect = CGRect(x: 0, y: 0, width: row.buttonWidth, height: 68)
+              for i in 1...60 {
+                  let x = CGFloat(i)
+                  let tint = FocusSwipeTint(layout: row, covered: x).path(in: rect)
+                  precondition(!tint.contains(CGPoint(x: x - 0.5, y: 34)))
+                  precondition(tint.contains(CGPoint(x: x + 0.5, y: 34)))
+              }
+          }
+          print("Verified 180 tint boundaries and exact separation at all parked positions.")
+          SWIFT
+          xcrun swiftc LiquidSwipeMotion.swift "$RUNNER_TEMP/rail-check/Tint.swift" "$RUNNER_TEMP/rail-check/main.swift" -o "$RUNNER_TEMP/rail-check/check"
           "$RUNNER_TEMP/rail-check/check"
 
       - name: Generate Xcode Project
@@ -535,7 +557,7 @@ jobs:
               "health cards remain present before access": "if !healthAccessRequested" in app,
               "Mori close cancels delayed health-card suction": "healthCardAbsorptionTask?.cancel()" in app,
               "active task completion swipe action": "onComplete: task.isCompleted ? nil : {" in tasks,
-              "visible destructive swipe tint": "Color(red: 1, green: 0.12, blue: 0.19).opacity(0.92)" in app and "action.subtracting(surface)" in interaction,
+              "visible destructive swipe tint": "Color(red: 1, green: 0.12, blue: 0.19).opacity(0.92)" in app and "FocusSwipeTint(layout: layout, covered: covered)" in app and "visible.addCurve" in interaction,
               "task edit swipe action": "onEdit: {" in tasks,
               "analytic spring uses explicit Float math": "let omega: Float = sqrt(Float(170.0))" in swift,
               "widget timer intent uses shared snapshot": "FocusWidgetSharedStore.save(snapshot)" in widget_intents,

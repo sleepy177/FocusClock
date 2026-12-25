@@ -520,18 +520,38 @@ struct FocusSwipeFusionShape: Shape {
     }
 }
 
-/// Subtract the actual moving card contour from the tint, so its trailing
-/// corners stay clear even when a partly revealed action overlaps it.
+/// Leading boundary of the red fill. Both native continuous rectangles
+/// share the same top/bottom edges. Boolean subtraction of those coincident
+/// segments can leave the entire tint on top of the card. Draw the exposed
+/// region directly and let the button's native clip own its outer corners.
 struct FocusSwipeTint: Shape {
     let layout: LiquidSwipeGeometry
     let covered: CGFloat
+
     func path(in rect: CGRect) -> Path {
-        let action = RoundedRectangle(cornerRadius: layout.buttonRadius, style: .continuous).path(in: rect)
-        guard covered > 0 else { return action }
-        let card = CGRect(x: rect.minX + covered - layout.width, y: rect.minY,
-                          width: layout.width, height: rect.height)
-        let surface = RoundedRectangle(cornerRadius: layout.cornerRadius, style: .continuous).path(in: card)
-        return action.subtracting(surface)
+        guard covered > 0 else {
+            return RoundedRectangle(cornerRadius: layout.buttonRadius, style: .continuous).path(in: rect)
+        }
+        guard covered < rect.width else { return Path() }
+        let edge = rect.minX + covered
+        let radius = min(rect.height * 0.5, layout.cornerRadius)
+        // The tint stops at the shoulder and never crosses the flat part
+        // of the card. Taper its reach on the first and last exposed pixels.
+        let reach = min(radius, covered, (rect.width - covered) * 0.75)
+        let top = rect.minY, bottom = rect.maxY
+        var visible = Path()
+        visible.move(to: CGPoint(x: edge, y: top + radius))
+        visible.addCurve(to: CGPoint(x: edge - reach, y: top),
+                         control1: CGPoint(x: edge, y: top + radius * 0.22),
+                         control2: CGPoint(x: edge - reach * 0.22, y: top))
+        visible.addLine(to: CGPoint(x: rect.maxX, y: top))
+        visible.addLine(to: CGPoint(x: rect.maxX, y: bottom))
+        visible.addLine(to: CGPoint(x: edge - reach, y: bottom))
+        visible.addCurve(to: CGPoint(x: edge, y: bottom - radius),
+                         control1: CGPoint(x: edge - reach * 0.22, y: bottom),
+                         control2: CGPoint(x: edge, y: bottom - radius * 0.22))
+        visible.closeSubpath()
+        return visible
     }
 }
 

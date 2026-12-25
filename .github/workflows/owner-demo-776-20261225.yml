@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   prepare_models:
-    if: github.event.head_commit.message == 'One requested FocusClock 776 walkthrough 20261225-182156' && github.run_attempt == 1
+    if: github.event.head_commit.message == 'Requested FocusClock 776 Mori send continuation 20261225-182156' && github.run_attempt == 1
     runs-on: ubuntu-latest
     timeout-minutes: 35
     outputs:
@@ -54,7 +54,7 @@ jobs:
       contents: read
       actions: write
     needs: prepare_models
-    if: github.event.head_commit.message == 'One requested FocusClock 776 walkthrough 20261225-182156' && github.run_attempt == 1
+    if: github.event.head_commit.message == 'Requested FocusClock 776 Mori send continuation 20261225-182156' && github.run_attempt == 1
     runs-on: macos-26
     timeout-minutes: 45
     steps:
@@ -154,7 +154,7 @@ jobs:
             wait "$recorder" || true
           }
           trap finalize EXIT
-          for n in $(seq 1 360); do
+          for n in $(seq 1 120); do
             if [ -e "$docs/focusclock-owner-tour.ended" ] || ! kill -0 "$tester" 2>/dev/null; then break; fi
             sleep 1
           done
@@ -170,7 +170,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: FocusClock-776-requested-demo
+          name: FocusClock-776-requested-Mori-continuation
           path: owner-demo/FocusClock-walkthrough.mp4
           if-no-files-found: warn
           retention-days: 3

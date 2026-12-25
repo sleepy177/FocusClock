@@ -184,6 +184,12 @@ jobs:
           health_queries = health_service[health_service.index("nonisolated private static func querySleepLastNight"):]
           mori_event_persistence = app[app.index("private func applyMoriEvent"):app.index("private func interactWithMori")]
           health_motion_branch = mori_event_persistence[mori_event_persistence.index("if observation.healthInfluenced"):mori_event_persistence.index("guard FocusHealthMemoryPolicy.mayPersistAction")]
+          chat_stage = app[app.index("private var conversationStage"):app.index("private var conversationMessages")]
+          chat_messages = app[app.index("private var conversationMessages"):app.index("private var conversationStatus")]
+          chat_bubble = app[app.index("private struct MoriChatBubble"):app.index("/// Each real card keeps", app.index("private struct MoriChatBubble"))]
+          native_swipe = app[app.index("struct NativeSwipeRow"):app.index("// MARK: - Readiness", app.index("struct NativeSwipeRow"))]
+          health_tile = app[app.index("private func healthMetricTile"):app.index("private func localized(zh:", app.index("private func healthMetricTile"))]
+
           background_storage = pathlib.Path("FocusBackgroundFileStorage.swift").read_text()
           background_codec = pathlib.Path("FocusBackgroundImageCodec.swift").read_text()
           background_host = pathlib.Path("Scripts/FocusBackgroundPhotoCheck.swift").read_text()
@@ -603,7 +609,7 @@ jobs:
                   and "MoriBlackHoleEffect" not in app),
               "Single quiet timer ring without extra waves": "FocusDialVisual(" in app and "animatesTick" in dial and "FocusDialWave" not in dial and "TimelineView(" not in dial and ".focusSurfacePulse(" not in app.split("private var actionButtons:", 1)[1].split("timer.primary", 1)[0],
               "Five editable fields follow keyboard focus instead of tap beams": app.count(".focusFieldOutline(") == 2 and app.count("MoriComposerFocusOutline(focused:") == 1 and tasks.count(".focusFieldOutline(") == 2 and "FocusTapBeam" not in interaction and ".focusTapBeam(" not in app + tasks and "testOnlyFocusedFieldShowsOutline" in interaction_tests,
-              "explicit confirmation before deletion": ".confirmationDialog(Text(rowAccessibilityLabel)" in app and "Button(role: .destructive)" in app and "onConfirmDelete()" in app and "confirming = true" in app,
+              "explicit confirmation before deletion": ".confirmationDialog(Text(resolvedRowAccessibilityLabel)" in app and "privacyAccessibilityLabel : rowAccessibilityLabel" in app and "Button(role: .destructive)" in app and "onConfirmDelete()" in app and "confirming = true" in app,
               "Floating chrome blurs actual scrolling content instead of clipping its viewport": "FocusFloatingChromeFrost" in app and "FocusChromeMargins" in app and app.count(".focusMainScrollMargins()") >= 4 and ".focusMainScrollMargins()" in tasks and "contentMargins(.vertical" in interaction and "FocusScrollEdgeCoverage.resolve" in interaction and "geometry.contentOffset.y" in interaction and "geometry.containerSize.height" in interaction and "coverage: coverage.bottom" in app and "if coverage.showsTopMaterial" in app and "if coverage.showsBottomMaterial" in app and "XCTAssertFalse(short.showsTopMaterial)" in interaction_tests,
               "Date detail uses New Task's system zoom sheet with actual route identity": all(t in app for t in (".sheet(item: $statsDetailRoute)", ".focusNavigationDestination(route.id, in: statsDetailNamespace", "StatsDetailRoute(date: day)", ".background { pageBackdrop }", "insights.detail.records", "insights.detail.back")) and "FocusInsightMorphSurface(progress:" not in app and "statsDetailProgress" not in app,
               "Owner-approved direct Dock pages keep their identity and theme without a wave, fade or inherited animation": (
@@ -631,7 +637,7 @@ jobs:
               "A real accepted request begins without waiting for card motion": "guard pendingDelivery?.id == outgoing.id" in app and "trySubmitConversation() else" in app and app.index("trySubmitConversation() else") < app.index("healthCardAbsorptionTask = Task { @MainActor in") and "healthCardAbsorptionTask?.cancel()" in app,
               "Real native input and cancellation remain accessible during transfer": all(t in app for t in (
                   "guard parent.input.editor === textView", "guard !editor.isFirstResponder, editor.markedTextRange == nil",
-                  "if showingConversation && !preparingMessage {", "guard showingConversation, canHideComposer",
+                  "private var healthVisible: Bool { !showingConversation || preparingMessage }", "if healthVisible {", "LazyVStack(spacing: 20)", "guard showingConversation, canHideComposer",
                   "Button(action: onCancelConversation)", 'accessibilityIdentifier("mori.cancel")',
                   "phase == .cancelled || phase == .failed", "finishHealthTransfer()",
                   "proxy.frame(in: .named(\"mori-suction-space\"))")) and "guard !absorbing else" not in app,
@@ -676,6 +682,30 @@ jobs:
                   and "FocusSleepWindowPolicy.precedingNights" in insights_policy
                   and "persistReadinessSnapshot" not in app and "SleepIntervalMerger.totalDuration(clipped)" in insights_policy
                   and "checkHistoricalInsightsAndSleep()" in recovery_host,
+              "Mori lazily presents all chat messages without rebuilding identical bubbles or changing health geometry":
+                  chat_stage.count("ScrollView(.vertical, showsIndicators: false)") == 1
+                  and "if healthVisible {" in chat_stage and "VStack(spacing: 20)" in chat_stage
+                  and "LazyVStack(spacing: 20)" in chat_stage and chat_stage.count('id("mori-chat-bottom")') == 2
+                  and chat_stage.index("healthMetricsSection") < chat_stage.index("LazyVStack(spacing: 20)")
+                  and chat_stage.index("conversationMessages") > chat_stage.index("LazyVStack(spacing: 20)")
+                  and chat_stage.count("proxy.scrollTo(last.id, anchor: .top)") == 2
+                  and ".scrollDismissesKeyboard(.interactively)" in chat_stage
+                  and ".scrollClipDisabled(preparingMessage)" in chat_stage and ".scrollDisabled(isAbsorbingHealthCards)" in chat_stage
+                  and "withAnimation(.easeOut" not in chat_stage
+                  and all(x in chat_messages for x in ("ForEach(conversation)", ".id(message.id)", ".equatable()", "reduceMotion: reduceMotion", "textSize: moriTextSize", "privacyRedacted: moriRedactionReasons.contains(.privacy)", ".animation(reduceMotion ? nil : .spring"))
+                  and all(x in chat_bubble for x in ("MoriChatBubble: View, Equatable", "let message: MoriChatMessage", "let accentColor: Color", "let colorScheme: ColorScheme", "let reduceMotion: Bool", "let textSize: DynamicTypeSize", "let privacyRedacted: Bool", "MoriMarkdownDisplay.formatted(message.content)", ".textSelection(.enabled)", ".transition(reduceMotion ? .identity", ".privacySensitive()", ".accessibilityHidden(privacyRedacted)"))
+                  and "conversation.prefix(" not in chat_messages and "conversation.suffix(" not in chat_messages
+                  and "Grid(horizontalSpacing: 12, verticalSpacing: 12)" in app
+                  and ".scaleEffect(reduceMotion ? 1 : (isAbsorbingHealthCards ? 1.035 : 1))" in app,
+              "App personal values use native privacy-sensitive marks and explicit accessibility labels avoid revealing private row data":
+                  app.count(".privacySensitive(") >= 16 and tasks.count(".privacySensitive()") >= 6
+                  and all(x in health_tile for x in (".privacySensitive(healthAccessRequested)", "moriRedactionReasons.contains(.privacy)"))
+                  and all(x in native_swipe for x in ("let privacyAccessibilityLabel: String", "redactionReasons.contains(.privacy) ? privacyAccessibilityLabel : rowAccessibilityLabel", ".accessibilityLabel(resolvedRowAccessibilityLabel)", ".confirmationDialog(Text(resolvedRowAccessibilityLabel)"))
+                  and "privacyAccessibilityLabel: l10n.statsHistoryTitle" in app
+                  and "privacyAccessibilityLabel: l10n.taskContent" in tasks
+                  and ".accessibilityValue(appRedactionReasons.contains(.privacy) ? " + '""' + " : task.title)" in app
+                  and all(x in app for x in ("Text(rec.title)", "Text(taskName)", "Text(l10n.formatShortDuration(rec.durationSeconds))", "Text(effectiveReason)", ".privacySensitive(effectiveLevel != nil)", "Text(statusSubtitle + \" · \" + activeSessionTaskTitle)"))
+                  and ".redacted(reason:" not in app and ".redacted(reason:" not in tasks,
               "All eight HealthKit reads share one dated scope, stale readings never become today's data":
                   health_service.count("(store: hkStore, scope: scope)") == 8
                   and health_queries.count("scope: FocusHealthReadScope") == 8

@@ -320,6 +320,7 @@ struct TaskBoardView: View {
         return NativeSwipeRow(
             rowKey: "task_\(task.id.uuidString)",
             rowAccessibilityLabel: rowLabel,
+            privacyAccessibilityLabel: l10n.taskContent,
             useLiquidGlass: useLiquidGlass,
             colorScheme: colorScheme,
             l10n: l10n,
@@ -345,6 +346,7 @@ struct TaskBoardView: View {
                         VStack(alignment: .leading, spacing: 6) {
                             titleLayout {
                                 Text(task.title)
+                                    .privacySensitive()
                                     .font(.subheadline.weight(.semibold))
                                     .foregroundStyle(.primary)
                                     .lineLimit(stacked ? nil : 1)
@@ -353,6 +355,7 @@ struct TaskBoardView: View {
 
                                 if task.priority != .normal {
                                     Text(l10n.priorityName(task.priority))
+                                        .privacySensitive()
                                         .font(.caption2.weight(.semibold))
                                         .foregroundStyle(task.priority == .high ? focusReadableAccent(for: .orange, colorScheme: colorScheme) : Color.secondary)
                                         .lineLimit(stacked ? nil : 1)
@@ -366,6 +369,7 @@ struct TaskBoardView: View {
 
                             if !details.isEmpty {
                                 Text(details)
+                                    .privacySensitive()
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                                     .lineLimit(stacked ? nil : 1)
@@ -374,6 +378,7 @@ struct TaskBoardView: View {
                         // Like a notification timestamp, this remains visible as
                         // the leading portion travels off the screen.
                         Text(l10n.formatMinutes(task.estimatedMinutes))
+                            .privacySensitive()
                             .font(.caption.monospacedDigit())
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
@@ -516,6 +521,7 @@ private struct TaskEditorSheet: View {
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.primary)
                         TextField(l10n.taskNamePlaceholder, text: $title)
+                            .privacySensitive()
                             .textFieldStyle(.plain)
                             .font(.body)
                             .foregroundStyle(.primary)
@@ -540,6 +546,7 @@ private struct TaskEditorSheet: View {
                             .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
                             .focusFieldOutline(editorFocus == .title, accent: accentColor, cornerRadius: 13)
                         TextField(l10n.taskCategoryPlaceholder, text: $category)
+                            .privacySensitive()
                             .focused($editorFocus, equals: .category)
                             .submitLabel(.done)
                             .onSubmit { editorFocus = nil }

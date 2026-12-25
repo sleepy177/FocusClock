@@ -63,6 +63,8 @@
 
 - 最新 #808 (`860178b` / run51841962652) 两真实job成功，Mac59日期+50新隐私隔离合成真实状态机/编码/旧身份保留和晚回调，设备Release377秒无编译warning。实包136160703 bytes、两ARM64未签1.0/build808、双PrivacyInfo/15表135值、Metal/双模型/许可、健康当前内存及旧备份说明五语仅App。两目标实际 `UIRequiredDeviceCapabilities=['arm64']`、`UIDeviceFamily=[1,2]`、无强制healthkit/ATS例外/UIBackgroundModes，支持iPhone/iPad且健康非硬安装条件；实际签名端能力、系统授权和设备UI仍未验，旧来源混合状态/系统备份正式门槛仍不宣称完成。
 
+- **实际App隐私/可访问性候选：** 在真实健康、对话、专注任务/历史和私人文案上标记Apple公开 [privacySensitive](https://developer.apple.com/documentation/SwiftUI/View/privacySensitive%28_%3A%29)，仅真实 [privacy redaction reason](https://developer.apple.com/documentation/swiftui/redactionreasons/privacy) 存在才标准处理敏感内容，特定自定义辅助标签给通用名称。未强制活动画面遮罩、未测试或宣称系统截图/录屏/任务切换器保护，普通视觉和操作不改。长聊天原完整本机消息只在聊天分支LazyVStack与等值视图优化，健康格真实测量保持，Reduce Motion相应改变；源码证据非物理帧率，需真实签名UI、VoiceOver、长回复首行和系统隐私上下文验证。#808已实际向用户交付。
+
 ## 提审还必须完成
 
 - [ ] #797仅前台音效与实际绝对时钟；可选系统本机通知已在真实 #798 新Host/设备CI验证编译与本机纯策略；实际系统交付未验证。默认关，仅用户实际确认/系统许可后安排真实倒计时结束单次提示。无网络、任务/健康/聊天或推送注册，声音跟原开关和系统许可，真实交付需签名设备核权限、后台/锁屏、暂停/恢复/手动结束、跨Widget/App及系统免打扰/延迟，不能宣称必达或后台唤醒。

@@ -1040,6 +1040,7 @@ private struct StandByClockDigits: View {
     var compact = false
     var body: some View {
         Text(text)
+            .privacySensitive()
             .font(.system(size: text.count > 5 ? 44 : 60, weight: .bold, design: .rounded))
             .monospacedDigit()
             .foregroundStyle(.primary)
@@ -1146,6 +1147,7 @@ private struct NotificationPan: UIGestureRecognizerRepresentable {
 struct NativeSwipeRow<RowContent: View>: View {
     let rowKey: String
     let rowAccessibilityLabel: String
+    let privacyAccessibilityLabel: String
     let useLiquidGlass: Bool
     let colorScheme: ColorScheme
     let l10n: L10n
@@ -1159,6 +1161,11 @@ struct NativeSwipeRow<RowContent: View>: View {
     @State private var confirming = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.redactionReasons) private var redactionReasons
+
+    private var resolvedRowAccessibilityLabel: String {
+        redactionReasons.contains(.privacy) ? privacyAccessibilityLabel : rowAccessibilityLabel
+    }
 
     @Environment(\.openNotification) private var openRow
     @State private var size = CGSize.zero
@@ -1408,7 +1415,7 @@ struct NativeSwipeRow<RowContent: View>: View {
                 if size != .zero && size != newSize && !committing { reset() }
                 size = newSize
             }
-            .accessibilityLabel(rowAccessibilityLabel)
+            .accessibilityLabel(resolvedRowAccessibilityLabel)
             .accessibilityIdentifier("swipe.card.\(rowKey)")
             .accessibilityHidden(confirming && x >= layout.width)
             .accessibilityActions {
@@ -1475,7 +1482,7 @@ struct NativeSwipeRow<RowContent: View>: View {
             }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(rowAccessibilityLabel)
+        .accessibilityLabel(resolvedRowAccessibilityLabel)
         .accessibilityIdentifier("swipe.card.\(rowKey)")
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             // The first button is closest to the trailing edge. Only the
@@ -1504,7 +1511,7 @@ struct NativeSwipeRow<RowContent: View>: View {
                 .accessibilityIdentifier("swipe.complete.\(rowKey)")
             }
         }
-        .confirmationDialog(Text(rowAccessibilityLabel), isPresented: $confirming, titleVisibility: .visible) {
+        .confirmationDialog(Text(resolvedRowAccessibilityLabel), isPresented: $confirming, titleVisibility: .visible) {
             Button(role: .destructive) {
                 withAnimation(reduceMotion ? nil : .default) { _ = onConfirmDelete() }
             } label: {
@@ -3014,6 +3021,7 @@ private struct MoriDetailSpaceView: View {
     @State private var composerInput = MoriComposerInput()
     @State private var composerIsComposing = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.redactionReasons) private var moriRedactionReasons
     @State private var showAIConsent = false
     @State private var showInvalidAIEndpoint = false
     @State private var pendingAIAction: PendingAIAction?
@@ -3322,8 +3330,8 @@ private struct MoriDetailSpaceView: View {
             .frame(width: 142, height: 126)
             .accessibilityIdentifier("mori.detail.orb")
             .opacity(heroVisible ? 1 : 0)
-            .scaleEffect(isAbsorbingHealthCards ? 1.035 : 1)
-            .animation(.spring(response: 0.42, dampingFraction: 0.72), value: isAbsorbingHealthCards)
+            .scaleEffect(reduceMotion ? 1 : (isAbsorbingHealthCards ? 1.035 : 1))
+            .animation(reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.72), value: isAbsorbingHealthCards)
 
 
         }
@@ -3345,19 +3353,29 @@ private struct MoriDetailSpaceView: View {
     private var conversationStage: some View {
         ScrollViewReader { proxy in
             ScrollView(.vertical, showsIndicators: false) {
-                VStack(spacing: 20) {
+                Group {
                     if healthVisible {
-                        healthMetricsSection
-                            .id("mori-health-top")
-                            .transition(.identity)
-                            .zIndex(preparingMessage ? 4 : 0)
+                        // The real health Grid and its measured geometry
+                        // remain eager, including cards below the viewport,
+                        // throughout preparation and physical absorption.
+                        VStack(spacing: 20) {
+                            healthMetricsSection
+                                .id("mori-health-top")
+                                .transition(.identity)
+                                .zIndex(preparingMessage ? 4 : 0)
+                            Color.clear.frame(height: 1).id("mori-chat-bottom")
+                        }
+                    } else {
+                        // This mutually exclusive branch is a chat history,
+                        // not a second health/scroll/editor surface. Only
+                        // materialize message cells near the visible area.
+                        LazyVStack(spacing: 20) {
+                            conversationMessages
+                            conversationStatus
+                            taskEditorShortcut
+                            Color.clear.frame(height: 1).id("mori-chat-bottom")
+                        }
                     }
-                    if showingConversation && !preparingMessage {
-                        conversationMessages
-                        conversationStatus
-                        taskEditorShortcut
-                    }
-                    Color.clear.frame(height: 1).id("mori-chat-bottom")
                 }
                 .padding(.horizontal, moriGrid.horizontalMargin)
                 .padding(.bottom, 18)
@@ -3401,7 +3419,7 @@ private struct MoriDetailSpaceView: View {
             }
             .onChange(of: conversation.count) { _, _ in
                 guard liveChrome, showingConversation, !preparingMessage else { return }
-                withAnimation(.easeOut(duration: 0.22)) {
+                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.22)) {
                     if let last = conversation.last, last.role == "assistant" {
                         // Start long replies at the beginning, not their last
                         // line. The full bubble remains vertically scrollable.
@@ -3419,7 +3437,7 @@ private struct MoriDetailSpaceView: View {
                     finishHealthTransfer()
                 }
                 if liveChrome && phase == .thinking && !preparingMessage && showingConversation {
-                    withAnimation(.easeOut(duration: 0.22)) {
+                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.22)) {
                         proxy.scrollTo("mori-chat-bottom", anchor: .bottom)
                     }
                 }
@@ -3445,10 +3463,13 @@ private struct MoriDetailSpaceView: View {
 
     private var conversationMessages: some View {
         ForEach(conversation) { message in
-            MoriChatBubble(message: message, accentColor: accentColor, colorScheme: colorScheme)
+            MoriChatBubble(message: message, accentColor: accentColor, colorScheme: colorScheme,
+                reduceMotion: reduceMotion, textSize: moriTextSize,
+                privacyRedacted: moriRedactionReasons.contains(.privacy))
+                .equatable()
                 .id(message.id)
         }
-        .animation(.spring(response: 0.46, dampingFraction: 0.82), value: conversation.count)
+        .animation(reduceMotion ? nil : .spring(response: 0.46, dampingFraction: 0.82), value: conversation.count)
     }
 
     @ViewBuilder
@@ -4202,6 +4223,7 @@ private struct MoriDetailSpaceView: View {
                 .foregroundStyle(.secondary)
                 .lineLimit(expandedText ? nil : 1)
             Text(value)
+                .privacySensitive(healthAccessRequested)
                 .font(.system(size: moriMetricValueSize, weight: .bold, design: .rounded))
                 .monospacedDigit()
                 .contentTransition(.numericText())
@@ -4210,8 +4232,10 @@ private struct MoriDetailSpaceView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
                 .blur(radius: healthAccessRequested ? 0 : 3)
-                .accessibilityHidden(!healthAccessRequested)
+                .accessibilityHidden(!healthAccessRequested || moriRedactionReasons.contains(.privacy))
             Text(detail)
+                .privacySensitive(healthAccessRequested)
+                .accessibilityHidden(healthAccessRequested && moriRedactionReasons.contains(.privacy))
                 .font(.caption2)
                 .foregroundStyle(.secondary)
                 .lineLimit(expandedText ? nil : 2)
@@ -4360,22 +4384,29 @@ private struct MoriDetailSpaceView: View {
 
 }
 
-private struct MoriChatBubble: View {
+private struct MoriChatBubble: View, Equatable {
     let message: MoriChatMessage
     let accentColor: Color
+    let colorScheme: ColorScheme
+    let reduceMotion: Bool
+    // Include accessibility environment changes in the equatable inputs,
+    // even when the native text applies its font from the environment.
+    let textSize: DynamicTypeSize
+    let privacyRedacted: Bool
     private var isUser: Bool { message.role == "user" }
     private var formattedContent: AttributedString {
         guard !isUser else { return AttributedString(message.content) }
         return MoriMarkdownDisplay.formatted(message.content)
     }
-    let colorScheme: ColorScheme
     private var insertion: AnyTransition {
-        .move(edge: isUser ? .trailing : .leading).combined(with: .opacity).combined(with: .scale(scale: 0.94))
+        reduceMotion ? .identity : .move(edge: isUser ? .trailing : .leading).combined(with: .opacity).combined(with: .scale(scale: 0.94))
     }
     var body: some View {
         HStack(alignment: .bottom) {
             if isUser { Spacer(minLength: 52) }
             Text(formattedContent)
+                .privacySensitive()
+                .accessibilityHidden(privacyRedacted)
                 .font(.body)
                 .foregroundStyle(Color.primary)
                 .textSelection(.enabled)
@@ -4389,7 +4420,7 @@ private struct MoriChatBubble: View {
             if !isUser { Spacer(minLength: 52) }
         }
         .frame(maxWidth: .infinity)
-        .transition(.asymmetric(insertion: insertion, removal: .opacity))
+        .transition(reduceMotion ? .identity : .asymmetric(insertion: insertion, removal: .opacity))
     }
 }
 
@@ -4486,6 +4517,7 @@ private struct ReadinessCard: View {
     let onManualSelect: (ReadinessLevel?) -> Void
     @State private var showManualPicker: Bool = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.redactionReasons) private var redactionReasons
 
     var body: some View {
         VStack(alignment: .leading, spacing: 15) {
@@ -4494,15 +4526,21 @@ private struct ReadinessCard: View {
                 Spacer()
                 if let level = effectiveLevel {
                     Text(l10n.readinessLevelLabel(level))
+                        .privacySensitive()
+                        .accessibilityHidden(redactionReasons.contains(.privacy))
                         .font(.caption.weight(.semibold)).foregroundStyle(focusContrastForeground(for: levelColor(level), colorScheme: colorScheme))
                         .padding(.horizontal, 10).padding(.vertical, 5)
                         .background(Capsule().fill(levelColor(level)))
                 }
             }
 
-            Text(effectiveReason).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Text(effectiveReason)
+                .privacySensitive(effectiveLevel != nil)
+                .accessibilityHidden(effectiveLevel != nil && redactionReasons.contains(.privacy))
+                .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if let sug = effectiveSuggestion {
-                Text(sug).font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                Text(sug).privacySensitive().accessibilityHidden(redactionReasons.contains(.privacy))
+                    .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
             }
 
             adaptiveReadinessActions
@@ -4638,6 +4676,7 @@ struct ContentView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var accessibilityReduceMotion
+    @Environment(\.redactionReasons) private var appRedactionReasons
     @Environment(\.dynamicTypeSize) private var timerTextSize
     @ScaledMetric(relativeTo: .caption) private var calendarDigitSize: CGFloat = 13
     @ScaledMetric(relativeTo: .caption2) private var hourlyAccessibleLabelSize: CGFloat = 10
@@ -6333,6 +6372,7 @@ struct ContentView: View {
                 .accessibilityLabel(l10n.secondaryBackLabel)
             }
             Text(selectedTab == .timer ? homeHeaderTitle : l10n.tabTitle(selectedTab))
+                .privacySensitive(selectedTab == .timer && !customMotto.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 .font(.system(size: selectedTab == .timer && !customMotto.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 22 : 26, weight: .bold, design: .rounded))
                 .foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.75)
             Spacer(minLength: 0)
@@ -6576,7 +6616,7 @@ struct ContentView: View {
             // only extra action is a real, idle-only clear selection.
             Button(action: unlinkIdleTask) {
                 HStack(spacing: 5) {
-                    Text(task.title).lineLimit(1).minimumScaleFactor(0.75)
+                    Text(task.title).privacySensitive().lineLimit(1).minimumScaleFactor(0.75)
                     Image(systemName: "xmark.circle.fill").font(.system(size: 14, weight: .medium))
                 }
                 .font(.subheadline.weight(.medium))
@@ -6587,10 +6627,11 @@ struct ContentView: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(l10n.unlinkSelectedTask)
-            .accessibilityValue(task.title)
+            .accessibilityValue(appRedactionReasons.contains(.privacy) ? "" : task.title)
             .accessibilityIdentifier("timer.status")
         } else if (isRunning || isPaused), activeSessionTaskID != nil, !isBreakMode {
             Text(statusSubtitle + " · " + activeSessionTaskTitle)
+                .privacySensitive()
                 .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
                 .lineLimit(1).minimumScaleFactor(0.75).padding(.horizontal, 10)
                 .accessibilityIdentifier("timer.status")
@@ -6848,15 +6889,18 @@ struct ContentView: View {
                             .frame(width: 7, height: 7)
                         VStack(alignment: .leading, spacing: 3) {
                             Text(summary.title)
+                                .privacySensitive()
                                 .font(.subheadline.weight(.medium))
                                 .foregroundStyle(.primary)
                                 .lineLimit(1)
                             Text(l10n.taskSessionCount(summary.sessionCount))
+                                .privacySensitive()
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                         }
                         Spacer(minLength: 8)
                         Text(l10n.formatShortDuration(summary.totalSeconds))
+                            .privacySensitive()
                             .font(.subheadline.weight(.semibold).monospacedDigit())
                             .foregroundStyle(.primary)
                     }
@@ -6869,6 +6913,7 @@ struct ContentView: View {
                             .foregroundStyle(.secondary)
                         Spacer()
                         Text(l10n.taskSessionCount(unassignedCount))
+                            .privacySensitive()
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -7238,6 +7283,7 @@ struct ContentView: View {
                 NativeSwipeRow(
                     rowKey: "rec_\(rec.id.uuidString)",
                     rowAccessibilityLabel: rowLabel,
+                    privacyAccessibilityLabel: l10n.statsHistoryTitle,
                     useLiquidGlass: useLiquidGlass,
                     colorScheme: effectiveColorScheme,
                     l10n: l10n,
@@ -7265,15 +7311,18 @@ struct ContentView: View {
                             .frame(width: 4, height: 38)
                         VStack(alignment: .leading, spacing: 3) {
                             Text(rec.title)
+                                .privacySensitive()
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(.primary)
                                 .lineLimit(1)
                             Text("\(rec.completedAt.formatted(.dateTime.hour().minute().locale(currentLocale))) · \(l10n.modeLabel(rec.mode))")
+                                .privacySensitive()
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
                             if let taskName = rec.taskTitleSnapshot ?? tasks.first(where: { $0.id == rec.taskID })?.title, taskName != rec.title {
                                 Text(taskName)
+                                    .privacySensitive()
                                     .font(.caption2)
                                     .foregroundStyle(focusReadableAccent(for: accentColor, colorScheme: effectiveColorScheme))
                                     .lineLimit(1)
@@ -7281,6 +7330,7 @@ struct ContentView: View {
                         }
                         Spacer()
                         Text(l10n.formatShortDuration(rec.durationSeconds))
+                            .privacySensitive()
                             .font(.subheadline.weight(.semibold).monospacedDigit())
                             .foregroundStyle(focusReadableAccent(for: accentColor, colorScheme: effectiveColorScheme))
                             .lineLimit(1)

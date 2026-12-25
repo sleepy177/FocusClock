@@ -3,6 +3,8 @@
 这是一份提审前检查表，不代表已签名、已在 App Store Connect 创建记录或已提交审核。当前开发分支继续使用用户认可的 unsigned iPhoneOS Release IPA；正式上传由用户后续明确授权，main 不动。
 
 
+
+- 最新 #800 (`8c1074a`，run51822529226) 两真实 job success；原宿主43秒、新206几何/渲染策略3秒，ARM64 App/Widget 未签名、136046658 bytes，实包五种健康系统用途+App/Widget系统元数据共15表135项逐值一致，Widget无健康用途，不加写权限，双PrivacyInfo/Metal/双模型/双许可证通过。真机切换、系统共享、权限提示、视觉/流畅、实际签名和正式提审仍未核。#799远端最终cancelled，无可发包。
 ## 2026-12-26 · 精确第三方源码/模型、权限本地化及实际二进制隐私核对（正式分发仍待实际审查）
 
 - **本机双语编码器授权与来源已实证。** #798 实际 `CoachAssets/manifest.json` 指向 [BAAI/bge-small-zh-v1.5 固定 7999e1d…](https://huggingface.co/BAAI/bge-small-zh-v1.5/blob/7999e1d3359715c523056ef9478215996d62a620/README.md) 和 [BAAI/bge-small-en-v1.5 固定 5c38ec7…](https://huggingface.co/BAAI/bge-small-en-v1.5/blob/5c38ec7c405ec4b44b94cc5a9bb96e735b38267a/README.md)；2026-12-26实际查阅两精确版本官方模型卡，均标MIT且允许免费商业使用。[官方 FlagEmbedding MIT](https://github.com/FlagOpen/FlagEmbedding/blob/master/LICENSE) 与工程/实包 `CoachAssets/LICENSE-BGE.txt` 1065 bytes SHA256 `587a673933425dbc36ec61268d3b954051b2d3ef3c9b322ede357976055ffdd5` 含版权许可。编译锁原始weights SHA256中文 `354763b9b1357bc9c44f62c6be2276321081ed2567773608c0d0785b61d5a026`，英文 `3c9f31665447c8911517620762200d2245a2518d6e7208acc78cd9db317e21ad` 与实包元数据一致；转换FP32、96 token、端侧语义分类非文本生成，不替代线上DeepSeek/产线/大陆备案证明。
@@ -13,7 +15,7 @@
 
 - **系统权限语言。** #798实包曾仅中文NSHealthShareUsageDescription、开发语言en、无.lproj/InfoPlist.strings；虽应用内五语言用途说明，其他支持语言系统许可提示可能fallback中文。Apple [QA1937](https://developer.apple.com/library/archive/qa/qa1937/) 建议独立本地化隐私用途，[HealthKit read purpose](https://developer.apple.com/documentation/bundleresources/information-property-list/nshealthshareusagedescription) 与实际 `requestAuthorization(toShare: [], read: readTypes)`（睡眠、静息心率、HRV SDNN、活动能量）相符，不添写权限/临床数据或新健康功能。Apple [HealthKit privacy](https://developer.apple.com/documentation/healthkit/protecting-user-privacy) 要求实际健康/健身目的明确且有隐私政策，保留可选趋势和休息建议、不包装成诊疗。
 
-- **系统小组件/快捷指令语言。** #798内部已有五语言，但WidgetKit gallery两标题/说明及AppIntent标题/说明使用中文键且两包无Localizable.strings，实际系统资源缺失；此次已在源码补五语言及共享计时/灵动岛介绍的条件准确文案（实际设备CI和包资源核验待完成），保持原核心行为、认可视觉和签名限制。实际XcodeGen固定 [2.49.1源码](https://raw.githubusercontent.com/yonaskolb/XcodeGen/2.49.1/Sources/XcodeGenKit/SourceGenerator.swift) 已核 en.lproj + 其他.lproj由同一资源父目录生成同名variant group；系统文案按iOS系统/应用首选语言，不声称应用内语言必然覆盖系统设置。实际显示待签名真机。
+- **系统小组件/快捷指令语言。** #798内部已有五语言，但WidgetKit gallery两标题/说明及AppIntent标题/说明使用中文键且两包无Localizable.strings，实际系统资源缺失；此次已在源码补五语言及共享计时/灵动岛介绍的条件准确文案（#800实际iPhoneOS Release及包内15表135值全匹配已核，系统UI仍待签名真机），保持原核心行为、认可视觉和签名限制。实际XcodeGen固定 [2.49.1源码](https://raw.githubusercontent.com/yonaskolb/XcodeGen/2.49.1/Sources/XcodeGenKit/SourceGenerator.swift) 已核 en.lproj + 其他.lproj由同一资源父目录生成同名variant group；系统文案按iOS系统/应用首选语言，不声称应用内语言必然覆盖系统设置。实际显示待签名真机。
 
 ## 已具备（以实际源码 / #798 的构建证据为准）
 

@@ -7,8 +7,18 @@
 档案创建时分支 HEAD：`e39747130c82322a7ad95bfae041cdd82bd0a869`
 仓库：`sleepy177/FocusClock`  
 工作分支：`work/mori-life-system`  
-最近已验证设备编译源码 `78d847f22ff42eaab9fb066ed3d7c17a1df323af`
+最近已验证设备编译源码 `8c1074a232ad1b9796e787e7dc20ffa1814c1670`
 稳定分支：`main`（禁止擅自修改、合并或重置）
+
+## 12 月 26 日 01:45 · #800真实设备目标、206新增宿主与5语言包验收通过
+
+- source `8c1074a232ad1b9796e787e7dc20ffa1814c1670`，[#800 run 51822529226](https://github.com/sleepy177/FocusClock/actions/runs/51822529226) 实际两job terminal success；48份Git源码/本地预检和5语言资源blob完全一致。实际完整原恢复/隐私/照片/通知状态 Mac宿主43秒通过，新增独立宿主3秒日志 `Host compact geometry and render cadence: 206 actual Foundation bounds and policy cases; real 44pt rail, independent delete, one-editor compact threshold, 7-day calendar and static Reduce Motion; no graphics runtime invoked.` 全旧视觉静态合约/168 rail及67,536采样、Swift parse/XcodeGen success；Xcode26.6、iPhoneOS26.5 SDK实际 ARM64 Release **BUILD SUCCEEDED**（6分钟，无日志warning）。此前 #799 后续真实 GitHub终态 cancelled，无产物/实际日志404，不称编译通过、不重发。
+
+- [实下载 artifact 17863039412](https://github.com/sleepy177/FocusClock/actions/runs/51822529226/artifacts/17863039412)，外ZIP 135770453 bytes SHA `e14da5614ac2c4e19b489bced14bc5722a45bc1e3899dc61c64e895c492923ce`，唯一IPA两层CRC正确，IPA 136046658 bytes（136.05 MB）SHA `b77b5f93b1608cd8afc26c533620bc12b3d42827e0a50adb8ed3b84eedd33123` 与CI一致；包内实际 ARM64 App/Widget无签名或profile，双准确PrivacyInfo、Metal 93004 bytes、双已编译BGE FP32权重与manifest原锁定源和双MIT许可证核验，提醒namespace和偏好仅App binary实际包含。已保存实际Library，主Dot收到下载资料待统一交付；不得重复旧#799。
+
+- 放行关键的实际系统本地化验收：实包5份App `NSHealthShareUsageDescription`（不含任何widget健康用途、App/Widget均无健康写权限说明），及App/Widget各5份 `Localizable.strings` (13系统Meta键)；实际15个表、135项值完全匹配五国语言源。实际XcodeGen变体组/打包验证通过，权限读四类、可拒绝、本地/不上传读取结果以及共享AppGroup/动态岛可用性文案真实。审查程序再次直接解析包内实际字典，并非仅源码文件存在。五种系统环境的真实HealthKit提示/Widget gallery/快捷指令行为仍待签名物理真机。
+
+- 普通宽度已认可视觉、主题圈、Mori同一39,666点身份/44径向刻线/完整双眼、原生竖条/光、健康吸入、七日周横条、月七列、任务同源展开及真实融球删除保留。真实Foundation几何和静态不等于实际iPhone/iPad屏幕/帧率/交互；须以后真机切换极窄分屏、最大字号、深浅、Reduce Motion、键盘IME和实际渲染资源验收，不主动截图/录像/模拟器。提审实际签名、隐私/生产服务、地区/ASC资料独立门槛；无Worker部署/main。
 
 ## 12 月 26 日 01:32 · #799远端45分钟限额已超、无产物；有界宿主纠正和系统五语言资源
 

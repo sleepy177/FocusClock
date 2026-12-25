@@ -10,6 +10,11 @@
 本次真机构建源码 `ee9ea8feb2d4dc4c4c8d8c06251066d2a68c04ab`
 稳定分支：`main`（禁止擅自修改、合并或重置）
 
+## 12 月 25 日 16:39 · 本次指定演示收尾
+
+- 第一次录像已呈现专注、任务和设置，但设置→洞察后停顿，12 分钟工作步超时。已记录这次 Intel 模拟器现象，不能由此推断用户真机崩溃。第二段只补缺失部分：[run 51754413146](https://github.com/sleepy177/FocusClock/actions/runs/51754413146)，标准 Apple Silicon，应用源码仍与 #768 相同，未改动用户的真实 UI。实际进入洞察，打开和返回日期详情，点击珠白 Mori、拖动悬浮输入栏停靠、点回底部、关闭后粒子回收。通过录制工作步并已解析实际 MP4。没有成功演示从回位的输入栏唤起键盘、发送、思考与回复；即使驱动测试通过，也不算这些动作通过。下一次应源审查 parked→restored 后 UITextView 实际 hit/accessibility 路径。冷启动洞察时顶部的球延后出现，初次 Metal 资源准备是待验证线索，并非已确诊。
+- 最终合辑为两段真实 iPhone Simulator 录屏，2:08.30，H.264 720×1566，3,191,912 字节，SHA256 c9c072dbdc68e63b63507b188fc13f27d2255a031ea0838e27381deb64b55c7e，仅剪等待。此演示授权用完，清理一次性工作流和 UI 驱动；不得再自动运行模拟器/做演示。日常开发、按需自主构建 IPA 的授权不变；正常设备 Release 和 App 上架准备继续。#768 已交付，后续不重发。
+
 ## 12 月 25 日 16:21 · 实际产物和演示已交付部分
 
 - #768 `cb2672424f6a1809921292f2c3897492c5d31c8b` [run 51749833785](https://github.com/sleepy177/FocusClock/actions/runs/51749833785) 两 job 成功；[唯一 IPA 产物 17835336045](https://github.com/sleepy177/FocusClock/actions/runs/51749833785/artifacts/17835336045)。实际验证外 ZIP SHA256 94a1795e68d1b1efb27ab4a649ecd3126a98831fa0175445a397f9a32cf03f84、双 ZIP CRC；内 IPA 135553344 字节，SHA256 252e68c4df85f6582d22e6c8a09a954255f41c6d2daa3760b7780958ff3d013a；App、Widget 均 ARM64 无 LC_CODE_SIGNATURE，Metal 和双 CoreML 在包内，主包和扩展中各自规定名称的 PrivacyInfo.xcprivacy 均已解析并验证用途码。#768 已交付，不重复发；不是商店签名/真机验收。

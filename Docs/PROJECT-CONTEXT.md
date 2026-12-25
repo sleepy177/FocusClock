@@ -7,8 +7,14 @@
 档案创建时分支 HEAD：`e39747130c82322a7ad95bfae041cdd82bd0a869`
 仓库：`sleepy177/FocusClock`  
 工作分支：`work/mori-life-system`  
-最近已验证设备编译源码 `ddb421b05dbab7e2d531d89940ef3c0feba9f6e3`
+最近已验证设备编译源码 `1452a38d36aecadb33cc4cbe107b63325c6d574a`
 稳定分支：`main`（禁止擅自修改、合并或重置）
+
+## 12 月 25 日 19:06–19:10 · #780 核心可靠性实际验包及原帖读证
+
+- [#780 run 51774045155](https://github.com/sleepy177/FocusClock/actions/runs/51774045155) source 1452a38d36aecadb33cc4cbe107b63325c6d574a，两 job 已实际成功；完整静态合同包含 26 个预检运行所用源码/配置 Git blob 实际比对。真正 Mac 宿主 Foundation 程序输出8组计时/正计时恢复、8个正式与 fallback 缓存命令核对、4次故意跨 await 的串行效果成功；真 iPhoneOS Swift/Metal Release BUILD SUCCEEDED。没有正常模拟器测试/录制。
+- [唯一 IPA artifact 17843599449](https://github.com/sleepy177/FocusClock/actions/runs/51774045155/artifacts/17843599449) 外 ZIP 135355905字节 SHA256 4bafc67029a59981fc5c14fd13d39e3e79a2f9a2fb7d87101e6977c4e40cd8ca，已实下载双CRC，内 IPA 135625097字节 SHA256 b0879ec791865578f239608f94bcf86f372108780629f8c557640ea8771e144e。App/Widget ARM64 无签名 load command/目录/profile，Metal、两 CoreML、App 与扩展正确 PrivacyInfo.xcprivacy 实存。已保存真实备选，是否交付由主 Dot 统筹；此源码未含19:00后竖条/自选色/流光反馈。不能声称用户真机 App Group/HealthKit/灵动岛已经验收。
+- 根 Dot 现实际读到两原帖：[momoKiller 输入框位置交互](https://xhslink.com/o/lTiAIPOAl) 完整9秒操作画面，边缘极细竖条且正文不被遮挡；[junqhao SwiftUI 流光边框](https://xhslink.com/o/7BqvxAC7PpX) 题/描述/封面及视频开头原生代码，后续超时故未完整阅读。原链接先前不可读状态已被实际部分读证覆盖，详细见 Interface-QA。后续合并最小原生竖条、色材质与真实轮廓光；不为视觉反馈再录Demo。
 
 ## 12 月 25 日 19:03 · 用户新增角色个性化与真实流光参考，下一轮合并
 

@@ -354,9 +354,7 @@ struct TaskBoardView: View {
                     .padding(.horizontal, 14)
                     .padding(.vertical, 14)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
             }
-            .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
     }
 }

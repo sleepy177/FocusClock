@@ -53,7 +53,9 @@ struct NotificationTravel {
     let height: CGFloat
     let count: Int
 
-    var corner: CGFloat { min(26, height * 0.35) }
+    // Constant optical radius across short and multi-line notifications.
+    // Even in split view the shortest edge retains a straight middle.
+    var corner: CGFloat { width <= 1 ? 20 : min(22, height * 0.31, buttonWidth * 0.40) }
     var gap: CGFloat {
         // Preserve the proven 14-point spacing on ordinary widths; narrow
         // split views reserve at least 44 points for a parked action when
@@ -64,11 +66,12 @@ struct NotificationTravel {
     var step: CGFloat {
         // Reserve a tappable piece of the original card in the resting state.
         let available = (width - min(100, width * 0.27)) / CGFloat(count)
-        return min(available, min(108, max(82, height * 1.28 + gap)))
+        return min(available, min(88, max(68, height * 1.06)) + gap)
     }
+    var buttonWidth: CGFloat { max(0, step - gap) }
     var open: CGFloat { step * CGFloat(count) }
     var merged: CGFloat { open + min(60, (width - open) * 0.60) }
-    var confirm: CGFloat { max(merged, width * 0.78) }
+    var confirm: CGFloat { limit }
     var limit: CGFloat { width + gap }
     var threshold: CGFloat { max(merged, width * 0.72) }
 
@@ -78,35 +81,42 @@ struct NotificationTravel {
         return -range * (1 - 1 / (1 - distance / range))
     }
 
+    // A re-grab starts exactly where the bounded rubber band was drawn.
+    func rawDistance(for visible: CGFloat) -> CGFloat {
+        guard visible < 0 else { return visible }
+        let range = max(1, width * 0.35)
+        return visible / max(0.001, 1 + visible / range)
+    }
+
     struct Slot {
         let trailing: CGFloat
         let width: CGFloat
-        let visibility: Double
+        let exposed: Bool
         let symbol: Double
     }
 
+    private func ease(_ x: CGFloat) -> CGFloat {
+        let t = min(1, max(0, x))
+        return t * t * (3 - 2 * t)
+    }
+
     func slot(_ index: Int, at distance: CGFloat) -> Slot {
-        func ease(_ x: CGFloat) -> CGFloat {
-            let t = min(1, max(0, x))
-            return t * t * (3 - 2 * t)
-        }
         let d = min(limit, max(0, distance))
-        // In the recording the trailing control appears first. Once all
-        // controls are visible, their space transfers to the trailing one.
-        let fold = ease((d - open) / max(1, merged - open))
-        let base = max(0, min(step, d - CGFloat(index) * step))
-        let retained = (1 - fold) * step
-        let first = min(step, d) + max(0, d - open) + fold * (open - step)
-        let portion = index == 0 ? first : min(base, retained)
-        let trailing = index == 0 ? 0 : first + CGFloat(index - 1) * retained
-        let fraction = portion / max(1, step)
-        // The small overlap connects the two native glass surfaces at the
-        // neck. Never draw a very thin rectangle or scale a symbol.
-        let separation = gap * (2 * ease((fraction - 0.42) / 0.56) - 1)
-        let span = max(min(step - gap, height * 0.84), portion - separation)
-        return Slot(trailing: trailing, width: min(width, span),
-                    visibility: Double(ease((fraction - 0.18) / 0.47)),
-                    symbol: Double(ease((fraction - 0.39) / 0.30)))
+        let extra = max(0, d - open)
+        let fold = ease(extra / max(1, merged - open))
+        let absorbed = (open - step) * fold
+        let inset = CGFloat(index) * step
+        // Reveal from the trailing edge. Each real, full-height surface
+        // begins inside the card and separates as the card passes it.
+        // Deeper travel pulls the other actions with the card while delete
+        // grows through their actual gaps, swallowing its nearest peer first.
+        let trailing = index == 0 ? 0 : inset + extra
+        let span = index == 0 ? min(width, buttonWidth + extra + absorbed) : buttonWidth
+        let room = index == 0 ? d : min(d - trailing, inset - absorbed)
+        // Fade only the symbol when its centre has cleared the neighbour.
+        // A surface is retired only once entirely behind another surface.
+        let reveal = ease((room - buttonWidth * 0.50) / max(1, buttonWidth * 0.30))
+        return Slot(trailing: trailing, width: span, exposed: room > 0.001, symbol: Double(reveal))
     }
 }
 struct LiquidSwipeGeometry {

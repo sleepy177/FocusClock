@@ -7,6 +7,10 @@ The owner wants Dot and every FocusClock project/development window to share the
 2. Check the latest actual GitHub Actions source commit, run and artifacts. Distinguish device-target compilation, source-only checks, and the owner's real-device acceptance. Never claim that a compiled IPA proves the requested visual effect.
 3. Work only on `work/mori-life-system`. Coordinate to avoid simultaneous edits. Never modify or merge `main` without explicit authorization.
 
+## Owner's visual direction (2026-12-25, 17:02 Beijing)
+- Use **only iOS 26 and iOS 27** as Apple visual design references for FocusClock. On current systems align controls, interaction, and materials with Apple's current Liquid Glass design language. Preserve the owner's explicit preferences including the progressive edge blur seen on iOS 26. Do not use older iOS styling as the reference for modern UI.
+- This limits visual references, not implementation choices. Select public APIs and underlying code for functionality, compatibility, safety and performance. Keep older-system fallbacks without degrading current hardware or overriding the user's material and accessibility preferences.
+
 ## At each change / handoff
 - Record user design links and feedback in `Docs/Interface-QA.md` with the original URL, whether the original reference was accessible, useful implementation choices and acceptance criteria. Do not silently omit a new user direction or pretend an unavailable post was read.
 - Record meaningful implementation progress and outstanding defects in the newest section of `Docs/PROJECT-CONTEXT.md`: source commit, actual CI run/outcome and artifact, pending work, real-device limitations, and superseding user instructions. Update both docs when appropriate so future windows start from the same facts.

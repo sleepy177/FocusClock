@@ -1090,11 +1090,13 @@ struct NativeSwipeRow<RowContent: View>: View {
         }
     }
 
-    private func close() {
+    private func close() { close(velocity: 0) }
+
+    private func close(velocity: CGFloat) {
         guard !committing else { return }
         confirming = false
         if openRow.wrappedValue == rowKey { openRow.wrappedValue = nil }
-        settle(0)
+        settle(0, velocity: velocity)
     }
 
     private func reset() {
@@ -1107,14 +1109,18 @@ struct NativeSwipeRow<RowContent: View>: View {
 
     private func move(_ dx: CGFloat) {
         guard !committing, size.width > 0 else { return }
-        let origin = startDistance ?? currentReveal()
+        let origin = startDistance ?? layout.rawDistance(for: currentReveal())
         if startDistance == nil {
             startDistance = origin
             settling = nil
             confirming = false
             openRow.wrappedValue = rowKey
         }
-        distance = layout.drag(origin + dx)
+        // Discard excess displacement at the stop; the first point back
+        // must move the card even after a long over-pull.
+        let raw = origin + dx
+        if raw > layout.limit { startDistance = layout.limit - dx }
+        distance = layout.drag(raw)
     }
 
     private func finish(_ velocity: CGFloat, cancelled: Bool) {
@@ -1127,7 +1133,7 @@ struct NativeSwipeRow<RowContent: View>: View {
         } else if distance > 10 && distance + velocity * 0.12 > layout.step * 0.47 {
             settle(layout.open, velocity: velocity)
         } else {
-            close()
+            close(velocity: velocity)
         }
     }
 
@@ -1157,46 +1163,71 @@ struct NativeSwipeRow<RowContent: View>: View {
 
     @State private var leaving = false
 
-    // Match the proven focus timer's actual capsule materials and keep the
-    // same identities mounted as the user scrubs through each glass state.
+    // Glass is applied after each label has its real size. Do not clip
+    // individual materials: the container owns the entire joining contour.
     @Namespace private var notificationGlassNamespace
 
+    private var rowShape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: layout.corner, style: .continuous)
+    }
+
+    @ViewBuilder
     private func control(_ slot: NotificationTravel.Slot, icon: String, title: String,
                          identifier: String, destructive: Bool = false, action: @escaping () -> Void) -> some View {
-        let wide = destructive && confirming && slot.width > 132
-        return Button(action: action) {
-            HStack(spacing: 6) {
-                Image(systemName: icon)
-                    .font(.system(size: 19, weight: .semibold))
+        let wide = destructive && confirming && slot.width >= min(176, layout.width)
+        let enabled = slot.symbol > 0.99 && startDistance == nil && !committing &&
+            openRow.wrappedValue == rowKey && (!confirming || destructive) &&
+            abs(currentReveal() - (confirming ? layout.confirm : layout.open)) < 2
+        if slot.exposed {
+            HStack(spacing: 0) {
                 if wide {
-                    Text(l10n.confirmDelete)
-                        .font(.subheadline.weight(.semibold))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                        .transition(.opacity)
+                    Button(action: close) {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(.primary)
+                            .frame(width: 52, height: layout.height)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel(l10n.cancel)
+                    .accessibilityIdentifier("swipe.cancel.\(rowKey)")
                 }
+                Button(action: action) {
+                    HStack(spacing: 6) {
+                        Image(systemName: icon)
+                            .font(.system(size: 19, weight: .semibold))
+                        if wide {
+                            Text(l10n.confirmDelete)
+                                .font(.subheadline.weight(.semibold))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                                .transition(.opacity)
+                        }
+                    }
+                    .foregroundStyle(destructive ? Color(red: 1, green: 0.12, blue: 0.19) : Color.primary)
+                    .opacity(slot.symbol)
+                    .padding(.trailing, wide && slot.width > 260 ? 52 : 0)
+                    .frame(maxWidth: .infinity, minHeight: layout.height, maxHeight: layout.height)
+                    .contentShape(Rectangle())
+                }
+                .accessibilityLabel(destructive && confirming ? l10n.confirmDelete : title)
+                .accessibilityIdentifier("swipe.\(identifier).\(rowKey)")
             }
-            .foregroundStyle(destructive ? Color(red: 1, green: 0.12, blue: 0.19) : Color.primary)
-            .animation(reduceMotion ? nil : .easeInOut(duration: 0.13), value: wide)
-            .opacity(slot.symbol)
+            .buttonStyle(SpringCapsuleStyle(shape: rowShape, pressedScale: reduceMotion ? 1 : 0.97))
             .frame(width: slot.width, height: layout.height)
-            .adaptiveCapsuleSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, interactive: true)
-            .clipShape(Capsule()).contentShape(Capsule())
+            .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme,
+                                    cornerRadius: layout.corner, interactive: true)
+            .adaptiveGlassID(destructive ? "notification-delete" : "notification-\(identifier)",
+                             in: notificationGlassNamespace, useLiquidGlass: useLiquidGlass)
+            .contentShape(rowShape)
+            .offset(x: -slot.trailing)
+            .transition(.identity)
+            .accessibilityHidden(!enabled)
+            .allowsHitTesting(enabled)
         }
-        .buttonStyle(SpringCapsuleStyle())
-        .adaptiveGlassID(destructive ? "notification-delete" : "notification-\(identifier)",
-                         in: notificationGlassNamespace, useLiquidGlass: useLiquidGlass)
-        .opacity(slot.visibility)
-        .offset(x: -slot.trailing)
-        .accessibilityLabel(destructive && confirming ? l10n.confirmDelete : title)
-        .accessibilityIdentifier("swipe.\(identifier).\(rowKey)")
-        .accessibilityHidden(slot.symbol < 0.99 || startDistance != nil)
-        .allowsHitTesting(slot.symbol > 0.99 && startDistance == nil && !committing &&
-                          openRow.wrappedValue == rowKey && (!confirming || destructive))
     }
 
     private func tapCard() {
-        guard !committing, startDistance == nil else { return }
+        guard !committing, startDistance == nil, settling == nil else { return }
         if openRow.wrappedValue != nil || currentReveal() > 0.5 {
             openRow.wrappedValue = nil
             close()
@@ -1207,8 +1238,8 @@ struct NativeSwipeRow<RowContent: View>: View {
 
     private func notification(at x: CGFloat) -> some View {
         ZStack(alignment: .trailing) {
-            // Like focus controls, keep all native glass elements mounted;
-            // their geometry and ID persist through appearance and reversal.
+            // Stable per-action glass identities. Only fully covered controls
+            // leave the tree, so they cannot distort the closed card.
             if let onComplete {
                 control(layout.slot(layout.count - 1, at: x), icon: "checkmark",
                         title: completeTitle, identifier: "complete") {
@@ -1230,17 +1261,19 @@ struct NativeSwipeRow<RowContent: View>: View {
             Button(action: tapCard) {
                 content()
                     .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
-                    .adaptiveCapsuleSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme)
-                    .clipShape(Capsule()).contentShape(Capsule())
+                    .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme,
+                                            cornerRadius: layout.corner, interactive: true)
+                    .adaptiveGlassID("notification-card", in: notificationGlassNamespace, useLiquidGlass: useLiquidGlass)
+                    .contentShape(rowShape)
             }
             .buttonStyle(.plain)
-            .adaptiveGlassID("notification-card", in: notificationGlassNamespace, useLiquidGlass: useLiquidGlass)
             .onGeometryChange(for: CGSize.self) { $0.size } action: { newSize in
                 if size != .zero && size != newSize && !committing { reset() }
                 size = newSize
             }
             .accessibilityLabel(rowAccessibilityLabel)
             .accessibilityIdentifier("swipe.card.\(rowKey)")
+            .accessibilityHidden(confirming && x >= layout.width)
             .accessibilityActions {
                 if let onComplete { Button(completeTitle) { close(); onComplete() } }
                 if let onEdit { Button(l10n.taskEditAction) { close(); onEdit() } }
@@ -2345,7 +2378,7 @@ private struct MoriComposerDockGeometry {
     let headerHeight: CGFloat
 
     var hasRoom: Bool { viewport.width >= 160 && viewport.height >= 160 }
-    var horizontalLimit: CGFloat { max(0, viewport.width / 2 - 24) }
+    var horizontalLimit: CGFloat { max(0, viewport.width / 2 - 34) }
     var gripY: CGFloat { max(0, viewport.height - composerHeight + 22) }
     var safeTop: CGFloat { min(max(38, headerHeight + 35), max(38, viewport.height - 38)) }
     var safeBottom: CGFloat { max(safeTop, viewport.height - 36) }
@@ -2365,9 +2398,57 @@ private struct MoriComposerDockGeometry {
 
     func center(side: MoriComposerDockSide, fraction: CGFloat) -> CGPoint {
         // Reserve the parent edge-return gesture's outer 28 points.
-        let x: CGFloat = side == .leading ? 55 : viewport.width - 29
-        return CGPoint(x: min(max(x, 28), max(28, viewport.width - 28)),
+        let x: CGFloat = side == .leading ? 64 : viewport.width - 36
+        return CGPoint(x: min(max(x, 34), max(34, viewport.width - 34)),
                        y: min(safeBottom, max(safeTop, viewport.height * fraction)))
+    }
+}
+
+/// A single broad glint moves along the actual control, with long quiet
+/// intervals. No per-frame work while idle, typing, waiting or offscreen.
+private struct MoriComposerLight: View {
+    let ink: Color
+    let docked: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var travel: CGFloat = 0
+
+    private struct LightEdge: View, Animatable {
+        let ink: Color
+        let docked: Bool
+        var progress: CGFloat
+        var animatableData: CGFloat {
+            get { progress }
+            set { progress = newValue }
+        }
+
+        var body: some View {
+            let x = progress * 2.2 - 0.6
+            let sheen = LinearGradient(colors: [
+                ink.opacity(0.09), ink.opacity(0.26), ink.opacity(docked ? 0.90 : 0.68),
+                ink.opacity(0.22), ink.opacity(0.09)
+            ], startPoint: UnitPoint(x: x - 0.42, y: 0.35),
+               endPoint: UnitPoint(x: x + 0.42, y: 0.65))
+            Capsule()
+                .strokeBorder(sheen, lineWidth: docked ? 1.8 : 1.4)
+                .shadow(color: ink.opacity(docked ? 0.25 : 0.14), radius: docked ? 3 : 5)
+        }
+    }
+
+    var body: some View {
+        LightEdge(ink: ink, docked: docked, progress: reduceMotion ? 0.5 : travel)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .task(id: reduceMotion) {
+                guard !reduceMotion else { return }
+                while !Task.isCancelled {
+                    travel = 0
+                    do { try await Task.sleep(for: .milliseconds(docked ? 400 : 750)) }
+                    catch { return }
+                    withAnimation(.easeInOut(duration: docked ? 1.9 : 2.8)) { travel = 1 }
+                    do { try await Task.sleep(for: .seconds(docked ? 7 : 12)) }
+                    catch { return }
+                }
+            }
     }
 }
 
@@ -2894,8 +2975,8 @@ private struct MoriDetailSpaceView: View {
             let center = dockGeometry.center(side: side, fraction: fraction)
             Capsule()
                 .fill(focusIndicatorInk(for: accentColor, colorScheme: colorScheme, increased: false))
-                .frame(width: 4, height: 36)
-                .position(x: center.x + (side == .leading ? -20 : 20), y: center.y)
+                .frame(width: 40, height: 4)
+                .position(center)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
                 .transition(.identity)
@@ -2980,12 +3061,16 @@ private struct MoriDetailSpaceView: View {
             }
     }
 
+    private var composerInk: Color {
+        focusIndicatorInk(for: accentColor, colorScheme: colorScheme, increased: false)
+    }
+
     private var composerEdgeButton: some View {
         Button(action: restoreComposerFromEdge) {
-            Image(systemName: "text.bubble")
-                .font(.system(size: 19, weight: .medium))
-                .foregroundStyle(.primary)
-                .frame(width: 48, height: 58)
+            Capsule()
+                .fill(composerInk.opacity(0.80))
+                .frame(width: 38, height: 4)
+                .frame(width: 60, height: 18)
                 .background {
                     Color.clear
                         .adaptiveCapsuleSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme)
@@ -2993,9 +3078,15 @@ private struct MoriDetailSpaceView: View {
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
-                .contentShape(Capsule())
+                .overlay {
+                    if isActive && canHideComposer && !healthDisclosureVisible {
+                        MoriComposerLight(ink: composerInk, docked: true)
+                    }
+                }
+                .frame(width: 68, height: 44)
+                .contentShape(Rectangle())
         }
-        .buttonStyle(SpringCapsuleStyle())
+        .buttonStyle(SpringCapsuleStyle(shape: Rectangle(), pressedScale: reduceMotion ? 1 : 0.95))
         .accessibilityLabel(localized(zh: "恢复消息输入栏", en: "Restore message field", ko: "입력창 복원", ja: "入力欄を戻す", ru: "Вернуть поле ввода"))
         .accessibilityIdentifier("mori.composer.docked")
     }
@@ -3118,6 +3209,20 @@ private struct MoriDetailSpaceView: View {
                     }
                 }
 
+                if chatInputFocused {
+                    Button(action: dismissComposerKeyboard) {
+                        Image(systemName: "keyboard.chevron.compact.down")
+                            .font(.system(size: 18, weight: .medium))
+                            .foregroundStyle(.primary)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(localized(zh: "收起键盘", en: "Dismiss keyboard", ko: "키보드 닫기",
+                                                  ja: "キーボードを閉じる", ru: "Скрыть клавиатуру"))
+                    .accessibilityIdentifier("mori.keyboard.dismiss")
+                }
+
                 Button(action: sendMessage) {
                     Image(systemName: "arrow.up")
                         .font(.system(size: 14, weight: .bold))
@@ -3150,12 +3255,15 @@ private struct MoriDetailSpaceView: View {
             }
             .focusFieldOutline(chatInputFocused, accent: accentColor)
             .overlay {
-                Capsule()
-                    .strokeBorder(accentColor.opacity(composerGripActive ? 0.85 : (composerGuideLight ? 0.55 : 0)), lineWidth: composerGripActive ? 2 : 1.25)
-                    .shadow(color: accentColor.opacity(composerGripActive ? 0.30 : (composerGuideLight ? 0.18 : 0)), radius: 6)
-                    .allowsHitTesting(false)
-                    .opacity(composerExpanded ? 1 : 0)
-                    .accessibilityHidden(true)
+                if composerGripActive {
+                    Capsule()
+                        .strokeBorder(composerInk.opacity(0.80), lineWidth: 2)
+                        .shadow(color: composerInk.opacity(0.22), radius: 5)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                } else if canGuideComposerDock && draftMessage.isEmpty {
+                    MoriComposerLight(ink: composerInk, docked: false)
+                }
             }
             .shadow(color: Color.black.opacity(useLiquidGlass ? 0 : (colorScheme == .dark ? 0.16 : 0.06)),
                     radius: 8, y: 3)
@@ -6606,8 +6714,8 @@ struct ContentView: View {
     private func loadDataIfNeeded() {
         guard !didLoadData else { return }
         didLoadData = true
-        if !GlassAppearance.supportsLiquidGlass { glassAppearanceRaw = GlassAppearance.frosted.rawValue }
-        else if glassAppearanceRaw == "auto" { glassAppearanceRaw = GlassAppearance.osDefault.rawValue }
+        // Unavailable glass is a runtime fallback, never a stored choice.
+        // Retain explicit material selections across OS upgrades.
         mottoDraft = customMotto
         if let savedTheme = Color(hex: themeHex) { customThemeColor = savedTheme }
         if let savedBg = Color(hex: bgHex), !bgHex.isEmpty { customBgColor = savedBg }

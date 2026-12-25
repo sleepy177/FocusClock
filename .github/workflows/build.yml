@@ -175,13 +175,29 @@ jobs:
           video_tests = pathlib.Path("Tests/MoriVideoRegressionTests.swift").read_text()
 
           # Guard user-visible interaction contracts that have regressed before.
+          rail = app.split("struct NativeSwipeRow<RowContent: View>: View {", 1)[1].split("// iOS 17 predates", 1)[0]
+          travel = swipe_motion.split("struct NotificationTravel {", 1)[1].split("struct LiquidSwipeGeometry", 1)[0]
           interaction_contracts = {
               "vendor wave front and live mask are wired": "DistortionWave(" in wave and "ShaderLibrary.default.waveLens(" in wave and "MoriWaveMask(" in app,
               "Only the newest live dock page owns anchors, renderer, and task commands": "func owns(_ id: UUID)" in interaction and "focusDockLayerOwner" in interaction and "captureTransitionSource: ownsPage" in app and "guard ownsPage && createRequested" in tasks and "testOnlyNewestDockLayerOwnsSharedCommandsAndRenderer" in interaction_tests,
               "Mori foreground stays whole while only its background reveals radially": "MoriComponentReveal" in wave and app.count(".mask(MoriWaveMask(progress: moriRevealProgress, source: moriSourceFrame))") == 1 and "testMoriForegroundRevealsWholeComponentsAndReverses" in interaction_tests,
               "native rows in tasks and both history lists": "NativeSwipeRow(" in app and "NativeSwipeRow(" in tasks and app.count(".focusCardList(maxWidth:") == 2 and ".focusCardList(maxWidth: 620)" in tasks and "LiquidSwipeDeleteRow" not in app+tasks,
               "native notification motion and system fallback": all(x in app for x in ("struct NotificationPan: UIGestureRecognizerRepresentable", ".gesture(NotificationPan(move: move, finish: finish))", ".adaptiveGlassContainer(useLiquidGlass: useLiquidGlass, spacing: layout.gap)", ".offset(x: -x)", ".listStyle(.plain)", ".listRowInsets(EdgeInsets())", ".swipeActions(edge: .trailing, allowsFullSwipe: false)")),
-              "task and history capsules use the exact proven timer glass family and stable material identities": all(x in app for x in ("let settledSpacing = FocusLiquidGlassFusion.spacing", ".adaptiveGlassContainer(useLiquidGlass: useLiquidGlass, spacing: FocusLiquidGlassFusion.spacing)", "private var notificationGlassNamespace", 'destructive ? "notification-delete" : "notification-', '.adaptiveGlassID("notification-card", in: notificationGlassNamespace', ".adaptiveCapsuleSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, interactive: true)", ".clipShape(Capsule()).contentShape(Capsule())")) and "static let spacing: CGFloat = 14" in swipe_motion and "available - 44" in swipe_motion and 'focusNavigationSource("task-create"' in tasks and 'focusNavigationDestination("task-create"' in tasks,
+              "Notification glass shares timer material without individually clipping its edges": (
+                  all(x in app for x in ("let settledSpacing = FocusLiquidGlassFusion.spacing",
+                      ".adaptiveGlassContainer(useLiquidGlass: useLiquidGlass, spacing: FocusLiquidGlassFusion.spacing)",
+                      ".glassEffect(glass, in: shape)", "GlassEffectContainer(spacing: spacing)"))
+                  and all(x in rail for x in ("private var notificationGlassNamespace", 'destructive ? "notification-delete" : "notification-',
+                      '.adaptiveGlassID("notification-card", in: notificationGlassNamespace', "RoundedRectangle(cornerRadius: layout.corner, style: .continuous)",
+                      "if slot.exposed", ".opacity(slot.symbol)", ".allowsHitTesting(enabled)", ".accessibilityHidden(!enabled)",
+                      "startDistance = layout.limit - dx", "close(velocity: velocity)", "Button(action: close)"))
+                  and rail.count("cornerRadius: layout.corner, interactive: true") == 2
+                  and rail.count(".contentShape(rowShape)") == 2
+                  and all(x not in rail for x in (".clipShape(", ".mask(", ".opacity(slot.visibility)", ".adaptiveCapsuleSurface("))
+                  and "static let spacing: CGFloat = 14" in swipe_motion
+                  and all(x in travel for x in ("available - 44", "height * 1.06", "buttonWidth * 0.40", "inset + extra",
+                      "buttonWidth + extra + absorbed", "inset - absorbed", "var confirm: CGFloat { limit }"))
+                  and 'focusNavigationSource("task-create"' in tasks and 'focusNavigationDestination("task-create"' in tasks),
               "a gesture cannot commit a deletion": "onConfirmDelete" not in app.split("private func finish(_ velocity: CGFloat, cancelled: Bool)")[1].split("private func requestDelete()")[0] and "guard openRow.wrappedValue == rowKey, abs(currentReveal() - layout.confirm) < 2" in app and "settle(layout.confirm)" in app,
               "widget intents execute in the app process": all(f"struct {name}: LiveActivityIntent" in widget_intents for name in ("StartFocusWidgetIntent", "ToggleFocusWidgetIntent", "EndFocusWidgetIntent")),
               "widget does not fake unavailable shared state": "containerURL(forSecurityApplicationGroupIdentifier:" in widget_snapshot and "FocusWidgetFallbackControls" in home_widget and "FocusWidgetFallbackControls" in today_widget,
@@ -204,6 +220,10 @@ jobs:
               "chat payload enforces Worker limits": "data.count <= 20_000" in ai_service and "testChineseHistoryRespectsWorkerByteLimit" in chat_tests,
               "Mori composer stays keyboard-safe over live scrolling content": "private var moriChromeHeader: some View" in app and ".contentMargins(.top, moriHeaderHeight, for: .scrollContent)" in app and ".contentMargins(.bottom, moriComposerHeight, for: .scrollContent)" in app and "FocusScrollEdgeCoverage.composerBottomInset(chrome.safeAreaInsets.bottom, keyboardFocused: chatInputFocused)" in app and "testComposerFrostDoesNotTreatKeyboardAsHomeIndicator" in interaction_tests and "chrome.safeAreaInsets.top" in app and "if conversation.isEmpty {" in app and "Opening an empty composer must not put the first health title behind the orb." in visual_tests and "coverage: moriScrollCoverage.bottom" in app and ".focusSoftScrollEdges(top: 20, bottom: 28" not in app and "chatComposer" in app,
               "Mori composer manually docks and returns with one native glass identity, drag safety and a real cue": all(x in app for x in ("private struct MoriComposerDockGeometry", "LongPressGesture(minimumDuration: 0.36", ".sequenced(before: DragGesture(minimumDistance: 0", "composerDockSide = destination.0", "composerDrag = drag.translation", "dockGeometry.offset(composerDrag)", "dockGeometry.destination(composerDrag)", "dockGeometry.destination(translation)", "private func restoreComposerFromEdge()", "mori.composer.docked", "MoriNativeComposer(", 'matchedGeometryEffect(id: "composer-glass"', "composerGuideLight", "composerDockSide == nil ? measuredComposerHeight : 12", "composerDockSide == nil, !composerGripActive")) and app.count('matchedGeometryEffect(id: "composer-glass"') == 2,
+              "Mori parked bar has an independent touch target, quiet light and a real keyboard action": all(x in app for x in (
+                  ".frame(width: 60, height: 18)", ".frame(width: 68, height: 44)", "MoriComposerLight(ink: composerInk, docked: true)",
+                  "canGuideComposerDock && draftMessage.isEmpty", "guard !reduceMotion else { return }",
+                  "Button(action: dismissComposerKeyboard)", "mori.keyboard.dismiss", "composerInput.editor?.resignFirstResponder()")),
               "Dock cue waits for a visible usable grip, independent of one-time persistence": all(x in app for x in (
                   ".task(id: canGuideComposerDock)", "canHideComposer && composerExpanded && !healthDisclosureVisible",
                   "dockGeometry.hasRoom && !composerGripActive && !composerDockGestureActive",
@@ -270,27 +290,65 @@ jobs:
                   assert max(62, width * .20) > 20
                   for dx in (-width / 2, width / 2):
                       assert abs(dx) >= max(62, width * .20)
-                      x = 55 if dx < 0 else width - 29
-                      assert 28 <= x - 24 and x + 24 <= width
-                      cue_x = x + (-20 if dx < 0 else 20)
-                      assert x - 24 < cue_x - 2 < cue_x + 2 < x + 24
+                      x = 64 if dx < 0 else width - 36
+                      assert 28 <= x - 34 and x + 34 <= width
+                      assert x - 34 <= x - 30 < x + 30 <= x + 34
                       for dy in (-2*height, -100, 0, height):
                           y = min(safe_bottom, max(safe_top, grip_y + dy))
-                          assert 0 <= y - 29 and y + 29 <= height
+                          assert 0 <= y - 22 and y + 22 <= height
           print("Mori floating composer: 120 edge/screen reference combinations checked (non-rendering).")
-          # Static numeric check of the native capsule spacing and parked
-          # action geometry (not a UI or simulator test).
+          # Scalar reference for the live NotificationTravel path. Exercise
+          # partial and reversed drags as well as the resting layout.
+          samples = 0
           for width in (240, 260, 288, 320, 343, 375, 430, 600):
               for height in (64, 72, 92, 120):
                   for count in (1, 2, 3):
                       available = (width - min(100, width * 0.27)) / count
                       gap = min(14, max(6, available - 44))
-                      step = min(available, min(108, max(82, height * 1.28 + gap)))
+                      step = min(available, min(88, max(68, height * 1.06)) + gap)
                       assert step - gap >= 44 - 1e-6, (width, height, count)
                       assert step * count <= width - min(100, width * 0.27) + 1e-6
                       if width >= 288:
                           assert gap == 14
-          print("Notification/focus glass rail: 96 parked geometry combinations checked (non-rendering).")
+                      button = step - gap
+                      radius = min(22, height * .31, button * .40)
+                      assert 0 < 2 * radius < min(button, height)
+                      opened = step * count
+                      merged = opened + min(60, (width - opened) * .60)
+                      limit = width + gap
+                      assert opened < merged <= max(merged, width * .72) < limit
+                      def positions(distance):
+                          d = min(limit, max(0, distance))
+                          extra = max(0, d - opened)
+                          u = min(1, extra / (merged - opened))
+                          absorbed = (opened - step) * u * u * (3 - 2 * u)
+                          frames = [(0, min(width, button + extra + absorbed), d)]
+                          for i in range(1, count):
+                              trailing = i * step + extra
+                              frames.append((trailing, button, min(d - trailing, i * step - absorbed)))
+                          return frames
+                      parked = positions(opened)
+                      assert all(room >= button for _, _, room in parked)
+                      assert all(abs(parked[i][0] - sum(parked[i-1][:2]) - gap) < 1e-6 for i in range(1, count))
+                      if count > 1:
+                          moving = positions(opened + (merged - opened) * .25)
+                          assert moving[1][0] - moving[0][1] < gap
+                      assert all(room <= 1e-6 for _, _, room in positions(merged)[1:])
+                      assert abs(positions(limit)[0][1] - width) < 1e-6
+                      stops = [step * i for i in range(count + 1)] + [merged, limit]
+                      for point in stops:
+                          before, after = positions(point - 1e-5), positions(point + 1e-5)
+                          assert all(abs(a-b) < .001 for left, right in zip(before, after) for a, b in zip(left, right))
+                      for direction in (1, -1):
+                          previous = button if direction > 0 else width
+                          for n in range(201):
+                              d = limit * (n if direction > 0 else 200 - n) / 200
+                              frames = positions(d)
+                              assert all(0 <= start and start + span <= width + 1e-6 for start, span, _ in frames)
+                              assert (frames[0][1] - previous) * direction >= -1e-6
+                              previous = frames[0][1]
+                              samples += 1
+          print(f"Notification glass: 96 layouts and {samples} bidirectional drag samples checked (non-rendering).")
           # Non-simulator numerical oracle of the square-to-disc field
           # envelope in physical coordinates. It checks the geometry, not
           # GPU rendering, visual timing, touch or real-device acceptance.

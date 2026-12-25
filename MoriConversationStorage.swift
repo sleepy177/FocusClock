@@ -45,6 +45,7 @@ struct MoriConversationStore {
     private let directory: URL
     private let defaults: UserDefaults
     private let manager: FileManager
+    private let synchronizeReplacement: (URL) throws -> Void
     var fileURL: URL { directory.appendingPathComponent("conversation-v2.json", isDirectory: false) }
 
     enum StorageError: Error {
@@ -53,10 +54,12 @@ struct MoriConversationStore {
         case cannotProtectFile
     }
 
-    init(directory: URL, defaults: UserDefaults = .standard, manager: FileManager = .default) {
+    init(directory: URL, defaults: UserDefaults = .standard, manager: FileManager = .default,
+         synchronizeReplacement: ((URL) throws -> Void)? = nil) {
         self.directory = directory
         self.defaults = defaults
         self.manager = manager
+        self.synchronizeReplacement = synchronizeReplacement ?? Self.synchronizeFile
     }
 
     static func live() throws -> MoriConversationStore {
@@ -88,6 +91,11 @@ struct MoriConversationStore {
         try prepareDirectory()
         try protect(fileURL)
         defaults.removeObject(forKey: Self.legacyKey)
+        // A verified authoritative file has won. Interrupted, uncommitted
+        // staging copies can otherwise retain old private messages forever.
+        // Never remove them on a corrupt/unreadable canonical load; only
+        // the single app owner uses this private store, not the widget.
+        try? removeAbandonedStagingCopies()
         return messages
     }
 
@@ -105,6 +113,10 @@ struct MoriConversationStore {
 #endif
         try protect(temporary)
         guard try Data(contentsOf: temporary) == bytes else { throw StorageError.cannotVerifyWrite }
+        // Surface a real synchronization failure before replacing the last
+        // verified history, and before the caller accepts the new message.
+        // This is a file-data synchronization step, not a power-loss promise.
+        try synchronizeReplacement(temporary)
 #if canImport(Darwin)
         // POSIX same-directory rename atomically replaces the destination
         // and preserves the already-set protection and resource attributes.
@@ -119,6 +131,9 @@ struct MoriConversationStore {
         // At this point the verified file has been atomically committed.
         // Even if preferences are interrupted, the canonical file wins.
         defaults.removeObject(forKey: Self.legacyKey)
+        // This cleanup happens after successful commit and is opportunistic;
+        // a cleanup failure must never make a committed save look rolled back.
+        try? removeAbandonedStagingCopies()
     }
 
     /// Explicit clear writes an authoritative empty file, not an absence
@@ -128,11 +143,23 @@ struct MoriConversationStore {
         // On a confirmed deletion, remove any abandoned private staging
         // copies from interrupted writes as well. Only our own prefix is
         // eligible, never other application data.
+        try removeAbandonedStagingCopies()
+        try save([])
+    }
+
+    private func removeAbandonedStagingCopies() throws {
+        // Only this store's reserved temporary-write prefix in its dedicated
+        // directory; the authoritative file and unrelated app data stay.
         let staging = try manager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
         for file in staging where file.lastPathComponent.hasPrefix(".pending-") {
             try manager.removeItem(at: file)
         }
-        try save([])
+    }
+
+    private static func synchronizeFile(_ url: URL) throws {
+        let handle = try FileHandle(forWritingTo: url)
+        do { try handle.synchronize(); try handle.close() }
+        catch { try? handle.close(); throw error }
     }
 
     private func prepareDirectory() throws {

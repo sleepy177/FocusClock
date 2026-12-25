@@ -11,12 +11,28 @@ struct MoriOfflineContext: Equatable {
     let totalMinutes: Int
     let interruptions: Int
     let pendingTasks: Int
+    // Earlier records may not have an interruption flag. Unknown is not
+    // equivalent to completing a session without interruption.
+    var knownInterruptionSessions: Int? = nil
+
+    static func isObservedSession(completedAt: Date, durationSeconds: Int, now: Date) -> Bool {
+        let age = now.timeIntervalSince(completedAt)
+        return durationSeconds > 0 && age.isFinite && age >= 0
+    }
+
+    static func isRecentSession(completedAt: Date, durationSeconds: Int, now: Date) -> Bool {
+        isObservedSession(completedAt: completedAt, durationSeconds: durationSeconds, now: now)
+            && now.timeIntervalSince(completedAt) <= 7 * 24 * 60 * 60
+    }
 
     var nextMinutes: Int {
         guard sessionCount > 0 else { return 15 }
-        let interruptionRate = Double(interruptions) / Double(sessionCount)
-        if interruptionRate >= 0.5 { return 10 }
-        if interruptionRate >= 0.25 { return 15 }
+        let known = min(sessionCount, max(0, knownInterruptionSessions ?? sessionCount))
+        if known > 0 {
+            let interruptionRate = Double(min(known, max(0, interruptions))) / Double(known)
+            if interruptionRate >= 0.5 { return 10 }
+            if interruptionRate >= 0.25 { return 15 }
+        }
         let average = totalMinutes / max(1, sessionCount)
         return min(40, max(15, (average / 5) * 5))
     }
@@ -268,8 +284,8 @@ actor MoriOfflineCoach {
         case (.breakTime, false): result = "Step away for about five minutes, then decide whether to continue. You do not need to force consecutive sessions."
         case (.planning, true): result = "目前有 **\(context.pendingTasks) 项**未完成任务。先挑一件重要且能推进的事，拆成一个 \(minutes) 分钟内可以开始的小步骤。"
         case (.planning, false): result = "You have **\(context.pendingTasks) unfinished tasks**. Pick one important task and make its first step small enough to fit into \(minutes) minutes."
-        case (.review, true): result = "过去七天记录了 **\(context.totalMinutes) 分钟、\(context.sessionCount) 轮**专注，其中 \(context.interruptions) 轮中断。\(context.sessionCount == 0 ? "目前还没有足够的记录，不急着评价自己。" : "下一轮可尝试 \(minutes) 分钟，再根据实际体验调整。")"
-        case (.review, false): result = "Over the last seven days: **\(context.totalMinutes) minutes in \(context.sessionCount) sessions**, with \(context.interruptions) interruptions. \(context.sessionCount == 0 ? "There is not enough history yet to judge a pattern." : "Try \(minutes) minutes next and adjust based on your experience.")"
+        case (.review, true): result = "过去七天记录了 **\(context.totalMinutes) 分钟、\(context.sessionCount) 轮**专注，其中已标记 \(context.interruptions) 轮中断。\(context.sessionCount == 0 ? "目前还没有足够的记录，不急着评价自己。" : "下一轮可尝试 \(minutes) 分钟，再根据实际体验调整。")"
+        case (.review, false): result = "Over the last seven days: **\(context.totalMinutes) minutes in \(context.sessionCount) sessions**, with \(context.interruptions) recorded interruptions. \(context.sessionCount == 0 ? "There is not enough history yet to judge a pattern." : "Try \(minutes) minutes next and adjust based on your experience.")"
         case (.outside, true): result = "我在设备端只能帮助安排专注、休息、任务和复盘。这个问题我不能可靠回答；不会自动发送到联网服务。"
         case (.outside, false): result = "Offline mode can help with focus, breaks, tasks and reviews only. I cannot reliably answer this question and will not send it online automatically."
         }

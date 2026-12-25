@@ -280,6 +280,13 @@ struct L10n {
                      ru: "Не удалось подключиться к сервису Mori. Проверьте сеть и повторите попытку.")
         }
     }
+    var moriLocalReplyUnavailable: String {
+        t(zh: "设备端建议暂不可用。请重试；若仍失败，请检查是否安装了完整版本。本次不会自动转发到联网服务。",
+          en: "On-device suggestions are temporarily unavailable. Try again; if it persists, check that you installed the full app. This request will not be sent online automatically.",
+          ko: "기기 내 제안을 일시적으로 사용할 수 없습니다. 다시 시도하고 문제가 계속되면 전체 앱이 설치되었는지 확인하세요. 이 요청은 자동으로 온라인 전송되지 않습니다.",
+          ja: "デバイス上の提案を一時的に利用できません。再試行し、続く場合は完全なアプリがインストールされているか確認してください。このリクエストが自動でオンライン送信されることはありません。",
+          ru: "Локальные рекомендации временно недоступны. Повторите попытку; если проблема сохранится, убедитесь, что установлена полная версия приложения. Этот запрос не будет автоматически отправлен в сеть.")
+    }
     func backgroundPhotoLabel(_ index: Int) -> String {
         t(zh: "背景照片 \(index)", en: "Background photo \(index)", ko: "배경 사진 \(index)",
           ja: "背景写真 \(index)", ru: "Фоновое фото \(index)")
@@ -3452,18 +3459,29 @@ private struct MoriDetailSpaceView: View {
         let phase = displayedChrome.phase
         if !displayedChrome.busy && (chatError != nil || (phase == .cancelled && conversation.last?.role == "user") ||
                                   (phase == .idle && conversation.last?.role == "user")) {
+            // A restored unfinished exchange is not proof that the user
+            // cancelled it; distinguish the real cancellation state.
+            let retryMessage = phase == .cancelled ? localized(
+                zh: "这次回复已取消，可以重新尝试。", en: "This reply was cancelled. You can try again.",
+                ko: "답변이 취소되었습니다. 다시 시도할 수 있습니다.", ja: "返信はキャンセルされました。再試行できます。",
+                ru: "Ответ отменён. Вы можете повторить попытку."
+            ) : localized(
+                zh: "这条消息还没有回复，可以重新尝试。", en: "This message has no reply yet. You can try again.",
+                ko: "아직 답변이 없습니다. 다시 시도할 수 있습니다.", ja: "このメッセージにはまだ返信がありません。再試行できます。",
+                ru: "На это сообщение пока нет ответа. Вы можете повторить попытку."
+            )
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(chatError ?? localized(
-                    zh: "这次回复已取消，可以重新尝试。", en: "This reply was cancelled. You can try again.",
-                    ko: "답변이 취소되었습니다. 다시 시도할 수 있습니다.", ja: "返信はキャンセルされました。再試行できます。",
-                    ru: "Ответ отменён. Вы можете повторить попытку."
-                ))
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                Button(localized(zh: "重试", en: "Retry", ko: "다시 시도", ja: "再試行", ru: "Повторить"), action: retryLastMessage)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(focusReadableAccent(for: accentColor, colorScheme: colorScheme))
+                Text(chatError ?? retryMessage)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Button(action: retryLastMessage) {
+                    Text(localized(zh: "重试", en: "Retry", ko: "다시 시도", ja: "再試行", ru: "Повторить"))
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(focusReadableAccent(for: accentColor, colorScheme: colorScheme))
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
             }
         }
     }
@@ -5010,9 +5028,15 @@ struct ContentView: View {
     }
 
     private var moriUserSignals: MoriUserSignals {
-        let recent = records.filter { $0.completedAt >= Date().addingTimeInterval(-7 * 24 * 60 * 60) }
-        let recentTen = records.sorted { $0.completedAt > $1.completedAt }.prefix(10)
-        let interruptionRate = recentTen.isEmpty ? nil : Double(recentTen.filter { $0.wasInterrupted == true }.count) / Double(recentTen.count)
+        let now = Date()
+        let recent = records.filter {
+            MoriOfflineContext.isRecentSession(completedAt: $0.completedAt, durationSeconds: $0.durationSeconds, now: now)
+        }
+        let recentTen = records.filter {
+            MoriOfflineContext.isObservedSession(completedAt: $0.completedAt, durationSeconds: $0.durationSeconds, now: now)
+        }.sorted { $0.completedAt > $1.completedAt }.prefix(10)
+        let knownInterruptions = recentTen.filter { $0.wasInterrupted != nil }
+        let interruptionRate = knownInterruptions.isEmpty ? nil : Double(knownInterruptions.filter { $0.wasInterrupted == true }.count) / Double(knownInterruptions.count)
         let focusPhase: MoriUserSignals.FocusPhase = isRunning ? .focusing : (isPaused ? .paused : .inactive)
         let currentTaskID = activeSessionTaskID ?? selectedTaskID
         let currentTask = currentTaskID.flatMap { id in tasks.first { $0.id == id } }
@@ -5203,11 +5227,15 @@ struct ContentView: View {
         let requestMessages = moriConversation
         let isLocal = latest.localOnly
         activeChatRecipient = isLocal ? nil : endpoint
-        let recent = records.filter { $0.completedAt >= Date().addingTimeInterval(-7 * 24 * 60 * 60) }
+        let now = Date()
+        let recent = records.filter {
+            MoriOfflineContext.isRecentSession(completedAt: $0.completedAt, durationSeconds: $0.durationSeconds, now: now)
+        }
         let offlineContext = MoriOfflineContext(sessionCount: recent.count,
             totalMinutes: recent.reduce(0) { FocusInsightsPolicy.addSeconds($0, $1.durationSeconds) } / 60,
             interruptions: recent.filter { $0.wasInterrupted == true }.count,
-            pendingTasks: tasks.filter { !$0.isCompleted }.count)
+            pendingTasks: tasks.filter { !$0.isCompleted }.count,
+            knownInterruptionSessions: recent.filter { $0.wasInterrupted != nil }.count)
         let preferChinese = l10n.lang == .zhHans
 
         activeChatTask = Task { @MainActor in
@@ -5248,10 +5276,13 @@ struct ContentView: View {
                 activeChatRecipient = nil
             } catch {
                 guard activeChatRequestID == requestID else { return }
-                if let failure = error as? MoriAIServiceError {
-                    moriChatError = l10n.moriOnlineError(failure)
+                if isLocal {
+                    // Core ML/Bundle errors may include local file paths or
+                    // implementation details. Local inference never falls back
+                    // to the network; reflect that privacy choice accurately.
+                    moriChatError = l10n.moriLocalReplyUnavailable
                 } else {
-                    moriChatError = error.localizedDescription
+                    moriChatError = l10n.moriOnlineError((error as? MoriAIServiceError) ?? .invalidResponse)
                 }
                 moriChatPhase = .failed
                 activeChatRequestID = nil
@@ -5273,7 +5304,8 @@ struct ContentView: View {
     }
 
     private func moriDetailSpaceView(viewport: CGRect) -> some View {
-        MoriDetailSpaceView(
+        let now = Date()
+        return MoriDetailSpaceView(
             action: moriBehaviorFrame.action,
             accentColor: accentColor,
             appearance: moriAppearance,
@@ -5293,7 +5325,9 @@ struct ContentView: View {
             onHeroFrameReady: {
                 if moriTargetPreparing { moriTargetFrameReady = true }
             },
-            sessionCount: records.filter { $0.completedAt >= Date().addingTimeInterval(-7 * 24 * 60 * 60) }.count,
+            sessionCount: records.filter {
+                MoriOfflineContext.isRecentSession(completedAt: $0.completedAt, durationSeconds: $0.durationSeconds, now: now)
+            }.count,
             healthSignals: healthKitEnabled ? healthKit.latestSignals : nil,
             healthAccessRequested: healthKitEnabled && healthKit.hasRequestedAuthorization,
             healthAccessAvailable: healthKit.isAvailable,

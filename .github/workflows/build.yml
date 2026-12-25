@@ -174,6 +174,8 @@ jobs:
           ai_service = pathlib.Path("MoriAIService.swift").read_text()
           reply_host = pathlib.Path("Scripts/MoriReplyLimitCheck.swift").read_text()
           mori_storage = pathlib.Path("MoriConversationStorage.swift").read_text()
+          offline_coach = pathlib.Path("MoriOfflineCoach.swift").read_text()
+          offline_host = pathlib.Path("Scripts/MoriOfflineModelCheck.swift").read_text()
           record_storage = pathlib.Path("FocusCollectionStorage.swift").read_text()
           insights_policy = pathlib.Path("FocusInsightsPolicy.swift").read_text()
           background_storage = pathlib.Path("FocusBackgroundFileStorage.swift").read_text()
@@ -345,6 +347,30 @@ jobs:
                   and all(x in reply_host for x in ("exact byte budget accepted", "failed append never grows buffer",
                       "exact outgoing message", "one extra UTF-16 unit", "no remote error masquerades as a reply",
                       "pre-cancelled request stops before session creation", "Host bounded Mori reply"))),
+              "native offline model correctness and recorded context": (all(x in offline_coach for x in (
+                  "MoriOfflineContext", "func isObservedSession(completedAt: Date, durationSeconds: Int, now: Date)",
+                  "durationSeconds > 0 && age.isFinite && age >= 0", "now.timeIntervalSince(completedAt) <= 7 * 24 * 60 * 60",
+                  "knownInterruptionSessions ?? sessionCount", "let interruptionRate = Double(min(known, max(0, interruptions))) / Double(known)",
+                  "calibrationEmbedding", "requireCPU: true", "config.computeUnits = cpuOnly ? .cpuOnly : .all"))
+                  and all(x in app for x in ("MoriOfflineContext.isRecentSession", "MoriOfflineContext.isObservedSession",
+                      "knownInterruptionSessions: recent.filter { $0.wasInterrupted != nil }.count",
+                      "let knownInterruptions = recentTen.filter { $0.wasInterrupted != nil }"))
+                  and all(x in offline_host for x in ("actual = try await coach.calibrationEmbedding",
+                      "cosine > 0.98", "tokenized.ids == fixture.ids", "tokenized.mask == fixture.mask",
+                      "coach.classify(fixture.text", "outsideIntent == .outside", "true local reply adapts",
+                      "Host actual CPU Core ML", "pre-cancelled real local reply"))),
+              "local failure and uncommitted private history are safe": (all(x in app for x in (
+                  "var moriLocalReplyUnavailable: String", "moriChatError = l10n.moriLocalReplyUnavailable",
+                  "This message has no reply yet. You can try again.", ".frame(minWidth: 44, minHeight: 44)"))
+                  and "moriChatError = error.localizedDescription" not in app
+                  and all(x in mori_storage for x in ("synchronizeReplacement ?? Self.synchronizeFile",
+                      "try synchronizeReplacement(temporary)", "try handle.synchronize()", "try? removeAbandonedStagingCopies()",
+                      "try removeAbandonedStagingCopies()", "file.lastPathComponent.hasPrefix"))
+                  and mori_storage.index("try synchronizeReplacement(temporary)") < mori_storage.index("Darwin.rename")
+                  and mori_storage.index("try protect(fileURL)") < mori_storage.index("try? removeAbandonedStagingCopies()")
+                  and all(x in offline_host for x in ("failed read preserves staging evidence",
+                      "failed synchronization preserves canonical bytes", "failed synchronization does not delete legacy duplicate",
+                      "successful commit cleans abandoned staging", "old preference cannot resurrect a confirmed clear"))),
               "online requests avoid implicit session state and remote error text": (all(x in ai_service for x in (
                   "configuration.httpShouldSetCookies = false", "configuration.httpCookieAcceptPolicy = .never",
                   "configuration.httpCookieStorage = nil", "configuration.urlCredentialStorage = nil",
@@ -353,7 +379,7 @@ jobs:
                   "MoriAIServiceError.redirected"))
                   and "decoded?.error" not in ai_service and "error.localizedDescription" not in ai_service
                   and all(x in app for x in ("func moriOnlineError(_ error: MoriAIServiceError)",
-                      "moriChatError = l10n.moriOnlineError(failure)", "case .responseTooLarge:", "case 429:"))),
+                      "moriChatError = l10n.moriOnlineError((error as? MoriAIServiceError) ?? .invalidResponse)", "case .responseTooLarge:", "case 429:"))),
               "Mori composer stays keyboard-safe over live scrolling content": "private var moriChromeHeader: some View" in app and ".contentMargins(.top, moriHeaderHeight, for: .scrollContent)" in app and ".contentMargins(.bottom, moriComposerHeight, for: .scrollContent)" in app and "FocusScrollEdgeCoverage.composerBottomInset(chrome.safeAreaInsets.bottom, keyboardFocused: chatInputFocused)" in app and "testComposerFrostDoesNotTreatKeyboardAsHomeIndicator" in interaction_tests and "chrome.safeAreaInsets.top" in app and "if !showingConversation {" in app and "Opening an empty composer must not put the first health title behind the orb." in visual_tests and "coverage: moriScrollCoverage.bottom" in app and ".focusSoftScrollEdges(top: 20, bottom: 28" not in app and "chatComposer" in app,
               "Mori composer manually docks and returns with one native glass identity, real dragged pose and independent handoff": all(x in app for x in (
                   "private struct MoriComposerDockGeometry", "LongPressGesture(minimumDuration: 0.36", ".sequenced(before: DragGesture(minimumDistance: 0",
@@ -1017,8 +1043,35 @@ jobs:
           xcrun --sdk macosx swiftc -sdk "$(xcrun --sdk macosx --show-sdk-path)" -parse-as-library MoriLifeSystem.swift MoriConversationStorage.swift MoriAIService.swift Scripts/MoriReplyLimitCheck.swift -o "$RUNNER_TEMP/mori-reply-limit-check"
           "$RUNNER_TEMP/mori-reply-limit-check"
 
+      - name: Verify actual bilingual offline Core ML and private history on native macOS CPU
+        timeout-minutes: 6
+        run: |
+          set -euo pipefail
+          HOST="$RUNNER_TEMP/MoriOfflineHost.app"
+          RES="$HOST/Contents/Resources"
+          SDK="$(xcrun --sdk macosx --show-sdk-path)"
+          mkdir -p "$RES" "$HOST/Contents/MacOS"
+          python3 - "$HOST/Contents/Info.plist" <<'PY'
+          import plistlib, sys
+          with open(sys.argv[1], "wb") as f:
+              plistlib.dump({"CFBundleIdentifier": "com.focusclock.synthetic.offlinehost",
+                             "CFBundleExecutable": "MoriOfflineHost",
+                             "CFBundlePackageType": "APPL",
+                             "CFBundleVersion": "1", "CFBundleShortVersionString": "1.0"}, f)
+          PY
+          cp -R OfflineModelSource/CoachAssets "$RES/CoachAssets"
+          COREML="$(xcrun --sdk macosx --find coremlc)"
+          for MODEL in BGEZH BGEEN; do
+            "$COREML" compile "OfflineModelSource/$MODEL.mlpackage" "$RES/" \
+              --deployment-target 14.0 --sdkroot "$SDK" --platform macos \
+              --output-partial-info-plist "$RUNNER_TEMP/$MODEL-host.plist" --container bundle-resources
+            test -d "$RES/$MODEL.mlmodelc"
+          done
+          xcrun --sdk macosx swiftc -sdk "$SDK" -target x86_64-apple-macos14.0 -D DEBUG -parse-as-library -framework CoreML MoriOfflineCoach.swift MoriConversationStorage.swift Scripts/MoriOfflineModelCheck.swift -o "$HOST/Contents/MacOS/MoriOfflineHost"
+          "$HOST/Contents/MacOS/MoriOfflineHost"
+
       - name: Parse UI sources
-        run: xcrun swiftc -parse ContentView.swift FocusClockApp.swift FocusCompletionReminderPolicy.swift FocusCompletionNotifications.swift FocusWidgetIntents.swift FocusTask.swift FocusInsightsPolicy.swift FocusBackgroundFileStorage.swift FocusInteractionMotion.swift LiquidSwipeMotion.swift MoriWaveTransition.swift MoriParticleView.swift MoriAppearance.swift MoriConversationStorage.swift FocusChromeGeometry.swift MoriAIService.swift Tests/FocusInteractionMotionTests.swift Tests/MoriVideoRegressionTests.swift
+        run: xcrun swiftc -parse ContentView.swift FocusClockApp.swift FocusCompletionReminderPolicy.swift FocusCompletionNotifications.swift FocusWidgetIntents.swift FocusTask.swift FocusInsightsPolicy.swift FocusBackgroundFileStorage.swift FocusInteractionMotion.swift LiquidSwipeMotion.swift MoriWaveTransition.swift MoriParticleView.swift MoriAppearance.swift MoriConversationStorage.swift MoriOfflineCoach.swift FocusChromeGeometry.swift MoriAIService.swift Tests/FocusInteractionMotionTests.swift Tests/MoriVideoRegressionTests.swift
 
       - name: Generate Xcode Project
         run: xcodegen generate

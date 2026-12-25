@@ -10,6 +10,14 @@
 最近已验证设备编译源码 `85549e0df31ac6bdf1e1ad8ac491160f8ebd88d7`
 稳定分支：`main`（禁止擅自修改、合并或重置）
 
+## 12 月 26 日 · 真正Mac CPU双语Core ML校准、准确本机建议与私有历史同步（待设备CI）
+
+- 当前已交付候选#802以前的设备CI只验证本机BGE的已打包权重/FP32/许可与实际iPhoneOS编译，没有在明确禁模拟器后重新执行两份真Core ML模型推理。新增有界独立Mac CPU宿主 `Scripts/MoriOfflineModelCheck.swift`：用原锁定两 `.mlpackage` 在实际macOS SDK独立编译到临时Host.app、真实 `MoriOfflineCoach` 的DEBUG-only CPU校准接口和同一已载CPU实例；与转换时独立生成的96枚输入ID/attention mask及384维FP32向量比较，真实cosine>0.98、已知分心语句、真实按中断历史给10分钟建议、域外天气弃答、取消及非中英输入不自动联网。依据 [MLModelConfiguration.computeUnits](https://developer.apple.com/documentation/coreml/mlmodelconfiguration/computeunits)、[MLComputeUnits.cpuOnly](https://developer.apple.com/documentation/coreml/mlcomputeunits/cpuonly)。固定合成语句/临时数据，不调用任何实际线上服务、不使用真实用户数据、不模拟器。Mac CPU推理不证明iPhone Neural Engine/GPU、真机时延/温度或真实场景泛化；设备现有.all及CPU fallback、两模型精度/权重和全部认可视觉不重做。
+- 实源本机AI统计此前只判七日下限，系统时间变动后的未来完成时间及零时长记录可能影响真实建议与Mori状态。统一以同一当前时间、有效正时长、滚动7×24h闭边界且不含未来；最近十轮仍按真实已观察日期，但未记录中断标志的旧轮次不假装成顺利结束，分别用真实已知中断样本分母。本机只消费已有本地专注计数/总时长/已知中断及待办数，不添加健康读取/上传，不修改或删历史记录。复盘文案准确称“已标记”中断；不把Mori当通用生成式模型。
+- 离线CoreML/Bundle失败原先根UI可显示底层英文/中英混合甚至本地文件路径；使用当前五种应用语言解释设备端暂不可用、可重试/完整安装且本次不会自动联网；线上未识别内部错误也归已知本机通用提示，不将底层实现细节暴露给用户。真实已取消与重启后未收到回复分开提示，原Retry文字保留、真实44pt热区，不改正常composer/思考/健康/转场。
+- 私有对话事务此前原子rename前仅读取新文件回验，无显式同步文件数据。现在回验后通过真实 `FileHandle.synchronize()/close()` 再rename；同步失败保留原权威数据和旧副本、不接受新提交。原驱动单App根Scene，#802设备Info.plist实际没有启用多个场景的UIApplicationSupportsMultipleScenes ([Apple](https://developer.apple.com/documentation/uikit/uiapplication/supportsmultiplescenes))，Widget不读取此App私有目录。崩溃留下的保留前缀 `.pending-` 仅在权威历史正常读取/保护成功或成功提交后尽力清理，损坏/不可读不得清理；显式确认清除仍严格清理并提交权威空文件，失败不假称清除。仅本机现时文件，不承诺旧系统备份/服务器副本删除或掉电级耐久。新增合成实际同步前失败注入，核权威字节/旧偏好/旧暂存文件保留、成功回读/替换/清除/防复活和无关文件不受影响。
+- 实际隔离源全静态（五语言、全部旧固定视觉、168轨67,536反向采样、51 Swift/Metal uniforms等）与两YAML通过。一次合并正常iPhoneOS Release，独立Mac宿主有限6分钟；旧恢复/通知、几何和#802联网67合成不删减。未进行真机、生产Worker调用/部署、模拟器或main。
+
 ## 12 月 26 日 02:33 · #802真实有界在线回复宿主与设备IPA验收通过
 
 - 源 `85549e0df31ac6bdf1e1ad8ac491160f8ebd88d7`，[#802 run51828681304](https://github.com/sleepy177/FocusClock/actions/runs/51828681304) 两真实job terminal success；本地隔离静态的50份实际Git blob一致，原Mac恢复/隐私/通知宿主41秒、原几何206及原生控件/AX151另4秒、新实际服务源 `Scripts/MoriReplyLimitCheck.swift` 独立5秒，日志 `Host bounded Mori reply: 67 synthetic byte/UTF-16, HTTP, privacy and cancellation cases; no network request or graphics runtime invoked.` 全部旧固定视觉/Swift parse/XcodeGen保持。Xcode26.6/iPhoneOS26.5 SDK设备Release实际 **BUILD SUCCEEDED**（234秒），无日志warning。

@@ -483,6 +483,8 @@ private struct TaskEditorSheet: View {
                             .overlay {
                                 RoundedRectangle(cornerRadius: 13, style: .continuous)
                                     .strokeBorder(Color.primary.opacity(0.045), lineWidth: 0.7)
+                                    .allowsHitTesting(false)
+                                    .accessibilityHidden(true)
                             }
                             .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
                             .focusFieldOutline(editorFocus == .title, accent: accentColor, cornerRadius: 13)
@@ -505,6 +507,8 @@ private struct TaskEditorSheet: View {
                             .overlay {
                                 RoundedRectangle(cornerRadius: 13, style: .continuous)
                                     .strokeBorder(Color.primary.opacity(0.045), lineWidth: 0.7)
+                                    .allowsHitTesting(false)
+                                    .accessibilityHidden(true)
                             }
                             .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
                             .focusFieldOutline(editorFocus == .category, accent: accentColor, cornerRadius: 13)

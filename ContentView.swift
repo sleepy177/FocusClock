@@ -974,7 +974,22 @@ private extension View {
                 }
             }
         } else {
-            self.adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme,
+            let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+            self
+                // Keep the separated neutral lobes at the same tonal weight
+                // as the connected native contour. In the real dark/light
+                // stills the plain glass almost disappeared into the page.
+                .background {
+                    if #available(iOS 26.0, *), useLiquidGlass, tint == nil {
+                        shape.fill(Color.primary.opacity(colorScheme == .dark ? 0.055 : 0.035))
+                            .overlay {
+                                shape.strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.20 : 0.15), lineWidth: 0.75)
+                            }
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme,
                                         cornerRadius: radius, tint: tint, tintOpacity: tintOpacity,
                                         interactive: interactive)
         }
@@ -1328,11 +1343,6 @@ struct LiquidSwipeDeleteRow<RowContent: View>: View {
                     radius: layout.buttonRadius,
                     tint: isDestructive ? Color(red: 1, green: 0.12, blue: 0.19) : nil,
                     tintOpacity: isDestructive ? 0.92 : 0.16, interactive: false)
-                .overlay {
-                    if !fusion && !isDestructive {
-                        actionShape.strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.17 : 0.13), lineWidth: 0.75)
-                    }
-                }
                 .clipShape(actionShape)
                 .contentShape(actionShape)
         }

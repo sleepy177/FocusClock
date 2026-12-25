@@ -4268,7 +4268,7 @@ struct ContentView: View {
                     moriDetailSpaceView
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .allowsHitTesting(moriSpaceContentVisible && !moriWaveIsActive)
-                        .accessibilityHidden(!moriSpaceContentVisible)
+                        .accessibilityHidden(!moriSpaceContentVisible || moriWaveIsActive)
                         .zIndex(2)
                 }
                 if selectedTab == .timeline && !timelineDetailActive {

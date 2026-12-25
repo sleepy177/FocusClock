@@ -37,8 +37,10 @@ final class MoriVisualUITests: XCTestCase {
         let control: XCUIElement
         if id.hasPrefix("dock.") {
             control = app.buttons.matching(identifier: id).firstMatch
-        } else if id == "task.editor.title" || id == "task.editor.category" {
+        } else if id == "task.editor.title" || id == "task.editor.category" || id == "mori.composer" {
             control = app.textFields.matching(identifier: id).firstMatch
+        } else if id == "mori.health.show" || id == "mori.close" || id == "mori.send" {
+            control = app.buttons.matching(identifier: id).firstMatch
         } else {
             control = app.descendants(matching: .any).matching(identifier: id).firstMatch
         }
@@ -301,12 +303,14 @@ final class MoriVisualUITests: XCTestCase {
         let recovered = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: orb)
         XCTAssertEqual(XCTWaiter.wait(for: [recovered], timeout: 12), .completed)
         orb.tap()
-        let composer = element("mori.composer")
-        XCTAssertTrue(composer.waitForExistence(timeout: 12))
+        keepFrame("local-reopened-mori-before-hit-assertions")
+        let composer = reviewControl("mori.composer", in: app, timeout: 25)
         XCTAssertTrue(composer.isHittable)
         let originalComposer = composer.frame
-        let healthButton = element("mori.health.show")
+        let healthButton = reviewControl("mori.health.show", in: app, timeout: 25)
         XCTAssertTrue(healthButton.isHittable)
+        XCTAssertGreaterThanOrEqual(healthButton.frame.width, 43.5)
+        XCTAssertGreaterThanOrEqual(healthButton.frame.height, 43.5)
         let originalHealthButton = healthButton.frame
         composer.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)).tap()
         let keyboard = app.keyboards.firstMatch
@@ -431,13 +435,15 @@ final class MoriVisualUITests: XCTestCase {
     func testInsightsMoriKeyboardAndReturn() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments += ["-zilvzhong.v7.language", "zh-Hans"]
+        app.launchArguments += ["-zilvzhong.v7.language", "zh-Hans", "-focusclock.mori.offline.v1", "NO",
+                                "-focusclock.timer.hasConfiguredInitialDuration.v1", "YES", "-zilvzhong.v7.focusMinutes", "25"]
         app.launch()
 
         func element(_ id: String) -> XCUIElement {
             app.descendants(matching: .any).matching(identifier: id).firstMatch
         }
-        let insights = reviewControl("dock.4", in: app, timeout: 20)
+        _ = reviewControl("timer.primary", in: app, timeout: 30)
+        let insights = reviewControl("dock.4", in: app, timeout: 25)
         insights.tap()
         let orb = reviewControl("mori.insights.orb", in: app)
         orb.tap()
@@ -447,13 +453,16 @@ final class MoriVisualUITests: XCTestCase {
         XCTAssertTrue(element("mori.health.grant").waitForExistence(timeout: 8))
         // The opening surface may exist before its actual hit targets settle.
         // Keep the real hittable requirement, not merely an existence check.
-        let composer = element("mori.composer")
-        let composerReady = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND hittable == true"), object: composer)
-        let composerResult = XCTWaiter.wait(for: [composerReady], timeout: 18)
+        // Capture before querying: an invalid AX activation point can throw
+        // immediately, and otherwise suppress all diagnostic screenshots.
         keepFrame("online-composer-before-readiness-assertion")
-        XCTAssertEqual(composerResult, .completed, "Actual online composer must be hittable after the particle reveal.")
-        XCTAssertTrue(composer.isHittable)
+        let composer = reviewControl("mori.composer", in: app, timeout: 25)
+        XCTAssertTrue(composer.isHittable, "Actual online composer must be hittable after the particle reveal.")
         let restingFrame = composer.frame
+        XCTAssertTrue(restingFrame.minY.isFinite && restingFrame.width > 40 && restingFrame.height > 0)
+        let healthButton = reviewControl("mori.health.show", in: app, timeout: 25)
+        XCTAssertGreaterThanOrEqual(healthButton.frame.width, 43.5)
+        XCTAssertGreaterThanOrEqual(healthButton.frame.height, 43.5)
         composer.tap()
         composer.typeText("Hello Mori. How can I focus for ten minutes?")
         let keyboard = app.keyboards.firstMatch

@@ -3,6 +3,11 @@
 Date: 2026-12-25  
 Branch: `work/mori-life-system`
 
+## 12 月 25 日 21:19 · #787正常实际验包已一次交付
+
+- [#787](https://github.com/sleepy177/FocusClock/actions/runs/51790099329) source dd90a38da93e44c312cbeddb923597c3fe587a17，真实Xcode26.6 iPhoneOS Release及Mac Foundation/源合同均过；32源/配置准确，真Host 2340持握/2002暖光/9直切保持身份/1212整球飞行/44唯一代表/5324径向线参考，全部计时、缓存、隐私、色材、通知、吸入合同保持。唯一IPA135690685字节 SHA256 f34c7f84cb26fe23c0a1ef4022bd7f5b89da24604a9a5803384e35ab21dd1d91；实核双CRC、ARM64未签名、隐私清单双份、Metal双模型，用户已一次收到。本源代表实际最新视觉修改，非真机视觉验收。#785/#786为真实Mac宿主CGSize/CGPoint bridge编译失败，最终显式CoreGraphics和真实标量比较，不弱化回归。
+- 用户20:53:24明确的单次#787真实演示已固定启动 [run51791121821](https://github.com/sleepy177/FocusClock/actions/runs/51791121821)，未共享新源或关闭常规模拟器禁令；等待真实实际画面。不得因用户发送/思考未录成而假造状态或反复演示。
+
 ## 12 月 25 日 20:55 · 用户最新明确视觉选择、实际参考与固定验收
 
 - 四主Dock直接选页，禁止旧页面波浪/扫光/羽化/淡入（20:49用户明确），原#781的169.815s白色几何波前确见。新建任务原生展开/返回曲线被用户20:49:53特意认可，继续用于任务与点击真实日/周/月控制的二级详情；Mori独立弧光及其它已认可动效不受主Tab直切约束。保持稳定主题underlay，访问过的真实页面身份及scroll state、exclusive hit/AX/active renderer。

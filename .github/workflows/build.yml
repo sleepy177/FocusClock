@@ -204,7 +204,7 @@ jobs:
               "Mori travelling chrome hands off to native editable controls with passive glass and real health hit target": all(x in app for x in ("private struct MoriLiveChromeReveal: ViewModifier", "private var liveChrome: Bool", ".modifier(MoriLiveChromeReveal(settled: liveChrome", ".frame(minHeight: 44)", "Glass is the background, never an interactive host covering")) and all(x in visual_tests for x in ("local-reopened-mori-before-hit-assertions", "healthButton.frame.width, 43.5", "healthButton.frame.height, 43.5", "Actual online composer must be hittable after the particle reveal.")),
               "three-line chat draft": all(t in app for t in ("let minHeight = max(44, ceil(font.lineHeight + verticalInsets))", "ceil(3 * font.lineHeight + verticalInsets)", "min(maxHeight, max(minHeight, ceil(natural)))", "view.isScrollEnabled = true")),
               "Mori editable region is one actual UIKit text view with native focus and IME handling": all(x in app for x in ("private struct MoriNativeComposer: UIViewRepresentable", 'view.accessibilityIdentifier = "mori.composer"', "view.isAccessibilityElement = true", "view.markedTextRange == nil && view.text != text", "textView.markedTextRange == nil", "view.resignFirstResponder()", "3 * font.lineHeight", "MoriNativeComposer(")) and app.count('"mori.composer"') == 1 and "app.textViews.matching(identifier: id)" in visual_tests and "Native editable surface itself must own the full touch target." in visual_tests,
-              "Mori black sphere and eyes consist of real stable points without a separate analytic core": "const float3 bodyColor = float3(0.0)" in metal and "packedRadius" in metal and "MoriParticleDesign.bodyPoint" in swift and "MoriParticleDesign.eyePoint" in swift and "isCore" not in metal and "isSurfaceEye" not in metal and "stationarySurface" not in metal and "coreDissolve" not in metal and "rimLight =" not in metal and "testMoriPackedParticleSitesCoverTheBlackDiscWithoutCore" in video_tests and "testMoriEyesAreDenseDeterministicCapsuleParticleSites" in video_tests,
+              "Mori pearl sphere and oval eyes consist of real stable points and per-site light without separate analytic core": all(x in metal for x in ("float2 faceCoord = (orbPosition - anchor) * physical", "float3 porcelain = mix", "float3 bodyColor = mix(porcelain", "const float3 eyeColor", "mix(eyeColor, bodyColor, eyeDissolve)", "out.color = float4(color, density)", "packedRadius")) and "MoriParticleDesign.bodyPoint" in swift and "MoriParticleDesign.eyePoint" in swift and "guard u * u + v * v <= 1" in swift and "isCore" not in metal and "isSurfaceEye" not in metal and "stationarySurface" not in metal and "coreDissolve" not in metal and "testMoriPackedParticleSitesCoverTheOrbWithoutCore" in video_tests and "testMoriEyesAreDenseDeterministicOvalParticleSites" in video_tests,
               "Mori magnetic rest and movement cover actual drawable": "float packedFlow = particleMode" in metal and "u.actionRelease" in metal and "MoriMagneticRelease" in swift and "let side = 336" in video_tests and "XCTAssertEqual(filled, total" in video_tests and "testMagneticReleaseBeginsPackedAndRecapturesEverySite" in video_tests,
               "Thinking and return move every site continuously rather than switching particle populations": "thoughtPosition" in metal and "float slot = float(stableIndex)" in metal and "thoughtProgress" in metal and "thoughtDot" not in metal and "MoriBlackHoleEffect" not in app,
               "Single quiet timer ring without extra waves": "FocusDialVisual(" in app and "animatesTick" in dial and "FocusDialWave" not in dial and "TimelineView(" not in dial and ".focusSurfacePulse(" not in app.split("private var actionButtons:", 1)[1].split("timer.primary", 1)[0],
@@ -271,6 +271,22 @@ jobs:
                   if bloom >= 0.92 and abs(ratio - aspect) > 0.04:
                       raise SystemExit(f"Mori full-field reference does not retain viewport proportions: {aspect}, {bloom}, {ratio}")
           print("Mori recapture field geometry: 30 aspect/bloom combinations checked (non-rendering).")
+          # Check the authored neutral motion color against both default
+          # canvases and the dark eyes against even the low pearl tone.
+          # These are color/shape reference checks, not rendered screenshots.
+          def luminance(rgb):
+              def linear(v):
+                  return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+              return sum(w * linear(v) for w, v in zip((0.2126, 0.7152, 0.0722), rgb))
+          def contrast(a, b):
+              x, y = sorted((luminance(a), luminance(b)))
+              return (y + 0.05) / (x + 0.05)
+          assert contrast((0.43, 0.48, 0.57), (0.985,) * 3) >= 3.0
+          assert contrast((0.43, 0.48, 0.57), (0.115,) * 3) >= 3.0
+          assert contrast((0.06, 0.07, 0.09), (0.59, 0.64, 0.74)) >= 6.0
+          eyes = sum((i / 16)**2 + (j / 28)**2 <= 1 for i in range(-16, 17) for j in range(-28, 29))
+          assert eyes > 900
+          print(f"Mori pearl material reference contrast checked; {eyes} deterministic sites per oval eye.")
           if ".onLongPressGesture" in tasks:
               raise SystemExit("Task editor must not return to long-press interaction.")
 

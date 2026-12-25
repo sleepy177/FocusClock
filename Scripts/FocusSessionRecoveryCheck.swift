@@ -59,6 +59,131 @@ struct FocusSessionRecoveryCheck {
         print("Host timer plans: 12 actual restarts, edited/unlinked plans and journal attribution; two independent malformed and duplicate collection recoveries.")
     }
 
+    static func checkCompletionJournal(at now: Date, defaults: UserDefaults) throws {
+        var live = FocusWidgetSnapshot.idle
+        live.totalSeconds = 120
+        live.title = "exact session"
+        live.start(at: now)
+        var ended = live
+        let natural = ended.finish(at: now.addingTimeInterval(35))
+        let event = FocusWidgetPendingCompletion(snapshot: ended, completedNaturally: natural)
+        precondition(event.isExactEndedEvent && event.recordedSeconds == 35 && !natural)
+        precondition(FocusWidgetSharedStore.enqueuePendingCompletion(event, in: nil) == nil)
+        let key = FocusWidgetSharedStore.pendingCompletionKeyPrefix + event.id.uuidString
+        let invalid = Data([0xff, 0xfe, 0x00])
+        defaults.set(invalid, forKey: key)
+        precondition(FocusWidgetSharedStore.enqueuePendingCompletion(event, in: defaults) == nil)
+        precondition(defaults.data(forKey: key) == invalid)
+        defaults.removeObject(forKey: key)
+        let first = FocusWidgetSharedStore.enqueuePendingCompletion(event, in: defaults)
+        precondition(first?.recordedSeconds == 35)
+        var duplicate = live
+        let laterNatural = duplicate.finish(at: now.addingTimeInterval(70))
+        let later = FocusWidgetPendingCompletion(snapshot: duplicate, completedNaturally: laterNatural)
+        let retained = FocusWidgetSharedStore.enqueuePendingCompletion(later, in: defaults)
+        precondition(retained?.recordedSeconds == 35 && retained?.snapshot.sessionCompletedAt == ended.sessionCompletedAt)
+        let persisted = try JSONDecoder().decode(FocusWidgetPendingCompletion.self, from: defaults.data(forKey: key)!)
+        precondition(persisted.id == event.id && persisted.recordedSeconds == 35)
+        defaults.removeObject(forKey: key)
+
+        let exact = ended.legacyPendingCompletion(command: "finish")
+        precondition(exact?.recordedSeconds == 35 && exact?.id == event.id)
+        let restored = ended.idleAfterOneTimeFocus()
+        precondition(restored.restagedAfterCompletion == true)
+        precondition(restored.legacyPendingCompletion(command: "finish") == nil)
+        precondition(live.recoveringQueuedFinish(event)?.restagedAfterCompletion == true)
+        precondition(ended.recoveringQueuedFinish(event)?.restagedAfterCompletion == true)
+        precondition(restored.recoveringQueuedFinish(event) == nil)
+        var missingID = ended
+        missingID.sessionID = nil
+        let assigned = UUID()
+        precondition(missingID.legacyPendingCompletion(command: "finish") == nil)
+        let normalized = missingID.legacyPendingCompletion(command: "finish", identityIfMissing: assigned)
+        precondition(normalized?.id == assigned && normalized?.snapshot.sessionID == assigned)
+        var oneTime = live
+        oneTime.restoreAfterFocusSeconds = 900
+        let full = oneTime.finish(at: now.addingTimeInterval(121))
+        precondition(full && oneTime.legacyPendingCompletion(command: "finishCompleted")?.recordedSeconds == 120)
+        var oldRestaged = oneTime.idleAfterOneTimeFocus()
+        oldRestaged.restagedAfterCompletion = nil
+        precondition(oldRestaged.legacyPendingCompletion(command: "finishCompleted") == nil)
+        var stopwatch = FocusWidgetSnapshot.idle
+        stopwatch.modeRaw = "stopwatch"
+        stopwatch.start(at: now)
+        _ = stopwatch.finish(at: now.addingTimeInterval(42))
+        precondition(stopwatch.legacyPendingCompletion(command: "finish")?.recordedSeconds == 42)
+
+        for history in [false, true] {
+            for journal in [false, true] {
+                let outcome = FocusCompletionWriteOutcome.resolve(historyCommitted: history, journalCommitted: journal)
+                precondition((outcome == .blocked) == (!history && !journal))
+                precondition((outcome == .historyCommitted) == history)
+                precondition((outcome == .journalRetained) == (!history && journal))
+            }
+        }
+        print("Host completion journal: exact 35s first end survives a 70s retry, missing/corrupt write preservation, matching legacy end/idle/natural/stopwatch, 4 write outcomes.")
+    }
+
+    static func checkAtomicFocusRecords(root: URL, defaults: UserDefaults) throws {
+        struct Item: Codable, Identifiable, Equatable { let id: Int }
+        let key = FocusRecordStore.legacyKey
+        let original = #"[{"id":1},{"id":"bad"},{"id":2},{"id":2},null]"#
+        defaults.set(original, forKey: key)
+        let directory = root.appendingPathComponent("focus-records", isDirectory: true)
+        let store = FocusRecordStore(directory: directory, defaults: defaults)
+        let legacy = try store.load(Item.self)
+        precondition(legacy.values == [Item(id: 1), Item(id: 2)] && legacy.damaged == original)
+        precondition(defaults.string(forKey: key) == original)
+        try store.save(legacy.values, preserving: legacy.damaged)
+        let originalCopy = try Data(contentsOf: directory.appendingPathComponent("records-unreadable-v1.json"))
+        precondition(originalCopy == Data(original.utf8) && defaults.object(forKey: key) == nil)
+        // A stale preference after a process interruption must not replace
+        // the canonical file. A confirmed deletion leaves authoritative [].
+        defaults.set(#"[{"id":99}]"#, forKey: key)
+        let loaded = try store.load(Item.self)
+        precondition(loaded.values == legacy.values && loaded.damaged == nil)
+        try store.save([Item(id: 2)], preserving: nil)
+        let afterDeletion = try store.load(Item.self)
+        precondition(afterDeletion.values == [Item(id: 2)])
+        try store.save([Item](), preserving: nil)
+        defaults.set(original, forKey: key)
+        let empty = try store.load(Item.self)
+        precondition(empty.values.isEmpty && empty.damaged == nil)
+
+        // A newly damaged canonical file is recovered without replacing the
+        // exact original until a verified backup has been made.
+        let partial = #"[{"id":7},null]"#
+        try Data(partial.utf8).write(to: store.fileURL)
+        let recovered = try store.load(Item.self)
+        precondition(recovered.values == [Item(id: 7)] && recovered.damaged == partial)
+        try store.save(recovered.values, preserving: recovered.damaged)
+        let secondCopy = try Data(contentsOf: directory.appendingPathComponent("records-unreadable-v1.1.json"))
+        precondition(secondCopy == Data(partial.utf8))
+        let stable = try store.load(Item.self)
+        precondition(stable.values == [Item(id: 7)] && stable.damaged == nil)
+        let invalid = Data([0xff, 0xfe, 0x00])
+        try invalid.write(to: store.fileURL)
+        defaults.set(original, forKey: key)
+        do {
+            _ = try store.load(Item.self)
+            preconditionFailure("Unreadable canonical history fell back to an old preference")
+        } catch {}
+        let same = try Data(contentsOf: store.fileURL)
+        precondition(same == invalid && defaults.string(forKey: key) == original)
+
+        let blocker = root.appendingPathComponent("focus-record-blocker")
+        try Data("blocked".utf8).write(to: blocker)
+        let blocked = FocusRecordStore(directory: blocker, defaults: defaults)
+        do {
+            try blocked.save([Item(id: 7)], preserving: original)
+            preconditionFailure("Impossible focus history replacement was accepted")
+        } catch {}
+        let stillBlocked = try Data(contentsOf: blocker)
+        precondition(stillBlocked == Data("blocked".utf8) && defaults.string(forKey: key) == original)
+        defaults.removeObject(forKey: key)
+        print("Host atomic focus records: exact legacy/canonical damage backups, stale preference isolation, deletion, invalid UTF-8 and blocked writes preserved.")
+    }
+
     // Forward-map actual interior points with the inverse shader's parameters.
     // A positive old overflow count ensures the former clipping is exercised.
     static func checkCardSupport() {
@@ -266,6 +391,8 @@ struct FocusSessionRecoveryCheck {
             guard let defaults = UserDefaults(suiteName: suite) else { preconditionFailure("test defaults unavailable") }
             defer { defaults.removePersistentDomain(forName: suite) }
             try checkIndependentPlans(at: now, defaults: defaults)
+            try checkCompletionJournal(at: now, defaults: defaults)
+            try checkAtomicFocusRecords(root: root, defaults: defaults)
             checkCardSupport()
             let legacy = #"[{"role":"user","content":"legacy synthetic"},{"role":"assistant","content":"local synthetic","localOnly":true}]"#
             let store = MoriConversationStore(directory: root.appendingPathComponent("history", isDirectory: true), defaults: defaults)

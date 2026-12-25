@@ -158,24 +158,30 @@ private enum FocusWidgetIntentController {
             FocusWidgetSharedStore.save(snapshot)
         }
         let completedNaturally = snapshot.finish(at: Date())
-        // Preserve this finished session even if a subsequent widget Start
-        // replaces the current snapshot/command before the app is reopened.
-        FocusWidgetSharedStore.enqueuePendingCompletion(
+        // The exact first end must be recoverable before resetting the
+        // live plan. On storage failure leave the active identity intact;
+        // a later tap can retry without fabricating a successful finish.
+        guard let committed = FocusWidgetSharedStore.enqueuePendingCompletion(
             FocusWidgetPendingCompletion(snapshot: snapshot, completedNaturally: completedNaturally)
-        )
-        FocusWidgetSharedStore.save(snapshot.idleAfterOneTimeFocus())
-        FocusWidgetSharedStore.postCommand(completedNaturally ? "finishCompleted" : "finish")
-        WidgetCenter.shared.reloadAllTimelines()
-        if let id = snapshot.sessionID {
-            let recorded = snapshot.modeRaw == "countdown"
-                ? max(0, snapshot.totalSeconds - snapshot.frozenSeconds)
-                : max(0, snapshot.frozenSeconds)
-            await FocusLiveActivityCoordinator.finish(sessionID: id,
-                completedNaturally: completedNaturally, modeRaw: snapshot.modeRaw,
-                title: snapshot.title, colorHex: snapshot.colorHex,
-                totalSeconds: snapshot.totalSeconds, recordedSeconds: recorded,
-                langRaw: snapshot.languageRaw ?? "zh-Hans", showCompleted: false).value
+        ) else {
+            WidgetCenter.shared.reloadAllTimelines()
+            return
         }
+        snapshot = committed.snapshot
+        guard FocusWidgetSharedStore.save(snapshot.idleAfterOneTimeFocus()) else {
+            // The exact journal still owns the completion. A later
+            // foreground or widget read can safely reconstruct idle.
+            FocusWidgetSharedStore.postCommand("sync")
+            WidgetCenter.shared.reloadAllTimelines()
+            return
+        }
+        FocusWidgetSharedStore.postCommand(committed.completedNaturally ? "finishCompleted" : "finish")
+        WidgetCenter.shared.reloadAllTimelines()
+        await FocusLiveActivityCoordinator.finish(sessionID: committed.id,
+            completedNaturally: committed.completedNaturally, modeRaw: snapshot.modeRaw,
+            title: snapshot.title, colorHex: snapshot.colorHex,
+            totalSeconds: snapshot.totalSeconds, recordedSeconds: committed.recordedSeconds,
+            langRaw: snapshot.languageRaw ?? "zh-Hans", showCompleted: false).value
     }
 }
 

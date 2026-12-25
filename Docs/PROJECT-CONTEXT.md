@@ -10,6 +10,13 @@
 最近已验证设备编译源码 `035dea1d94fa17c7e7fa4caf85715ca8c15ec842`
 稳定分支：`main`（禁止擅自修改、合并或重置）
 
+## 12 月 25 日 22:10 · 结束记录事务与旧版本恢复（实际源，设备CI待核）
+
+- #791真实正常包已一次发用户。接续只改本地记录/共享计时可靠性，不改任何已确认的珠光、44短刻线双眼、Mori健康吸入/完整弧光、宽柔光/竖条、同心R角、四Dock直切、任务曲线及通知。main、Worker不动，严禁主动demo/模拟器。
+- 具体实证：原本App finishSession未检查saveRecords结果仍清active身份/发idle；widget enqueue未验证成功就重置未来计划；legacy finish先还原空闲剩余总时长再尝试旧结束，导致旧手动记录无法正确恢复。新共享事件必须是实际结束snap、同ID/合法截止/时长；第一次已接受journal占有该ID，重复70秒不会覆盖实际35秒先结束，损坏key不覆盖。legacy hint只从原ended snapshot恢复，已restaged未来计划/不确定时间不捏造；无ID的确切旧事件先持久化单一ID才入队，消费hint仅在确认可恢复后。App与Widget均需实际接受history/journal后才发布idle，Activity发布在idle写成功以后，保留新逻辑owner；双失败在本App内存冻结原始事件并暂停重试，不将失败当完成。短于10秒继续按原规则不创建历史。已保留新计划和旧任务归属独立。
+- 本机专注历史独立于任务，以App私有受保护的 `FocusRecordStore` 文件为权威；同目录临时文件回读验证+FileHandle.synchronize+POSIX原子rename后才移除旧UserDefaults重复源，逐行恢复的原始损坏UTF8必须先原字节备份。不可读取canonical时不以旧偏好/空记录替代，删除也仅在实际提交成功更新界面，先处理该ID未确认journal防复现。现有本机记录备份政策保持不变；仅本App本地实际健康/手动状态保留在历史，不进入Widget journal或AI。若两种写入都失败且进程终止，无法诚实保证内存事件仍在；若仅共享journal成功但进程在本地写之前退出，焦点时间和归属由journal可恢复，私有可选readiness可能缺失。不声称UserDefaults回读或原子重命名提供完整断电事务保证。
+- 本地以实际33份源/配置文件运行正常Python预检已过：144贴边，2002宽光、2340持握，96布局/38592通知，32+16计时逻辑，1616吸入，1212整球，44唯一代表/5324线样、4913色域和51Float、全部旧+新增源契约，无模拟器。新增实际Mac Foundation host将执行35秒first-end vs 70秒duplicate、缺/损坏journal、legacy手动/自然/正计时、四种写入结局，和历史实际原子文件的迁移/精确损坏副本/旧偏好隔离/删除/不可写保留，真实Mac及设备CI尚待核。只做一次有意义的正常iPhoneOS Release，后续按实际日志。如实际签名/真机/断电未证，明确列出。
+
 ## 12 月 25 日 21:49 · #791 正常设备编译、完整验包与四组修复交接
 
 - 原独立 6.3-Astra Ultra Work 于21:29正常恢复后确实完成四组源修复，实际 source `035dea1d94fa17c7e7fa4caf85715ca8c15ec842`（分支 `work/mori-life-system`，main `41c4adc7` 不动）。现原独立窗口的周额度真实耗尽，恢复时间12/31 00:04北京前不反复尝试；主Dot与当前可用6.2协作单线续接。无额外构建、无Worker部署、无模拟器。

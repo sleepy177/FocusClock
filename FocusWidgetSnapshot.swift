@@ -53,6 +53,9 @@ struct FocusWidgetSnapshot: Codable {
     /// Optional so all previously encoded snapshots remain decodable.
     var restoreAfterFocusSeconds: Int? = nil
     var nextPlan: FocusNextPlan? = nil
+    /// True only once an exact completion has been journaled/committed
+    /// and this snapshot describes the future idle plan, not old history.
+    var restagedAfterCompletion: Bool? = nil
 
     func localized(_ zh: String, _ en: String, _ ko: String, _ ja: String, _ ru: String) -> String {
         switch languageRaw ?? "zh-Hans" {
@@ -124,6 +127,7 @@ struct FocusWidgetSnapshot: Codable {
     /// Starts a widget-originated session using absolute dates, not a view animation.
     mutating func start(at now: Date) {
         sessionCompletedAt = nil
+        restagedAfterCompletion = nil
         sessionID = UUID()
         todayFocusSeconds = completedFocusSeconds(at: now)
         let isCountdown = modeRaw != "stopwatch"
@@ -201,6 +205,7 @@ struct FocusWidgetSnapshot: Codable {
         // later tap that reconciles it. Preserve updatedAt for synchronization.
         let actualCompletion = completedNaturally ? (endDate ?? now) : now
         sessionCompletedAt = actualCompletion
+        restagedAfterCompletion = nil
         let recordedSeconds = modeRaw == "countdown"
             ? max(0, totalSeconds - frozenSeconds)
             : max(0, frozenSeconds)
@@ -234,17 +239,38 @@ struct FocusWidgetSnapshot: Codable {
         }
         // Retain the ended ID until the next start, never the old journal's plan.
         idle.restoreAfterFocusSeconds = nil
+        idle.restagedAfterCompletion = true
         return idle
+    }
+
+    /// Legacy commands are hints, not a request to finish a reconstructed
+    /// idle timer. Only an exact older ended snapshot can supply history.
+    func legacyPendingCompletion(command: String, identityIfMissing: UUID? = nil) -> FocusWidgetPendingCompletion? {
+        guard !isRunning, !isPaused, restagedAfterCompletion != true,
+              sessionCompletedAt != nil, let sessionID = sessionID ?? identityIfMissing,
+              command == "finish" || command == "finishCompleted" else { return nil }
+        if command == "finishCompleted" {
+            // A one-time old idle plan may have replaced frozen time with
+            // its new total. Never infer a natural record from that plan.
+            guard modeRaw == "countdown", frozenSeconds == 0 else { return nil }
+        } else if modeRaw == "countdown" {
+            guard frozenSeconds > 0, frozenSeconds <= totalSeconds else { return nil }
+        } else {
+            guard modeRaw == "stopwatch", frozenSeconds >= 0 else { return nil }
+        }
+        var ended = self
+        ended.sessionID = sessionID
+        let result = FocusWidgetPendingCompletion(id: sessionID, snapshot: ended,
+                                                   completedNaturally: command == "finishCompleted")
+        return result.isExactEndedEvent ? result : nil
     }
 
     /// If the process stopped after recording an end event but before
     /// publishing idle, the queue owns that logical session's final state.
     /// Never apply an old end to a newly started session.
     func recoveringQueuedFinish(_ completion: FocusWidgetPendingCompletion) -> Self? {
-        guard isRunning || isPaused, let sessionID,
-              completion.id == sessionID, completion.snapshot.sessionID == sessionID,
-              !completion.snapshot.isRunning, !completion.snapshot.isPaused,
-              completion.snapshot.sessionCompletedAt != nil else { return nil }
+        guard isRunning || isPaused || (sessionCompletedAt != nil && restagedAfterCompletion != true),
+              let sessionID, completion.id == sessionID, completion.isExactEndedEvent else { return nil }
         return completion.snapshot.idleAfterOneTimeFocus()
     }
 
@@ -254,7 +280,8 @@ struct FocusWidgetSnapshot: Codable {
     /// running snapshot or the later recovery time.
     func recoveringRecordedFinish(recordID: UUID, completedAt: Date,
                                    todaySeconds: Int, at now: Date) -> Self? {
-        guard isRunning || isPaused, sessionID == recordID else { return nil }
+        guard isRunning || isPaused || (sessionCompletedAt != nil && restagedAfterCompletion != true),
+              sessionID == recordID else { return nil }
         var idle = self
         idle.isRunning = false
         idle.isPaused = false
@@ -291,6 +318,24 @@ struct FocusWidgetPendingCompletion: Codable, Identifiable {
     var snapshot: FocusWidgetSnapshot
     var completedNaturally: Bool
 
+    var isExactEndedEvent: Bool {
+        guard snapshot.sessionID == id, !snapshot.isRunning, !snapshot.isPaused,
+              snapshot.sessionCompletedAt != nil, snapshot.restagedAfterCompletion != true,
+              snapshot.totalSeconds >= 0, snapshot.frozenSeconds >= 0 else { return false }
+        if snapshot.modeRaw == "countdown" {
+            return snapshot.frozenSeconds <= snapshot.totalSeconds &&
+                (!completedNaturally || snapshot.frozenSeconds == 0)
+        }
+        return snapshot.modeRaw == "stopwatch" && !completedNaturally
+    }
+
+    var recordedSeconds: Int {
+        snapshot.modeRaw == "countdown" ? max(0, snapshot.totalSeconds - snapshot.frozenSeconds)
+                                           : max(0, snapshot.frozenSeconds)
+    }
+
+    var requiresHistoryRecord: Bool { (snapshot.isFocusSession ?? true) && recordedSeconds >= 10 }
+
     init(
         id: UUID? = nil,
         snapshot: FocusWidgetSnapshot,
@@ -299,6 +344,18 @@ struct FocusWidgetPendingCompletion: Codable, Identifiable {
         self.id = id ?? snapshot.sessionID ?? UUID()
         self.snapshot = snapshot
         self.completedNaturally = completedNaturally
+    }
+}
+
+/// A foreground completion can publish idle only when its exact record or
+/// independently replayable journal was accepted. Neither failure is success.
+enum FocusCompletionWriteOutcome: Equatable {
+    case historyCommitted, journalRetained, blocked
+
+    static func resolve(historyCommitted: Bool, journalCommitted: Bool) -> Self {
+        if historyCommitted { return .historyCommitted }
+        if journalCommitted { return .journalRetained }
+        return .blocked
     }
 }
 
@@ -327,10 +384,29 @@ enum FocusWidgetSharedStore {
     static let pendingCompletionsKey = "focusclock.widget.pending-completions.v1"
     static let pendingCompletionKeyPrefix = "focusclock.widget.pending-completion.v2."
 
-    static func enqueuePendingCompletion(_ completion: FocusWidgetPendingCompletion) {
-        guard let defaults = storageDefaults,
-              let data = try? JSONEncoder().encode(completion) else { return }
-        defaults.set(data, forKey: pendingCompletionKeyPrefix + completion.id.uuidString)
+    /// Journal the first actual end for this logical session and return the
+    /// verified authoritative event. A retry never overwrites its time or
+    /// attribution. On failure the caller must not discard the active plan.
+    @discardableResult
+    static func enqueuePendingCompletion(_ completion: FocusWidgetPendingCompletion) -> FocusWidgetPendingCompletion? {
+        enqueuePendingCompletion(completion, in: storageDefaults)
+    }
+
+    @discardableResult
+    static func enqueuePendingCompletion(_ completion: FocusWidgetPendingCompletion,
+                                         in defaults: UserDefaults?) -> FocusWidgetPendingCompletion? {
+        guard let defaults, completion.isExactEndedEvent,
+              let data = try? JSONEncoder().encode(completion) else { return nil }
+        let key = pendingCompletionKeyPrefix + completion.id.uuidString
+        if let existing = defaults.object(forKey: key) {
+            guard let original = existing as? Data,
+                  let event = try? JSONDecoder().decode(FocusWidgetPendingCompletion.self, from: original),
+                  event.id == completion.id, event.isExactEndedEvent else { return nil }
+            return event
+        }
+        defaults.set(data, forKey: key)
+        guard defaults.data(forKey: key) == data else { return nil }
+        return completion
     }
 
     private static func migrateLegacyPendingCompletions(in defaults: UserDefaults) {
@@ -338,14 +414,20 @@ enum FocusWidgetSharedStore {
               let legacy = try? JSONDecoder().decode([FocusWidgetPendingCompletion].self, from: legacyData) else {
             return
         }
-        for completion in legacy {
-            let key = pendingCompletionKeyPrefix + completion.id.uuidString
-            if defaults.data(forKey: key) == nil,
-               let data = try? JSONEncoder().encode(completion) {
-                defaults.set(data, forKey: key)
-            }
+        // Older journals can predate the snapshot's logical ID. Normalize
+        // only a missing ID, never replace a conflicting identity or remove
+        // the legacy array while any event is still uncommitted.
+        var remaining: [FocusWidgetPendingCompletion] = []
+        for var event in legacy {
+            if event.snapshot.sessionID == nil { event.snapshot.sessionID = event.id }
+            if enqueuePendingCompletion(event, in: defaults) == nil { remaining.append(event) }
         }
-        defaults.removeObject(forKey: pendingCompletionsKey)
+        if remaining.isEmpty {
+            defaults.removeObject(forKey: pendingCompletionsKey)
+        } else if remaining.count < legacy.count,
+                  let data = try? JSONEncoder().encode(remaining) {
+            defaults.set(data, forKey: pendingCompletionsKey)
+        }
     }
 
     /// Read without removing. Each event has its own key, so a simultaneous
@@ -356,8 +438,11 @@ enum FocusWidgetSharedStore {
         return defaults.dictionaryRepresentation().keys
             .filter { $0.hasPrefix(pendingCompletionKeyPrefix) }
             .compactMap { key -> FocusWidgetPendingCompletion? in
-                guard let data = defaults.data(forKey: key) else { return nil }
-                return try? JSONDecoder().decode(FocusWidgetPendingCompletion.self, from: data)
+                guard let data = defaults.data(forKey: key),
+                      let event = try? JSONDecoder().decode(FocusWidgetPendingCompletion.self, from: data),
+                      key == pendingCompletionKeyPrefix + event.id.uuidString,
+                      event.isExactEndedEvent else { return nil }
+                return event
             }
             .sorted {
                 if $0.snapshot.updatedAt != $1.snapshot.updatedAt {
@@ -369,12 +454,28 @@ enum FocusWidgetSharedStore {
 
     /// Remove only individually keyed events that have already been persisted.
     /// New events use different keys and cannot be lost during acknowledgement.
-    static func acknowledgePendingCompletions(_ ids: Set<UUID>) {
-        guard !ids.isEmpty,
-              let defaults = storageDefaults else { return }
+    @discardableResult
+    static func acknowledgePendingCompletions(_ ids: Set<UUID>) -> Bool {
+        guard !ids.isEmpty else { return true }
+        guard let defaults = storageDefaults else { return false }
+        // A partially migrated legacy array may still contain an
+        // acknowledged ID. Remove it there as well before dropping its
+        // independent key, so a later retry cannot resurrect the event.
+        if let data = defaults.data(forKey: pendingCompletionsKey),
+           let legacy = try? JSONDecoder().decode([FocusWidgetPendingCompletion].self, from: data) {
+            let remaining = legacy.filter { !ids.contains($0.id) }
+            if remaining.isEmpty { defaults.removeObject(forKey: pendingCompletionsKey) }
+            else if let encoded = try? JSONEncoder().encode(remaining) {
+                defaults.set(encoded, forKey: pendingCompletionsKey)
+            }
+        }
         for id in ids {
             defaults.removeObject(forKey: pendingCompletionKeyPrefix + id.uuidString)
         }
+        let legacyRemaining = defaults.data(forKey: pendingCompletionsKey)
+            .flatMap { try? JSONDecoder().decode([FocusWidgetPendingCompletion].self, from: $0) } ?? []
+        return ids.allSatisfy { defaults.object(forKey: pendingCompletionKeyPrefix + $0.uuidString) == nil }
+            && legacyRemaining.allSatisfy { !ids.contains($0.id) }
     }
 
     static func clearPendingCompletions() {
@@ -390,18 +491,30 @@ enum FocusWidgetSharedStore {
         defaults.set(["action": action, "id": UUID().uuidString], forKey: commandKey)
     }
 
-    static func consumeCommand() -> String? {
-        guard let defaults = storageDefaults,
-              let command = defaults.dictionary(forKey: commandKey),
-              let action = command["action"] as? String else { return nil }
-        defaults.removeObject(forKey: commandKey)
-        return action
+    struct Command: Equatable {
+        let action: String
+        let id: String?
     }
 
-    static func save(_ snapshot: FocusWidgetSnapshot) {
+    static func peekCommand() -> Command? {
+        guard let defaults = storageDefaults, let payload = defaults.dictionary(forKey: commandKey),
+              let action = payload["action"] as? String else { return nil }
+        return Command(action: action, id: payload["id"] as? String)
+    }
+
+    static func consumeCommand(_ expected: Command? = nil) -> String? {
+        guard let defaults = storageDefaults, let command = peekCommand(),
+              expected == nil || expected == command else { return nil }
+        defaults.removeObject(forKey: commandKey)
+        return command.action
+    }
+
+    @discardableResult
+    static func save(_ snapshot: FocusWidgetSnapshot) -> Bool {
         guard let defaults = storageDefaults,
-              let data = try? JSONEncoder().encode(snapshot) else { return }
+              let data = try? JSONEncoder().encode(snapshot) else { return false }
         defaults.set(data, forKey: snapshotKey)
+        return defaults.data(forKey: snapshotKey) == data
     }
 
     static func load() -> FocusWidgetSnapshot {
@@ -414,7 +527,8 @@ enum FocusWidgetSharedStore {
         // active, including when a widget reads before the app is opened.
         // Read the independent event by exact identity; never consume it
         // from a rendering extension or overwrite a different session.
-        if (snapshot.isRunning || snapshot.isPaused), let id = snapshot.sessionID {
+        if snapshot.isRunning || snapshot.isPaused || (snapshot.sessionCompletedAt != nil && snapshot.restagedAfterCompletion != true),
+           let id = snapshot.sessionID {
             let decoder = JSONDecoder()
             let current = defaults.data(forKey: pendingCompletionKeyPrefix + id.uuidString)
                 .flatMap { try? decoder.decode(FocusWidgetPendingCompletion.self, from: $0) }

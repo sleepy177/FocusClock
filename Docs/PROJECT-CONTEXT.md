@@ -10,6 +10,13 @@
 本次真机构建源码 `ee9ea8feb2d4dc4c4c8d8c06251066d2a68c04ab`
 稳定分支：`main`（禁止擅自修改、合并或重置）
 
+## 12 月 25 日 13:47 · #753 通知式拖动交付、粒子回收形态修整
+
+- 用户在原窗口最新明确“你不知道ios27消息通知删除长什么样吗，他什么样这些就长什么样，一模一样”。不是只使用默认 List swipeActions。源代码 `b980b7dc9efa4b36d1de7056c2a945ff7ca50da9` 是原窗口实际提交：原生 UIPanGestureRecognizer 桥、GlassEffectContainer、圆角可逆物理轨迹、整张通知保持宽度平移，逐个显露等高图标，深拉将其他动作空间转入删除宽控件；保留完成/编辑/高红删除，历史单删、拖动本身从不删除，点击明确确认才提交；低版本系统 swipeActions fallback。苹果通知专用私有实现不使用，实际手感未经真机验收，不声称1:1。原窗口未发完回复且不支持 send，Work 5h0%、week24%、credits0；main仍41c4adc73f7888e806444b3792d71ef84c9ee17b。
+- #752 构建实际失败在静态遗留规则 three-line chat draft（旧 SwiftUI .lineLimit(1...3)），非编译错误；原窗口 b980 修改为核对 UIKit 1–3行自然高度/内部滚动的实际契约，不取消断言。#753 run 51727480355 两job及 device Release、Metal、静态源契约全成功；唯一 artifact 17825554724 outer SHA 39920c2671c0fe7fa55ab881c177f3ce4fbe4f8722bf6268577f9832f65c6488，Dot实下载双 ZIP 校验，内 IPA **135513468 bytes SHA256 16b36c4f8c9d0f3aed802c120ffbcc337440bad9483a4ee5b85377c2573cf912**。主App arm64、Widget、Metal、英文和中文 Core ML 均存在，无签名或嵌入profile。保存 Library libfile_3462e61a6e9c81919a31edf1fbbdb7e3，已在 Dot 私聊送达消息 Sentinel_97074cb75e448191a2b2d033d5d28ecd。不要重复发送；无模拟器、真机运行未验收。
+- 依据旧实机录屏 10.25–11.25/13.25–14s 矩形纵长回收/扩散团（不是说已知 #753 真机复现），`a8b8618` 调整同一稳定粒子群的实际 Metal 位置：在部分扩散段用物理空间 square-to-disc 连续映射，保持圆形包络，再平滑过渡至原有完整 viewport field；bloom ≥0.92 完全保留原始场，bloom=0 完全保留原来的黑球/白眼位置，不额外遮罩、贴图、重生粒子或修改端点。仅在 travelling bloom 部分运行新计算，idle无新增变换；源设计预期消除收回时矩形帘感，未证明实际手感。
+- `2993b2c0146b09a3e8ba71ac24e71da2876f2279` #755 run 51734364037 排队，仅 device Release 和源预检；实际从该源前一commit下载19个检查文件、执行完整新Python gate，30 aspect/bloom 数学参照组合、46 uniforms及YAML均通过。静态数值是参照几何，不是 Metal 画面或模拟器；不启动任何模拟器。下一步核对#755实际结果和唯一artifact；继续审查高频Dock残影/渐进模糊；不重复交付#753，1/1 08目标不变。
+
 ## 12 月 25 日 12:45 · 原生 Mori 输入框与真机编译交接
 
 - 用户在原 FocusClock 窗口最新明确要求：**停止一切模拟器测试、UI 测试、模拟器截图与录屏**，只做源码/静态审查、iPhone OS Release 编译、IPA 完整性校验，交付时只给 IPA 及 GitHub IPA 链接。旧 QA 记录仅作历史证据，禁止重新启动。用户拒绝 #745 自绘通知效果，#749 改回 SwiftUI List + swipeActions + 系统确认框；不将系统公开 API 说成完全等同通知中心专用动画。

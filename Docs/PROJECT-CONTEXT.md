@@ -10,6 +10,9 @@
 本次设备编译源码 `dea1825c22be2907f2c1ff20f928d9dae89e4263`
 稳定分支：`main`（禁止擅自修改、合并或重置）
 
+## 12 月 25 日 17:28 · #774 实际编译纠正
+- [#774](https://github.com/sleepy177/FocusClock/actions/runs/51762464915) source 8686675a63479cd92defa068d7f2a3f57d0dfdbe 已实际通过完整静态预检、Metal 和扩展目标步骤，但主 App Swift 编译报告 MoriWaveTransition.swift:239，visualEffect 多语句闭包缺少显式 return，因而实际未产出 IPA。只修此真实类型错误后重试 Release，不启用模拟器，也不削弱静态检查标准。
+
 ## 12 月 25 日 17:22 · 对此前反复明确的三个问题实施修复
 
 - 用户 17:06–17:18 再次纠正长期要求，明确这些不是新加功能，而是以前已说过的遗漏/退化：Mori 健康卡开场和真实思考吸入、进出光学黑洞、四 Dock 白闪与遮罩、日/周/月真实日期从原处展开如新建任务。已写进 AGENTS.md 固定防退化清单以及 Interface-QA.md；不得以后因切换窗口遗漏。

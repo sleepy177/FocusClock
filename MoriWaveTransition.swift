@@ -240,7 +240,7 @@ struct MoriPortalOptics: AnimatableModifier {
             let localFrame = geometry.frame(in: .global)
             let localOrigin = CGPoint(x: front.origin.x + viewport.minX - localFrame.minX,
                                       y: front.origin.y + viewport.minY - localFrame.minY)
-            effect.layerEffect(ShaderLibrary.default.moriPortalLens(
+            return effect.layerEffect(ShaderLibrary.default.moriPortalLens(
                 .float2(localOrigin), .float(Float(front.radius)),
                 .float(Float(min(1, max(0, front.energy + front.gravity / 35)))),
                 .float(Float(p)), .boundingRect),

@@ -203,6 +203,83 @@ struct L10n {
         t(zh: "版本 \(version) · 构建 \(build)", en: "Version \(version) · Build \(build)",
           ko: "버전 \(version) · 빌드 \(build)", ja: "バージョン \(version) · ビルド \(build)", ru: "Версия \(version) · Сборка \(build)")
     }
+    /// Never show an untrusted remote error body as app-owned UI. Keep the
+    /// real status code and translate only the app's known failure categories.
+    func moriOnlineError(_ error: MoriAIServiceError) -> String {
+        switch error {
+        case .invalidEndpoint:
+            return t(zh: "Mori 服务地址无效。请在设置中检查 HTTPS 地址。",
+                     en: "The Mori service address is invalid. Check its HTTPS address in Settings.",
+                     ko: "Mori 서비스 주소가 잘못되었습니다. 설정에서 HTTPS 주소를 확인하세요.",
+                     ja: "Mori のサービスアドレスが無効です。設定で HTTPS アドレスを確認してください。",
+                     ru: "Некорректный адрес сервиса Mori. Проверьте адрес HTTPS в настройках.")
+        case .invalidResponse:
+            return t(zh: "Mori 收到了无法识别的回复。请稍后重试。",
+                     en: "Mori received an unrecognized response. Please try again later.",
+                     ko: "Mori가 알 수 없는 응답을 받았습니다. 잠시 후 다시 시도하세요.",
+                     ja: "Mori は認識できない応答を受信しました。しばらくしてから再試行してください。",
+                     ru: "Mori получил непонятный ответ. Повторите попытку позже.")
+        case .redirected:
+            return t(zh: "服务地址已重定向。为保护隐私，消息未转发；请检查设置。",
+                     en: "The service redirected the request. To protect your privacy, it was not forwarded. Check Settings.",
+                     ko: "서비스 주소가 변경되었습니다. 개인정보 보호를 위해 요청을 전달하지 않았습니다. 설정을 확인하세요.",
+                     ja: "サービスがリダイレクトを返しました。プライバシー保護のため転送していません。設定を確認してください。",
+                     ru: "Сервис вернул перенаправление. Для защиты приватности запрос не был перенаправлен. Проверьте настройки.")
+        case .httpStatus(let status):
+            switch status {
+            case 401, 403:
+                return t(zh: "服务拒绝了请求（HTTP \(status)）。请检查服务访问权限。",
+                         en: "The service denied the request (HTTP \(status)). Check service access.",
+                         ko: "서비스에서 요청을 거부했습니다(HTTP \(status)). 접근 권한을 확인하세요.",
+                         ja: "サービスがリクエストを拒否しました（HTTP \(status)）。アクセス権限を確認してください。",
+                         ru: "Сервис отклонил запрос (HTTP \(status)). Проверьте права доступа.")
+            case 413:
+                return t(zh: "服务拒绝了过大的请求（HTTP 413）。请缩短消息后重试。",
+                         en: "The service rejected a request that was too large (HTTP 413). Try a shorter message.",
+                         ko: "요청이 너무 커서 서비스가 거부했습니다(HTTP 413). 메시지를 줄여 다시 시도하세요.",
+                         ja: "リクエストが大きすぎるため拒否されました（HTTP 413）。メッセージを短くして再試行してください。",
+                         ru: "Сервис отклонил слишком большой запрос (HTTP 413). Попробуйте более короткое сообщение.")
+            case 429:
+                return t(zh: "服务限制了请求频率（HTTP 429）。请稍后重试。",
+                         en: "The service is limiting requests (HTTP 429). Try again later.",
+                         ko: "서비스의 요청 빈도가 제한되었습니다(HTTP 429). 잠시 후 다시 시도하세요.",
+                         ja: "サービスがリクエスト頻度を制限しています（HTTP 429）。しばらくして再試行してください。",
+                         ru: "Сервис ограничил частоту запросов (HTTP 429). Повторите попытку позже.")
+            default:
+                return t(zh: "Mori 服务请求失败（HTTP \(status)）。请稍后重试，或检查服务配置。",
+                         en: "The Mori service request failed (HTTP \(status)). Try again later or check its configuration.",
+                         ko: "Mori 서비스 요청에 실패했습니다(HTTP \(status)). 잠시 후 다시 시도하거나 서비스 설정을 확인하세요.",
+                         ja: "Mori のリクエストに失敗しました（HTTP \(status)）。しばらくしてから再試行するか、サービス設定を確認してください。",
+                         ru: "Запрос к сервису Mori не удался (HTTP \(status)). Повторите попытку позже или проверьте настройки сервиса.")
+            }
+        case .messageTooLong:
+            return t(zh: "单条消息过长，请缩短后重试。", en: "The message is too long. Shorten it and try again.",
+                     ko: "메시지가 너무 깁니다. 줄여서 다시 시도하세요.", ja: "メッセージが長すぎます。短くして再試行してください。",
+                     ru: "Сообщение слишком длинное. Сократите его и повторите попытку.")
+        case .emptyReply:
+            return t(zh: "Mori 暂时没有生成回复，请再试一次。", en: "Mori did not receive a reply. Please try again.",
+                     ko: "Mori가 답변을 받지 못했습니다. 다시 시도하세요.", ja: "Mori は応答を受信できませんでした。もう一度お試しください。",
+                     ru: "Mori не получил ответ. Повторите попытку.")
+        case .responseTooLarge:
+            return t(zh: "Mori 收到的回复过大，请尝试缩短问题后重试。",
+                     en: "The reply was too large. Try a shorter question.",
+                     ko: "답변이 너무 큽니다. 질문을 줄여 다시 시도하세요.",
+                     ja: "応答が大きすぎます。質問を短くして再試行してください。",
+                     ru: "Ответ оказался слишком большим. Попробуйте более короткий вопрос.")
+        case .timeout:
+            return t(zh: "Mori 这次思考超时了，网络或模型服务响应较慢。请重试。",
+                     en: "Mori's request timed out. The network or service may be slow. Please retry.",
+                     ko: "Mori 요청 시간이 초과되었습니다. 네트워크나 서비스가 느릴 수 있습니다. 다시 시도하세요.",
+                     ja: "Mori のリクエストがタイムアウトしました。ネットワークやサービスが遅い可能性があります。再試行してください。",
+                     ru: "Истекло время ожидания Mori. Возможно, сеть или сервис работают медленно. Повторите попытку.")
+        case .network:
+            return t(zh: "暂时无法连接 Mori 服务，请检查网络后重试。",
+                     en: "Could not connect to the Mori service. Check your network and retry.",
+                     ko: "Mori 서비스에 연결할 수 없습니다. 네트워크를 확인하고 다시 시도하세요.",
+                     ja: "Mori のサービスに接続できませんでした。ネットワークを確認して再試行してください。",
+                     ru: "Не удалось подключиться к сервису Mori. Проверьте сеть и повторите попытку.")
+        }
+    }
     func backgroundPhotoLabel(_ index: Int) -> String {
         t(zh: "背景照片 \(index)", en: "Background photo \(index)", ko: "배경 사진 \(index)",
           ja: "背景写真 \(index)", ru: "Фоновое фото \(index)")
@@ -5171,7 +5248,11 @@ struct ContentView: View {
                 activeChatRecipient = nil
             } catch {
                 guard activeChatRequestID == requestID else { return }
-                moriChatError = error.localizedDescription
+                if let failure = error as? MoriAIServiceError {
+                    moriChatError = l10n.moriOnlineError(failure)
+                } else {
+                    moriChatError = error.localizedDescription
+                }
                 moriChatPhase = .failed
                 activeChatRequestID = nil
                 activeChatTask = nil

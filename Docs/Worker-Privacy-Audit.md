@@ -2,6 +2,12 @@
 
 本文件依据 5ad1bcad / #781 实际源代码核查及本轮客户端改动，不代表已检查生产账户日志或已发布新的 Worker。正式隐私政策需要与实际部署及用户选择一致，不能把源代码的意图当成服务方的保留承诺。没有调用真实在线聊天、读取用户实际对话或访问任何 API 密钥。
 
+## 12 月 26 日 · 真实客户端有界接收与服务上线额外门槛
+
+- 客户端改用 [URLSession.bytes](https://developer.apple.com/documentation/foundation/urlsession/bytes%28for%3Adelegate%3A%29) 128KiB实际解码字节硬边界、原始回复12,000 UTF-16单元。已知过大的声明或第一个越界字节即取消Task；不会以未完成回复覆盖/污染聊天历史。非2xx只认HTTP状态，不解析/展示服务返回的任意error内容，新本地译文为五种支持语言。新的成功回复仍由服务生成。自定义端点功能、实际同意/撤回/本机模式隔离与取消结果守卫不变。
+- Apple [ephemeral 配置](https://developer.apple.com/documentation/foundation/urlsessionconfiguration/ephemeral) 默认不写磁盘但仍可在进程内保有状态。本轮实际关闭 `httpShouldSetCookies`、`httpCookieStorage`、`urlCredentialStorage`、`urlCache` 和每请求cookie；[credential store nil](https://developer.apple.com/documentation/foundation/urlsessionconfiguration/urlcredentialstorage)、[cache nil](https://developer.apple.com/documentation/foundation/urlsessionconfiguration/urlcache) 为官方机制。无新身份数据、凭据、后台上传或信任绕过。取消本机接收并不回收服务已经接收的消息。
+- 直接读当前协议源 `worker/src/index.ts`：GET `/health` 无条件返回 `status=ok`，实际不尝试查询上游或秘密配置，故不能以此端点成功证明生产LLM已可用。POST `/chat` 仅实际按CF-Connecting-IP约10/60s限制，没有可证的客户端准入或全局每日/每用户费用上限；此不是生产安全完成。公网分发须另行授权并验证可行服务端身份/滥用与整体预算控制（不能用客户端内嵌密钥），还有实际Cloudflare/DeepSeek日志、留存、合规授权、用户权利与必要的生产正常回复实证。没有改动/触发部署、读取账户/秘密、真实探测或调用DeepSeek。当前代码和小型纯Foundation回归不构成在线可用保证。
+
 ## 设备端数据与用户控制
 
 - Mori 读取/展示健康数据需独立 HealthKit 权限；真实离线助手接收用户设备端问题、近七日专注汇总/中断数/待办数，不读取健康数据，不发网络聊天。在线请求没有自动附带健康、专注、任务、设备记录；但用户主动输入的文本自身可能包含个人资料，不能声称其中绝无敏感信息。

@@ -10,6 +10,8 @@
 - **现有App icon实证**：源 `Assets.xcassets/AppIcon.appiconset/FocusClock.png` 实为JPEG 1024×1024/8bit RGB（三通道，无透明源）；文件后缀与实际编码不一致，但#800无编译警告、actool实际产iPhone120px/iPad152px PNG及Assets.car且Info.plist已有AppIcon索引。[Apple app icons](https://developer.apple.com/design/human-interface-guidelines/app-icons)要求1024正方形bitmap或Icon Composer；当前未证实实际上架阻断，也不为后缀改画/去除原素材来源元数据。正式签名ASC时核真正Asset catalog大图像和icon验证；无模拟器截图。
 
 - 最新 #801 (`b2f7478`/run51825906331) 真实两job成功，旧206和新增151原生控件/轮选择合成通过；实包136100471 bytes，无签名，两端1.0/build801可追溯，5国语言15表135值、双PrivacyInfo/BGE/MIT/Metal验证。实际物理UI/选择/屏幕阅读器/签名/线上服务/提审仍待。
+- **线上Mori真实客户端安全与服务发布必须分开验收**：本轮源将成功回复限制在128KiB解码字节/12,000 UTF-16、禁止隐式cookie/cache/credential，失败仅本机五语言与真实HTTP，取消及同接收方明确同意保留。#801旧源实时接收无上界。真实Worker `/health` 是固定ok而非生产LLM检查，`/chat` 只有IP限频、无可证准入/全局费用配额。独立服务端滥用/花费控制、生产实际成功回复与保留证据仍是上线前门槛，未调用/部署任何真实服务，不以内嵌secret替代。见 [Worker-Privacy-Audit.md](Worker-Privacy-Audit.md)。
+
 ## 2026-12-26 · 精确第三方源码/模型、权限本地化及实际二进制隐私核对（正式分发仍待实际审查）
 
 - **本机双语编码器授权与来源已实证。** #798 实际 `CoachAssets/manifest.json` 指向 [BAAI/bge-small-zh-v1.5 固定 7999e1d…](https://huggingface.co/BAAI/bge-small-zh-v1.5/blob/7999e1d3359715c523056ef9478215996d62a620/README.md) 和 [BAAI/bge-small-en-v1.5 固定 5c38ec7…](https://huggingface.co/BAAI/bge-small-en-v1.5/blob/5c38ec7c405ec4b44b94cc5a9bb96e735b38267a/README.md)；2026-12-26实际查阅两精确版本官方模型卡，均标MIT且允许免费商业使用。[官方 FlagEmbedding MIT](https://github.com/FlagOpen/FlagEmbedding/blob/master/LICENSE) 与工程/实包 `CoachAssets/LICENSE-BGE.txt` 1065 bytes SHA256 `587a673933425dbc36ec61268d3b954051b2d3ef3c9b322ede357976055ffdd5` 含版权许可。编译锁原始weights SHA256中文 `354763b9b1357bc9c44f62c6be2276321081ed2567773608c0d0785b61d5a026`，英文 `3c9f31665447c8911517620762200d2245a2518d6e7208acc78cd9db317e21ad` 与实包元数据一致；转换FP32、96 token、端侧语义分类非文本生成，不替代线上DeepSeek/产线/大陆备案证明。

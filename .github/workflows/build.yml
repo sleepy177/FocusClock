@@ -172,6 +172,7 @@ jobs:
           island_widget = pathlib.Path("FocusLiveActivityWidget.swift").read_text()
           behavior = pathlib.Path("MoriLifeSystem.swift").read_text()
           ai_service = pathlib.Path("MoriAIService.swift").read_text()
+          reply_host = pathlib.Path("Scripts/MoriReplyLimitCheck.swift").read_text()
           mori_storage = pathlib.Path("MoriConversationStorage.swift").read_text()
           record_storage = pathlib.Path("FocusCollectionStorage.swift").read_text()
           insights_policy = pathlib.Path("FocusInsightsPolicy.swift").read_text()
@@ -331,6 +332,28 @@ jobs:
               "Mori hero persists across chat stages": "private var moriHero: some View" in app and "private var expandedStage" not in app,
               "daily insight has no pie chart": "CustomTodayPieChart" not in app,
               "chat payload enforces Worker limits": "data.count <= 20_000" in ai_service and "testChineseHistoryRespectsWorkerByteLimit" in chat_tests,
+              "online replies are bounded and cancellable before persistence": (all(x in ai_service for x in (
+                  "maximumBodyBytes = 128 * 1_024", "maximumReplyUnits = 12_000",
+                  "declaredLength <= Int64(Self.maximumBodyBytes)", "data.count < Self.maximumBodyBytes",
+                  "session.bytes(for: request)", "let transfer = bytes.task", "defer { transfer.cancel() }",
+                  "withTaskCancellationHandler", "try validateReplyStatus(http.statusCode)",
+                  "MoriReplyBuffer(declaredLength: http.expectedContentLength)", "try buffer.append(byte)",
+                  "try Task.checkCancellation()", "raw.utf16.count <= MoriReplyBuffer.maximumReplyUnits",
+                  "data.count <= MoriReplyBuffer.maximumBodyBytes", "try decodeReply(buffer.data)",
+                  "latest.content.utf16.count <= maximumMessageUnits"))
+                  and "session.data(for: request)" not in ai_service
+                  and all(x in reply_host for x in ("exact byte budget accepted", "failed append never grows buffer",
+                      "exact outgoing message", "one extra UTF-16 unit", "no remote error masquerades as a reply",
+                      "pre-cancelled request stops before session creation", "Host bounded Mori reply"))),
+              "online requests avoid implicit session state and remote error text": (all(x in ai_service for x in (
+                  "configuration.httpShouldSetCookies = false", "configuration.httpCookieAcceptPolicy = .never",
+                  "configuration.httpCookieStorage = nil", "configuration.urlCredentialStorage = nil",
+                  "configuration.urlCache = nil", "request.httpShouldHandleCookies = false",
+                  "completionHandler(nil)", "MoriAIServiceError.httpStatus(status)",
+                  "MoriAIServiceError.redirected"))
+                  and "decoded?.error" not in ai_service and "error.localizedDescription" not in ai_service
+                  and all(x in app for x in ("func moriOnlineError(_ error: MoriAIServiceError)",
+                      "moriChatError = l10n.moriOnlineError(failure)", "case .responseTooLarge:", "case 429:"))),
               "Mori composer stays keyboard-safe over live scrolling content": "private var moriChromeHeader: some View" in app and ".contentMargins(.top, moriHeaderHeight, for: .scrollContent)" in app and ".contentMargins(.bottom, moriComposerHeight, for: .scrollContent)" in app and "FocusScrollEdgeCoverage.composerBottomInset(chrome.safeAreaInsets.bottom, keyboardFocused: chatInputFocused)" in app and "testComposerFrostDoesNotTreatKeyboardAsHomeIndicator" in interaction_tests and "chrome.safeAreaInsets.top" in app and "if !showingConversation {" in app and "Opening an empty composer must not put the first health title behind the orb." in visual_tests and "coverage: moriScrollCoverage.bottom" in app and ".focusSoftScrollEdges(top: 20, bottom: 28" not in app and "chatComposer" in app,
               "Mori composer manually docks and returns with one native glass identity, real dragged pose and independent handoff": all(x in app for x in (
                   "private struct MoriComposerDockGeometry", "LongPressGesture(minimumDuration: 0.36", ".sequenced(before: DragGesture(minimumDistance: 0",
@@ -987,6 +1010,12 @@ jobs:
         run: |
           xcrun --sdk macosx swiftc -sdk "$(xcrun --sdk macosx --show-sdk-path)" -parse-as-library FocusChromeGeometry.swift LiquidSwipeMotion.swift Scripts/FocusCompactGeometryCheck.swift -o "$RUNNER_TEMP/focus-compact-geometry-check"
           "$RUNNER_TEMP/focus-compact-geometry-check"
+
+      - name: Verify bounded online reply and cancellation using standalone Foundation source on macOS host
+        timeout-minutes: 3
+        run: |
+          xcrun --sdk macosx swiftc -sdk "$(xcrun --sdk macosx --show-sdk-path)" -parse-as-library MoriLifeSystem.swift MoriConversationStorage.swift MoriAIService.swift Scripts/MoriReplyLimitCheck.swift -o "$RUNNER_TEMP/mori-reply-limit-check"
+          "$RUNNER_TEMP/mori-reply-limit-check"
 
       - name: Parse UI sources
         run: xcrun swiftc -parse ContentView.swift FocusClockApp.swift FocusCompletionReminderPolicy.swift FocusCompletionNotifications.swift FocusWidgetIntents.swift FocusTask.swift FocusInsightsPolicy.swift FocusBackgroundFileStorage.swift FocusInteractionMotion.swift LiquidSwipeMotion.swift MoriWaveTransition.swift MoriParticleView.swift MoriAppearance.swift MoriConversationStorage.swift FocusChromeGeometry.swift MoriAIService.swift Tests/FocusInteractionMotionTests.swift Tests/MoriVideoRegressionTests.swift

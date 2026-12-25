@@ -3,6 +3,14 @@
 Date: 2026-12-25  
 Branch: `work/mori-life-system`
 
+## 12 月 26 日 · 客户端Mori安全接收、原生错误提示、生产门槛（下一设备CI待证）
+
+- 实源发现 `URLSession.data(for:)` 旧路径一次性接收全部第三方回复，缺少实际解码字节和文本上限；自定义端点或异常服务可使进程内存、JSON/Markdown布局与持久聊天增长失控。现用 Apple [URLSession.bytes(for:)](https://developer.apple.com/documentation/foundation/urlsession/bytes%28for%3Adelegate%3A%29) 读取真正异步字节序列：先拒绝超过128KiB的已知长度，再以实际解码收到的字节计数，在下一字节会越界前取消 `AsyncBytes.task`，缺声明/压缩等不绕过；JSON解码前和回复原始UTF-16 12,000单元再作防御性上限。默认Worker上游实际max_tokens 700，正常小回复不截断；超大回复整体失败，不写入半段/污染历史。迁移来的超大原始最新用户消息也须先符合同一2,000 UTF-16上限再编码，历史同接收方的前缀保留整字符，真正新消息不被截断。
+- 真实status先于处理数据，300–399明确拒绝重定向，非2xx只用HTTP状态分类，本机不解码/展示任意服务error正文或网络底层原文字串；在线可识别错误以当前应用用户所选中、英、韩、日、俄语自然显示，401/403、413、429区分，无法解析/空回复/超限/超时/网络有清晰可重试信息。任意正常回复仍由用户选择的服务生成，非信任App自有文案。
+- 公开 Foundation [ephemeral](https://developer.apple.com/documentation/foundation/urlsessionconfiguration/ephemeral) 本身仍可保留进程内cookie、credential/cache；关闭真实自动cookie发送/接受、三者storage和每请求cookie处理，不额外引入授权信息或证书信任绕过。实际Task取消在建立会话前、读取过程中、解析前检查并取消网络任务；现有接收方/模式/明确同意检查、转发拒绝和已提交取消/撤回后结果ID守卫继续。只停止未来发送与本机结果接收，不能从服务器撤回其实际已收到的内容。所有用户认可的 #787 原生视觉、输入/健康吸入/思考转换和独立本机模式不改。
+- 本地隔离源静态（五语言、旧全部固定视觉/168轨67,536采样等）及两YAML真实通过；本轮新增单独有界Mac Foundation合成执行，测试实际服务代码精确字节、越界不增长、Unicode/emoji/JSON、重定向与真实状态、超大旧消息和同接收方隔离，先取消任务不创建会话；保留原两宿主及全静态，**不请求任何线上服务、不使用用户数据、不模拟器**。需要真实签名设备离线/线上明确同意、取消/错误及正常服务回复验收。
+- 生产只读源码发现 `/health` 固定返回ok，不探查secret、DeepSeek/V4.1账号/实际输出，不能作为聊天可用证明；`/chat` 实际仅来源IP限频10/60秒且无应用请求认证或全局每日/每人费用门槛。公网发布前仍需实际开发者/服务端认证、整体花费与滥用配额、真正生产凭据/响应及各方保留、正式地区合规；不靠客户端内嵌secret，不称服务已经可用/零保留，不改Worker任何文件、不部署、不调用health/chat。结果亦写入 Worker-Privacy-Audit，main不动。
+
 ## 12 月 26 日 02:12 · #801真实设备编译、151新增宿主及两端实际构建号验包并交付
 
 - source `b2f7478a12e86a2c826f877114cdcab25df31879`，[#801 run51825906331](https://github.com/sleepy177/FocusClock/actions/runs/51825906331) 两job实际terminal success；49份Git源/资源/workflow与当地全静态一致，原真实Mac恢复/隐私/通知宿主47秒、独立host3秒，保留206几何/节律回归且 `Host native control layout and adjustable wheels: 151 compact/AX photo, chart, menu and safe hour-minute adjustment cases; no graphics runtime invoked.` 实际新增含相同真实源归属gate；Swift parse/XcodeGen及原用户全部固定视觉静态通过。Xcode26.6/iPhoneOS26.5 SDK ARM64 Release实际 **BUILD SUCCEEDED**，日志无warning。

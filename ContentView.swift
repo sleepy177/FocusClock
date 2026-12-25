@@ -73,107 +73,6 @@ extension View {
     }
 }
 
-// MARK: - Live Activity Manager (Shared FocusActivityAttributes lives in FocusActivityAttributes.swift)
-
-@MainActor
-private enum FocusLiveActivityManager {
-#if canImport(ActivityKit)
-    private static var activityRevision = 0
-#endif
-    static func start(mode: ClockMode, title: String, colorHex: String, totalSeconds: Int, endDate: Date?, startDate: Date?, langRaw: String) {
-#if canImport(ActivityKit)
-        guard #available(iOS 16.2, *) else { return }
-        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-        activityRevision += 1
-        let revision = activityRevision
-        Task {
-            guard revision == activityRevision else { return }
-            for activity in Activity<FocusActivityAttributes>.activities {
-                await activity.end(nil, dismissalPolicy: .immediate)
-            }
-            guard revision == activityRevision else { return }
-            let state = FocusActivityAttributes.ContentState(
-                modeRaw: mode.rawValue, title: title, colorHex: colorHex,
-                isPaused: false, isCompleted: false, totalSeconds: totalSeconds,
-                endDate: endDate, startDate: startDate,
-                frozenSeconds: mode == .countdown ? totalSeconds : 0,
-                langRaw: langRaw
-            )
-            let attributes = FocusActivityAttributes(sessionID: UUID().uuidString)
-            let content = ActivityContent(state: state, staleDate: endDate)
-            do {
-                _ = try Activity.request(attributes: attributes, content: content, pushType: nil)
-            } catch {}
-        }
-#endif
-    }
-    static func update(mode: ClockMode, title: String, colorHex: String, totalSeconds: Int, isPaused: Bool, endDate: Date?, startDate: Date?, frozenSeconds: Int, langRaw: String) {
-#if canImport(ActivityKit)
-        guard #available(iOS 16.2, *), ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-        activityRevision += 1
-        let revision = activityRevision
-        let state = FocusActivityAttributes.ContentState(
-            modeRaw: mode.rawValue, title: title, colorHex: colorHex,
-            isPaused: isPaused, isCompleted: false, totalSeconds: totalSeconds,
-            endDate: isPaused ? nil : endDate, startDate: isPaused ? nil : startDate,
-            frozenSeconds: frozenSeconds,
-            langRaw: langRaw
-        )
-        let content = ActivityContent(state: state, staleDate: isPaused ? nil : endDate)
-        Task {
-            guard revision == activityRevision else { return }
-            // A widget may have ended/replaced the old Activity while the
-            // app was suspended. Always resolve an existing Activity afresh.
-            if let activity = Activity<FocusActivityAttributes>.activities.first {
-                await activity.update(content)
-            } else {
-                let attributes = FocusActivityAttributes(sessionID: UUID().uuidString)
-                _ = try? Activity.request(attributes: attributes, content: content, pushType: nil)
-            }
-        }
-#endif
-    }
-    /// Recovery of a journaled end may precede the abandoned intent's
-    /// ActivityKit cleanup. Only dismiss activities captured while idle;
-    /// a newer Start invalidates this revision and owns its own clock.
-    static func clearRecoveredIdleActivities() {
-#if canImport(ActivityKit)
-        guard #available(iOS 16.2, *) else { return }
-        activityRevision += 1
-        let revision = activityRevision
-        let activities = Activity<FocusActivityAttributes>.activities
-        Task {
-            for activity in activities {
-                guard revision == activityRevision else { return }
-                let latest = FocusWidgetSharedStore.load()
-                guard !latest.isRunning, !latest.isPaused else { return }
-                await activity.end(nil, dismissalPolicy: .immediate)
-            }
-        }
-#endif
-    }
-
-    static func end(completedNaturally: Bool, mode: ClockMode, title: String, colorHex: String, totalSeconds: Int, recordedSeconds: Int, langRaw: String) {
-#if canImport(ActivityKit)
-        guard #available(iOS 16.2, *) else { return }
-        activityRevision += 1
-        let activities = Activity<FocusActivityAttributes>.activities
-        guard !activities.isEmpty else { return }
-        let finalState = FocusActivityAttributes.ContentState(
-            modeRaw: mode.rawValue, title: title, colorHex: colorHex,
-            isPaused: false, isCompleted: completedNaturally, totalSeconds: totalSeconds,
-            endDate: nil, startDate: nil, frozenSeconds: recordedSeconds,
-            langRaw: langRaw
-        )
-        let finalContent = ActivityContent(state: finalState, staleDate: nil)
-        let policy: ActivityUIDismissalPolicy = completedNaturally ? .after(Date().addingTimeInterval(4)) : .immediate
-        Task {
-            for activity in activities { await activity.end(finalContent, dismissalPolicy: policy) }
-        }
-#endif
-    }
-}
-
 // MARK: - Constants
 
 private enum AppRadius {
@@ -6413,7 +6312,7 @@ struct ContentView: View {
             if isRunning || isPaused {
                 reconcileLiveActivityAfterRestore()
             } else if recoveredIdle {
-                FocusLiveActivityManager.clearRecoveredIdleActivities()
+                FocusLiveActivityCoordinator.clearOrphansIfIdle()
             }
             return
         }
@@ -6495,13 +6394,19 @@ struct ContentView: View {
             snapshot = recovered
             recoveredRecordedFinish = true
             FocusWidgetSharedStore.save(snapshot)
-            FocusLiveActivityManager.clearRecoveredIdleActivities()
+            FocusLiveActivityCoordinator.clearOrphansIfIdle()
         }
         guard snapshot.isRunning || snapshot.isPaused || allowInactive || recoveredRecordedFinish ||
               (snapshot.restoreAfterFocusSeconds != nil && snapshot.sessionCompletedAt == nil) else { return }
+        if (snapshot.isRunning || snapshot.isPaused), snapshot.sessionID == nil {
+            // Legacy timer: persist its logical identity before publishing
+            // an Activity. The Activity must never have an invented ID.
+            snapshot.sessionID = UUID()
+            FocusWidgetSharedStore.save(snapshot)
+        }
         pendingEndSessionID = nil
         hasStartedSessionBefore = true
-        activeSessionIdentity = snapshot.sessionID ?? ((snapshot.isRunning || snapshot.isPaused) ? UUID() : nil)
+        activeSessionIdentity = snapshot.sessionID
         mode = ClockMode(rawValue: snapshot.modeRaw) ?? .countdown
         totalSessionSeconds = max(1, snapshot.totalSeconds)
         activeSessionTaskTitle = (snapshot.isRunning || snapshot.isPaused) ? snapshot.title : ""
@@ -6524,16 +6429,14 @@ struct ContentView: View {
     }
 
     private func reconcileLiveActivityAfterRestore() {
-        guard scenePhase == .active, isRunning || isPaused else { return }
-        // Recreate the activity in the foreground if permission or an older
-        // intent invocation prevented background Activity.request.
-        FocusLiveActivityManager.update(
-            mode: mode, title: currentSessionTitle, colorHex: activeColorHexString,
-            totalSeconds: totalSessionSeconds, isPaused: isPaused,
-            endDate: targetEndDate, startDate: sessionStartDate,
-            frozenSeconds: mode == .countdown ? remainingSeconds : elapsedSeconds,
-            langRaw: appLanguage.rawValue
-        )
+        guard scenePhase == .active else { return }
+        if (isRunning || isPaused), let id = activeSessionIdentity {
+            // The coordinator reads the committed snapshot again when its
+            // previous ActivityKit operation has actually finished.
+            FocusLiveActivityCoordinator.refresh(sessionID: id, startIfMissing: true)
+        } else if !isRunning && !isPaused {
+            FocusLiveActivityCoordinator.clearOrphansIfIdle()
+        }
     }
 
     private func syncHomeWidget() {
@@ -6611,8 +6514,8 @@ struct ContentView: View {
         }
         hapticMediumTrigger += 1
         withAnimation(.spring(response: 0.44, dampingFraction: 0.76)) { isRunning = true; isPaused = false }
-        FocusLiveActivityManager.start(mode: mode, title: currentSessionTitle, colorHex: activeColorHexString, totalSeconds: totalSessionSeconds, endDate: targetEndDate, startDate: sessionStartDate, langRaw: appLanguage.rawValue)
         syncHomeWidget()
+        reconcileLiveActivityAfterRestore()
     }
 
     private func togglePauseResume() {
@@ -6636,8 +6539,8 @@ struct ContentView: View {
                 isPaused = true; isRunning = false
             }
         }
-        FocusLiveActivityManager.update(mode: mode, title: currentSessionTitle, colorHex: activeColorHexString, totalSeconds: totalSessionSeconds, isPaused: isPaused, endDate: targetEndDate, startDate: sessionStartDate, frozenSeconds: mode == .countdown ? remainingSeconds : elapsedSeconds, langRaw: appLanguage.rawValue)
         syncHomeWidget()
+        reconcileLiveActivityAfterRestore()
     }
 
     private func finishSession(completedNaturally: Bool) {
@@ -6679,7 +6582,16 @@ struct ContentView: View {
             saveRecords()
         }
 
-        FocusLiveActivityManager.end(completedNaturally: completedNaturally, mode: sessionMode, title: sessionTitle, colorHex: sessionColorHex, totalSeconds: sessionTotal, recordedSeconds: recordedSeconds, langRaw: appLanguage.rawValue)
+        // Publish the end only after the canonical idle state is saved.
+        // Its logical ID is retained locally even though the next Start
+        // will have a distinct ID.
+        func publishFinishedActivity() {
+            FocusLiveActivityCoordinator.finish(sessionID: recordID,
+                completedNaturally: completedNaturally, modeRaw: sessionMode.rawValue,
+                title: sessionTitle, colorHex: sessionColorHex, totalSeconds: sessionTotal,
+                recordedSeconds: recordedSeconds, langRaw: appLanguage.rawValue,
+                showCompleted: completedNaturally)
+        }
 
         if completedNaturally {
             hapticSuccessTrigger += 1
@@ -6696,6 +6608,7 @@ struct ContentView: View {
                 resetToFocusMinutes()
             }
             syncHomeWidget()
+            publishFinishedActivity()
             return
         }
 
@@ -6708,6 +6621,7 @@ struct ContentView: View {
             } else { elapsedSeconds = 0 }
         }
         syncHomeWidget()
+        publishFinishedActivity()
     }
 
     private func syncTimerWithClock() {

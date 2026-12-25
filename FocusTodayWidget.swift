@@ -94,7 +94,7 @@ private struct FocusTodayWidgetView: View {
     private func actionButton(now: Date) -> some View {
         let countdownExpired = snapshot.hasExpiredCountdown(at: now)
         if countdownExpired {
-            Button(intent: EndFocusWidgetIntent()) {
+            Button(intent: EndFocusWidgetIntent(snapshot: snapshot)) {
                 Label(snapshot.localized("完成并同步", "Complete & sync", "완료 및 동기화", "完了して同期", "Завершить и синхронизировать"), systemImage: "checkmark")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(focusContrastForeground(for: tint, colorScheme: colorScheme))
@@ -105,7 +105,7 @@ private struct FocusTodayWidgetView: View {
             .buttonStyle(.plain)
         } else if snapshot.isRunning || snapshot.isPaused {
             HStack(spacing: 7) {
-                Button(intent: ToggleFocusWidgetIntent()) {
+                Button(intent: ToggleFocusWidgetIntent(snapshot: snapshot)) {
                     Label(snapshot.isPaused ? snapshot.localized("继续", "Resume", "계속", "再開", "Продолжить") : snapshot.localized("暂停", "Pause", "일시 정지", "一時停止", "Пауза"), systemImage: snapshot.isPaused ? "play.fill" : "pause.fill")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.primary)
@@ -114,7 +114,7 @@ private struct FocusTodayWidgetView: View {
                         .background(tint.opacity(0.13), in: Capsule())
                 }
                 .buttonStyle(.plain)
-                Button(intent: EndFocusWidgetIntent()) {
+                Button(intent: EndFocusWidgetIntent(snapshot: snapshot)) {
                     Image(systemName: "stop.fill")
                         .font(.system(size: 11, weight: .bold))
                         .foregroundStyle(focusReadableAccent(for: .red, colorScheme: colorScheme))

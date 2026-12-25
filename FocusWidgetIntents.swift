@@ -18,9 +18,24 @@ struct ToggleFocusWidgetIntent: LiveActivityIntent {
     static var title: LocalizedStringResource = "暂停或继续"
     static var description = IntentDescription("直接从桌面暂停或继续计时。")
     static var openAppWhenRun: Bool = false
+    // Timeline-owned parameters are internal widget controls, not a Shortcut form.
+    static var isDiscoverable: Bool = false
+
+    @Parameter(title: "Session ID", default: "") var expectedSessionID: String
+    @Parameter(title: "Session State", default: "") var expectedPhase: String
+    @Parameter(title: "Current Timer", default: false) var currentFallback: Bool
+
+    init() {}
+    init(snapshot: FocusWidgetSnapshot) {
+        expectedSessionID = snapshot.sessionID?.uuidString ?? ""
+        expectedPhase = snapshot.isPaused ? "paused" : "running"
+        currentFallback = false
+    }
+    init(currentFallback: Bool) { self.currentFallback = currentFallback }
 
     func perform() async throws -> some IntentResult {
-        await FocusWidgetIntentController.toggle()
+        await FocusWidgetIntentController.toggle(expectedID: expectedSessionID,
+            expectedPhase: expectedPhase, currentFallback: currentFallback)
         return .result()
     }
 }
@@ -29,9 +44,22 @@ struct EndFocusWidgetIntent: LiveActivityIntent {
     static var title: LocalizedStringResource = "结束专注"
     static var description = IntentDescription("结束当前专注，并在下次打开 App 时补全记录。")
     static var openAppWhenRun: Bool = false
+    // Timeline-owned parameters are internal widget controls, not a Shortcut form.
+    static var isDiscoverable: Bool = false
+
+    @Parameter(title: "Session ID", default: "") var expectedSessionID: String
+    @Parameter(title: "Current Timer", default: false) var currentFallback: Bool
+
+    init() {}
+    init(snapshot: FocusWidgetSnapshot) {
+        expectedSessionID = snapshot.sessionID?.uuidString ?? ""
+        currentFallback = false
+    }
+    init(currentFallback: Bool) { self.currentFallback = currentFallback }
 
     func perform() async throws -> some IntentResult {
-        await FocusWidgetIntentController.finish()
+        await FocusWidgetIntentController.finishFromWidget(expectedID: expectedSessionID,
+            currentFallback: currentFallback)
         return .result()
     }
 }
@@ -49,7 +77,7 @@ private enum FocusWidgetIntentController {
             // Reconcile a naturally expired countdown before allowing a restart.
             // Otherwise the widget could overwrite the finished session snapshot
             // before the app has a chance to persist its completion record.
-            await finish()
+            await finish(expectedSnapshot: snapshot)
             return
         }
         guard !snapshot.isRunning && !snapshot.isPaused else { return }
@@ -59,22 +87,37 @@ private enum FocusWidgetIntentController {
         FocusWidgetSharedStore.save(snapshot)
         FocusWidgetSharedStore.postCommand("sync")
         WidgetCenter.shared.reloadAllTimelines()
-        await FocusWidgetActivityBridge.publish(snapshot, startIfMissing: true)
+        if let id = snapshot.sessionID {
+            await FocusLiveActivityCoordinator.refresh(sessionID: id, startIfMissing: true).value
+        }
     }
 
-    static func toggle() async {
+    private static func accepts(_ snapshot: FocusWidgetSnapshot, expectedID: String,
+                                expectedPhase: String = "", currentFallback: Bool) -> Bool {
+        let accepted = FocusActivitySessionPolicy.acceptsWidgetCommand(snapshot,
+            expectedID: expectedID, expectedPhase: expectedPhase,
+            currentFallback: currentFallback, hasSharedContainer: FocusWidgetSharedStore.isSharedContainerAvailable)
+        if !accepted { WidgetCenter.shared.reloadAllTimelines() }
+        return accepted
+    }
+
+    static func toggle(expectedID: String, expectedPhase: String, currentFallback: Bool) async {
         guard FocusWidgetSharedStore.storageDefaults != nil else { return }
         var snapshot = FocusWidgetSharedStore.load()
-        guard snapshot.isRunning || snapshot.isPaused else { return }
+        guard accepts(snapshot, expectedID: expectedID, expectedPhase: expectedPhase,
+                      currentFallback: currentFallback) else { return }
         let now = Date()
 
         // Fallback controls (and cached widget timelines) can still show
         // pause/resume after zero. Settle the durable natural completion here
         // even if the app is not foregrounded, rather than leaving 00:00 stuck.
         if snapshot.hasExpiredCountdown(at: now) {
-            await finish()
+            await finish(expectedSnapshot: snapshot)
             return
         }
+        // Legacy snapshots can predate the immutable logical identity.
+        // Persist the normalized ID with the new clock state before ActivityKit.
+        if snapshot.sessionID == nil { snapshot.sessionID = UUID() }
         guard snapshot.toggle(at: now) else {
             FocusWidgetSharedStore.postCommand("sync")
             WidgetCenter.shared.reloadAllTimelines()
@@ -83,13 +126,30 @@ private enum FocusWidgetIntentController {
         FocusWidgetSharedStore.save(snapshot)
         FocusWidgetSharedStore.postCommand("sync")
         WidgetCenter.shared.reloadAllTimelines()
-        await FocusWidgetActivityBridge.publish(snapshot, startIfMissing: snapshot.isRunning)
+        if let id = snapshot.sessionID {
+            await FocusLiveActivityCoordinator.refresh(sessionID: id, startIfMissing: true).value
+        }
     }
 
-    static func finish() async {
+    static func finishFromWidget(expectedID: String, currentFallback: Bool) async {
+        guard FocusWidgetSharedStore.storageDefaults != nil else { return }
+        let snapshot = FocusWidgetSharedStore.load()
+        guard accepts(snapshot, expectedID: expectedID,
+                      currentFallback: currentFallback) else { return }
+        await finish(expectedSnapshot: snapshot)
+    }
+
+    private static func finish(expectedSnapshot: FocusWidgetSnapshot) async {
         guard FocusWidgetSharedStore.storageDefaults != nil else { return }
         var snapshot = FocusWidgetSharedStore.load()
-        guard snapshot.isRunning || snapshot.isPaused else { return }
+        // A call that yields before entering this function may no longer own
+        // the timer. Verify the precise snapshot before writing its journal.
+        guard snapshot.sessionID == expectedSnapshot.sessionID,
+              snapshot.updatedAt == expectedSnapshot.updatedAt,
+              snapshot.isRunning || snapshot.isPaused else {
+            WidgetCenter.shared.reloadAllTimelines()
+            return
+        }
         // Older decoded snapshots may not yet carry a logical identity.
         // Publish it before journaling the end so a process interruption
         // between queue and idle writes is recoverable by that exact ID.
@@ -106,49 +166,16 @@ private enum FocusWidgetIntentController {
         FocusWidgetSharedStore.save(snapshot.idleAfterOneTimeFocus())
         FocusWidgetSharedStore.postCommand(completedNaturally ? "finishCompleted" : "finish")
         WidgetCenter.shared.reloadAllTimelines()
-        await FocusWidgetActivityBridge.endAll()
-    }
-}
-
-private enum FocusWidgetActivityBridge {
-    static func endAll() async {
-        guard #available(iOS 16.2, *) else { return }
-        for activity in Activity<FocusActivityAttributes>.activities {
-            await activity.end(nil, dismissalPolicy: .immediate)
-        }
-    }
-
-    static func publish(_ snapshot: FocusWidgetSnapshot, startIfMissing: Bool) async {
-        guard #available(iOS 16.2, *),
-              ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-
-        let state = FocusActivityAttributes.ContentState(
-            modeRaw: snapshot.modeRaw,
-            title: snapshot.title,
-            colorHex: snapshot.colorHex,
-            isPaused: snapshot.isPaused,
-            isCompleted: false,
-            totalSeconds: snapshot.totalSeconds,
-            endDate: snapshot.isPaused ? nil : snapshot.endDate,
-            startDate: snapshot.isPaused ? nil : snapshot.startDate,
-            frozenSeconds: snapshot.frozenSeconds,
-            langRaw: snapshot.languageRaw ?? "zh-Hans"
-        )
-        let content = ActivityContent(state: state, staleDate: snapshot.isPaused ? nil : snapshot.endDate)
-
-        let activities = Activity<FocusActivityAttributes>.activities
-        if let activity = activities.first {
-            await activity.update(content)
-            for duplicate in activities.dropFirst() {
-                await duplicate.end(nil, dismissalPolicy: .immediate)
-            }
-        } else if startIfMissing && snapshot.isRunning {
-            let attributes = FocusActivityAttributes(sessionID: snapshot.sessionID?.uuidString ?? UUID().uuidString)
-            do {
-                _ = try Activity.request(attributes: attributes, content: content, pushType: nil)
-            } catch {
-                // The shared timer state remains valid even if Live Activities are disabled.
-            }
+        if let id = snapshot.sessionID {
+            let recorded = snapshot.modeRaw == "countdown"
+                ? max(0, snapshot.totalSeconds - snapshot.frozenSeconds)
+                : max(0, snapshot.frozenSeconds)
+            await FocusLiveActivityCoordinator.finish(sessionID: id,
+                completedNaturally: completedNaturally, modeRaw: snapshot.modeRaw,
+                title: snapshot.title, colorHex: snapshot.colorHex,
+                totalSeconds: snapshot.totalSeconds, recordedSeconds: recorded,
+                langRaw: snapshot.languageRaw ?? "zh-Hans", showCompleted: false).value
         }
     }
 }
+

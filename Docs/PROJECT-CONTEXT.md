@@ -10,6 +10,13 @@
 最近已验证设备编译源码 `ddb421b05dbab7e2d531d89940ef3c0feba9f6e3`
 稳定分支：`main`（禁止擅自修改、合并或重置）
 
+## 12 月 25 日 · ActivityKit 真实 session 身份和串行发布（核心可靠性）
+
+- 实际源缺陷：旧 App Live Activity Manager 创建 Attributes 时另造 UUID；App 和 Widget 各自使用任意第一个系统 Activity、独立异步更新/结束。快速 A 结束、B 开始或暂停/恢复时，旧 end/update 可能误作用在 B 或覆盖新状态。现在 App 与 LiveActivityIntent 使用同一 MainActor 串行异步协调器，Apple 官方 [WidgetKit Interactivity](https://developer.apple.com/documentation/WidgetKit/Adding-interactivity-to-widgets-and-Live-Activities) 确认 LiveActivityIntent 在 App 进程。持久化逻辑 session UUID 为唯一真实身份；旧无 ID 先落盘，旧不匹配 Activity 与重复项只在当前 ID 仍有效时清理。每次 await 后再查已提交的当前快照，结束只作用准确旧 ID，空闲清理重新确认无活跃会话，保留真正自然完成四秒显示。App 先提交真实快照再发布开始/暂停/结束；Widget 先持久化完成事件及 idle，再发布 exact ID，保留 #776 恢复逻辑与用户功能。
+- 两个正式 Widget 旧缓存的按钮以前直接 toggle/finish 当前快照，若显示 A 却已启动 B，可能终止 B；旧“暂停”在实际已暂停时再次执行会误恢复。新的 Widget 参数绑定可见 session 与暂停/运行相位，拒绝旧命令并请求实际时间线更新，不改变按钮视觉。无共享能力的明确 stateless fallback 按钮仍作用当前计时（即使 App / extension 签名能力不同），未声称免费签名有 App Group；正常已绑定的缓存动作仍需真实共享能力。真实结束 journal 之前重查同一快照身份及时间戳，不用新的异步状态覆盖以前。
+- 真实源级检查已跑：26 个源码/配置对应 Git blob（实际提交前逐个比较），完整已有视觉与恢复合同均通过。新纯 Foundation host 程序使用实际生产 session identity/partition/serial queue，检验 8 组原有恢复、8 个缓存/回退动作和 4 次故意跨 await 的串行效果；必须待 CI 真正 Swift 编译运行再报告通过。正常设备编译不启动模拟器。
+- 未改变计时圆环、通知材质/手势、Mori 形象/光学健康吸入/退出/输入栏、日周月、四 Dock 或原生任务新建。实际 Widget/ActivityKit 永远需要有 entitlement 的真机核对；源码、宿主的纯逻辑和 unsigned Release 不是平台行为证明。[提审准备](AppStore-Readiness.md) 列出实际前提：正式签名、App Store Connect、隐私/第三方 AI 与本地历史删除；当前 UserDefaults 跨键仍非事务型数据库，继续审查耐久性。无付费、发布、合并 main 或自动 demo。
+
 ## 12 月 25 日 18:56 · 单次演示临时文件清理、原录制继续排队
 
 - 18:42 第一份真实 148.433 秒片段已交付，消息确认，未重发。最后一次短续录 [run 51772448429](https://github.com/sleepy177/FocusClock/actions/runs/51772448429) 固定产品版本 e9ef05b89135f4ac5ffe1bfe025e084cdb3f1b9f（和 ddb421b 真机 #776 产品源码相同；compare 仅临时两文件与 Docs）。模型准备已完成，Apple Silicon build 仍 queued，未产出录像，不声称第二段成功。

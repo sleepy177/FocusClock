@@ -118,7 +118,7 @@ private struct FocusStartWidgetView: View {
     @ViewBuilder
     private var actionButton: some View {
         if countdownExpired {
-            Button(intent: EndFocusWidgetIntent()) {
+            Button(intent: EndFocusWidgetIntent(snapshot: snapshot)) {
                 Label(snapshot.localized("完成并同步", "Complete & sync", "완료 및 동기화", "完了して同期", "Завершить и синхронизировать"), systemImage: "checkmark")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(focusContrastForeground(for: tint, colorScheme: colorScheme))
@@ -129,7 +129,7 @@ private struct FocusStartWidgetView: View {
             .buttonStyle(.plain)
         } else if active {
             HStack(spacing: 7) {
-                Button(intent: ToggleFocusWidgetIntent()) {
+                Button(intent: ToggleFocusWidgetIntent(snapshot: snapshot)) {
                     Label(snapshot.isPaused ? snapshot.localized("继续", "Resume", "계속", "再開", "Продолжить") : snapshot.localized("暂停", "Pause", "일시 정지", "一時停止", "Пауза"), systemImage: snapshot.isPaused ? "play.fill" : "pause.fill")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.primary)
@@ -138,7 +138,7 @@ private struct FocusStartWidgetView: View {
                         .background(tint.opacity(0.13), in: Capsule())
                 }
                 .buttonStyle(.plain)
-                Button(intent: EndFocusWidgetIntent()) {
+                Button(intent: EndFocusWidgetIntent(snapshot: snapshot)) {
                     Image(systemName: "stop.fill")
                         .font(.system(size: 11, weight: .bold))
                         .foregroundStyle(focusReadableAccent(for: .red, colorScheme: colorScheme))
@@ -221,7 +221,7 @@ struct FocusWidgetFallbackControls: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(snapshot.localized("开始专注", "Start focus", "집중 시작", "集中を開始", "Начать фокус"))
-                Button(intent: ToggleFocusWidgetIntent()) {
+                Button(intent: ToggleFocusWidgetIntent(currentFallback: true)) {
                     Image(systemName: "playpause.fill")
                         .font(.system(size: 12, weight: .semibold))
                         .frame(width: 34, height: 34)
@@ -229,7 +229,7 @@ struct FocusWidgetFallbackControls: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(snapshot.localized("暂停或继续", "Pause or resume", "일시 정지 또는 계속", "一時停止または再開", "Пауза или продолжить"))
-                Button(intent: EndFocusWidgetIntent()) {
+                Button(intent: EndFocusWidgetIntent(currentFallback: true)) {
                     Image(systemName: "stop.fill")
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(focusReadableAccent(for: .red, colorScheme: colorScheme))

@@ -33,6 +33,8 @@ targets:
       - ContentView.swift
       - FocusTask.swift
       - FocusActivityAttributes.swift
+      - FocusActivitySessionPolicy.swift
+      - FocusLiveActivityCoordinator.swift
       - FocusWidgetSnapshot.swift
       - FocusColorContrast.swift
       - FocusWidgetIntents.swift
@@ -121,6 +123,8 @@ targets:
       - FocusWidgetBundle.swift
       - FocusLiveActivityWidget.swift
       - FocusActivityAttributes.swift
+      - FocusActivitySessionPolicy.swift
+      - FocusLiveActivityCoordinator.swift
       - FocusWidgetSnapshot.swift
       - FocusColorContrast.swift
       - FocusHomeWidget.swift

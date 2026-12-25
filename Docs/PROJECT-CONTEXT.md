@@ -7,8 +7,16 @@
 档案创建时分支 HEAD：`e39747130c82322a7ad95bfae041cdd82bd0a869`
 仓库：`sleepy177/FocusClock`  
 工作分支：`work/mori-life-system`  
-本次真机构建源码 `ee9ea8feb2d4dc4c4c8d8c06251066d2a68c04ab`
+本次设备编译源码 `dea1825c22be2907f2c1ff20f928d9dae89e4263`
 稳定分支：`main`（禁止擅自修改、合并或重置）
+
+## 12 月 25 日 16:58 · 最新通知删除反馈，Mori #772 已核包
+
+- 最新用户纠正见 [Interface-QA 最新段](Interface-QA.md)。用户提供的 11.033 秒原生通知录屏已实读。最高优先级为任务/历史左滑的真实玻璃连续收颈、等高圆角长矩形及可逆宽化。深拉不直接删除，保留明确二次确认、专注胶囊及新建任务展开。现有 #772 是用户反馈前已启动的 Mori 版，不含这项修复，不重复交付。
+- 已核对起点 `879a6da4e6e8723a452151ed2f7429970ecc67fc` 和 #768 实际构建。开发分支 [源码 dea1825](https://github.com/sleepy177/FocusClock/commit/dea1825c22be2907f2c1ff20f928d9dae89e4263)（`dea1825c22be2907f2c1ff20f928d9dae89e4263`），只改 ContentView、MoriParticles 和正常设备打包流程。本轮仅触发 [iPhoneOS Release #772，run 51758364438](https://github.com/sleepy177/FocusClock/actions/runs/51758364438)。没有启动模拟器、UI 测试、录制或截图，没有更改 main。
+- 旧演示日志在找到回位 TextView 后直接查找关闭按钮，无点击或等键盘记录。现保持同一原生编辑器和选区，收起时停用命中和无障碍，原生焦点不再由每帧更新异步撤销；回车与箭头检查中文候选。预发送至请求接手期间暂时锁住正在交接的输入，退出按消息 ID 回滚草稿。关闭开始和发出前双重把关，联网再次核对同一服务地址授权。首次握持引导等真正可用，左右拖动预览和落点用同一几何，VoiceOver 增加左侧动作。
+- 局部聚合沿原来 39,666 点连续运动，60 个代表分散全壳，眼点先减深色，其他点按固定相位降低叠绘。无新增渲染器或贴图。按 HEAD 校准 21 个源文件，实际通过本地静态预检、YAML、内嵌脚本检查，三份提交文件已比对预检时的 blob。更多证据及真机核对项在 [Interface-QA](Interface-QA.md) 最新段。
+- #772 两个任务成功，[唯一 artifact 17836539733](https://github.com/sleepy177/FocusClock/actions/runs/51758364438/artifacts/17836539733)。已实下载核验，外 ZIP 135296382 字节 SHA256 `5137f9fd6152fa23da9c7728935099a919d0391cae42feb0486494d35a1304ac`，仅含 FocusClock.ipa，135565108 字节 SHA256 `c055b610380c62cf96b0650d13ad73543f99ee524dd53d60afd5d2d5262ef31b`，双方 CRC、日志和产物摘要一致。App、Widget 为无签名 ARM64，Metal、双 Core ML 和主包/扩展标准隐私清单实存。真机输入、实际联网、粒子视觉效果与免费签名 App Group 等仍未验收。
 
 ## 12 月 25 日 16:39 · 本次指定演示收尾
 

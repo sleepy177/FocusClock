@@ -1,0 +1,14 @@
+/* Widget gallery and system App Intent descriptions only. */
+"开始计时" = "Start timer";
+"在共享计时数据可用时，从主屏幕开始或暂停专注。" = "Start or pause focus from the Home Screen when shared timer data is available.";
+"今日专注时长" = "Today’s focus time";
+"查看今日累计专注时长；共享数据可用时包含正在进行的专注。" = "View today’s focus total, including the ongoing session when shared data is available.";
+"开始专注" = "Start focus";
+"开始一轮专注。可共享计时数据时同步 App；灵动岛取决于系统的可用性。" = "Start a focus session. Sync with the app when timer data can be shared; Dynamic Island depends on system availability.";
+"暂停或继续" = "Pause or resume";
+"暂停或继续当前专注，需要可用的计时状态。" = "Pause or resume the current focus session when its timer state is available.";
+"结束专注" = "End focus";
+"结束当前专注；打开 App 后可补全尚未同步的记录。" = "End the current focus session. Unsynced records can be reconciled when the app is opened.";
+"Session ID" = "Session ID";
+"Session State" = "Session state";
+"Current Timer" = "Current timer";

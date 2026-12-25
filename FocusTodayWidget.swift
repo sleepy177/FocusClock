@@ -9,7 +9,7 @@ struct FocusTodayWidget: Widget {
             FocusTodayWidgetView(snapshot: entry.snapshot, date: entry.date, availability: entry.availability)
         }
         .configurationDisplayName("今日专注时长")
-        .description("查看今天累计的专注时间，包含当前正在进行的专注。")
+        .description("查看今日累计专注时长；共享数据可用时包含正在进行的专注。")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }

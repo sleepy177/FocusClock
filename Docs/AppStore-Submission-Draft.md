@@ -97,6 +97,7 @@ If online review is included in the submitted version, use an innocuous syntheti
 | 本机对话删除 | 仅测试聊天历史，打开设置清除确认，取消再确认；重启应用 | 明确确认才清本机测试记录和草稿，不动任务/设定；错误保留内容。真实备份排除通过签名测试设备检查。 |
 | 健康可选 | 在合适设备本人决定是否请求，拒绝/不支持/读取部分/明确撤回 | 健康卡可选，真实可读性与拒绝不混淆；没有当前完整信号不显示旧估计；普通功能不受影响。禁止复制个人健康内容到外部。 |
 | 极窄分屏/最大字号真实 | iPad最窄窗口、iPhone及深浅主题：Mori键盘编辑、收起和发送；任务长名称/优先级/截止、三动作极窄轨、周/月日历、VoiceOver；系统减少动态后切状态和Mori颜色。 | 同一原生编辑器/草稿/IME，44pt动作，独立确认删除，月仍7列可滚动，真空白处不调计时。静态思考44线两眼、正常模式完整用户视觉；实际量测流畅度和设备行为，不以编译替代。 |
+| 系统权限/元数据本地化 | 在五种实际iOS系统/应用首选语言分别验证Apple健康读权限用途、Widget添加时标题说明、快捷指令名称；试包括缺AppGroup签名。 | 正确说明四类本机只读趋势、不写/不发读取值、真实许可和可用性；未授予仍完整计时，不声称系统语言受自选应用内语言强制控制。 |
 | 固定视觉、VoiceOver | 深浅、主题色、字号/iPad分屏、减少动态及 VoiceOver：四Dock无白扫，圆环、渐进模糊，任务/日周月共享展开，通知融球回弹，Mori整球入退、健康吸入、44线思考、真实竖条停靠、键盘输入恢复 | 检查无重叠、遮罩/命中裁切、错误贴图、硬切异常；真机帧率和与原参考一致性按实际观察记录。 |
 
 ## 五、正式提交的独立阻断和素材准备
@@ -107,4 +108,5 @@ If online review is included in the submitted version, use an innocuous syntheti
 - **公开合规：** 实际开发主体/客服与隐私联系信息、公开政策和支持链接、App 内实际链接、合作方真实留存/保护/权利处理证据、生产服务安全性/配额，真机在线可用。中国大陆需另完成 [中国大陆合规信息](https://developer.apple.com/help/app-store-connect/manage-compliance-information/view-china-mainland-compliance-information/) 的相应模型备案/具体授权/安全评估等，ICP 如适用；当前未决定地区，不擅自屏蔽或移除功能。
 - **审核问卷：** 根据实际 AI 内容、年龄可用性、生成对话能力及有无安全措施填写，不猜年龄级别或标为儿童产品；无第三方人工用户对用户聊天的源码证据，但生成回复仍应按实际风险验证。联网 HTTPS 涉及出口合规问卷，双方真实加密用途和国家/地区范围核定；EU 如选择分发，真实贸易商身份及公开信息由运营者决定。Apple [App info](https://developer.apple.com/help/app-store-connect/reference/app-information/app-information/) 相关要求以提交时为准。产品定位是效率/一般建议，并非诊疗器械，不凭此替代适用性核定。
 - **素材：** App icon / 截图/描述必须来自已签名目标实际 UI 或授权的可用设备；[Apple Screenshot specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/) 提交时核对所选 iPhone/iPad 尺寸。用户曾禁模拟器/自动 demo，不为素材擅自录制。建议在真机验收通过后准备「专注」「任务」「洞察」「Mori」「隐私选择」的真实截图，使用合成数据，不放真实健康/聊天、参考图或未实现功能。
+- #798已实核双语BGE精确模型卡MIT及免费商业使用声明、BGE模型元数据/许可和官方DistortionWavesKit精确树源码与包内MIT许可一致，参阅 [AppStore-Readiness.md](AppStore-Readiness.md) 新核查。线上DeepSeek生产协议、地区合规、实际上架素材及其他证明仍独立核验。
 - 当前 #795 实际 IPA 包含 `LICENSE`（DistortionWavesKit）及 `CoachAssets/LICENSE-BGE.txt`，待正式分发核对应的模型来源及许可/归属，不能因为资源已打包就自动推断所有知识产权已被审核。

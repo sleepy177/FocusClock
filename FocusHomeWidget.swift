@@ -9,7 +9,7 @@ struct FocusHomeWidget: Widget {
             FocusStartWidgetView(snapshot: entry.snapshot, date: entry.date, availability: entry.availability)
         }
         .configurationDisplayName("开始计时")
-        .description("无需打开 App，直接从桌面开始或暂停专注。")
+        .description("在共享计时数据可用时，从主屏幕开始或暂停专注。")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }

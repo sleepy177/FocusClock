@@ -71,8 +71,10 @@ struct FocusVisualGrid: Equatable {
 enum FocusCompactGeometry {
     static func dialDiameter(width: CGFloat, height: CGFloat, preferredMin: CGFloat, preferredMax: CGFloat) -> CGFloat {
         guard width.isFinite, height.isFinite, preferredMin.isFinite, preferredMax.isFinite else { return 0 }
-        let preferred = max(0, max(min(width * 0.74, height - 12), preferredMin))
-        return max(0, min(width, height, preferredMax, preferred))
+        let candidate: CGFloat = min(width * CGFloat(0.74), height - CGFloat(12))
+        let preferred: CGFloat = max(0, max(candidate, preferredMin))
+        let physicalLimit: CGFloat = min(width, height)
+        return max(0, min(physicalLimit, min(preferredMax, preferred)))
     }
 
     static func composerStacks(visibleWidth: CGFloat, keyboardFocused: Bool) -> Bool {
@@ -87,12 +89,15 @@ enum FocusCompactGeometry {
     }
 
     static func calendarWidth(available: CGFloat, accessibilityText: Bool) -> CGFloat {
-        max(available, 7 * (accessibilityText ? 60 : 44))
+        let cell: CGFloat = accessibilityText ? 60 : 44
+        return max(available, CGFloat(7) * cell)
     }
 
     static func calendarGap(available: CGFloat, accessibilityText: Bool) -> CGFloat {
         let cell: CGFloat = accessibilityText ? 60 : 44
-        return min(3, max(0, (calendarWidth(available: available, accessibilityText: accessibilityText) - 7 * cell) / 6))
+        let width = calendarWidth(available: available, accessibilityText: accessibilityText)
+        let remainder: CGFloat = width - CGFloat(7) * cell
+        return min(3, max(0, remainder / CGFloat(6)))
     }
 }
 

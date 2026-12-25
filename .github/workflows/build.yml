@@ -153,6 +153,7 @@ jobs:
           import pathlib
           import re
           import math
+          import json
 
           swift = pathlib.Path("MoriParticleView.swift").read_text()
           metal = pathlib.Path("MoriParticles.metal").read_text()
@@ -179,6 +180,7 @@ jobs:
           completion_notifications = pathlib.Path("FocusCompletionNotifications.swift").read_text()
           app_entry = pathlib.Path("FocusClockApp.swift").read_text()
           recovery_host = pathlib.Path("Scripts/FocusSessionRecoveryCheck.swift").read_text()
+          compact_host = pathlib.Path("Scripts/FocusCompactGeometryCheck.swift").read_text()
           chrome_geometry = pathlib.Path("FocusChromeGeometry.swift").read_text()
           offline_tests = pathlib.Path("Tests/MoriOfflineCoachTests.swift").read_text()
           worker_source = pathlib.Path("worker/src/index.ts").read_text()
@@ -197,6 +199,27 @@ jobs:
           # Guard user-visible interaction contracts that have regressed before.
           rail = app.split("struct NativeSwipeRow<RowContent: View>: View {", 1)[1].split("// iOS 17 predates", 1)[0]
           travel = swipe_motion.split("struct NotificationTravel {", 1)[1].split("struct LiquidSwipeGeometry", 1)[0]
+          # Privacy purpose strings and actual Widget/AppIntent system keys.
+          # Parse the simple quoted .strings source into dictionaries; package
+          # stage independently verifies each actual compiled localized table.
+          system_locales = ("zh-Hans", "en", "ko", "ja", "ru")
+          system_keys = set(["开始计时","在共享计时数据可用时，从主屏幕开始或暂停专注。","今日专注时长","查看今日累计专注时长；共享数据可用时包含正在进行的专注。","开始专注","开始一轮专注。可共享计时数据时同步 App；灵动岛取决于系统的可用性。","暂停或继续","暂停或继续当前专注，需要可用的计时状态。","结束专注","结束当前专注；打开 App 后可补全尚未同步的记录。","Session ID","Session State","Current Timer"])
+          def read_strings_source(path):
+              pairs = re.findall(r'(?m)^\s*("(?:[^"\\]|\\.)*")\s*=\s*("(?:[^"\\]|\\.)*")\s*;\s*$', path.read_text())
+              entries = {json.loads(k): json.loads(v) for k,v in pairs}
+              assert len(entries) == len(pairs) and all(entries.values()), path
+              return entries
+          for language in system_locales:
+              health_strings = read_strings_source(pathlib.Path(f"PermissionLocalizations/{language}.lproj/InfoPlist.strings"))
+              shared_strings = read_strings_source(pathlib.Path(f"SharedSystemLocalizations/{language}.lproj/Localizable.strings"))
+              assert set(health_strings) == {"NSHealthShareUsageDescription"}, language
+              assert set(shared_strings) == system_keys, language
+          assert project.count("path: PermissionLocalizations") == 1
+          assert project.count("path: SharedSystemLocalizations") == 2
+          assert "NSHealthUpdateUsageDescription" not in project and "requestAuthorization(toShare: [], read: readTypes)" in app
+          assert all(key in home_widget + today_widget + widget_intents for key in system_keys)
+          print("Five locale system privacy and widget metadata tables verified (source only).")
+
           interaction_contracts = {
               "Measured dial, one native compact composer, real health grid and usable compact charts": (
                   "FocusCompactGeometry.dialDiameter(width: geo.size.width" in app
@@ -228,7 +251,7 @@ jobs:
                   and "float chatProgress = reduceMotion ? 1.0" in metal
                   and "float blinkWave = reduceMotion ? 0.0" in metal and "float actionKick = reduceMotion ? 0.0" in metal
                   and "MoriRenderCadence.resolve(active:" in swift
-                  and "Host compact geometry and render cadence" in recovery_host),
+                  and "Host compact geometry and render cadence" in compact_host),
               "vendor wave front and live mask are wired": "DistortionWave(" in wave and "ShaderLibrary.default.waveLens(" in wave and "MoriWaveMask(" in app,
               "Only the active mounted Dock page owns anchors, renderer, and task commands": "func owns(_ tab: Tab)" in chrome_geometry and "focusDockLayerOwner" in interaction and "captureTransitionSource: ownsPage" in app and "guard ownsPage && createRequested" in tasks and "testOnlyActiveDockPageOwnsSharedCommandsAndRenderer" in interaction_tests,
               "Mori reveals a sampled optical surface but never slices the live native controls": "MoriComponentReveal" in wave and "MoriPortalOptics: AnimatableModifier" in wave and "ShaderLibrary.default.moriPortalLens(" in wave and app.count(".mask(MoriWaveMask(progress: moriRevealProgress, source: moriSourceFrame))") == 1 and app.count(".modifier(MoriPortalOptics(progress:") == 2 and "SwiftUI::Layer layer" in metal,
@@ -926,9 +949,16 @@ jobs:
           PY
 
       - name: Verify session recovery, Mori material, dock and local privacy using Foundation source on macOS host
+        timeout-minutes: 4
         run: |
-          xcrun --sdk macosx swiftc -sdk "$(xcrun --sdk macosx --show-sdk-path)" -parse-as-library FocusWidgetSnapshot.swift FocusCollectionStorage.swift FocusInsightsPolicy.swift FocusBackgroundFileStorage.swift FocusCompletionReminderPolicy.swift FocusActivitySessionPolicy.swift MoriAppearance.swift MoriConversationStorage.swift FocusChromeGeometry.swift LiquidSwipeMotion.swift MoriLifeSystem.swift MoriAIService.swift Scripts/FocusSessionRecoveryCheck.swift -o "$RUNNER_TEMP/focus-session-recovery-check"
+          xcrun --sdk macosx swiftc -sdk "$(xcrun --sdk macosx --show-sdk-path)" -parse-as-library FocusWidgetSnapshot.swift FocusCollectionStorage.swift FocusInsightsPolicy.swift FocusBackgroundFileStorage.swift FocusCompletionReminderPolicy.swift FocusActivitySessionPolicy.swift MoriAppearance.swift MoriConversationStorage.swift FocusChromeGeometry.swift MoriLifeSystem.swift MoriAIService.swift Scripts/FocusSessionRecoveryCheck.swift -o "$RUNNER_TEMP/focus-session-recovery-check"
           "$RUNNER_TEMP/focus-session-recovery-check"
+
+      - name: Verify compact geometry and render cadence using standalone Foundation source on macOS host
+        timeout-minutes: 3
+        run: |
+          xcrun --sdk macosx swiftc -sdk "$(xcrun --sdk macosx --show-sdk-path)" -parse-as-library FocusChromeGeometry.swift LiquidSwipeMotion.swift Scripts/FocusCompactGeometryCheck.swift -o "$RUNNER_TEMP/focus-compact-geometry-check"
+          "$RUNNER_TEMP/focus-compact-geometry-check"
 
       - name: Parse UI sources
         run: xcrun swiftc -parse ContentView.swift FocusClockApp.swift FocusCompletionReminderPolicy.swift FocusCompletionNotifications.swift FocusWidgetIntents.swift FocusTask.swift FocusInsightsPolicy.swift FocusBackgroundFileStorage.swift FocusInteractionMotion.swift LiquidSwipeMotion.swift MoriWaveTransition.swift MoriParticleView.swift MoriAppearance.swift MoriConversationStorage.swift FocusChromeGeometry.swift MoriAIService.swift Tests/FocusInteractionMotionTests.swift Tests/MoriVideoRegressionTests.swift
@@ -957,7 +987,7 @@ jobs:
           test -d Payload/FocusClock.app/BGEEN.mlmodelc
           test -f Payload/FocusClock.app/CoachAssets/manifest.json
           python3 - <<'PY'
-          import pathlib, plistlib
+          import pathlib, plistlib, subprocess, json, re
           app = pathlib.Path("Payload/FocusClock.app")
           for bundle, reasons in ((app, {"CA92.1", "1C8F.1"}), (app / "PlugIns/FocusWidget.appex", {"1C8F.1"})):
               path = bundle / "PrivacyInfo.xcprivacy"
@@ -967,6 +997,25 @@ jobs:
                          and reasons <= set(a["NSPrivacyAccessedAPITypeReasons"])
                          for a in manifest["NSPrivacyAccessedAPITypes"]), path
           print("App and Widget contain independently named PrivacyInfo.xcprivacy manifests.")
+          widget = app / "PlugIns/FocusWidget.appex"
+          def source_dictionary(path):
+              pairs = re.findall(r'(?m)^\s*("(?:[^"\\]|\\.)*")\s*=\s*("(?:[^"\\]|\\.)*")\s*;\s*$', path.read_text())
+              entries = {json.loads(k): json.loads(v) for k,v in pairs}
+              assert entries and len(entries) == len(pairs), path
+              return entries
+          def dictionary(path):
+              return plistlib.loads(subprocess.check_output(["plutil", "-convert", "xml1", "-o", "-", str(path)]))
+          app_info = plistlib.loads((app / "Info.plist").read_bytes())
+          assert "NSHealthShareUsageDescription" in app_info and "NSHealthUpdateUsageDescription" not in app_info
+          for language in ("zh-Hans", "en", "ko", "ja", "ru"):
+              subdir = language + ".lproj"
+              expected_info = source_dictionary(pathlib.Path("PermissionLocalizations") / subdir / "InfoPlist.strings")
+              assert dictionary(app / subdir / "InfoPlist.strings") == expected_info
+              assert not (widget / subdir / "InfoPlist.strings").exists()
+              expected_shared = source_dictionary(pathlib.Path("SharedSystemLocalizations") / subdir / "Localizable.strings")
+              for bundle in (app, widget):
+                  assert dictionary(bundle / subdir / "Localizable.strings") == expected_shared
+          print("Five actual App HealthKit read-only purpose localizations, plus five matching Widget and App system metadata tables, verified in packaged bundles.")
           PY
           zip -r FocusClock.ipa Payload
           unzip -tq FocusClock.ipa

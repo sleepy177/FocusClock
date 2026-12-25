@@ -72,13 +72,17 @@ targets:
       - path: Vendor/DistortionWavesKit/LICENSE
         buildPhase: resources
       - Assets.xcassets
+      - path: PermissionLocalizations
+        buildPhase: resources
+      - path: SharedSystemLocalizations
+        buildPhase: resources
       - path: PrivacyInfo.xcprivacy
         buildPhase: resources
     info:
       path: FocusClock-Info.plist
       properties:
         CFBundleDisplayName: 知序
-        NSHealthShareUsageDescription: 知序仅在你启用健康数据后读取睡眠、静息心率、HRV 和活动能量，用于在设备上计算状态趋势；不会写入健康数据。
+        NSHealthShareUsageDescription: "知序仅在你启用健康访问后，读取睡眠、静息心率、心率变异性（HRV）和活动能量，在设备上了解状态趋势与休息节奏；不会写入健康数据，也不会将这些健康读取结果发送给 AI 服务。"
         NSSupportsLiveActivities: true
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
@@ -127,6 +131,8 @@ targets:
     platform: iOS
     sources:
       - path: WidgetResources/PrivacyInfo.xcprivacy
+        buildPhase: resources
+      - path: SharedSystemLocalizations
         buildPhase: resources
       - FocusWidgetBundle.swift
       - FocusLiveActivityWidget.swift

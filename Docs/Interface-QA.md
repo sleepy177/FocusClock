@@ -3,6 +3,20 @@
 Date: 2026-12-25  
 Branch: `work/mori-life-system`
 
+## 12 月 26 日 01:32 · #799远端45分钟限额已超、无产物；有界宿主纠正和系统五语言资源
+
+- `dd493396f5ef6526b14ba0d0d5f03a39764502c4` [#799 51816152741](https://github.com/sleepy177/FocusClock/actions/runs/51816152741)：37份Git源码对应本地全静态，真实模型准备及Mac静态均success；Foundation host 00:43:02北京开始后长期停在相同步骤，01:32:17查询仍in_progress，已超过build配置45分钟硬限约6分钟，实际产物0，日志接口实际404 BlobNotFound。GitHub尚未呈现终态；无已通过的宿主或iPhoneOS编译可宣称、无新IPA交付。现授权一次有界替代运行，正常连接无取消接口；旧run如晚恢复只核实不发旧包。
+
+- 保留原#798宿主完整源及覆盖、原来实际38秒的编译路径；把新206个实际Foundation窄布局/独立44pt rail/7列月历/静态渲染策略测试分拆为 `Scripts/FocusCompactGeometryCheck.swift` 独立小可执行，旧/新两宿主step分别4/3分钟超时，显式CGFloat等价数学，避免一个超长表达式/函数吞掉整个45分钟job。不减真实断言或依赖模拟器。其余#799产品视觉逻辑不重做。
+
+- 实#798两包无 `.lproj`，已存在5种App内语言但Apple健康系统用途、Widget添加选择器与系统快捷指令为中文fallback。实际补 `PermissionLocalizations/{zh-Hans,en,ko,ja,ru}.lproj/InfoPlist.strings`（仅App），以及两端 `SharedSystemLocalizations` 的实际系统13键，同一共享启停/今日统计真实说明，不将AppGroup或灵动岛签名可用性写成保证。读健康仍仅睡眠、静息心率、HRV、活动能量、本机趋势和休息建议，不写不发送读取结果给AI；拒绝及原健康行为不变。Apple官方 https://developer.apple.com/library/archive/qa/qa1937/ 及 https://developer.apple.com/documentation/bundleresources/information-property-list/nshealthshareusagedescription 。
+
+- 旧IPA实证许可及真实导入符号审查写入 AppStore-Readiness：BGE精确版本MIT及商业许可、实际模型manifest/版权文件；DistortionWavesKit精确树七文件6份原样1份三处bundle→default、包许可证一致；仅直接UserDefaults类已知理由及本地动画公开时钟。实际ASC产线隐私、签名/在线及地区合规证据仍单独门槛。不得因此推断线上模型合规。
+
+- 隔离源静态实际通过（新增5语言系统资源键集合与全旧#787固定视觉/168轨/67,536采样等）；下一真正iPhoneOS Release 将验实际App5份健康用途与App/Widget各5份系统本地化表逐值相等，Widget不得包含健康用途文件。真实宿主和设备编译/签名/系统弹窗/辅助功能/帧率尚未完成。无模拟器、录屏、部署或main变更。
+
+真机: 分别用实际系统中英日韩俄检查HealthKit目的字符串，拒绝后普通功能可用；设备/免费签名缺AppGroup时系统Widget展示条件准确且App内部提示降级，正式签名支持时同一计时同步；系统快捷指令标题/说明真实本地化不露内部参数。应用内自选语言和系统许可语言并非强制同一。
+
 ## 12 月 26 日 00:43 · 窄尺寸/大字号与 Mori Metal 实际源码修复（设备编译待证）
 
 - 实源确认：计时圈曾强制 ≥200pt，即使物理容器小于200，圆外透明对齐框仍捕捉手势；现在候选直径受实际宽高约束、命中形状位于真实圆内，正时/倒计时行为、主题圈、数字正常动态不改，VoiceOver提供真实闲置调节动作。计时双胶囊空间不足时优先保留文字或可访问图标，不改变常规尺寸造型。

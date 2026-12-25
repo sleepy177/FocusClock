@@ -1,0 +1,2 @@
+/* HealthKit read-only purpose. System UI follows the device's selected language. */
+"NSHealthShareUsageDescription" = "ヘルスケアへのアクセスを有効にすると、このアプリは睡眠、安静時心拍数、心拍変動（HRV）、活動エネルギーを読み取り、この端末上で体調の傾向や休息の目安を把握します。ヘルスケアへの書き込みや、これらの健康データのAIサービスへの送信は行いません。";

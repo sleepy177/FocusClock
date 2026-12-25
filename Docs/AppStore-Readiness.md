@@ -2,6 +2,19 @@
 
 这是一份提审前检查表，不代表已签名、已在 App Store Connect 创建记录或已提交审核。当前开发分支继续使用用户认可的 unsigned iPhoneOS Release IPA；正式上传由用户后续明确授权，main 不动。
 
+
+## 2026-12-26 · 精确第三方源码/模型、权限本地化及实际二进制隐私核对（正式分发仍待实际审查）
+
+- **本机双语编码器授权与来源已实证。** #798 实际 `CoachAssets/manifest.json` 指向 [BAAI/bge-small-zh-v1.5 固定 7999e1d…](https://huggingface.co/BAAI/bge-small-zh-v1.5/blob/7999e1d3359715c523056ef9478215996d62a620/README.md) 和 [BAAI/bge-small-en-v1.5 固定 5c38ec7…](https://huggingface.co/BAAI/bge-small-en-v1.5/blob/5c38ec7c405ec4b44b94cc5a9bb96e735b38267a/README.md)；2026-12-26实际查阅两精确版本官方模型卡，均标MIT且允许免费商业使用。[官方 FlagEmbedding MIT](https://github.com/FlagOpen/FlagEmbedding/blob/master/LICENSE) 与工程/实包 `CoachAssets/LICENSE-BGE.txt` 1065 bytes SHA256 `587a673933425dbc36ec61268d3b954051b2d3ef3c9b322ede357976055ffdd5` 含版权许可。编译锁原始weights SHA256中文 `354763b9b1357bc9c44f62c6be2276321081ed2567773608c0d0785b61d5a026`，英文 `3c9f31665447c8911517620762200d2245a2518d6e7208acc78cd9db317e21ad` 与实包元数据一致；转换FP32、96 token、端侧语义分类非文本生成，不替代线上DeepSeek/产线/大陆备案证明。
+
+- **真实第三方原生源码归属已核。** DistortionWavesKit [官方 package LICENSE](https://raw.githubusercontent.com/Jakubantalik/Libraries.dev/main/packages/distortion-waves/LICENSE) MIT/2026 Jakub Antalik 与#798实包根 `LICENSE` 1070 bytes SHA256 `915a283980628a0ca9e7b423ebafc6f3a0fa1e630ff17d34e59034808d92011c` 一致。通过实际GitHub树 `3c1c839d49f8505ad79d8006c127795291322afb` 对比七份native vendor源码，六份blob逐字一致，第七`DistortionWave.swift` 400行中仅309、330、349三处 `ShaderLibrary.bundle(.module)`→`ShaderLibrary.default`，完全符合UPSTREAM自述本机编译适配。正式包保留两份许可，不代表未知参考素材/付费资产获授权。
+
+- **必需理由 API 实证与界限。** Apple [现行类别和理由](https://developer.apple.com/documentation/bundleresources/app-privacy-configuration/nsprivacyaccessedapitypes/nsprivacyaccessedapitype) App本机UserDefaults CA92.1/同组1C8F.1、Widget同组1C8F.1符合源码；#798 ARM64两端实际解析LC_SYMTAB undefined/import符号，已知类别直接相关的仅NSUserDefaults/AppStorage。App还调用Apple公共 [CACurrentMediaTime](https://developer.apple.com/documentation/quartzcore/cacurrentmediatime%28%29) 作本地动画时钟，其内部基于mach_absolute_time；现行清单仅直接systemUptime/mach_absolute_time，两端无这二者直接导入，也未见其他列举stat/lstat/fstat/getattrlist/磁盘空间/键盘列表直接导入或对应ObjC selector字串。此为真实unsigned二进制有限核查，不是ASC签名后的隐私报告/自动合规，线上自由文本/IP/实际持久数据权利仍需真实产线证据。
+
+- **系统权限语言。** #798实包曾仅中文NSHealthShareUsageDescription、开发语言en、无.lproj/InfoPlist.strings；虽应用内五语言用途说明，其他支持语言系统许可提示可能fallback中文。Apple [QA1937](https://developer.apple.com/library/archive/qa/qa1937/) 建议独立本地化隐私用途，[HealthKit read purpose](https://developer.apple.com/documentation/bundleresources/information-property-list/nshealthshareusagedescription) 与实际 `requestAuthorization(toShare: [], read: readTypes)`（睡眠、静息心率、HRV SDNN、活动能量）相符，不添写权限/临床数据或新健康功能。Apple [HealthKit privacy](https://developer.apple.com/documentation/healthkit/protecting-user-privacy) 要求实际健康/健身目的明确且有隐私政策，保留可选趋势和休息建议、不包装成诊疗。
+
+- **系统小组件/快捷指令语言。** #798内部已有五语言，但WidgetKit gallery两标题/说明及AppIntent标题/说明使用中文键且两包无Localizable.strings，实际系统资源缺失；此次已在源码补五语言及共享计时/灵动岛介绍的条件准确文案（实际设备CI和包资源核验待完成），保持原核心行为、认可视觉和签名限制。实际XcodeGen固定 [2.49.1源码](https://raw.githubusercontent.com/yonaskolb/XcodeGen/2.49.1/Sources/XcodeGenKit/SourceGenerator.swift) 已核 en.lproj + 其他.lproj由同一资源父目录生成同名variant group；系统文案按iOS系统/应用首选语言，不声称应用内语言必然覆盖系统设置。实际显示待签名真机。
+
 ## 已具备（以实际源码 / #798 的构建证据为准）
 
 - Xcode 26.6 / iOS 26 SDK 的设备 Release 构建，iOS 最低 17.0；App 与 Widget 的 ARM64 可执行文件、原生 Metal 和两个离线模型均已打包查验。

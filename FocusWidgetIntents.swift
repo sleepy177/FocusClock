@@ -5,7 +5,7 @@ import WidgetKit
 
 struct StartFocusWidgetIntent: LiveActivityIntent {
     static var title: LocalizedStringResource = "开始专注"
-    static var description = IntentDescription("直接从桌面启动计时，并同步灵动岛与 App。")
+    static var description = IntentDescription("开始一轮专注。可共享计时数据时同步 App；灵动岛取决于系统的可用性。")
     static var openAppWhenRun: Bool = false
 
     func perform() async throws -> some IntentResult {
@@ -16,7 +16,7 @@ struct StartFocusWidgetIntent: LiveActivityIntent {
 
 struct ToggleFocusWidgetIntent: LiveActivityIntent {
     static var title: LocalizedStringResource = "暂停或继续"
-    static var description = IntentDescription("直接从桌面暂停或继续计时。")
+    static var description = IntentDescription("暂停或继续当前专注，需要可用的计时状态。")
     static var openAppWhenRun: Bool = false
     // Timeline-owned parameters are internal widget controls, not a Shortcut form.
     static var isDiscoverable: Bool = false
@@ -42,7 +42,7 @@ struct ToggleFocusWidgetIntent: LiveActivityIntent {
 
 struct EndFocusWidgetIntent: LiveActivityIntent {
     static var title: LocalizedStringResource = "结束专注"
-    static var description = IntentDescription("结束当前专注，并在下次打开 App 时补全记录。")
+    static var description = IntentDescription("结束当前专注；打开 App 后可补全尚未同步的记录。")
     static var openAppWhenRun: Bool = false
     // Timeline-owned parameters are internal widget controls, not a Shortcut form.
     static var isDiscoverable: Bool = false

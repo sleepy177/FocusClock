@@ -1,0 +1,2 @@
+/* HealthKit read-only purpose. System UI follows the device's selected language. */
+"NSHealthShareUsageDescription" = "With Health access enabled, this app reads sleep, resting heart rate, heart rate variability (HRV), and active energy to estimate readiness and rest rhythms on this device. It does not write to Health or send these readings to the AI service.";

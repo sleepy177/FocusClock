@@ -3,6 +3,12 @@
 Date: 2026-12-25  
 Branch: `work/mori-life-system`
 
+## 12 月 26 日 04:08 · #807 健康查询日/时区一致性实证与验包
+
+- Source `6dc17fbc029e8ecbc4b7ecc3c000ff2bb558334e`，[#807 run51840163809](https://github.com/sleepy177/FocusClock/actions/runs/51840163809) 两实际job终态success。58份本地原生源码/资源/manifest/workflow与真实Git tree逐blob一致；全部原静态和新8查询统一scope、真实当前日检查、四授权刷新入口不增通过。旧Host40s、紧凑206/原生控件151另3s、在线67另5s、终止及前台声音52另6s、真正照片ImageIO/删除55另7s；新增独立Mac Foundation4s真实日志 `Host coherent health read: 59 synthetic real Foundation date/calendar/window tests (midnight, zones, wall-clock rollback, DST 23/25h, leap/year boundary, half-open baseline). No HealthKit or personal data.` 双真实CPU模型/私有历史54另59s，中512 cosine1.0/英384 cosine0.99999964，解析/XcodeGen通过。真实 Xcode26.6/iPhoneOS26.5 ARM64 Release **BUILD SUCCEEDED** 171s 无编译warning。
+- [实际 artifact17870091936](https://github.com/sleepy177/FocusClock/actions/runs/51840163809/artifacts/17870091936) 外ZIP135874778 bytes SHA `3e8c7a36c02cc44d357b9a301e186e4533dd62674e6242f13f6d730143f4453d`，两层CRC均过，IPA136153124 bytes（136.15MB）内SHA `8ebfe986018ccbf1d5298ea6e28b696a2d06ac59c8ceff2dc17a61aab8f9e61f` 与实际CI一致，两ARM64未签名1.0/build807、双PrivacyInfo、15表135值、Metal93004 bytes、真实双BGE权重与512/384 metadata、双MIT和前轮五语文案；五语过期读取提示实际只在App，Widget和产品均无host测试内容。Library候选已保存并交主Dot，按用户规则择时发，不直接重复送达旧包。无模拟器、HealthKit真实调用、真实用户信息、线上服务调用、Worker部署或main。
+- 仍需物理签名验证实际授权/SDK健康日切换与系统可用性。另一实际提审隐私发现（不声称有任何实际云上用户数据）：旧版将 HealthKit推导的简略readiness填入普通可备份 `SessionRecord.stateRaw`（旧manual和健康共用字段且无来源标记，没有现有图表读取该字段），并在 `MoriIndividualState.lastAppliedReadinessLevel` 经真实状态机存普通UserDefaults，虽不主动上传原始健康数据，与“仅本机”的隐私目标和 [Apple 5.1.3(ii)](https://developer.apple.com/app-store/review/guidelines/) 有潜在冲突。主Dot已批准下一轮仅禁止新的健康推断进入普通备份，保留手动及旧混合历史、基于当前真实健康的实时建议与已有角色表达；不要擅自改整个历史备份策略或清除旧记录。旧有混合字段/备份正式提审仍为 gate。Apple [backup exclusion](https://developer.apple.com/documentation/foundation/optimizing-your-app-s-data-for-icloud-backup) 是系统排除提示而非永不备份/恢复保证，重写需重新设置，不能追溯清除过去备份。后续只设计保原精确字节、验证成功才转换、用户能选择恢复的本机保护方案，未获同意不实施旧数据迁移。
+
 ## 12 月 26 日 · 健康快照同一查询日/时区及过期状态（待真实设备CI）
 
 - #806 实际通过并由主Dot确认已向用户交付，不再重复发。现审计真实 `HealthKitService`：原8个并发查询分别用 Date()/Calendar.current，心率与HRV七日回调中再取 Calendar.current；跨当地午夜/时区时本期与基线可能来自不同日期窗口。原 `latestSignals` 与 `snapshot` 无查询日检查，长驻前台时健康卡、Mori状态判断和专注结束时的健康派生字段可能误作为今天，点击旧推荐也缺少即时检查。

@@ -10,7 +10,7 @@
 | 推广文案 | 给专注留出一点从容。计时、任务和记录简单相连，了解自己的节奏，也允许自己休息。 | Make room for focus and rest. Connect timers, tasks and personal insights without losing your own rhythm. |
 | 主要类别 | Productivity（效率）候选 | Productivity |
 | 关键词 | 专注,计时,番茄钟,任务,学习,效率,复盘,时间管理,休息 | focus,timer,pomodoro,task,study,productivity,rest,insights |
-| 版本 | 当前工程 (1.0)，正式版本/build number 在真实上传前核定 | Current project 1.0; distribution build number TBD |
+| 版本 | 当前实包 1.0（开发构建801）；正式市场版本/build number 在真实上传前核定 | Verified development 1.0 (801); distribution version/build TBD |
 
 Apple [App information](https://developer.apple.com/help/app-store-connect/reference/app-information/app-information/) 与 [Platform version information](https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information/) 规定正式元数据。这里未创建 SKU、Apple ID、商品记录或占用名称。拟定 SKU `zhixu-ios` 仅供实际账号拥有者选择。价格、销售地区、年龄分级、商业身份、版权主体、支持及隐私链接待真实确定。没有订阅或账户系统的源码证据，不添加商业承诺。
 

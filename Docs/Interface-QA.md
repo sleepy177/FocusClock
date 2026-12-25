@@ -3,6 +3,16 @@
 Date: 2026-12-25  
 Branch: `work/mori-life-system`
 
+## 12 月 26 日 02:12 · #801真实设备编译、151新增宿主及两端实际构建号验包并交付
+
+- source `b2f7478a12e86a2c826f877114cdcab25df31879`，[#801 run51825906331](https://github.com/sleepy177/FocusClock/actions/runs/51825906331) 两job实际terminal success；49份Git源/资源/workflow与当地全静态一致，原真实Mac恢复/隐私/通知宿主47秒、独立host3秒，保留206几何/节律回归且 `Host native control layout and adjustable wheels: 151 compact/AX photo, chart, menu and safe hour-minute adjustment cases; no graphics runtime invoked.` 实际新增含相同真实源归属gate；Swift parse/XcodeGen及原用户全部固定视觉静态通过。Xcode26.6/iPhoneOS26.5 SDK ARM64 Release实际 **BUILD SUCCEEDED**，日志无warning。
+
+- [实际 artifact17865265201](https://github.com/sleepy177/FocusClock/actions/runs/51825906331/artifacts/17865265201)，外ZIP135822936 bytes SHA `bd39a7beb96068d64f131edfa1033c5fa4d8c7b0e4eeff290cef9060f20692c6`，唯一IPA两级实CRC通过；IPA136100471 bytes（136.10MB）SHA `74c9c787f1b85334fa4535e1ef7e1f024424131ceec50db484355ad69d287b49` 与真实CI一致。实包ARM64 App+Widget各自无代码签名/profile；双准确PrivacyInfo/Metal93004 bytes/双FP32 BGE权重与manifest/MIT两许可，5 App健康用途与App/Widget系统元数据15表135项逐值匹配，Widget未包含健康用途或通知实现。
+
+- 两端实际Info.plist **1.0 / build801**，真实App二进制含设置版本标识 `settings.build.version`，并有CI实日志确认，不再每包同build1；当前开发包非正式签名/上传。已保存Library、主Dot已向用户交付准确owner下载/GitHub备选（手机附件限额非原生附件），勿重复发旧包。
+
+- 本轮实修原生时长轮选择归属、紧凑菜单/AX步进、颜色可辨和实际44pt区域、Mori同预览、图库88pt双区/可辨别索引、12柱窄滚/日期详情布局；既有Mori 44径向刻线、珠光入退、竖条、健康卡吸入、软光、主题圈、四Dock直切、任务/日期系统共享展开/真实玻璃回拉不重做。实际合成数值/编译/包验证不是用户真机体验；iPhone/iPad窄屏、动态字号、VoiceOver调滚轮、实际触控/性能、图库两次确认及用户手感仍待物理设备。未启动模拟器、录像、Worker部署、main；正式分发、ASC合规/真实线上服务及隐私政策仍独立门槛。
+
 ## 12 月 26 日 02:00 · 实际计时轮归属、窄尺寸余项与可追溯开发构建号（待设备CI）
 
 - #800已交付且原普通尺寸视觉保持。继续审出实际缺陷：计时模式固定248pt会越过168pt视口的128pt内容；时长轮初始、程序化scrollTo和用户真实拖动未区分，布局/字号改变时旧offset可能重算错误小时/分钟；全轮缺真正VoiceOver adjustable。现只实际用户拖动/ScrollPhase.interacting许可几何写回，初始、外在选择和clamp、点选目标、AX离散及字号行高重排以 `FocusWheelInteractionGate` 锁定真正选择，过期对齐不得覆盖更新动作；保留真实拖动实时反馈、原正常颜色曲线及轮样、Reduce Motion无额外弹簧。紧凑/AX用实际轮布局堆叠和原生模式菜单，任务编辑三种实际选择器依真正sheet宽度适配、不舍弃任何值；不更改已持久核心计时/任务记录语义。Apple当前 https://developer.apple.com/documentation/swiftui/view/scrolldisabled%28_%3A%29?changes=late_6_5 对外层禁滚明确说不传给嵌套滚动，因此不凭旧经验删现有父滚归属，iOS版本真实效果待验。真正AX adjustable依据 https://developer.apple.com/documentation/swiftui/view/accessibilityadjustableaction%28_%3A%29 。

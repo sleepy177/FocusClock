@@ -409,7 +409,7 @@ jobs:
               "Foreground and widget completion require a verified exact history or first journal event":
                   all(x in widget_snapshot for x in ("isExactEndedEvent", "snapshot.sessionID == id",
                   "guard defaults.data(forKey: key) == data", "return event", "FocusCompletionWriteOutcome"))
-                  and all(x in app for x in ("FocusCompletionWriteOutcome.resolve(historyCommitted: saved, journalCommitted: journal != nil)",
+                  and all(x in app for x in ("FocusCompletionWriteOutcome.resolve(historyRequired: event.requiresHistoryRecord", "historyCommitted: saved, journalCommitted: journal != nil",
                   "guard outcome != .blocked else", "blockedLocalCompletion = event", "pendingIdlePublication = event",
                   "guard blockedLocalCompletion == nil, !hasUnsettledLegacyFinish", "stateRaw: matchingLocal ? captured?.stateRaw : nil"))
                   and "guard let committed = FocusWidgetSharedStore.enqueuePendingCompletion(" in widget_intents
@@ -418,8 +418,21 @@ jobs:
                   all(x in widget_snapshot for x in ("legacyPendingCompletion(command:", "restagedAfterCompletion != true",
                   "sessionCompletedAt != nil", "guard modeRaw == \"countdown\", frozenSeconds == 0", "identityIfMissing"))
                   and all(x in app for x in ("peekCommand()", "latest.legacyPendingCompletion(command: command.action",
-                  "guard FocusWidgetSharedStore.save(authoritative.snapshot.idleAfterOneTimeFocus())", "hasUnsettledLegacyFinish"))
+                  "let restaged = authoritative.snapshot.idleAfterOneTimeFocus()", "guard FocusWidgetSharedStore.save(restaged)", "hasUnsettledLegacyFinish"))
                   and "oldRestaged.legacyPendingCompletion(command: \"finishCompleted\") == nil" in recovery_host,
+              "Independent legacy hint is settled before queued different IDs or command acknowledgement":
+                  app.index("guard settleExactLegacyFinish() else { return }", app.index("private func handleWidgetCommand")) <
+                  app.index("let pendingCompletions = FocusWidgetSharedStore.loadPendingCompletions()", app.index("private func handleWidgetCommand"))
+                  and "let observedHint = FocusWidgetSharedStore.peekCommand()" in app and "consumeCommand(observedHint)" in app
+                  and "guard !hasUnsettledLegacyFinish else { return }" in app and "latest.supersedesCompletion(event)" in app
+                  and "checkNoHistoryEndsAndLegacyOrdering(at: now, defaults: defaults)" in recovery_host,
+              "All terminal IDs are journaled, including no-row breaks and accidental short rounds":
+                  "let journal = FocusWidgetSharedStore.enqueuePendingCompletion(proposed)" in app
+                  and "guard completion.requiresHistoryRecord else { return true }" in app
+                  and "let saved = event.requiresHistoryRecord && recordWidgetCompletion(event)" in app
+                  and "historyRequired && historyCommitted" in widget_snapshot and "legacy.first(where: { $0.id == id })" in widget_snapshot
+                  and "pendingCompletion(for: completion.id, in: defaults)" in widget_snapshot
+                  and "FocusWidgetSharedStore.acknowledgePendingCompletions([exact.id], in: defaults)" in recovery_host,
               "active task completion swipe action": "onComplete: task.isCompleted ? nil : {" in tasks,
               "red delete action and native SF Symbols": "destructive ? Color(red: 1, green: 0.12, blue: 0.19)" in app and all('icon: "' + name + '"' in app for name in ("trash.fill","pencil","checkmark")),
               "task edit swipe action": "onEdit: {" in tasks,

@@ -124,6 +124,116 @@ struct FocusSessionRecoveryCheck {
         print("Host completion journal: exact 35s first end survives a 70s retry, missing/corrupt write preservation, matching legacy end/idle/natural/stopwatch, 4 write outcomes.")
     }
 
+    static func checkNoHistoryEndsAndLegacyOrdering(at now: Date, defaults: UserDefaults) throws {
+        let prefix = FocusWidgetSharedStore.pendingCompletionKeyPrefix
+        let legacyKey = FocusWidgetSharedStore.pendingCompletionsKey
+        let baseline = 420
+        var checked = 0
+        var retainedEvents: [FocusWidgetPendingCompletion] = []
+        for mode in ["countdown", "stopwatch"] {
+            for elapsed in [0, 5, 9] {
+                var live = FocusWidgetSnapshot.idle
+                live.modeRaw = mode
+                live.totalSeconds = 60
+                live.updatedAt = now
+                live.todayFocusSeconds = baseline
+                live.start(at: now)
+                var ended = live
+                let natural = ended.finish(at: now.addingTimeInterval(Double(elapsed)))
+                let event = FocusWidgetPendingCompletion(snapshot: ended, completedNaturally: natural)
+                precondition(event.isExactEndedEvent && !event.requiresHistoryRecord && event.recordedSeconds == elapsed)
+                precondition(ended.todayFocusSeconds == baseline && ended.todayFocusDuration(at: now) == baseline)
+                precondition(FocusWidgetSharedStore.enqueuePendingCompletion(event, in: defaults)?.id == event.id)
+                let stored = FocusWidgetSharedStore.pendingCompletion(for: event.id, in: defaults)
+                precondition(stored?.requiresHistoryRecord == false)
+                precondition(stored.flatMap { live.recoveringQueuedFinish($0) }?.restagedAfterCompletion == true)
+                retainedEvents.append(event)
+                checked += 1
+            }
+        }
+        for natural in [false, true] {
+            var live = FocusWidgetSnapshot.idle
+            live.totalSeconds = 60
+            live.updatedAt = now
+            live.todayFocusSeconds = baseline
+            live.start(at: now)
+            live.isFocusSession = false
+            var ended = live
+            let actual = ended.finish(at: now.addingTimeInterval(natural ? 61 : 30))
+            precondition(actual == natural && ended.todayFocusSeconds == baseline)
+            let event = FocusWidgetPendingCompletion(snapshot: ended, completedNaturally: actual)
+            precondition(!event.requiresHistoryRecord && event.recordedSeconds == (natural ? 60 : 30))
+            let journal = FocusWidgetSharedStore.enqueuePendingCompletion(event, in: defaults)
+            precondition(journal?.id == event.id && journal.flatMap { live.recoveringQueuedFinish($0) } != nil)
+            retainedEvents.append(event)
+            checked += 1
+        }
+        precondition(checked == 8)
+
+        // Different-ID old journals and an independent exact legacy hint
+        // must survive side by side. Acknowledge only the settled legacy ID.
+        var active = FocusWidgetSnapshot.idle
+        active.totalSeconds = 120
+        active.start(at: now)
+        var original = active
+        let manual = original.finish(at: now.addingTimeInterval(47))
+        let exact = original.legacyPendingCompletion(command: "finish")!
+        precondition(!manual && exact.recordedSeconds == 47 && exact.requiresHistoryRecord)
+        precondition(retainedEvents.allSatisfy { $0.id != exact.id })
+        precondition(FocusWidgetSharedStore.enqueuePendingCompletion(exact, in: defaults)?.id == exact.id)
+        precondition(FocusWidgetSharedStore.acknowledgePendingCompletions([exact.id], in: defaults))
+        precondition(defaults.object(forKey: prefix + exact.id.uuidString) == nil)
+        for retained in retainedEvents {
+            precondition(FocusWidgetSharedStore.pendingCompletion(for: retained.id, in: defaults)?.id == retained.id)
+        }
+
+        // Before legacy migration, protect its first end from a later
+        // duplicate, and do not fall back through a corrupt independent key.
+        var later = active
+        let laterNatural = later.finish(at: now.addingTimeInterval(80))
+        let duplicate = FocusWidgetPendingCompletion(snapshot: later, completedNaturally: laterNatural)
+        let legacy = try JSONEncoder().encode([exact, duplicate])
+        defaults.set(legacy, forKey: legacyKey)
+        precondition(FocusWidgetSharedStore.pendingCompletion(for: exact.id, in: defaults)?.recordedSeconds == 47)
+        let corrupt = Data([0xff, 0x00])
+        defaults.set(corrupt, forKey: prefix + exact.id.uuidString)
+        precondition(FocusWidgetSharedStore.pendingCompletion(for: exact.id, in: defaults) == nil)
+        precondition(FocusWidgetSharedStore.enqueuePendingCompletion(duplicate, in: defaults) == nil)
+        precondition(defaults.data(forKey: legacyKey) == legacy && defaults.data(forKey: prefix + exact.id.uuidString) == corrupt)
+        defaults.removeObject(forKey: prefix + exact.id.uuidString)
+        let first = FocusWidgetSharedStore.enqueuePendingCompletion(duplicate, in: defaults)
+        precondition(first?.recordedSeconds == 47)
+        precondition(FocusWidgetSharedStore.acknowledgePendingCompletions([exact.id], in: defaults))
+        precondition(defaults.object(forKey: legacyKey) == nil)
+        precondition(FocusWidgetSharedStore.pendingCompletion(for: exact.id, in: defaults) == nil)
+        for retained in retainedEvents {
+            precondition(FocusWidgetSharedStore.pendingCompletion(for: retained.id, in: defaults) != nil)
+        }
+        precondition(FocusWidgetSharedStore.acknowledgePendingCompletions(Set(retainedEvents.map(\.id)), in: defaults))
+
+        for required in [false, true] {
+            for history in [false, true] {
+                for journal in [false, true] {
+                    let outcome = FocusCompletionWriteOutcome.resolve(historyRequired: required,
+                        historyCommitted: history, journalCommitted: journal)
+                    precondition((outcome == .blocked) == (!(required && history) && !journal))
+                    precondition((outcome == .historyCommitted) == (required && history))
+                }
+            }
+        }
+        var olderIdle = FocusWidgetSnapshot.idle
+        olderIdle.sessionID = UUID()
+        olderIdle.updatedAt = now.addingTimeInterval(-50)
+        precondition(!olderIdle.supersedesCompletion(exact))
+        var newer = FocusWidgetSnapshot.idle
+        newer.start(at: now.addingTimeInterval(60))
+        precondition(newer.supersedesCompletion(exact))
+        _ = newer.finish(at: now.addingTimeInterval(65))
+        precondition(newer.idleAfterOneTimeFocus().supersedesCompletion(exact))
+        precondition(!original.supersedesCompletion(exact))
+        print("Host terminal ordering: 8 zero/short/break ends with no history or today increments, eight durable outcomes, unrelated legacy/queued IDs, original legacy first-end and corrupt-key guard, newer-owner protection.")
+    }
+
     static func checkAtomicFocusRecords(root: URL, defaults: UserDefaults) throws {
         struct Item: Codable, Identifiable, Equatable { let id: Int }
         let key = FocusRecordStore.legacyKey
@@ -392,6 +502,7 @@ struct FocusSessionRecoveryCheck {
             defer { defaults.removePersistentDomain(forName: suite) }
             try checkIndependentPlans(at: now, defaults: defaults)
             try checkCompletionJournal(at: now, defaults: defaults)
+            try checkNoHistoryEndsAndLegacyOrdering(at: now, defaults: defaults)
             try checkAtomicFocusRecords(root: root, defaults: defaults)
             checkCardSupport()
             let legacy = #"[{"role":"user","content":"legacy synthetic"},{"role":"assistant","content":"local synthetic","localOnly":true}]"#

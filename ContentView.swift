@@ -4281,7 +4281,6 @@ struct ContentView: View {
     // Derived readiness remains app-private. It is never written into the
     // shared widget journal; retain it in-process until local history commits.
     @State private var pendingLocalRecordDetails: [UUID: SessionRecord] = [:]
-    @State private var appliedShortCompletionIDs: Set<UUID> = []
     @AppStorage("zilvzhong.v7.healthKitEnabled") private var healthKitEnabled: Bool = false
     @AppStorage("focusclock.health.permissionIntroSeen.v1") private var healthPermissionIntroSeen: Bool = false
     @State private var showHealthPermissionIntro: Bool = false
@@ -6961,11 +6960,14 @@ struct ContentView: View {
             if blockedLocalCompletion != nil { return }
         }
         loadRecordHistoryIfNeeded()
+        // A legacy exact end can coexist with pending journals for different
+        // older IDs. Protect it before any bulk drain/command acknowledgement.
+        guard settleExactLegacyFinish() else { return }
         if let event = pendingIdlePublication {
             // A widget may have already started a distinct session while
             // the previous idle write was unavailable. Its new identity wins.
             let latest = FocusWidgetSharedStore.load()
-            if sharedOwnerSupersedes(event, latest: latest) {
+            if latest.supersedesCompletion(event) {
                 pendingIdlePublication = nil
                 restoreTimerFromWidgetSnapshotIfNeeded(force: true, allowInactive: true)
                 reconcileLiveActivityAfterRestore()
@@ -6981,13 +6983,18 @@ struct ContentView: View {
         // Completion events are durable and ordered separately from the latest
         // timer snapshot. A new widget Start may replace that snapshot before
         // the app is foregrounded; the completion queue must still be drained.
+        let observedHint = FocusWidgetSharedStore.peekCommand()
         let pendingCompletions = FocusWidgetSharedStore.loadPendingCompletions()
         if !pendingCompletions.isEmpty {
             var committedIDs = Set<UUID>()
             for completion in pendingCompletions {
                 if recordWidgetCompletion(completion) { committedIDs.insert(completion.id) }
             }
-            _ = FocusWidgetSharedStore.consumeCommand()
+            // A separately published exact hint must not be consumed just
+            // because other IDs happened to be journaled. Leave all events
+            // retryable if it appeared after the first read.
+            guard !hasUnsettledLegacyFinish else { return }
+            if let observedHint { _ = FocusWidgetSharedStore.consumeCommand(observedHint) }
             // Restore while the matching event still exists. A process may
             // have finished the widget intent's journal write but not its
             // idle snapshot write. Loading can now resolve that exact ID.
@@ -7023,43 +7030,19 @@ struct ContentView: View {
             syncTimerWithClock()
             reconcileLiveActivityAfterRestore()
         case "finish", "finishCompleted":
-            let latest = FocusWidgetSharedStore.load()
-            if latest.isRunning || latest.isPaused {
-                // The hint may be older than a new Start. Never finish it.
-                _ = FocusWidgetSharedStore.consumeCommand(command)
-                restoreTimerFromWidgetSnapshotIfNeeded(force: true)
-                syncTimerWithClock()
-                reconcileLiveActivityAfterRestore()
+            // The normal path settled any exact legacy end before draining.
+            // If a different exact hint appeared in the meantime, handle
+            // that same event now instead of treating its future idle as history.
+            if hasUnsettledLegacyFinish {
+                _ = settleExactLegacyFinish()
                 return
             }
-            if let exact = latest.legacyPendingCompletion(command: command.action, identityIfMissing: UUID()) {
-                // Older snapshots sometimes had no logical ID. Persist a
-                // single exact identity before any journal or history write.
-                if latest.sessionID == nil && !FocusWidgetSharedStore.save(exact.snapshot) {
-                    reportRecordStorageIssue()
-                    return
-                }
-                let journal = FocusWidgetSharedStore.enqueuePendingCompletion(exact)
-                let authoritative = journal ?? exact
-                let saved = recordWidgetCompletion(authoritative)
-                guard saved || journal != nil else {
-                    // Keep the actual ended snapshot and hint retryable. The
-                    // foreground's ordinary widget sync must not erase them.
-                    reportRecordStorageIssue()
-                    return
-                }
-                guard FocusWidgetSharedStore.save(authoritative.snapshot.idleAfterOneTimeFocus()) else {
-                    reportRecordStorageIssue()
-                    return
-                }
-                _ = FocusWidgetSharedStore.consumeCommand(command)
-                restoreTimerFromWidgetSnapshotIfNeeded(force: true, allowInactive: true)
-                if saved { FocusWidgetSharedStore.acknowledgePendingCompletions([authoritative.id]) }
-                syncHomeWidget()
+            _ = FocusWidgetSharedStore.consumeCommand(command)
+            let latest = FocusWidgetSharedStore.load()
+            if latest.isRunning || latest.isPaused {
+                restoreTimerFromWidgetSnapshotIfNeeded(force: true)
+                syncTimerWithClock()
             } else {
-                // A restaged future plan or an already acknowledged hint is
-                // not evidence of a previous session's duration.
-                _ = FocusWidgetSharedStore.consumeCommand(command)
                 restoreTimerFromWidgetSnapshotIfNeeded(force: true, allowInactive: true)
             }
             reconcileLiveActivityAfterRestore()
@@ -7068,20 +7051,53 @@ struct ContentView: View {
         }
     }
 
+    /// Handle an independent older command while its exact ended snapshot
+    /// still exists. Even a no-history event requires its terminal journal
+    /// before any idle plan replacement. Other IDs remain queued.
+    private func settleExactLegacyFinish() -> Bool {
+        guard let command = FocusWidgetSharedStore.peekCommand() else { return true }
+        let latest = FocusWidgetSharedStore.load()
+        guard let exact = latest.legacyPendingCompletion(command: command.action, identityIfMissing: UUID()) else {
+            return true
+        }
+        if latest.sessionID == nil && !FocusWidgetSharedStore.save(exact.snapshot) {
+            reportRecordStorageIssue()
+            return false
+        }
+        let journal = FocusWidgetSharedStore.enqueuePendingCompletion(exact)
+        let authoritative = journal ?? exact
+        let saved = authoritative.requiresHistoryRecord && recordWidgetCompletion(authoritative)
+        let outcome = FocusCompletionWriteOutcome.resolve(historyRequired: authoritative.requiresHistoryRecord,
+            historyCommitted: saved, journalCommitted: journal != nil)
+        guard outcome != .blocked else {
+            reportRecordStorageIssue()
+            return false
+        }
+        let restaged = authoritative.snapshot.idleAfterOneTimeFocus()
+        guard FocusWidgetSharedStore.save(restaged) else {
+            reportRecordStorageIssue()
+            return false
+        }
+        _ = FocusWidgetSharedStore.consumeCommand(command)
+        if pendingIdlePublication == nil ||
+            pendingIdlePublication.map({ restaged.supersedesCompletion($0) }) == true {
+            restoreTimerFromWidgetSnapshotIfNeeded(force: true, allowInactive: true)
+            reconcileLiveActivityAfterRestore()
+        }
+        if journal != nil && (saved || !authoritative.requiresHistoryRecord) {
+            FocusWidgetSharedStore.acknowledgePendingCompletions([authoritative.id])
+        }
+        WidgetCenter.shared.reloadAllTimelines()
+        return true
+    }
+
     private func recordWidgetCompletion(_ completion: FocusWidgetPendingCompletion) -> Bool {
         guard completion.isExactEndedEvent else { return false }
         let snapshot = completion.snapshot
-        guard snapshot.isFocusSession ?? true else { return true }
-        if !completion.requiresHistoryRecord {
-            // Short rounds are deliberately not shown in history. Avoid
-            // repeatedly applying a same-process replay of their journal.
-            if appliedShortCompletionIDs.insert(completion.id).inserted {
-                applyMoriEvent(completion.completedNaturally
-                    ? .focusCompleted(minutes: Double(completion.recordedSeconds) / 60)
-                    : .focusInterrupted(minutes: Double(completion.recordedSeconds) / 60))
-            }
-            return true
-        }
+        // Breaks and <10s/zero-length rounds own a terminal timer ID but
+        // no history row, today contribution, or learned completion event.
+        // Replaying them remains side-effect-free, even after a process exit.
+        guard completion.requiresHistoryRecord else { return true }
         loadRecordHistoryIfNeeded()
         guard focusRecordsReady else { return false }
         // Records are only replaced after a successful atomic file commit
@@ -7369,11 +7385,13 @@ struct ContentView: View {
         // Retain the exact end even if direct history storage is unavailable.
         // The journal contains the same non-health timer fields already used
         // by widgets, never the app-only readiness captured above.
-        let journal = proposed.requiresHistoryRecord
-            ? FocusWidgetSharedStore.enqueuePendingCompletion(proposed) : nil
+        // Journal *every* actual terminal ID, including short/zero rounds
+        // and breaks. Having no history row is not a durable completion.
+        let journal = FocusWidgetSharedStore.enqueuePendingCompletion(proposed)
         let event = journal ?? proposed
-        let saved = recordWidgetCompletion(event)
-        let outcome = FocusCompletionWriteOutcome.resolve(historyCommitted: saved, journalCommitted: journal != nil)
+        let saved = event.requiresHistoryRecord && recordWidgetCompletion(event)
+        let outcome = FocusCompletionWriteOutcome.resolve(historyRequired: event.requiresHistoryRecord,
+            historyCommitted: saved, journalCommitted: journal != nil)
         guard outcome != .blocked else {
             // Neither sink accepted the record. Freeze the original event
             // in memory and keep the logical identity. Do not publish a
@@ -7391,7 +7409,7 @@ struct ContentView: View {
             return
         }
         blockedLocalCompletion = nil
-        if !saved { reportRecordStorageIssue() }
+        if event.requiresHistoryRecord && !saved { reportRecordStorageIssue() }
         let snapshot = event.snapshot
         let wasBreak = !(snapshot.isFocusSession ?? true)
         activeSessionTaskID = nil
@@ -7400,9 +7418,11 @@ struct ContentView: View {
         // A distinct newer widget session is authoritative. This exact
         // completion still belongs to history, but must not reset its clock.
         let latest = FocusWidgetSharedStore.load()
-        if sharedOwnerSupersedes(event, latest: latest) {
+        if latest.supersedesCompletion(event) {
             restoreTimerFromWidgetSnapshotIfNeeded(force: true, allowInactive: true)
-            if saved && journal != nil { FocusWidgetSharedStore.acknowledgePendingCompletions([event.id]) }
+            if journal != nil && (saved || !event.requiresHistoryRecord) {
+                FocusWidgetSharedStore.acknowledgePendingCompletions([event.id])
+            }
             reconcileLiveActivityAfterRestore()
             return
         }
@@ -7436,18 +7456,14 @@ struct ContentView: View {
         // Do not acknowledge a recoverable journal, or publish an Activity
         // finish, until the actual idle snapshot has been accepted.
         if syncHomeWidget() {
-            if saved && journal != nil { FocusWidgetSharedStore.acknowledgePendingCompletions([event.id]) }
+            if journal != nil && (saved || !event.requiresHistoryRecord) {
+                FocusWidgetSharedStore.acknowledgePendingCompletions([event.id])
+            }
             publishFinishedActivity(event)
         } else {
             pendingIdlePublication = event
             reportRecordStorageIssue()
         }
-    }
-
-    private func sharedOwnerSupersedes(_ event: FocusWidgetPendingCompletion,
-                                       latest: FocusWidgetSnapshot) -> Bool {
-        guard let owner = latest.sessionID, owner != event.id else { return false }
-        return latest.isRunning || latest.isPaused || latest.updatedAt >= event.snapshot.updatedAt
     }
 
     private func publishFinishedActivity(_ event: FocusWidgetPendingCompletion) {

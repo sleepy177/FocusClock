@@ -3,6 +3,11 @@
 Date: 2026-12-25  
 Branch: `work/mori-life-system`
 
+## 12 月 25 日 22:26 · 真实终止ID和legacy独立事件（源实现）
+
+- 本轮仅补真实计时可靠性：different-ID exact legacy先持久化再drain其他journal，消费相同命令令牌、旧第一结束和损坏原key保留；所有短/0s/休息终止都先journal，无历史/今日增量/重复学习，真实较新active/idle身份优先。原子history与隐私保持，无用户实际数据访问。
+- 静态32份源实际合同及剧本通过，新增实际Mac宿主8个无历史终止组合/8写入结果/不同ID ack/旧47s first-end vs80s duplicate/损坏key、新旧owner等；待设备CI实际结果。不改Mori整球/44刻线双眼、真实健康、浮栏、R角、Dock/任务原生动效，无模拟器/demo；真实签名与视觉/跨进程断电待验。
+
 ## 12 月 25 日 22:20 · #792 正常设备编译与历史事务真实结果
 
 - [#792](https://github.com/sleepy177/FocusClock/actions/runs/51797285801) source `3965973` 两job真实成功，新Mac Host35秒第一结束拒绝70秒重复/四写入结果/实际原子历史损坏、迁移、删除、invalid UTF8及阻塞写均过；所有既有视觉、Mori44刻线双眼、材质、交互、通知源合同保留。仅正常iPhoneOS Release、内外CRC及ARM64/Metal双模型/两隐私manifest实核。唯一IPA 135763872字节 SHA 744c23fb2ecee44df3fc9c54b0d520bbe56ca441779040f26fd8b2c8978252c7。真机签名/性能/用户视觉/断电仍待。主Dot已向用户交付真实验证与GitHub下载，不重复发。

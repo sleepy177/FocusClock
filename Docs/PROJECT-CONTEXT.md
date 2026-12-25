@@ -10,6 +10,13 @@
 最近已验证设备编译源码 `396597335e71ba5172714e13541f49a4d7045bf4`
 稳定分支：`main`（禁止擅自修改、合并或重置）
 
+## 12 月 25 日 22:26 · 完整终止事件边界合并（源码，正常设备CI待核）
+
+- #792真实CI/IPA完整验包、已由主Dot按用户偏好给实际GitHub下载；本次不重发旧包，不动任何Mori/44刻线双眼、原生Sweep、真实健康吸入、浮栏/光场、R角、通知、任务导航曲线或其它用户确认视觉；main/Worker不动，零模拟器或demo。
+- 依#792最新源码实证：App在批量处理多个旧pending前先单独识别/保存精确legacy ended snapshot；若同一hint不是这些ID的journal，不能因批量处理而吞掉。只消费观察到同一命令令牌，实际exact事件持久化且实际restaged idle写成功再确认；其他旧ID原样留存。旧数组同ID选择第一个结束而非最后，enqueue迁移前亦优先旧真实第一事件；现代独立key已存在却损坏时不从旧重复副本伪装成功，原字节保留。读侧不改存储。延迟idle发布时不同活动owner或实际更新后的新idle优先，不能被较旧结束重置，纯共享策略可实际host验证。
+- 所有真实终止ID均进入非健康共享journal，包括0秒、<10s误触/短轮和休息（不创建记录本身不能视作已持久化结束）；缺journal且无实际可写历史时仍原事件冻结/重试，不发布假idle。短轮/休息不写历史行、不增加today值，也不在重复/跨进程replay中重复应用Mori学习结束事件；正常有效专注的真实历史和原Mori生命状态保持。正常有效记录仍实际原子写后才ack，新的不同ID不能重置已开始的更新会话。
+- 已真实跑33份文件（32份源/配置及实际Python preflight脚本）原有和新增静态合同成功。新增真实Mac Foundation用实际计时8个0/短/休息终止组合、8个写入结果、不同ID legacy/queue独立ack、第一次旧47s不被80s覆盖、损坏key/原legacy保留及新旧owner策略，不读取真实用户记录/容器，待正常设备CI实际核验。无功能假测或视觉宣称。文件原子/Prefs回读不是绝对断电安全，后续实际签名/强杀重启/共享和真实设备性能仍待。
+
 ## 12 月 25 日 22:20 · #792 真实设备CI及验包完成
 
 - source `396597335e71ba5172714e13541f49a4d7045bf4`，[#792 run 51797285801](https://github.com/sleepy177/FocusClock/actions/runs/51797285801) 真实两job success；32份源/配置实际Git blob与本地预检一致（另Python脚本自身），Mac原有全部Contract/Swift parse/XcodeGen和Xcode26.6 iPhoneOS Release **BUILD SUCCEEDED**。真实新增host日志：35s first-end抵抗70s duplicate、缺/损坏journal原数据保留、legacy手动/自然/正计时/idle、四写入结果；原子历史真实文件原本损坏备份、权威文件对旧偏好、删除、invalid UTF8、无法写保留全过；旧Host 8计时/8缓存/4串行/12计划/6336潮汐（412旧界外）/32停靠/2340持握/2002软光/9直切/1212整球/44唯一代表/5324刻线与隐私隔离均通过。

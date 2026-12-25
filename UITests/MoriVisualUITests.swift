@@ -37,7 +37,9 @@ final class MoriVisualUITests: XCTestCase {
         let control: XCUIElement
         if id.hasPrefix("dock.") {
             control = app.buttons.matching(identifier: id).firstMatch
-        } else if id == "task.editor.title" || id == "task.editor.category" || id == "mori.composer" {
+        } else if id == "mori.composer" {
+            control = app.textViews.matching(identifier: id).firstMatch
+        } else if id == "task.editor.title" || id == "task.editor.category" {
             control = app.textFields.matching(identifier: id).firstMatch
         } else if id == "mori.health.show" || id == "mori.close" || id == "mori.send" {
             control = app.buttons.matching(identifier: id).firstMatch
@@ -307,6 +309,7 @@ final class MoriVisualUITests: XCTestCase {
         let composer = reviewControl("mori.composer", in: app, timeout: 25)
         XCTAssertTrue(composer.isHittable)
         let originalComposer = composer.frame
+        XCTAssertGreaterThanOrEqual(originalComposer.height, 43.5, "Native editable surface itself must own the full touch target.")
         let healthButton = reviewControl("mori.health.show", in: app, timeout: 25)
         XCTAssertTrue(healthButton.isHittable)
         XCTAssertGreaterThanOrEqual(healthButton.frame.width, 43.5)
@@ -459,7 +462,7 @@ final class MoriVisualUITests: XCTestCase {
         let composer = reviewControl("mori.composer", in: app, timeout: 25)
         XCTAssertTrue(composer.isHittable, "Actual online composer must be hittable after the particle reveal.")
         let restingFrame = composer.frame
-        XCTAssertTrue(restingFrame.minY.isFinite && restingFrame.width > 40 && restingFrame.height > 0)
+        XCTAssertTrue(restingFrame.minY.isFinite && restingFrame.width > 40 && restingFrame.height >= 43.5)
         let healthButton = reviewControl("mori.health.show", in: app, timeout: 25)
         XCTAssertGreaterThanOrEqual(healthButton.frame.width, 43.5)
         XCTAssertGreaterThanOrEqual(healthButton.frame.height, 43.5)

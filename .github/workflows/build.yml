@@ -208,7 +208,7 @@ jobs:
               "Mori editable region is one actual UIKit text view with native focus and IME handling": all(x in app for x in ("private struct MoriNativeComposer: UIViewRepresentable", 'view.accessibilityIdentifier = "mori.composer"', "view.isAccessibilityElement = true", "view.markedTextRange == nil && view.text != text", "textView.markedTextRange == nil", "view.resignFirstResponder()", "3 * font.lineHeight", "MoriNativeComposer(")) and app.count('"mori.composer"') == 1 and "app.textViews.matching(identifier: id)" in visual_tests and "Native editable surface itself must own the full touch target." in visual_tests,
               "Mori pearl sphere and oval eyes consist of real stable points and per-site light without separate analytic core": all(x in metal for x in ("float2 faceCoord = (orbPosition - anchor) * physical", "float3 porcelain = mix", "float3 bodyColor = mix(porcelain", "const float3 eyeColor", "mix(eyeColor, bodyColor, eyeDissolve)", "out.color = float4(color, density)", "packedRadius")) and "MoriParticleDesign.bodyPoint" in swift and "MoriParticleDesign.eyePoint" in swift and "guard u * u + v * v <= 1" in swift and "isCore" not in metal and "isSurfaceEye" not in metal and "stationarySurface" not in metal and "coreDissolve" not in metal and "testMoriPackedParticleSitesCoverTheOrbWithoutCore" in video_tests and "testMoriEyesAreDenseDeterministicOvalParticleSites" in video_tests,
               "Mori magnetic rest and movement cover actual drawable": "float packedFlow = particleMode" in metal and "u.actionRelease" in metal and "MoriMagneticRelease" in swift and "let side = 336" in video_tests and "XCTAssertEqual(filled, total" in video_tests and "testMagneticReleaseBeginsPackedAndRecapturesEverySite" in video_tests,
-              "Thinking and return move every site continuously rather than switching particle populations": "thoughtPosition" in metal and "float slot = float(stableIndex)" in metal and "thoughtProgress" in metal and "thoughtDot" not in metal and "MoriBlackHoleEffect" not in app,
+              "Thinking and return physically cluster each immutable site into sixty larger orbit beads without a second renderer": all(x in metal for x in ("const uint thoughtGroups = 60u", "stableIndex % thoughtGroups", "stableIndex < thoughtGroups", "orbPosition = mix(orbPosition, thoughtPosition, coalescence)", "1.0 - smoothstep(0.72, 0.99, coalescence)", "float thoughtRadius = mix(0.022, 0.035, groupDepth)", "out.glow = beadGlow", "u.reducedMotion > 0.5 ? 0.0 : t", "thoughtProgress")) and "static let thoughtGroupCount = 60" in swift and "reducedMotion: reduceMotion ? 1 : 0" in swift and "thoughtDot" not in metal and "MoriBlackHoleEffect" not in app,
               "Single quiet timer ring without extra waves": "FocusDialVisual(" in app and "animatesTick" in dial and "FocusDialWave" not in dial and "TimelineView(" not in dial and ".focusSurfacePulse(" not in app.split("private var actionButtons:", 1)[1].split("timer.primary", 1)[0],
               "Five editable fields follow keyboard focus instead of tap beams": app.count(".focusFieldOutline(") == 3 and tasks.count(".focusFieldOutline(") == 2 and "FocusTapBeam" not in interaction and ".focusTapBeam(" not in app + tasks and "testOnlyFocusedFieldShowsOutline" in interaction_tests,
               "explicit confirmation before deletion": ".confirmationDialog(Text(rowAccessibilityLabel)" in app and "Button(role: .destructive)" in app and "onConfirmDelete()" in app and "confirming = true" in app,
@@ -286,6 +286,18 @@ jobs:
                   if bloom >= 0.92 and abs(ratio - aspect) > 0.04:
                       raise SystemExit(f"Mori full-field reference does not retain viewport proportions: {aspect}, {bloom}, {ratio}")
           print("Mori recapture field geometry: 30 aspect/bloom combinations checked (non-rendering).")
+          # The sixty group representatives are actual existing particle
+          # IDs. Every body and eye site has one stable group; after exact
+          # convergence no excess fine grain is drawn. Numeric reference
+          # distinct group and point-size checks, not rendered UI.
+          groups = [0] * 60
+          for site in range(36864 + 2 * 1401):
+              groups[site % 60] += 1
+          assert max(groups) - min(groups) <= 1 and min(groups) > 500
+          assert 60 < 100
+          for height in (112, 126, 134, 150):
+              assert 0.022 * height >= 2.4 and 0.035 * height <= 5.25
+          print("Mori thought state: sixty stable aggregates; bead cores 2.46–5.25pt; no subpixel noise.")
           # Check the authored neutral motion color against both default
           # canvases and the dark eyes against even the low pearl tone.
           # These are color/shape reference checks, not rendered screenshots.

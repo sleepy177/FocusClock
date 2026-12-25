@@ -1157,42 +1157,42 @@ struct NativeSwipeRow<RowContent: View>: View {
 
     @State private var leaving = false
 
-    @ViewBuilder
+    // Match the proven focus timer's actual capsule materials and keep the
+    // same identities mounted as the user scrubs through each glass state.
+    @Namespace private var notificationGlassNamespace
+
     private func control(_ slot: NotificationTravel.Slot, icon: String, title: String,
                          identifier: String, destructive: Bool = false, action: @escaping () -> Void) -> some View {
-        if slot.visibility > 0 {
-            let shape = RoundedRectangle(cornerRadius: layout.corner, style: .continuous)
-            let wide = destructive && confirming && slot.width > 132
-            Button(action: action) {
-                HStack(spacing: 6) {
-                    Image(systemName: icon)
-                        .font(.system(size: 19, weight: .semibold))
-                    if wide {
-                        Text(l10n.confirmDelete)
-                            .font(.subheadline.weight(.semibold))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                            .transition(.opacity)
-                    }
+        let wide = destructive && confirming && slot.width > 132
+        return Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: icon)
+                    .font(.system(size: 19, weight: .semibold))
+                if wide {
+                    Text(l10n.confirmDelete)
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .transition(.opacity)
                 }
-                .foregroundStyle(destructive ? Color(red: 1, green: 0.12, blue: 0.19) : Color.primary)
-                .animation(reduceMotion ? nil : .easeInOut(duration: 0.13), value: wide)
-                .opacity(slot.symbol)
-                .frame(width: slot.width, height: layout.height)
-                .contentShape(shape)
             }
-            .buttonStyle(.plain)
-            .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme,
-                                    cornerRadius: layout.corner, interactive: true)
-            .opacity(slot.visibility)
-            .offset(x: -slot.trailing)
-            .transition(.identity)
-            .accessibilityLabel(destructive && confirming ? l10n.confirmDelete : title)
-            .accessibilityIdentifier("swipe.\(identifier).\(rowKey)")
-            .accessibilityHidden(slot.symbol < 0.99 || startDistance != nil)
-            .allowsHitTesting(slot.symbol > 0.99 && startDistance == nil && !committing &&
-                              openRow.wrappedValue == rowKey && (!confirming || destructive))
+            .foregroundStyle(destructive ? Color(red: 1, green: 0.12, blue: 0.19) : Color.primary)
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.13), value: wide)
+            .opacity(slot.symbol)
+            .frame(width: slot.width, height: layout.height)
+            .adaptiveCapsuleSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, interactive: true)
+            .clipShape(Capsule()).contentShape(Capsule())
         }
+        .buttonStyle(SpringCapsuleStyle())
+        .adaptiveGlassID(destructive ? "notification-delete" : "notification-\(identifier)",
+                         in: notificationGlassNamespace, useLiquidGlass: useLiquidGlass)
+        .opacity(slot.visibility)
+        .offset(x: -slot.trailing)
+        .accessibilityLabel(destructive && confirming ? l10n.confirmDelete : title)
+        .accessibilityIdentifier("swipe.\(identifier).\(rowKey)")
+        .accessibilityHidden(slot.symbol < 0.99 || startDistance != nil)
+        .allowsHitTesting(slot.symbol > 0.99 && startDistance == nil && !committing &&
+                          openRow.wrappedValue == rowKey && (!confirming || destructive))
     }
 
     private func tapCard() {
@@ -1207,34 +1207,34 @@ struct NativeSwipeRow<RowContent: View>: View {
 
     private func notification(at x: CGFloat) -> some View {
         ZStack(alignment: .trailing) {
-            if x > 0 {
-                if let onComplete {
-                    control(layout.slot(layout.count - 1, at: x), icon: "checkmark",
-                            title: completeTitle, identifier: "complete") {
-                        close()
-                        onComplete()
-                    }
+            // Like focus controls, keep all native glass elements mounted;
+            // their geometry and ID persist through appearance and reversal.
+            if let onComplete {
+                control(layout.slot(layout.count - 1, at: x), icon: "checkmark",
+                        title: completeTitle, identifier: "complete") {
+                    close()
+                    onComplete()
                 }
-                if let onEdit {
-                    control(layout.slot(1, at: x), icon: "pencil",
-                            title: l10n.taskEditAction, identifier: "edit") {
-                        close()
-                        onEdit()
-                    }
-                }
-                control(layout.slot(0, at: x), icon: "trash.fill", title: l10n.swipeClear,
-                        identifier: confirming ? "confirm" : "delete", destructive: true,
-                        action: requestDelete)
             }
+            if let onEdit {
+                control(layout.slot(1, at: x), icon: "pencil",
+                        title: l10n.taskEditAction, identifier: "edit") {
+                    close()
+                    onEdit()
+                }
+            }
+            control(layout.slot(0, at: x), icon: "trash.fill", title: l10n.swipeClear,
+                    identifier: confirming ? "confirm" : "delete", destructive: true,
+                    action: requestDelete)
 
             Button(action: tapCard) {
                 content()
                     .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
-                    .contentShape(RoundedRectangle(cornerRadius: layout.corner, style: .continuous))
+                    .adaptiveCapsuleSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme)
+                    .clipShape(Capsule()).contentShape(Capsule())
             }
             .buttonStyle(.plain)
-            .adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme,
-                                    cornerRadius: layout.corner)
+            .adaptiveGlassID("notification-card", in: notificationGlassNamespace, useLiquidGlass: useLiquidGlass)
             .onGeometryChange(for: CGSize.self) { $0.size } action: { newSize in
                 if size != .zero && size != newSize && !committing { reset() }
                 size = newSize
@@ -1249,7 +1249,7 @@ struct NativeSwipeRow<RowContent: View>: View {
             }
             .offset(x: -x)
         }
-        .adaptiveGlassContainer(useLiquidGlass: useLiquidGlass, spacing: max(1, layout.gap - 1))
+        .adaptiveGlassContainer(useLiquidGlass: useLiquidGlass, spacing: layout.gap)
         .frame(maxWidth: .infinity)
         .contentShape(Rectangle())
         .offset(x: leaving ? -layout.width - 32 : 0)
@@ -4901,7 +4901,7 @@ struct ContentView: View {
 
     private var actionButtons: some View {
         GeometryReader { geo in
-            let settledSpacing: CGFloat = 14
+            let settledSpacing = FocusLiquidGlassFusion.spacing
             let fullWidth: CGFloat = geo.size.width
             let halfWidth: CGFloat = max(0, (fullWidth - settledSpacing) / 2)
             let isActive: Bool = isRunning || isPaused
@@ -4959,7 +4959,7 @@ struct ContentView: View {
                 .zIndex(2)
             }
         }
-        .adaptiveGlassContainer(useLiquidGlass: useLiquidGlass, spacing: 14)
+        .adaptiveGlassContainer(useLiquidGlass: useLiquidGlass, spacing: FocusLiquidGlassFusion.spacing)
         .frame(height: 54)
     }
 

@@ -379,6 +379,118 @@ struct FocusSessionRecoveryCheck {
         print("Host Widget rendering: verified real empty/active snapshots, absent App Group and corrupted store distinctly, no fabricated ready state or change to canonical bytes.")
     }
 
+    static func checkCompletionReminderPolicy(at now: Date, defaults: UserDefaults) throws {
+        typealias P = FocusCompletionReminderPolicy
+        let key = FocusWidgetSharedStore.snapshotKey
+        defaults.removeObject(forKey: key)
+        let first = FocusWidgetSharedStore.readForMutation(in: defaults)!
+        func desire(_ read: FocusWidgetMutationRead?, at time: Date,
+                    enabled: Bool = true, authorized: Bool = true,
+                    terminal: Set<UUID> = [], sound: Bool = true) -> FocusCompletionReminderDesire {
+            P.desire(enabled: enabled, authorized: authorized, observation: read, terminalIDs: terminal,
+                sound: sound, now: time)
+        }
+        precondition(desire(first, at: now) == .clear)
+        precondition(desire(nil, at: now) == .holdUncertain)
+        precondition(desire(nil, at: now, enabled: false) == .clear)
+        precondition(desire(nil, at: now, authorized: false) == .clear)
+
+        var focus = first.snapshot
+        focus.totalSeconds = 90
+        focus.title = "private synthetic task"
+        focus.languageRaw = "en"
+        focus.isFocusSession = true
+        focus.start(at: now)
+        precondition(FocusWidgetSharedStore.commit(focus, basedOn: first, in: defaults))
+        let running = FocusWidgetSharedStore.readForMutation(in: defaults)!
+        guard case .schedule(let plan) = desire(running, at: now) else { preconditionFailure("Missing real countdown reminder") }
+        precondition(plan.sessionID == focus.sessionID && plan.deadline == now.addingTimeInterval(90))
+        precondition(!plan.isBreak && plan.sound && P.isOwned(plan.identifier) && plan.identifier == P.identifier(for: plan.sessionID))
+        precondition(!plan.title.contains(focus.title) && !plan.body.contains(focus.title))
+        precondition(desire(running, at: now, enabled: false) == .clear)
+        precondition(desire(running, at: now, authorized: false) == .clear)
+        precondition(desire(running, at: plan.deadline) == .clear)
+        precondition(desire(running, at: now, terminal: [plan.sessionID]) == .clear)
+        guard case .schedule(let quiet) = desire(running, at: now, sound: false) else { preconditionFailure("Missing quiet reminder") }
+        precondition(!quiet.sound && quiet.identifier == plan.identifier)
+
+        let foreign = FocusCompletionReminderEntry(identifier: "other-local-reminder", plan: nil)
+        let obsoleteID = P.identifier(for: UUID())
+        let obsolete = FocusCompletionReminderEntry(identifier: obsoleteID, plan: nil)
+        let same = FocusCompletionReminderEntry(identifier: plan.identifier, plan: plan)
+        precondition(P.changes(desire: .holdUncertain, pending: [foreign, obsolete, same], delivered: []).remove.isEmpty)
+        let none = P.changes(desire: .clear, pending: [foreign, obsolete, same], delivered: [])
+        precondition(Set(none.remove) == Set([obsoleteID, plan.identifier]) && none.schedule == nil)
+        let dedup = P.changes(desire: .schedule(plan), pending: [foreign, obsolete, same], delivered: [])
+        precondition(dedup.remove == [obsoleteID] && dedup.schedule == nil)
+        let newRequest = P.changes(desire: .schedule(plan), pending: [foreign], delivered: [])
+        precondition(newRequest.remove.isEmpty && newRequest.schedule == plan)
+        let replaceSound = P.changes(desire: .schedule(quiet), pending: [same], delivered: [])
+        precondition(replaceSound.remove.isEmpty && replaceSound.schedule == quiet)
+        let delivered = P.changes(desire: .schedule(plan), pending: [same], delivered: [same])
+        precondition(delivered.remove == [plan.identifier] && delivered.schedule == nil)
+        precondition(!P.isOwned("focusclock.countdown.end.v1.not-an-id"))
+
+        var pause = running.snapshot
+        precondition(pause.toggle(at: now.addingTimeInterval(15)))
+        precondition(FocusWidgetSharedStore.commit(pause, basedOn: running, in: defaults))
+        let paused = FocusWidgetSharedStore.readForMutation(in: defaults)!
+        precondition(desire(paused, at: now.addingTimeInterval(16)) == .clear)
+        var resume = paused.snapshot
+        precondition(resume.toggle(at: now.addingTimeInterval(35)))
+        precondition(FocusWidgetSharedStore.commit(resume, basedOn: paused, in: defaults))
+        let resumed = FocusWidgetSharedStore.readForMutation(in: defaults)!
+        guard case .schedule(let moved) = desire(resumed, at: now.addingTimeInterval(35)) else { preconditionFailure("Missing resumed reminder") }
+        precondition(moved.identifier == plan.identifier && moved.deadline == plan.deadline.addingTimeInterval(20))
+        let replaceDeadline = P.changes(desire: .schedule(moved), pending: [same], delivered: [])
+        precondition(replaceDeadline.remove.isEmpty && replaceDeadline.schedule == moved)
+        var ended = resumed.snapshot
+        precondition(ended.finish(at: moved.deadline))
+        let endEvent = FocusWidgetPendingCompletion(snapshot: ended, completedNaturally: true)
+        precondition(FocusWidgetSharedStore.enqueuePendingCompletion(endEvent, in: defaults) != nil)
+        let endedRead = FocusWidgetSharedStore.readForMutation(in: defaults)!
+        precondition(desire(endedRead, at: moved.deadline) == .clear)
+        precondition(FocusWidgetSharedStore.commit(ended.idleAfterOneTimeFocus(), basedOn: endedRead, in: defaults))
+        FocusWidgetSharedStore.acknowledgePendingCompletions([endEvent.id], in: defaults)
+
+        let idle = FocusWidgetSharedStore.readForMutation(in: defaults)!
+        var rest = idle.snapshot
+        rest.modeRaw = "countdown"
+        rest.totalSeconds = 120
+        rest.start(at: moved.deadline.addingTimeInterval(1))
+        rest.isFocusSession = false
+        precondition(FocusWidgetSharedStore.commit(rest, basedOn: idle, in: defaults))
+        let breakRead = FocusWidgetSharedStore.readForMutation(in: defaults)!
+        guard case .schedule(let restPlan) = desire(breakRead, at: moved.deadline.addingTimeInterval(1))
+            else { preconditionFailure("Missing real break countdown reminder") }
+        precondition(restPlan.isBreak && restPlan.identifier != plan.identifier && restPlan.title != plan.title)
+        var stop = breakRead.snapshot
+        _ = stop.finish(at: moved.deadline.addingTimeInterval(2))
+        stop = stop.idleAfterOneTimeFocus()
+        stop.modeRaw = "stopwatch"
+        stop.start(at: moved.deadline.addingTimeInterval(3))
+        precondition(FocusWidgetSharedStore.commit(stop, basedOn: breakRead, in: defaults))
+        let stopwatch = FocusWidgetSharedStore.readForMutation(in: defaults)!
+        precondition(desire(stopwatch, at: moved.deadline.addingTimeInterval(3)) == .clear)
+
+        // Keep the old foreground audio if there was no accepted, matching
+        // background sound. Avoid duplicating an accepted late reminder.
+        precondition(P.shouldPlayForegroundSound(enabled: true, sessionID: moved.sessionID, completedAt: moved.deadline,
+            now: moved.deadline.addingTimeInterval(1), accepted: moved))
+        precondition(!P.shouldPlayForegroundSound(enabled: true, sessionID: moved.sessionID, completedAt: moved.deadline,
+            now: moved.deadline.addingTimeInterval(4), accepted: moved))
+        precondition(P.shouldPlayForegroundSound(enabled: true, sessionID: UUID(), completedAt: moved.deadline,
+            now: moved.deadline.addingTimeInterval(4), accepted: moved))
+        precondition(P.shouldPlayForegroundSound(enabled: true, sessionID: plan.sessionID, completedAt: plan.deadline,
+            now: plan.deadline.addingTimeInterval(4), accepted: quiet))
+        precondition(!P.shouldPlayForegroundSound(enabled: false, sessionID: moved.sessionID, completedAt: moved.deadline,
+            now: moved.deadline, accepted: nil))
+        let recent = P.retainingTerminal(plan.sessionID, in: (0..<40).map { _ in UUID() })
+        precondition(recent.count == 32 && recent.last == plan.sessionID)
+        defaults.removeObject(forKey: key)
+        print("Host completion reminders: explicit opt-in/denied and unreadable-store rules, focus/break vs stopwatch, real same-ID pause/resume/deadline/terminal, exact owned pending replacement and dedupe, unrelated preservation, generic content and late foreground sound guard; no system notification API invoked.")
+    }
+
     static func checkBackgroundPhotoRemoval(root: URL) throws {
         let manager = FileManager.default
         let directory = root.appendingPathComponent("background-photo-tests", isDirectory: true)
@@ -799,6 +911,7 @@ struct FocusSessionRecoveryCheck {
             try checkAtomicFocusRecords(root: root, defaults: defaults)
             try checkTaskBoardStorage(root: root, defaults: defaults)
             try checkBackgroundPhotoRemoval(root: root)
+            try checkCompletionReminderPolicy(at: now, defaults: defaults)
             checkHistoricalInsightsAndSleep()
             checkCardSupport()
             let legacy = #"[{"role":"user","content":"legacy synthetic"},{"role":"assistant","content":"local synthetic","localOnly":true}]"#

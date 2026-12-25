@@ -35,6 +35,8 @@ targets:
       - FocusCollectionStorage.swift
       - FocusInsightsPolicy.swift
       - FocusBackgroundFileStorage.swift
+      - FocusCompletionReminderPolicy.swift
+      - FocusCompletionNotifications.swift
       - FocusActivityAttributes.swift
       - FocusActivitySessionPolicy.swift
       - FocusLiveActivityCoordinator.swift
@@ -136,6 +138,7 @@ targets:
       - FocusHomeWidget.swift
       - FocusTodayWidget.swift
       - FocusWidgetIntents.swift
+      - FocusCompletionNotifications.swift
     info:
       path: FocusWidget-Info.plist
       properties:
@@ -146,4 +149,5 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.focusclock.user.app.widget
         CODE_SIGN_ENTITLEMENTS: FocusWidget.entitlements
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) FOCUS_WIDGET_EXTENSION"
         GENERATE_INFOPLIST_FILE: false

@@ -18,7 +18,7 @@ Apple [App information](https://developer.apple.com/help/app-store-connect/refer
 
 知序为想从容完成重要事情的人设计。把任务交给专注计时，在自己选择的倒计时或正计时中完成工作。通过日、周、月的记录回顾专注情况，了解一段时间的节奏，而不只追逐一个数字。
 
-- 专注和休息：查看到点状态，也允许按自己的需求暂停、继续与结束。
+- 专注和休息：查看到点状态，可选择经系统许可的本机结束提醒，也可按自己的需求暂停、继续与结束。
 - 任务和记录：设置专注计划及可选截止日期；任务与实际完成的专注一一关联，历史按记录保留。
 - 洞察：查看真实记录的用时和完成时段。
 - Mori：中英文设备端专注建议不需要把本地对话上传；联网对话可单独选择并在首次发送前明确同意实际接收方。
@@ -31,7 +31,7 @@ Apple [App information](https://developer.apple.com/help/app-store-connect/refer
 
 Zhixu is a focus companion for doing what matters at your own pace. Set a countdown or stopwatch, connect real focus sessions with optional tasks, and look back at what you actually completed.
 
-- Choose focus and rest sessions, pause, resume, or finish when you need.
+- Choose focus and rest sessions, pause, resume, or finish when you need. Optional local countdown reminders depend on your system permission and settings.
 - Organize tasks with optional deadlines and review their recorded focus time.
 - Explore daily, weekly and monthly records and time-of-completion insights.
 - Use Mori's on-device suggestions for Chinese and English focus questions, or explicitly approve an optional online conversation before sending to the chosen service.
@@ -93,13 +93,14 @@ If online review is included in the submitted version, use an innocuous syntheti
 | 锁屏隐私 | 只用合成任务名；改变系统锁屏隐私显示/Always-On设置、锁定和解锁 | 依系统选择隐去任务名/个人时间，正常可见场景仍保留计时与玻璃；须在设备观察而非从代码推断。 |
 | Mori local & consent | 开始设备端模式合成问句，不联网；选择联网但拒绝首次发送，保留草稿；生产端点确证后才发无个人信息的测试句；实际思考时取消、返回、换模式/撤回；换为故意无效的 URL（不向他方发送）再恢复默认 | 本机不向在线自动回退；没有明确同意不发送；不兼容的旧在途结果不落入新会话；失败/撤回清楚提示。实际健康吸入/思考44刻线/回收可观察。 |
 | 背景照片删除 | 仅系统picker新增一张合成测试图，快速取消/换图；选择、确认删除该测试图 | 无取消写入，正常视觉不变；真实删除成功才移除，暂不可读或异常保留可重试条目。不要删真实用户图片。 |
+| 可选系统提醒 | 仅测试设备本人选择开启并允许系统通知。以合成短倒计时验证锁屏/后台、暂停及恢复、结束取消、系统免打扰、Widget操作及正计时；再禁用 | 实际每个逻辑ID单次请求、重排/取消、禁用无新提醒、前台不重复系统提示，正常计时和前台声音保留。记录真实系统情况，不宣称系统精确必达。 |
 | 本机对话删除 | 仅测试聊天历史，打开设置清除确认，取消再确认；重启应用 | 明确确认才清本机测试记录和草稿，不动任务/设定；错误保留内容。真实备份排除通过签名测试设备检查。 |
 | 健康可选 | 在合适设备本人决定是否请求，拒绝/不支持/读取部分/明确撤回 | 健康卡可选，真实可读性与拒绝不混淆；没有当前完整信号不显示旧估计；普通功能不受影响。禁止复制个人健康内容到外部。 |
 | 固定视觉、VoiceOver | 深浅、主题色、字号/iPad分屏、减少动态及 VoiceOver：四Dock无白扫，圆环、渐进模糊，任务/日周月共享展开，通知融球回弹，Mori整球入退、健康吸入、44线思考、真实竖条停靠、键盘输入恢复 | 检查无重叠、遮罩/命中裁切、错误贴图、硬切异常；真机帧率和与原参考一致性按实际观察记录。 |
 
 ## 五、正式提交的独立阻断和素材准备
 
-- 当前真实源码只有前台完成音，系统本机后台通知尚未实现；不能宣传锁屏后台必达提醒，后续真实可选通知功能与设备验收完成后再更新文案。
+- #797 没有系统本机后台通知；当前后续源码实现独立默认关的可选本机倒计时结束提示（实际设备CI/物理送达验收待完成）。文案仅说可选、取决于系统许可和设置，不能宣传后台必达、精确时刻或唤醒App。
 
 - **签名及分发：** Apple Developer 账号、真实 Team ID/Bundle ID（当前 com.focusclock.user.app 与 .widget）、分发签名及扩展/Entitlements 匹配、AppGroup/HealthKit/Live Activities 真机测试、App Store Connect distribution archive 与验证；当前已验证 IPA 明确未签名。
 - **公开合规：** 实际开发主体/客服与隐私联系信息、公开政策和支持链接、App 内实际链接、合作方真实留存/保护/权利处理证据、生产服务安全性/配额，真机在线可用。中国大陆需另完成 [中国大陆合规信息](https://developer.apple.com/help/app-store-connect/manage-compliance-information/view-china-mainland-compliance-information/) 的相应模型备案/具体授权/安全评估等，ICP 如适用；当前未决定地区，不擅自屏蔽或移除功能。

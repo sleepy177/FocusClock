@@ -273,6 +273,25 @@ struct L10n {
     var bgBlur: String { t(zh: "背景模糊", en: "Blur", ko: "배경 흐림", ja: "ぼかし", ru: "Размытие") }
     var languageSection: String { t(zh: "语言", en: "Language", ko: "언어", ja: "言語", ru: "Язык") }
     var customColor: String { t(zh: "自定义", en: "Custom", ko: "직접 선택", ja: "カスタム", ru: "Свой") }
+    var completionReminderTitle: String { t(zh: "后台到点提醒", en: "Background timer reminders", ko: "백그라운드 타이머 알림", ja: "バックグラウンド終了通知", ru: "Фоновые напоминания таймера") }
+    var completionReminderHint: String { t(
+        zh: "仅在你主动开启后，实际倒计时会在设备上安排结束提醒；正计时不安排。声音跟随结束提示音开关及系统通知设置。",
+        en: "When you opt in, real countdowns schedule a local end reminder. Stopwatches do not. Sound follows the completion sound switch and system notification settings.",
+        ko: "직접 켠 경우 실제 카운트다운 종료 알림을 기기에서 예약합니다. 스톱워치는 제외됩니다. 소리는 완료음 및 시스템 알림 설정을 따릅니다.",
+        ja: "有効にすると実際のカウントダウン終了通知を端末上で予約します。ストップウォッチは対象外です。音は終了音とシステム通知設定に従います。",
+        ru: "После включения устройство планирует уведомление об окончании обратного отсчёта, но не секундомера. Звук зависит от настройки завершения и системных уведомлений.") }
+    var completionReminderIntroTitle: String { t(zh: "允许倒计时结束提醒？", en: "Allow countdown reminders?", ko: "카운트다운 종료 알림을 허용할까요?", ja: "カウントダウン終了通知を許可しますか？", ru: "Разрешить напоминания об окончании?") }
+    var completionReminderIntro: String { t(
+        zh: "知序只为当前真实运行的专注或休息倒计时安排一次本机提醒，暂停、结束或关闭此开关后撤销未投递请求。提醒不包含任务名称、聊天或健康数据，不联网。后台声音使用系统通知音，系统权限、专注模式或其他设置可能影响何时、是否有声地送达。不授权不影响正常计时、记录和原有前台提示音。",
+        en: "Zhixu schedules one local reminder for the real running focus or break countdown and cancels pending requests when paused, ended or switched off. No task name, chat or health data is included, and no network is used. Background sound uses the system notification sound; permission, Focus and other settings may affect delivery and sound. Declining leaves timers, records and foreground completion sounds available.",
+        ko: "실제 진행 중인 집중 또는 휴식 카운트다운에 기기 내 알림 하나만 예약합니다. 일시 정지, 종료 또는 끄면 대기 중인 알림을 취소합니다. 작업 이름·대화·건강 정보와 네트워크는 사용하지 않습니다. 백그라운드 소리는 시스템 알림음이며 권한 및 집중 모드 등이 전달 및 소리에 영향을 줍니다. 거부해도 타이머, 기록, 기존 전경 완료음은 이용할 수 있습니다.",
+        ja: "実際に動作中の集中・休憩カウントダウンに端末内通知を1件だけ予約し、一時停止、終了、オフで未配信分を取り消します。タスク名、会話、健康データ、ネットワークは使用しません。バックグラウンド音はシステム通知音です。権限や集中モード等が通知や音に影響します。拒否してもタイマー、記録、従来の前面終了音は使えます。",
+        ru: "Zhixu планирует одно локальное напоминание для реально идущего обратного отсчёта фокуса или отдыха и отменяет ожидающие запросы при паузе, завершении или выключении. Названия задач, чаты и данные здоровья не включаются, сеть не используется. Фоновый звук системный; разрешения и режим фокусирования влияют на доставку и звук. Отказ не отключает таймеры, записи и прежний звук в приложении.") }
+    var completionReminderContinue: String { t(zh: "继续并确认权限", en: "Continue to permission", ko: "계속하고 권한 확인", ja: "続行して許可を確認", ru: "Продолжить к разрешению") }
+    var completionReminderDenied: String { t(zh: "系统尚未允许此通知。计时仍然正常；你可在系统设置授权后再启用。", en: "System notifications are not allowed. Timers still work; enable permission in Settings if you wish.", ko: "시스템 알림이 허용되지 않았습니다. 타이머는 정상이며 설정에서 권한을 허용할 수 있습니다.", ja: "システム通知は許可されていません。タイマーは引き続き利用でき、設定から許可できます。", ru: "Системные уведомления не разрешены. Таймеры работают; можно разрешить их в настройках.") }
+    var completionReminderQuiet: String { t(zh: "系统可能仅安静送达；你可以从系统设置选择通知方式。", en: "The system may deliver quietly; notification presentation is managed in Settings.", ko: "시스템에서 조용히 전달할 수 있으며 설정에서 표시 방식을 변경할 수 있습니다.", ja: "システムが静かに配信する場合があります。表示方法は設定で変更できます。", ru: "Система может доставлять без звука; способ уведомления настраивается в системе.") }
+    var completionReminderSettings: String { t(zh: "系统通知设置", en: "Notification Settings", ko: "시스템 알림 설정", ja: "通知設定", ru: "Настройки уведомлений") }
+    var completionReminderIssue: String { t(zh: "本次提醒状态尚未确认。计时不受影响，可检查权限并重试。", en: "This reminder's state has not been confirmed. Your timer is unaffected; check permission and retry.", ko: "알림 상태를 아직 확인하지 못했습니다. 타이머는 정상입니다. 권한을 확인하고 재시도하세요.", ja: "通知の状態を確認できませんでした。タイマーに影響はありません。許可を確認して再試行してください。", ru: "Состояние напоминания пока не подтверждено. Таймер не затронут; проверьте разрешение и повторите попытку.") }
     var completionSound: String { t(zh: "结束提示音", en: "Completion Sound", ko: "완료 알림음", ja: "終了サウンド", ru: "Звук завершения") }
     func soundName(_ key: String) -> String {
         switch key {
@@ -4350,6 +4369,10 @@ struct ContentView: View {
     @AppStorage("zilvzhong.v7.motto") private var customMotto: String = ""
     @AppStorage("zilvzhong.v7.focusMinutes") private var focusMinutes: Int = 25
     @AppStorage("zilvzhong.v7.soundEnabled") private var soundEnabled: Bool = false
+    @AppStorage(FocusCompletionReminderPolicy.enabledKey) private var completionReminderEnabled = false
+    @StateObject private var completionNotificationManager = FocusCompletionNotificationManager.shared
+    @State private var showCompletionReminderIntro = false
+    @State private var completionReminderRequestID: UUID?
     @AppStorage("zilvzhong.v7.soundID") private var selectedSoundID: Int = 1007
     @AppStorage("zilvzhong.v7.themeHex") private var themeHex: String = fallbackAccentHex
     @AppStorage("zilvzhong.v7.bgHex") private var bgHex: String = ""
@@ -5311,6 +5334,7 @@ struct ContentView: View {
         if newPhase == .background {
             _ = commitPendingTimerTaskDuration()
             settleInterruptedMoriTransition()
+            FocusCompletionNotificationCoordinator.reconcile()
         }
         if newPhase == .active {
         loadDataIfNeeded()
@@ -5321,6 +5345,9 @@ struct ContentView: View {
         syncTimerWithClock()
         syncHomeWidget()
         reconcileLiveActivityAfterRestore()
+        if completionReminderEnabled || selectedTab == .settings {
+            Task { await completionNotificationManager.refreshAuthorization() }
+        }
         if healthKitEnabled && healthKit.hasRequestedAuthorization {
             Task { await healthKit.refresh() }
         }
@@ -7010,6 +7037,83 @@ struct ContentView: View {
     }
 #endif
 
+    private func setCompletionReminderEnabled(_ enabled: Bool) {
+        if enabled {
+            // No setting write or system prompt before the user confirms
+            // this specific local reminder and its purpose.
+            showCompletionReminderIntro = true
+        } else {
+            completionReminderRequestID = nil
+            completionReminderEnabled = false
+            FocusCompletionNotificationCoordinator.reconcile()
+        }
+    }
+
+    private func confirmCompletionReminderPermission() {
+        guard completionReminderRequestID == nil else { return }
+        let requestID = UUID()
+        completionReminderRequestID = requestID
+        Task { @MainActor in
+            let allowed = await completionNotificationManager.requestPermission()
+            guard completionReminderRequestID == requestID else { return }
+            completionReminderRequestID = nil
+            completionReminderEnabled = allowed
+            FocusCompletionNotificationCoordinator.reconcile()
+        }
+    }
+
+    private var completionReminderRow: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Toggle(isOn: Binding(get: { completionReminderEnabled }, set: setCompletionReminderEnabled)) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(l10n.completionReminderTitle).font(.subheadline.weight(.medium))
+                    Text(l10n.completionReminderHint).font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .disabled(completionReminderRequestID != nil)
+            .accessibilityIdentifier("settings.timer.completion-reminder")
+            if completionNotificationManager.authorization == .denied || completionNotificationManager.authorization == .unavailable {
+                Text(l10n.completionReminderDenied).font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button(l10n.completionReminderSettings) {
+#if canImport(UIKit)
+                    if let settings = URL(string: UIApplication.openNotificationSettingsURLString) {
+                        UIApplication.shared.open(settings)
+                    }
+#endif
+                }
+                .font(.caption.weight(.semibold))
+                .frame(minHeight: 44)
+                .buttonStyle(.plain)
+            } else if completionReminderEnabled && completionNotificationManager.authorization == .quiet {
+                Text(l10n.completionReminderQuiet).font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if completionNotificationManager.schedulingIssue {
+                HStack {
+                    Text(l10n.completionReminderIssue).font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 4)
+                    Button(l10n.recordStorageRetry) {
+                        FocusCompletionNotificationCoordinator.reconcile()
+                    }
+                    .font(.caption.weight(.semibold))
+                    .frame(minWidth: 44, minHeight: 44)
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .padding(.horizontal, 16)
+        .task { await completionNotificationManager.refreshAuthorization() }
+        .alert(l10n.completionReminderIntroTitle, isPresented: $showCompletionReminderIntro) {
+            Button(l10n.completionReminderContinue) { confirmCompletionReminderPermission() }
+            Button(l10n.cancel, role: .cancel) {}
+        } message: {
+            Text(l10n.completionReminderIntro)
+        }
+    }
+
     private func settingsTabView(profile: DeviceLayoutProfile, ownsPage: Bool) -> some View {
         ScrollView(showsIndicators: false) {
             VStack(spacing: 16) {
@@ -7170,7 +7274,10 @@ struct ContentView: View {
                         HStack(spacing: 10) {
                             ForEach(AppLanguage.allCases) { lang in
                                 let selected = appLanguage == lang
-                                Button { languageRaw = lang.rawValue } label: {
+                                Button {
+                                    languageRaw = lang.rawValue
+                                    if scenePhase == .active { syncHomeWidget() }
+                                } label: {
                                     Text(lang.nativeName).font(.caption.weight(.semibold)).foregroundStyle(.primary).lineLimit(1).fixedSize()
                                         .padding(.horizontal, 14).padding(.vertical, 8)
                                         .background(Capsule().fill(selected ? accentColor.opacity(0.22) : Color.primary.opacity(effectiveColorScheme == .dark ? 0.14 : 0.08)))
@@ -7206,8 +7313,13 @@ struct ContentView: View {
                 }.padding(.vertical, 14).focusContentSurface(colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
 
                 VStack(spacing: 12) {
+                    completionReminderRow
+                    Divider().padding(.horizontal, 16)
                     Toggle(isOn: $soundEnabled) { Text(l10n.completionSound).font(.subheadline.weight(.medium)) }.padding(.horizontal, 16)
-                        .onChange(of: soundEnabled) { _, enabled in if enabled { UISounds.playCompletion(id: selectedSoundID) } }
+                        .onChange(of: soundEnabled) { _, enabled in
+                            if enabled { UISounds.playCompletion(id: selectedSoundID) }
+                            FocusCompletionNotificationCoordinator.reconcile()
+                        }
                     if soundEnabled {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 8) {
@@ -7453,6 +7565,7 @@ struct ContentView: View {
             reportRecordStorageIssue()
             return false
         }
+        FocusCompletionNotificationCoordinator.finish(sessionID: authoritative.id)
         let restaged = authoritative.snapshot.idleAfterOneTimeFocus()
         guard let idleBase = FocusWidgetSharedStore.readForMutation(),
               idleBase.knownIdle, idleBase.snapshot.sessionID == authoritative.id,
@@ -7525,6 +7638,7 @@ struct ContentView: View {
            let recovered = snapshot.recoveringRecordedFinish(recordID: committed.id,
                     completedAt: committed.completedAt, todaySeconds: todayTotalSeconds, at: Date()) {
             // Restore the exact committed identity, not an elapsed estimate.
+            FocusCompletionNotificationCoordinator.finish(sessionID: committed.id)
             guard FocusWidgetSharedStore.commit(recovered, basedOn: observed) else {
                 reportRecordStorageIssue()
                 return
@@ -7595,6 +7709,7 @@ struct ContentView: View {
 
     private func reconcileLiveActivityAfterRestore() {
         guard scenePhase == .active else { return }
+        FocusCompletionNotificationCoordinator.reconcile()
         if (isRunning || isPaused), let id = activeSessionIdentity {
             // The coordinator reads the committed snapshot again when its
             // previous ActivityKit operation has actually finished.
@@ -7759,6 +7874,7 @@ struct ContentView: View {
             return false
         }
         WidgetCenter.shared.reloadAllTimelines()
+        FocusCompletionNotificationCoordinator.reconcile()
         return true
     }
 
@@ -7978,6 +8094,7 @@ struct ContentView: View {
             return
         }
         blockedLocalCompletion = nil
+        FocusCompletionNotificationCoordinator.finish(sessionID: event.id)
         if event.requiresHistoryRecord && !saved { reportRecordStorageIssue() }
         let snapshot = event.snapshot
         let wasBreak = !(snapshot.isFocusSession ?? true)
@@ -7996,7 +8113,8 @@ struct ContentView: View {
         }
         if event.completedNaturally {
             hapticSuccessTrigger += 1
-            if soundEnabled { UISounds.playCompletion(id: selectedSoundID) }
+            if completionNotificationManager.shouldPlayForegroundSound(enabled: soundEnabled,
+                sessionID: event.id, completedAt: snapshot.sessionCompletedAt) { UISounds.playCompletion(id: selectedSoundID) }
         } else {
             hapticMediumTrigger += 1
         }

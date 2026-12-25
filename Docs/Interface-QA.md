@@ -3,6 +3,12 @@
 Date: 2026-12-25  
 Branch: `work/mori-life-system`
 
+## 12 月 26 日 00:15 · 可选系统结束提醒真实源码验收边界
+
+- 默认关闭，用户实际选择、用途说明、系统许可后启用；其他功能和原前台声音/触感/主题圈不变。后台声音仅在已有结束提示音开关与实际系统许可允许时使用系统默认音；安静/免打扰/拒绝/延迟皆按系统，不保证唤醒或必达。
+- 正计时无请求，运行中真实倒计时 focus/break 同一逻辑 ID / 确切绝对 deadline 单次请求；新deadline替换同ID，异步核实际pending去重复，真实暂停/终止/复位/禁用取消。未知共享读不造计时也不擅自删仍未知的有效旧请求，明确关闭/权限拒绝取消本功能；未投递可取消但不清已投递/他方提醒。内容泛化，不包含任务、聊天或健康。实际 AppIntent在App进程沿同一协调器，不声称缺AppGroup时可显示实时共享数据。
+- 本地静态全部成功，真实合成时钟/通知策略 Host与iPhoneOS Release待CI；不实际调用系统通知、请求用户权限、模拟器或自动录像。设备真机后续只在用户主动启用的测试会话核真实锁屏/后台、同ID暂停/恢复/结束、跨App/Widget、拒绝与禁用和前台重复提醒；测试用合成数据、无个人任务名。
+
 ## 12 月 26 日 00:06 · #797 实际开发包完成（#796 前端超时已纠正）
 
 - [#797](https://github.com/sleepy177/FocusClock/actions/runs/51810693085) source `37b1931` 两job实际success、34份源blob，Mac Host实际验证 widget availability、照片真实删除和拒删/保留/retry、在线权限矩阵与旧全套。真实Xcode26.6/iPhoneOS26.5 SDK Release；实IPA 135898905 bytes SHA `13d785c8b13a542b4475fb84cc31543df8dddfcca5ddd0befa76cab2e7fb9cc2`，双CRC/ARM64/Metal/双模型/双PrivacyInfo和双LICENSE均通过；主Dot已通过实际GitHub链接交付用户一次，不重复。

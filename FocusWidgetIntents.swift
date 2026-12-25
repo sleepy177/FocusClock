@@ -92,9 +92,11 @@ private enum FocusWidgetIntentController {
         }
         FocusWidgetSharedStore.postCommand("sync")
         WidgetCenter.shared.reloadAllTimelines()
+        let reminder = FocusCompletionNotificationCoordinator.reconcile()
         if let id = snapshot.sessionID {
             await FocusLiveActivityCoordinator.refresh(sessionID: id, startIfMissing: true).value
         }
+        await reminder.value
     }
 
     private static func accepts(_ snapshot: FocusWidgetSnapshot, expectedID: String,
@@ -137,9 +139,11 @@ private enum FocusWidgetIntentController {
         }
         FocusWidgetSharedStore.postCommand("sync")
         WidgetCenter.shared.reloadAllTimelines()
+        let reminder = FocusCompletionNotificationCoordinator.reconcile()
         if let id = snapshot.sessionID {
             await FocusLiveActivityCoordinator.refresh(sessionID: id, startIfMissing: true).value
         }
+        await reminder.value
     }
 
     static func finishFromWidget(expectedID: String, currentFallback: Bool) async {
@@ -185,6 +189,8 @@ private enum FocusWidgetIntentController {
             return
         }
         snapshot = committed.snapshot
+        // This exact journal is durable even if the later idle write fails.
+        let reminder = FocusCompletionNotificationCoordinator.finish(sessionID: committed.id)
         // The journal changes the effective read to idle even if the same
         // raw bytes remain active. Re-observe that terminal owner before
         // publishing the future plan, not an unrelated newer start.
@@ -195,6 +201,7 @@ private enum FocusWidgetIntentController {
             // foreground or widget read can safely reconstruct idle.
             FocusWidgetSharedStore.postCommand("sync")
             WidgetCenter.shared.reloadAllTimelines()
+            await reminder.value
             return
         }
         FocusWidgetSharedStore.postCommand(committed.completedNaturally ? "finishCompleted" : "finish")
@@ -204,6 +211,7 @@ private enum FocusWidgetIntentController {
             title: snapshot.title, colorHex: snapshot.colorHex,
             totalSeconds: snapshot.totalSeconds, recordedSeconds: committed.recordedSeconds,
             langRaw: snapshot.languageRaw ?? "zh-Hans", showCompleted: false).value
+        await reminder.value
     }
 }
 

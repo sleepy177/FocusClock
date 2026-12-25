@@ -175,6 +175,9 @@ jobs:
           record_storage = pathlib.Path("FocusCollectionStorage.swift").read_text()
           insights_policy = pathlib.Path("FocusInsightsPolicy.swift").read_text()
           background_storage = pathlib.Path("FocusBackgroundFileStorage.swift").read_text()
+          completion_reminder_policy = pathlib.Path("FocusCompletionReminderPolicy.swift").read_text()
+          completion_notifications = pathlib.Path("FocusCompletionNotifications.swift").read_text()
+          app_entry = pathlib.Path("FocusClockApp.swift").read_text()
           recovery_host = pathlib.Path("Scripts/FocusSessionRecoveryCheck.swift").read_text()
           chrome_geometry = pathlib.Path("FocusChromeGeometry.swift").read_text()
           offline_tests = pathlib.Path("Tests/MoriOfflineCoachTests.swift").read_text()
@@ -315,6 +318,40 @@ jobs:
                   and "savedBgImages = validItems" not in app and "savedBgImages.removeFirst()" not in app
                   and app.index("guard !Task.isCancelled, selectedPhotoItem == newItem, bgGalleryReady") < app.index("guard let saved = BackgroundGalleryStore.save(uiImage)")
                   and "checkBackgroundPhotoRemoval(root: root)" in recovery_host,
+              "Completion reminders are explicit opt-in, only prompt after the user confirms, and do not change timer availability":
+                  all(x in app for x in ("@AppStorage(FocusCompletionReminderPolicy.enabledKey) private var completionReminderEnabled = false",
+                  "showCompletionReminderIntro = true", "Button(l10n.completionReminderContinue) { confirmCompletionReminderPermission() }",
+                  "guard completionReminderRequestID == requestID", "completionReminderEnabled = allowed", "completionReminderEnabled = false",
+                  "settings.timer.completion-reminder", "completionReminderIssue", "FocusCompletionNotificationCoordinator.reconcile()"))
+                  and all(x in completion_notifications for x in ("guard hasOptedInPreviously else { return Task {} }",
+                  "authorization == .notDetermined", "center.requestAuthorization(options: [.alert, .sound])",
+                  "guard inAppProcess, hasOptedInPreviously else", "defaults.bool(forKey: FocusCompletionReminderPolicy.enabledKey)"))
+                  and completion_notifications.count("center.requestAuthorization(") == 1
+                  and project.count("- FocusCompletionReminderPolicy.swift") == 1 and project.count("- FocusCompletionNotifications.swift") == 2
+                  and "FOCUS_WIDGET_EXTENSION" in project,
+              "Reminder scheduler uses actual persisted owner, exact deadline and verified termination, cancels only its own pending requests":
+                  all(x in completion_reminder_policy for x in ("guard enabled, authorized else { return .clear }", "guard let observation else { return .holdUncertain }",
+                  "observation.wasStored, snapshot.isRunning, !snapshot.isPaused", 'snapshot.modeRaw == "countdown"', "let id = snapshot.sessionID",
+                  "!terminalIDs.contains(id)", "end > now", "let owned = pending.filter { isOwned($0.identifier) }",
+                  "delivered.contains", "existing ? nil : plan"))
+                  and all(x in completion_notifications for x in ("observation: FocusWidgetSharedStore.readForMutation()", "FocusActivitySerialQueue()",
+                  "center.pendingNotificationRequests()", "center.deliveredNotifications()", "center.removePendingNotificationRequests(withIdentifiers:",
+                  "guard currentDesire() == desire", "UNTimeIntervalNotificationTrigger(timeInterval: max(1, remaining), repeats: false)",
+                  "center.add(UNNotificationRequest(identifier: plan.identifier", "rememberAccepted(plan)"))
+                  and "removeAllPendingNotificationRequests" not in completion_notifications
+                  and app.count("FocusCompletionNotificationCoordinator.finish(sessionID:") == 3
+                  and widget_intents.count("await reminder.value") == 4
+                  and "let reminder = FocusCompletionNotificationCoordinator.finish(sessionID: committed.id)" in widget_intents
+                  and widget_intents.count("let reminder = FocusCompletionNotificationCoordinator.reconcile()") == 2,
+              "System foreground reminder suppression keeps original audio for ordinary focus and no private task/health text is exposed":
+                  all(x in completion_notifications for x in ("UNUserNotificationCenter.current().delegate = self",
+                  "FocusCompletionReminderPolicy.isOwned(notification.request.identifier)", "return []", "content.title = plan.title",
+                  "content.body = plan.body", "content.sound = plan.sound ? .default : nil", "settings.soundSetting == .enabled",
+                  "FocusCompletionReminderPolicy.shouldPlayForegroundSound"))
+                  and "UIApplicationDelegateAdaptor(FocusCompletionNotificationAppDelegate.self)" in app_entry
+                  and "completionNotificationManager.shouldPlayForegroundSound(enabled: soundEnabled" in app
+                  and "UISounds.playCompletion(id: selectedSoundID)" in app
+                  and "Host completion reminders:" in recovery_host and "checkCompletionReminderPolicy(at: now, defaults: defaults)" in recovery_host,
               "System privacy settings can redact widget user titles and personal timer values without replacing normal surfaces":
                   home_widget.count(".privacySensitive()") >= 3 and today_widget.count(".privacySensitive()") >= 1
                   and island_widget.count(".privacySensitive()") >= 5 and island_widget.count("Text(state.title)") == 2
@@ -855,11 +892,11 @@ jobs:
 
       - name: Verify session recovery, Mori material, dock and local privacy using Foundation source on macOS host
         run: |
-          xcrun --sdk macosx swiftc -sdk "$(xcrun --sdk macosx --show-sdk-path)" -parse-as-library FocusWidgetSnapshot.swift FocusCollectionStorage.swift FocusInsightsPolicy.swift FocusBackgroundFileStorage.swift FocusActivitySessionPolicy.swift MoriAppearance.swift MoriConversationStorage.swift FocusChromeGeometry.swift MoriLifeSystem.swift MoriAIService.swift Scripts/FocusSessionRecoveryCheck.swift -o "$RUNNER_TEMP/focus-session-recovery-check"
+          xcrun --sdk macosx swiftc -sdk "$(xcrun --sdk macosx --show-sdk-path)" -parse-as-library FocusWidgetSnapshot.swift FocusCollectionStorage.swift FocusInsightsPolicy.swift FocusBackgroundFileStorage.swift FocusCompletionReminderPolicy.swift FocusActivitySessionPolicy.swift MoriAppearance.swift MoriConversationStorage.swift FocusChromeGeometry.swift MoriLifeSystem.swift MoriAIService.swift Scripts/FocusSessionRecoveryCheck.swift -o "$RUNNER_TEMP/focus-session-recovery-check"
           "$RUNNER_TEMP/focus-session-recovery-check"
 
       - name: Parse UI sources
-        run: xcrun swiftc -parse ContentView.swift FocusTask.swift FocusInsightsPolicy.swift FocusBackgroundFileStorage.swift FocusInteractionMotion.swift LiquidSwipeMotion.swift MoriWaveTransition.swift MoriParticleView.swift MoriAppearance.swift MoriConversationStorage.swift FocusChromeGeometry.swift MoriAIService.swift Tests/FocusInteractionMotionTests.swift Tests/MoriVideoRegressionTests.swift
+        run: xcrun swiftc -parse ContentView.swift FocusClockApp.swift FocusCompletionReminderPolicy.swift FocusCompletionNotifications.swift FocusWidgetIntents.swift FocusTask.swift FocusInsightsPolicy.swift FocusBackgroundFileStorage.swift FocusInteractionMotion.swift LiquidSwipeMotion.swift MoriWaveTransition.swift MoriParticleView.swift MoriAppearance.swift MoriConversationStorage.swift FocusChromeGeometry.swift MoriAIService.swift Tests/FocusInteractionMotionTests.swift Tests/MoriVideoRegressionTests.swift
 
       - name: Generate Xcode Project
         run: xcodegen generate

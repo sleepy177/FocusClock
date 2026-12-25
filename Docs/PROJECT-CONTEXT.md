@@ -10,6 +10,11 @@
 本次设备编译源码 `dea1825c22be2907f2c1ff20f928d9dae89e4263`
 稳定分支：`main`（禁止擅自修改、合并或重置）
 
+## 12 月 25 日 17:36 · #775 已成功并实证核包
+- [#775 device Release](https://github.com/sleepy177/FocusClock/actions/runs/51763025210) source e4f5bcb97c3f0499a355e80377e9a76b6c0bde7a 两 job 均实际成功；iPhoneOS Swift 与 Metal 编译完成，唯一产物 [17840282111](https://github.com/sleepy177/FocusClock/actions/runs/51763025210/artifacts/17840282111)。外 ZIP SHA256 6e2edf8a7fe390d1a34c5ed8e032c7e282fbb334bc17fc8bb02376a5524d72e4，实下载验证双 ZIP CRC；IPA 135561706 字节 SHA256 d69bfb4e00f7cff56727a9b8b12a9c6e632d9bfd5ad327fc9d176cbb7014dc79，App/Widget 无签名 ARM64、两本地模型、Metal、主 App 与扩展标准隐私清单及原原因码实存。已保存实际文件交主 Dot 统一交付；不另发 #773 或重复打包。
+- 本次 source-only 静态门槛再次完整运行，提交的 23 个源码/配置 Git blob 逐个对应：120 边缘停靠位置，96 通知布局和 38592 双向拖拽采样，1616 潮汐轨迹/应变参照，101 Dock 不透明覆盖算式，30 入口回收几何，60稳定思考珠点，1401眼点每眼，47 Float uniform，YAML 与脚本语法均过。数字为实际静态域，不是 UI 或 Metal 渲染测试。未运行任何模拟器。
+- 待真机核对：三日期来源与系统缩放/返回、Dock 快切/背景/触控、健康卡实际扭曲与色散、真实 thinking 与授权/回复/退出、眼点/光效及所有 hit/AX。源码复核另发现旧关闭流程将 isPresented=false（可视退场仍进行）时过早重置会话展示与悬浮栏，可能在退场跳回初始状态；后续应延至移除，保留真实退场布局，尚未确认真机现象，也未为这条单独重建。#775 不宣称全量真机验收。
+
 ## 12 月 25 日 17:28 · #774 实际编译纠正
 - [#774](https://github.com/sleepy177/FocusClock/actions/runs/51762464915) source 8686675a63479cd92defa068d7f2a3f57d0dfdbe 已实际通过完整静态预检、Metal 和扩展目标步骤，但主 App Swift 编译报告 MoriWaveTransition.swift:239，visualEffect 多语句闭包缺少显式 return，因而实际未产出 IPA。只修此真实类型错误后重试 Release，不启用模拟器，也不削弱静态检查标准。
 

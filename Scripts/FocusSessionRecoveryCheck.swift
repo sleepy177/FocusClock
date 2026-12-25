@@ -112,5 +112,28 @@ struct FocusSessionRecoveryCheck {
         await queue.enqueue { trace.append("D") }.value
         precondition(trace.last == "D")
         print("Host Activity ownership passed: immutable same-session partition, pause/end/current guards, 8 signed/fallback cached command checks, 4 serial effects.")
+
+        // Actual local pigment parser, not a mock of the selected color.
+        precondition(!MoriAppearance.pearl.isCustom && MoriAppearance.pearl.storedHex.isEmpty)
+        for invalid in ["", "#0", "#GG1199", "1234567", "##123456", "红色"] {
+            precondition(MoriAppearance(storedHex: invalid) == .pearl)
+        }
+        let blue = MoriAppearance(storedHex: "  #86b4e5  ")
+        precondition(blue.isCustom && blue.storedHex == "#86B4E5")
+        precondition(abs(blue.red - 134.0 / 255.0) < 0.000001)
+        precondition(abs(blue.green - 180.0 / 255.0) < 0.000001)
+        precondition(abs(blue.blue - 229.0 / 255.0) < 0.000001)
+        for rgb in [(0.0, 0.0, 0.0), (1.0, 1.0, 1.0), (1.0, 0.0, 0.0),
+                    (0.0, 1.0, 0.0), (0.0, 0.0, 1.0), (0.50, 0.20, 0.75)] {
+            let hex = MoriAppearance.hex(red: rgb.0, green: rgb.1, blue: rgb.2)!
+            let resolved = MoriAppearance(storedHex: hex)
+            precondition(resolved.isCustom)
+            precondition(abs(Double(resolved.red) - rgb.0) <= 0.5 / 255 + 0.000001)
+            precondition(abs(Double(resolved.green) - rgb.1) <= 0.5 / 255 + 0.000001)
+            precondition(abs(Double(resolved.blue) - rgb.2) <= 0.5 / 255 + 0.000001)
+        }
+        precondition(MoriAppearance.hex(red: -1, green: 0.5, blue: 2) == "#0080FF")
+        precondition(MoriAppearance.hex(red: .nan, green: 0, blue: 0) == nil)
+        print("Host Mori pigment passed: default, 6 invalid inputs, canonical RGB, 6 round trips, gamut clamp and invalid component guard.")
     }
 }

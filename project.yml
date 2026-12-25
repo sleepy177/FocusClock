@@ -54,6 +54,7 @@ targets:
         buildPhase: resources
         optional: true
       - MoriParticleView.swift
+      - MoriAppearance.swift
       - MoriParticles.metal
       - MoriWaveTransition.swift
       - LiquidSwipeMotion.swift

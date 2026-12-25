@@ -152,6 +152,7 @@ jobs:
           python3 - <<'PY'
           import pathlib
           import re
+          import math
 
           swift = pathlib.Path("MoriParticleView.swift").read_text()
           metal = pathlib.Path("MoriParticles.metal").read_text()
@@ -162,6 +163,7 @@ jobs:
           activity_policy = pathlib.Path("FocusActivitySessionPolicy.swift").read_text()
           activity_coordinator = pathlib.Path("FocusLiveActivityCoordinator.swift").read_text()
           project = pathlib.Path("project.yml").read_text()
+          mori_appearance = pathlib.Path("MoriAppearance.swift").read_text()
           home_widget = pathlib.Path("FocusHomeWidget.swift").read_text()
           today_widget = pathlib.Path("FocusTodayWidget.swift").read_text()
           behavior = pathlib.Path("MoriLifeSystem.swift").read_text()
@@ -223,10 +225,34 @@ jobs:
               "chat payload enforces Worker limits": "data.count <= 20_000" in ai_service and "testChineseHistoryRespectsWorkerByteLimit" in chat_tests,
               "Mori composer stays keyboard-safe over live scrolling content": "private var moriChromeHeader: some View" in app and ".contentMargins(.top, moriHeaderHeight, for: .scrollContent)" in app and ".contentMargins(.bottom, moriComposerHeight, for: .scrollContent)" in app and "FocusScrollEdgeCoverage.composerBottomInset(chrome.safeAreaInsets.bottom, keyboardFocused: chatInputFocused)" in app and "testComposerFrostDoesNotTreatKeyboardAsHomeIndicator" in interaction_tests and "chrome.safeAreaInsets.top" in app and "if !showingConversation {" in app and "Opening an empty composer must not put the first health title behind the orb." in visual_tests and "coverage: moriScrollCoverage.bottom" in app and ".focusSoftScrollEdges(top: 20, bottom: 28" not in app and "chatComposer" in app,
               "Mori composer manually docks and returns with one native glass identity, drag safety and a real cue": all(x in app for x in ("private struct MoriComposerDockGeometry", "LongPressGesture(minimumDuration: 0.36", ".sequenced(before: DragGesture(minimumDistance: 0", "composerDockSide = destination.0", "composerDrag = drag.translation", "dockGeometry.offset(composerDrag)", "dockGeometry.destination(composerDrag)", "dockGeometry.destination(translation)", "private func restoreComposerFromEdge()", "mori.composer.docked", "MoriNativeComposer(", 'matchedGeometryEffect(id: "composer-glass"', "composerGuideLight", "composerDockSide == nil ? measuredComposerHeight : 12", "composerDockSide == nil, !composerGripActive")) and app.count('matchedGeometryEffect(id: "composer-glass"') == 2,
-              "Mori parked bar has an independent touch target, quiet light and a real keyboard action": all(x in app for x in (
-                  ".frame(width: 60, height: 18)", ".frame(width: 68, height: 44)", "MoriComposerLight(ink: composerInk, docked: true)",
+              "Mori vertical parked bar has a real independent touch target, matched visible preview and keyboard action": all(x in app for x in (
+                  "static let visualWidth: CGFloat = 12", "static let visualHeight: CGFloat = 48",
+                  "static let indicatorWidth: CGFloat = 3", "static let indicatorHeight: CGFloat = 34",
+                  "static let hitWidth: CGFloat = 44", "static let hitHeight: CGFloat = 60",
+                  "dockGeometry.visualCenter(side: side, fraction: fraction)", ".offset(x: side == .leading ? -MoriComposerDockGeometry.visualInset",
+                  "MoriComposerDockGeometry.indicatorWidth", "MoriComposerDockGeometry.indicatorHeight",
+                  "MoriComposerLight(ink: composerInk, docked: true)",
                   "canGuideComposerDock && draftMessage.isEmpty", "guard !reduceMotion else { return }",
                   "Button(action: dismissComposerKeyboard)", "mori.keyboard.dismiss", "composerInput.editor?.resignFirstResponder()")),
+              "Mori warm-violet perimeter light follows true shape while active, not a rectangle or hit layer": all(x in app for x in (
+                  ".trim(from: from, to: to)", "trace(progress: progress, length:", "AngularGradient(", "TimelineView(.animation(minimumInterval: 1.0 / 30.0))",
+                  "else if let start = sweepStart", "arc(from: 1 + start, to: 1", "arc(from: 0, to: tip", "clipShape(Capsule())",
+                  "sweepStart = nil", "Capsule().strokeBorder(ink.opacity(0.34)", "MoriComposerLight(ink: composerInk, docked: false)",
+                  "violet.opacity(0.62)", "rose.opacity(0.70)", "amber.opacity(0.56)"))
+                  and "LinearGradient" not in app.split("private struct MoriComposerLight: View {", 1)[1].split("private struct MoriDetailSpaceView", 1)[0],
+              "Mori local appearance is independent and the real source, target, preview and traveling renderers receive its pigment": all(x in app for x in (
+                  "@AppStorage(MoriAppearance.storageKey)", "MoriAppearanceSettingsCard(selectedHex: $moriColorHex", "ColorPicker(l10n.customColor, selection: pickerColor, supportsOpacity: false)",
+                  "mori.appearance.reset", "mori.appearance.swatch.", "selectedHex = \"\"", "appearance: appearance", "appearance: moriAppearance",
+                  "MoriParticleView(action: .quietIdle", "isActive: ownsPage && scenePhase == .active && selectedTab == .settings"))
+                  and app.count("appearance: moriAppearance") == 3 and project.count("- MoriAppearance.swift") == 1
+                  and all(x in mori_appearance for x in ("focusclock.mori.appearance.color.v1", "let red: Float", "let green: Float", "let blue: Float", "red.isFinite"))
+                  and all(x in swift for x in ("context.coordinator.appearance = appearance", "moriTintRed: appearance.red", "moriTintGreen: appearance.green", "moriTintBlue: appearance.blue", "moriTintEnabled: appearance.isCustom ? 1 : 0")),
+              "Mori selected color shades actual body, detached and bead points, portal and halo while retaining default pearl and dark eyes": all(x in metal for x in (
+                  "float pigmentStrength = clamp(u.moriTintEnabled", "float3 pigment = clamp(float3(u.moriTintRed, u.moriTintGreen, u.moriTintBlue)",
+                  "max(0.16, (0.54 - pigmentLuma)", "mix(0.82, 0.66, smoothstep(0.55, 0.98", "float specular = 0.12 * pow(facingSpec, 18.0)",
+                  "porcelain = mix(porcelain, tintedPearl, pigmentStrength)", "float3 detachedInk = mix(float3(0.43, 0.48, 0.57), tintedDetached, pigmentStrength)",
+                  "thoughtInk = mix(thoughtInk, tintedThought, pigmentStrength)", "portalInk = mix(portalInk, tintedPortal, pigmentStrength)",
+                  "out.haloInk = mix(float3(0.38, 0.65, 0.98)", "mix(in.color.rgb, in.haloInk", "const float3 eyeColor = float3(0.06, 0.07, 0.09)")),
               "Dock cue waits for a visible usable grip, independent of one-time persistence": all(x in app for x in (
                   ".task(id: canGuideComposerDock)", "canHideComposer && composerExpanded && !healthDisclosureVisible",
                   "dockGeometry.hasRoom && !composerGripActive && !composerDockGestureActive",
@@ -294,21 +320,48 @@ jobs:
                   raise SystemExit(f"Missing required interaction contract: {contract}")
           # Source-only reference checks for deliberate dock thresholds and
           # safe edge centers; the actual gesture/native glass needs a device.
-          for width, height in ((320, 580), (390, 760), (430, 870), (600, 500), (850, 420)):
+          hit_width, hit_height = 44, 60
+          visible_width, visible_height = 12, 48
+          assert visible_height > visible_width and min(hit_width, hit_height) >= 44
+          assert all(x in app for x in ("viewport.width >= 168", "headerHeight + Self.hitHeight + 6", "28 + 2 + half", "(hitWidth - visualWidth) / 2"))
+          dock_cases = 0
+          for width, height in ((168, 300), (320, 580), (390, 760), (430, 870), (600, 500), (850, 420)):
               for composer, header in ((104, 136), (136, 164), (190, 180)):
+                  assert width >= 168 and height >= max(160, header + hit_height + 6)
                   safe_top = min(max(38, header + 35), max(38, height - 38))
                   safe_bottom = max(safe_top, height - 36)
                   grip_y = max(0, height - composer + 22)
-                  assert max(62, width * .20) > 20
+                  assert width / 2 - 22 >= max(62, width * .20)
                   for dx in (-width / 2, width / 2):
-                      assert abs(dx) >= max(62, width * .20)
-                      x = 64 if dx < 0 else width - 36
-                      assert 28 <= x - 34 and x + 34 <= width
-                      assert x - 34 <= x - 30 < x + 30 <= x + 34
+                      x = 28 + 2 + hit_width / 2 if dx < 0 else width - 2 - hit_width / 2
+                      inset = (hit_width - visible_width) / 2
+                      visible_x = x + (-inset if dx < 0 else inset)
+                      assert 28 <= x - hit_width / 2 and x + hit_width / 2 <= width
+                      assert x - hit_width / 2 <= visible_x - visible_width / 2
+                      assert visible_x + visible_width / 2 <= x + hit_width / 2
                       for dy in (-2*height, -100, 0, height):
                           y = min(safe_bottom, max(safe_top, grip_y + dy))
-                          assert 0 <= y - 22 and y + 22 <= height
-          print("Mori floating composer: 120 edge/screen reference combinations checked (non-rendering).")
+                          assert header <= y - hit_height / 2 and y + hit_height / 2 <= height
+                          assert y - hit_height / 2 <= y - visible_height / 2
+                          assert y + visible_height / 2 <= y + hit_height / 2
+                          dock_cases += 1
+          assert 160 < 168 and 160 < 136 + hit_height + 6
+          print(f"Mori vertical composer: {dock_cases} edge/screen reference combinations, actual 44x60 hit vs 12x48 visual (non-rendering).")
+          # Actual closed contour trace splits at zero arc length. Check
+          # the moving beam stays continuous even at the seam for both shapes.
+          contour_samples = 0
+          for index in range(1001):
+              progress = index / 1000
+              tip = progress - math.floor(progress)
+              envelope = min(1, progress*7) * min(1, (1-progress)*7)
+              assert 0 <= envelope <= 1
+              for length in (0.30, 0.25, 0.12, 0.046, 0.014):
+                  start = tip - length
+                  segments = [(start, tip)] if start >= 0 else [(1+start, 1), (0, tip)]
+                  assert all(0 <= a <= b <= 1 for a,b in segments)
+                  assert abs(sum(b-a for a,b in segments) - length) < 1e-9
+                  contour_samples += 1
+          print(f"Mori perimeter flow: {contour_samples} real-path seam reference checks; localized glow, no rendered validation.")
           # Scalar reference for the live NotificationTravel path. Exercise
           # partial and reversed drags as well as the resting layout.
           samples = 0
@@ -480,6 +533,35 @@ jobs:
           eyes = sum((i / 16)**2 + (j / 28)**2 <= 1 for i in range(-16, 17) for j in range(-28, 29))
           assert eyes > 900
           print(f"Mori pearl material reference contrast checked; {eyes} deterministic sites per oval eye.")
+          # Check the same authored sRGB pigment, diffuse shadow floor and
+          # per-phase ink on a 17^3 gamut grid including the extremes. These
+          # are scalar references only, not proof of an actual GPU render.
+          minimum_eye = minimum_motion_light = minimum_motion_dark = 99.0
+          pigment_cases = 0
+          for ri in range(17):
+              for gi in range(17):
+                  for bi in range(17):
+                      pigment = (ri / 16, gi / 16, bi / 16)
+                      weights = (0.2126, 0.7152, 0.0722)
+                      raw_luma = sum(c*w for c,w in zip(pigment, weights))
+                      lift = min(1, max(0.16, (0.54 - raw_luma) / max(0.0001, 1 - raw_luma)))
+                      soft = tuple(c + (1-c)*lift for c in pigment)
+                      u = min(1, max(0, (sum(c*w for c,w in zip(soft,weights)) - 0.55) / 0.43))
+                      shade = 0.82 + (0.66 - 0.82) * u*u*(3-2*u)
+                      shadow = tuple(c*shade*0.91 for c in soft)
+                      minimum_eye = min(minimum_eye, contrast(shadow, (0.06, 0.07, 0.09)))
+                      minimum_motion_light = min(minimum_motion_light,
+                          contrast(tuple(c*0.55 for c in soft), (0.985,)*3),
+                          contrast(tuple(c*0.52 for c in soft), (0.985,)*3))
+                      minimum_motion_dark = min(minimum_motion_dark,
+                          contrast(tuple(c*0.88 + 0.96*0.12 for c in soft), (0.115,)*3),
+                          contrast(tuple(c*0.76 + 0.98*0.24 for c in soft), (0.115,)*3))
+                      assert all(0 <= c <= 1 for c in soft + shadow)
+                      if max(pigment) > min(pigment):
+                          assert max(soft) > min(soft)
+                      pigment_cases += 1
+          assert min(minimum_eye, minimum_motion_light, minimum_motion_dark) >= 3.0
+          print(f"Mori pigment: {pigment_cases} gamut cases, min eye {minimum_eye:.2f}:1, motion light {minimum_motion_light:.2f}:1 / dark {minimum_motion_dark:.2f}:1 reference contrast.")
           if ".onLongPressGesture" in tasks:
               raise SystemExit("Task editor must not return to long-press interaction.")
 
@@ -517,7 +599,7 @@ jobs:
           required_pose_fields = (
               "chatEyeAngleFrom", "chatEyeSpacingFrom", "chatEyeRaiseFrom",
               "chatEyeAsymmetryFrom", "chatBodyLeanXFrom", "chatBodyLeanYFrom",
-              "chatBodyRollFrom"
+              "chatBodyRollFrom", "moriTintRed", "moriTintGreen", "moriTintBlue", "moriTintEnabled"
           )
           for name in required_pose_fields:
               if name not in swift or name not in metal:
@@ -529,13 +611,13 @@ jobs:
           )
           PY
 
-      - name: Verify session recovery and serial Activity ownership using Foundation source on macOS host
+      - name: Verify session recovery, serial Activity ownership and Mori pigment using Foundation source on macOS host
         run: |
-          xcrun --sdk macosx swiftc -sdk "$(xcrun --sdk macosx --show-sdk-path)" -parse-as-library FocusWidgetSnapshot.swift FocusActivitySessionPolicy.swift Scripts/FocusSessionRecoveryCheck.swift -o "$RUNNER_TEMP/focus-session-recovery-check"
+          xcrun --sdk macosx swiftc -sdk "$(xcrun --sdk macosx --show-sdk-path)" -parse-as-library FocusWidgetSnapshot.swift FocusActivitySessionPolicy.swift MoriAppearance.swift Scripts/FocusSessionRecoveryCheck.swift -o "$RUNNER_TEMP/focus-session-recovery-check"
           "$RUNNER_TEMP/focus-session-recovery-check"
 
       - name: Parse UI sources
-        run: xcrun swiftc -parse ContentView.swift FocusTask.swift FocusInteractionMotion.swift LiquidSwipeMotion.swift MoriWaveTransition.swift
+        run: xcrun swiftc -parse ContentView.swift FocusTask.swift FocusInteractionMotion.swift LiquidSwipeMotion.swift MoriWaveTransition.swift MoriParticleView.swift MoriAppearance.swift
 
       - name: Generate Xcode Project
         run: xcodegen generate

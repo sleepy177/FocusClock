@@ -54,6 +54,10 @@ struct Uniforms {
     float darkBackground;
     float actionRelease;
     float reducedMotion;
+    float moriTintRed;
+    float moriTintGreen;
+    float moriTintBlue;
+    float moriTintEnabled;
 };
 struct VertexOut {
     float4 position [[position]];
@@ -62,6 +66,7 @@ struct VertexOut {
     float trailAngle;
     float trailAspect;
     float glow;
+    float3 haloInk;
 };
 
 // Analytic form of the damped spring (k=170, d=18). It keeps the particle
@@ -411,10 +416,35 @@ vertex VertexOut moriParticleVertex(
     porcelain = min(float3(0.985), porcelain + highlight);
     float edgeShade = smoothstep(0.78, 1.03, faceRadius);
     porcelain *= 1.0 - 0.09 * edgeShade;
-    // The same sites darken to a restrained slate while they physically
-    // separate so they remain legible on both white and charcoal canvases.
+    // Optional user pigment, passed to every actual point in the same
+    // geometry. Material illumination is not a second rendered sphere.
+    // Keep pearl exactly for the default (strength zero). For custom
+    // choices, lift very dark pigments just enough for the dark oval eyes
+    // and preserve hue, depth, broad daylight and a tighter specular lobe.
+    float pigmentStrength = clamp(u.moriTintEnabled, 0.0, 1.0);
+    float3 pigment = clamp(float3(u.moriTintRed, u.moriTintGreen, u.moriTintBlue),
+                           float3(0.0), float3(1.0));
+    const float3 contrastWeights = float3(0.2126, 0.7152, 0.0722);
+    float pigmentLuma = dot(pigment, contrastWeights);
+    float lift = clamp(max(0.16, (0.54 - pigmentLuma) / max(0.0001, 1.0 - pigmentLuma)), 0.0, 1.0);
+    float3 softPigment = mix(pigment, float3(1.0), lift);
+    float shade = mix(0.82, 0.66, smoothstep(0.55, 0.98, dot(softPigment, contrastWeights)));
+    float3 tintedShadow = softPigment * shade;
+    float3 tintedLight = mix(softPigment, float3(0.99), 0.30);
+    float facingSpec = max(0.0, dot(viewNormal, halfVector));
+    float specular = 0.12 * pow(facingSpec, 18.0) + 0.035 * pow(facingSpec, 4.0);
+    float3 tintedPearl = min(float3(0.985), mix(tintedShadow, tintedLight, diffuse) + specular);
+    tintedPearl *= 1.0 - 0.09 * edgeShade;
+    porcelain = mix(porcelain, tintedPearl, pigmentStrength);
+
+    // The same sites separate in their pigment with readable density on
+    // either canvas. Default neutral motion retains its original values.
     float detached = max(thoughtProgress, smoothstep(0.06, 0.65, bloom));
-    float3 bodyColor = mix(porcelain, float3(0.43, 0.48, 0.57), detached);
+    float3 tintedDetached = u.darkBackground > 0.5
+        ? mix(softPigment, float3(0.96), 0.12)
+        : softPigment * 0.55;
+    float3 detachedInk = mix(float3(0.43, 0.48, 0.57), tintedDetached, pigmentStrength);
+    float3 bodyColor = mix(porcelain, detachedInk, detached);
     const float3 eyeColor = float3(0.06, 0.07, 0.09);
     float drawableHeight = 720.0 / max(0.001, u.viewportScale);
     // Deliberate overlap in the interior removes the pinholes visible on
@@ -452,6 +482,10 @@ vertex VertexOut moriParticleVertex(
     float3 thoughtInk = u.darkBackground > 0.5
         ? mix(float3(0.38, 0.63, 0.93), float3(0.73, 0.83, 1.0), groupDepth)
         : mix(float3(0.26, 0.36, 0.62), float3(0.08, 0.28, 0.67), groupDepth);
+    float3 tintedThought = u.darkBackground > 0.5
+        ? mix(softPigment, float3(0.98), 0.24 + 0.20 * groupDepth)
+        : softPigment * mix(0.52, 0.44, groupDepth);
+    thoughtInk = mix(thoughtInk, tintedThought, pigmentStrength);
     color = mix(color, thoughtInk, beadPresence);
     float beadGlow = groupLeader ? beadPresence * (0.55 + 0.20 * groupDepth) : 0.0;
     // Full-space entry uses the same particles, lit by a narrow optical
@@ -459,6 +493,9 @@ vertex VertexOut moriParticleVertex(
     float portalGlow = bloom * smoothstep(0.66, 1.0, waveBand);
     float3 portalInk = mix(float3(0.30, 0.56, 0.88), float3(0.58, 0.48, 0.81),
                            0.5 + 0.5 * sin(ringPhase * 0.64));
+    float portalPhase = 0.5 + 0.5 * sin(ringPhase * 0.64);
+    float3 tintedPortal = mix(softPigment * 0.72, mix(softPigment, float3(0.98), 0.35), portalPhase);
+    portalInk = mix(portalInk, tintedPortal, pigmentStrength);
     color = mix(color, portalInk, portalGlow * 0.68);
     beadGlow = max(beadGlow, portalGlow * 0.30);
 
@@ -470,6 +507,8 @@ vertex VertexOut moriParticleVertex(
     out.trailAngle = trailAngle;
     out.trailAspect = (1.0 - 0.12 * bloom) / trailStretch;
     out.glow = beadGlow;
+    out.haloInk = mix(float3(0.38, 0.65, 0.98),
+                          mix(softPigment, float3(0.98), 0.22), pigmentStrength);
     return out;
 }
 
@@ -486,7 +525,7 @@ fragment float4 moriParticleFragment(VertexOut in [[stage_in]], float2 pointCoor
     float halo = in.glow * 0.30 * exp(-4.0 * r * r) * (1.0 - smoothstep(0.82, 1.0, r));
     float alpha = max(core, halo) * in.color.a;
     if (alpha < 0.005) discard_fragment();
-    float3 luminousInk = mix(in.color.rgb, float3(0.38, 0.65, 0.98), halo / max(0.001, core + halo));
+    float3 luminousInk = mix(in.color.rgb, in.haloInk, halo / max(0.001, core + halo));
     return float4(luminousInk, alpha);
 }
 

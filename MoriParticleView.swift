@@ -126,6 +126,7 @@ struct MoriParticleView: UIViewRepresentable {
     var isActive: Bool
     var isFocusActive: Bool
     var prefersReducedCadence: Bool
+    var appearance: MoriAppearance = .pearl
     var expansion: Double = 0
     var expansionAnchor: CGPoint = CGPoint(x: 0.5, y: 0.5)
     var expansionTarget: CGPoint = CGPoint(x: 0.5, y: 0.20)
@@ -155,6 +156,8 @@ struct MoriParticleView: UIViewRepresentable {
         view.clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
         view.colorPixelFormat = .bgra8Unorm
         view.depthStencilPixelFormat = .depth32Float
+        // The actual selected pigment is present before the first drawable.
+        context.coordinator.appearance = appearance
         view.delegate = context.coordinator
         context.coordinator.expansionMotion = MoriExpansionMotion(initial: Float(expansion), now: CACurrentMediaTime())
         context.coordinator.presentedExpansion.reset(Float(expansion))
@@ -192,6 +195,7 @@ struct MoriParticleView: UIViewRepresentable {
         context.coordinator.isFocusActive = isFocusActive
         context.coordinator.reduceMotion = reduceMotion
         context.coordinator.prefersReducedCadence = prefersReducedCadence
+        context.coordinator.appearance = appearance
         // UIViewRepresentable receives the target value, not guaranteed
         // per-frame animation values. Advance the bloom in the Metal draw loop.
         context.coordinator.expansionMotion.retarget(
@@ -265,6 +269,10 @@ struct MoriParticleView: UIViewRepresentable {
             var darkBackground: Float
             var actionRelease: Float
             var reducedMotion: Float
+            var moriTintRed: Float
+            var moriTintGreen: Float
+            var moriTintBlue: Float
+            var moriTintEnabled: Float
         }
 
         private var device: MTLDevice?
@@ -472,6 +480,7 @@ struct MoriParticleView: UIViewRepresentable {
         var endpointHandler: ((Float) -> Void)?
         private var lastCompletedEndpoint: Float?
         var darkBackground = false
+        var appearance: MoriAppearance = .pearl
         var expansionAnchor = SIMD2<Float>(0.5, 0.5)
         var expansionTarget = SIMD2<Float>(0.5, 0.20)
         var expansionBaseScale: Float = 1
@@ -654,7 +663,11 @@ struct MoriParticleView: UIViewRepresentable {
                 chatBodyRollTo: chatTargetPose.bodyRoll,
                 darkBackground: darkBackground ? 1 : 0,
                 actionRelease: reduceMotion || fullScreen ? 0 : actionReleaseMotion.value(at: frameTime),
-                reducedMotion: reduceMotion ? 1 : 0
+                reducedMotion: reduceMotion ? 1 : 0,
+                moriTintRed: appearance.red,
+                moriTintGreen: appearance.green,
+                moriTintBlue: appearance.blue,
+                moriTintEnabled: appearance.isCustom ? 1 : 0
             )
             encoder.setRenderPipelineState(pipeline)
             if let depthState { encoder.setDepthStencilState(depthState) }

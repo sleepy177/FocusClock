@@ -242,6 +242,10 @@ struct L10n {
     var mottoPlaceholder: String { t(zh: "替代首页左上角「知序」标题", en: "Replaces the home title", ko: "홈 제목을 대체합니다", ja: "ホームのタイトルを置換", ru: "Заменяет заголовок") }
     var mottoHelp: String { t(zh: "这段文字会显示在首页左上角，用来替代应用名称；留空则显示默认标题。", en: "This text replaces the app name in the top-left corner of the home screen. Leave it blank to use the default title.", ko: "이 문구는 홈 화면 왼쪽 상단의 앱 이름을 대체합니다. 비워 두면 기본 제목이 표시됩니다.", ja: "ホーム画面左上のアプリ名を置き換えます。空欄の場合は既定のタイトルが表示されます。", ru: "Этот текст заменяет название приложения в левом верхнем углу главного экрана. Если оставить поле пустым, будет показан заголовок по умолчанию.") }
     var themeColorSection: String { t(zh: "主题颜色", en: "Theme Color", ko: "테마 색상", ja: "テーマカラー", ru: "Цвет темы") }
+    var moriColorSection: String { t(zh: "Mori 颜色", en: "Mori color", ko: "Mori 색상", ja: "Mori のカラー", ru: "Цвет Mori") }
+    var moriPearlColor: String { t(zh: "珍珠色", en: "Pearl", ko: "진주색", ja: "パール", ru: "Жемчужный") }
+    var moriRestorePearl: String { t(zh: "恢复默认", en: "Restore default", ko: "기본값 복원", ja: "既定に戻す", ru: "По умолчанию") }
+    var moriSlateColor: String { t(zh: "雾灰", en: "Slate", ko: "슬레이트", ja: "スレート", ru: "Серый") }
     var bgColorSection: String { t(zh: "背景颜色与图片", en: "Background", ko: "배경 및 이미지", ja: "背景と画像", ru: "Фон и фото") }
     var addPhoto: String { t(zh: "添加", en: "Add", ko: "추가", ja: "追加", ru: "Добавить") }
     var bgBlur: String { t(zh: "背景模糊", en: "Blur", ko: "배경 흐림", ja: "ぼかし", ru: "Размытие") }
@@ -1367,6 +1371,130 @@ private struct ColorSwatchCapsuleRow: View {
     }
 }
 
+// MARK: - Mori appearance (local, independent of theme)
+
+private struct MoriAppearanceSettingsCard: View {
+    @Binding var selectedHex: String
+    let l10n: L10n
+    let accentColor: Color
+    let colorScheme: ColorScheme
+    let isActive: Bool
+
+    private struct Swatch: Identifiable {
+        let id: String
+        let hex: String
+    }
+    private let palette = [
+        Swatch(id: "pearl", hex: ""),
+        Swatch(id: "mist", hex: "#86B4E5"),
+        Swatch(id: "mint", hex: "#69B7A7"),
+        Swatch(id: "iris", hex: "#AA98D9"),
+        Swatch(id: "rose", hex: "#D88FA5"),
+        Swatch(id: "peach", hex: "#DFA86C"),
+        Swatch(id: "slate", hex: "#747E92")
+    ]
+    @State private var selectionTrigger = 0
+    private var appearance: MoriAppearance { MoriAppearance(storedHex: selectedHex) }
+
+    private func color(for value: MoriAppearance) -> Color {
+        Color(red: Double(value.red), green: Double(value.green), blue: Double(value.blue))
+    }
+
+    private var pickerColor: Binding<Color> {
+        Binding(get: { color(for: appearance) }, set: { newColor in
+#if canImport(UIKit)
+            var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
+            guard UIColor(newColor).getRed(&red, green: &green, blue: &blue, alpha: &alpha),
+                  let hex = MoriAppearance.hex(red: Double(red), green: Double(green), blue: Double(blue)) else { return }
+            selectedHex = hex
+#endif
+        })
+    }
+
+    private func title(for swatch: Swatch) -> String {
+        switch swatch.id {
+        case "pearl": return l10n.moriPearlColor
+        case "slate": return l10n.moriSlateColor
+        default: return l10n.swatchName(swatch.id, fallback: swatch.id)
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack {
+                Text(l10n.moriColorSection).font(.subheadline.weight(.semibold))
+                Spacer()
+                Button(l10n.moriRestorePearl) {
+                    selectedHex = ""
+                    selectionTrigger += 1
+                }
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(focusReadableAccent(for: accentColor, colorScheme: colorScheme))
+                .frame(minHeight: 44)
+                .disabled(!appearance.isCustom)
+                .opacity(appearance.isCustom ? 1 : 0.45)
+                .accessibilityIdentifier("mori.appearance.reset")
+            }
+            .padding(.horizontal, 16)
+
+            HStack(spacing: 16) {
+                // The preview is the same actual Metal renderer, not a
+                // painted color circle or a separate avatar implementation.
+                MoriParticleView(action: .quietIdle, chatPhase: .idle, energyBand: .balanced,
+                                 motionIntensity: 0.30, isActive: isActive, isFocusActive: false,
+                                 prefersReducedCadence: true, appearance: appearance)
+                    .frame(width: 84, height: 84)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                ColorPicker(l10n.customColor, selection: pickerColor, supportsOpacity: false)
+                    .font(.subheadline)
+                    .accessibilityIdentifier("mori.appearance.color-picker")
+            }
+            .padding(.horizontal, 16)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 7) {
+                    ForEach(palette) { swatch in
+                        let pigment = MoriAppearance(storedHex: swatch.hex)
+                        let selected = appearance.storedHex == pigment.storedHex
+                        let swatchColor = color(for: pigment)
+                        Button {
+                            selectedHex = pigment.storedHex
+                            selectionTrigger += 1
+                        } label: {
+                            ZStack {
+                                Circle().fill(swatchColor)
+                                    .overlay {
+                                        Circle().strokeBorder(selected
+                                            ? focusIndicatorInk(for: accentColor, colorScheme: colorScheme, increased: false)
+                                            : Color.primary.opacity(0.20),
+                                            lineWidth: selected ? 2 : 0.75)
+                                    }
+                                if selected {
+                                    Image(systemName: "checkmark")
+                                        .font(.system(size: 12, weight: .semibold))
+                                        .foregroundStyle(focusContrastForeground(for: swatchColor, colorScheme: colorScheme))
+                                }
+                            }
+                            .frame(width: 31, height: 31)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(SpringCapsuleStyle(shape: Circle()))
+                        .accessibilityLabel(title(for: swatch))
+                        .accessibilityAddTraits(selected ? .isSelected : [])
+                        .accessibilityIdentifier("mori.appearance.swatch." + swatch.id)
+                    }
+                }
+                .padding(.horizontal, 12)
+            }
+        }
+        .padding(.vertical, 10)
+        .focusContentSurface(colorScheme: colorScheme, cornerRadius: AppRadius.card)
+        .compatHapticSelection(selectionTrigger)
+    }
+}
+
 // MARK: - Native Tab Bar
 
 #if canImport(UIKit)
@@ -1990,6 +2118,7 @@ private struct FocusBuddyView: View {
     var prefersReducedCadence: Bool = false
     var chatPhase: MoriChatPhase = .idle
     var energyBand: MoriEnergyBand = .balanced
+    var appearance: MoriAppearance = .pearl
     let onInteract: (Int) -> Void
     var captureTransitionTarget: Bool = false
     var captureTransitionSource: Bool = false
@@ -2010,6 +2139,7 @@ private struct FocusBuddyView: View {
             isActive: isActive,
             isFocusActive: isFocusActive,
             prefersReducedCadence: prefersReducedCadence,
+            appearance: appearance,
             onFirstFrameReady: onFirstFrameReady
         )
         .frame(width: 112, height: 112)
@@ -2031,7 +2161,8 @@ private struct FocusBuddyView: View {
         .background {
             if buddyColorScheme == .dark && (captureTransitionSource || captureTransitionTarget) {
                 // Soft ambient contrast at both measured endpoints in a dark theme.
-                // The orb remains entirely black; no rim or change in shape.
+                // Passive ambient contrast only; the selected pearl material
+                // and the actual particle silhouette remain untouched.
                 RadialGradient(colors: [.white.opacity(0.25), .clear],
                                center: .center, startRadius: 0, endRadius: 64)
                     .allowsHitTesting(false)
@@ -2295,8 +2426,20 @@ private struct MoriComposerDockGeometry {
     let composerHeight: CGFloat
     let headerHeight: CGFloat
 
-    var hasRoom: Bool { viewport.width >= 160 && viewport.height >= 160 }
-    var horizontalLimit: CGFloat { max(0, viewport.width / 2 - 34) }
+    // Only the parked chrome turns vertical. The original bottom composer
+    // and its native grip remain horizontal and share the same glass ID.
+    static let visualWidth: CGFloat = 12
+    static let visualHeight: CGFloat = 48
+    static let indicatorWidth: CGFloat = 3
+    static let indicatorHeight: CGFloat = 34
+    static let hitWidth: CGFloat = 44
+    static let hitHeight: CGFloat = 60
+    static var visualInset: CGFloat { (hitWidth - visualWidth) / 2 }
+
+    var hasRoom: Bool {
+        viewport.width >= 168 && viewport.height >= max(160, headerHeight + Self.hitHeight + 6)
+    }
+    var horizontalLimit: CGFloat { max(0, viewport.width / 2 - 22) }
     var gripY: CGFloat { max(0, viewport.height - composerHeight + 22) }
     var safeTop: CGFloat { min(max(38, headerHeight + 35), max(38, viewport.height - 38)) }
     var safeBottom: CGFloat { max(safeTop, viewport.height - 36) }
@@ -2315,64 +2458,135 @@ private struct MoriComposerDockGeometry {
     }
 
     func center(side: MoriComposerDockSide, fraction: CGFloat) -> CGPoint {
-        // Reserve the parent edge-return gesture's outer 28 points.
-        let x: CGFloat = side == .leading ? 64 : viewport.width - 36
-        return CGPoint(x: min(max(x, 34), max(34, viewport.width - 34)),
+        // The hit frame must remain inside the viewport, with a separate
+        // 28pt leading edge-back reserve. The slim glass aligns outwards
+        // inside that generous frame instead of wasting the usable edge.
+        let half = Self.hitWidth / 2
+        let x = side == .leading ? 28 + 2 + half : viewport.width - 2 - half
+        return CGPoint(x: min(max(x, half), max(half, viewport.width - half)),
                        y: min(safeBottom, max(safeTop, viewport.height * fraction)))
+    }
+
+    func visualCenter(side: MoriComposerDockSide, fraction: CGFloat) -> CGPoint {
+        let hit = center(side: side, fraction: fraction)
+        let inset = Self.visualInset
+        return CGPoint(x: hit.x + (side == .leading ? -inset : inset), y: hit.y)
     }
 }
 
-/// A single broad glint moves along the actual control, with long quiet
-/// intervals. No per-frame work while idle, typing, waiting or offscreen.
+/// A quiet, real perimeter beam. The native Capsule path supplies the
+/// arc length for both the wide editor and the vertical parked geometry.
+/// Timeline work exists only during a visible sweep, never while typing,
+/// busy, offscreen, or in the long quiet interval between sweeps.
 private struct MoriComposerLight: View {
     let ink: Color
     let docked: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var travel: CGFloat = 0
+    @State private var sweepStart: Date?
 
-    private struct LightEdge: View, Animatable {
-        let ink: Color
-        let docked: Bool
-        var progress: CGFloat
-        var animatableData: CGFloat {
-            get { progress }
-            set { progress = newValue }
+    private var duration: TimeInterval { docked ? 2.6 : 3.4 }
+    private var lineWidth: CGFloat { docked ? 1.1 : 1.35 }
+
+    private func arc(from: CGFloat, to: CGFloat, width: CGFloat, color: Color) -> some View {
+        Capsule()
+            .inset(by: width / 2)
+            .trim(from: from, to: to)
+            .stroke(color, style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
+    }
+
+    // Shape.trim follows the real outline, rather than moving a rectangular
+    // mask over the control. Split at the closed contour's seam so the
+    // light is continuous when it completes a turn.
+    @ViewBuilder
+    private func trace(progress: CGFloat, length: CGFloat, width: CGFloat, color: Color) -> some View {
+        let tip = progress - floor(progress)
+        let start = tip - length
+        if start >= 0 {
+            arc(from: start, to: tip, width: width, color: color)
+        } else {
+            arc(from: 1 + start, to: 1, width: width, color: color)
+            arc(from: 0, to: tip, width: width, color: color)
         }
+    }
 
-        var body: some View {
-            let x = progress * 2.2 - 0.6
-            let sheen = LinearGradient(colors: [
-                ink.opacity(0.09), ink.opacity(0.26), ink.opacity(docked ? 0.90 : 0.68),
-                ink.opacity(0.22), ink.opacity(0.09)
-            ], startPoint: UnitPoint(x: x - 0.42, y: 0.35),
-               endPoint: UnitPoint(x: x + 0.42, y: 0.65))
-            Capsule()
-                .strokeBorder(sheen, lineWidth: docked ? 1.8 : 1.4)
-                .shadow(color: ink.opacity(docked ? 0.25 : 0.14), radius: docked ? 3 : 5)
+    private func flow(progress: CGFloat) -> some View {
+        let envelope = Double(min(1, progress * 7) * min(1, (1 - progress) * 7))
+        let angle = Angle.degrees(Double(progress) * 360)
+        // One short, low-saturation warm-violet band, not a full rainbow.
+        // The actual light follows the contour; the rest stays neutral.
+        let violet = Color(red: 0.66, green: 0.51, blue: 0.79)
+        let rose = Color(red: 0.87, green: 0.64, blue: 0.71)
+        let amber = Color(red: 0.91, green: 0.72, blue: 0.52)
+        let glow = AngularGradient(
+            gradient: Gradient(stops: [
+                .init(color: .clear, location: 0),
+                .init(color: violet.opacity(0.14), location: 0.14),
+                .init(color: violet.opacity(0.62), location: 0.25),
+                .init(color: rose.opacity(0.70), location: 0.32),
+                .init(color: amber.opacity(0.56), location: 0.40),
+                .init(color: .clear, location: 0.52),
+                .init(color: .clear, location: 1)
+            ]),
+            center: .center, angle: angle
+        )
+        return ZStack {
+            Capsule().strokeBorder(ink.opacity(0.10), lineWidth: 0.75)
+            ZStack {
+                // Only the soft light layer is clipped inward; the real
+                // glass, native text/controls and hit region are never masked.
+                ZStack {
+                    Capsule().strokeBorder(glow, lineWidth: docked ? 2.1 : 3.2)
+                    trace(progress: progress, length: 0.30, width: lineWidth + 2.4, color: violet.opacity(0.28))
+                    trace(progress: progress, length: 0.12, width: lineWidth + 2.4, color: rose.opacity(0.26))
+                }
+                .blur(radius: docked ? 1.3 : 3.6)
+                .clipShape(Capsule())
+                Capsule().strokeBorder(glow, lineWidth: lineWidth).opacity(0.30)
+                trace(progress: progress, length: 0.25, width: lineWidth, color: violet.opacity(0.42))
+                trace(progress: progress, length: 0.12, width: lineWidth, color: rose.opacity(0.76))
+                trace(progress: progress, length: 0.046, width: lineWidth, color: amber.opacity(0.90))
+                trace(progress: progress, length: 0.014, width: max(0.55, lineWidth * 0.50), color: .white.opacity(0.68))
+            }
+            .opacity(envelope)
         }
     }
 
     var body: some View {
-        LightEdge(ink: ink, docked: docked, progress: reduceMotion ? 0.5 : travel)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-            .task(id: reduceMotion) {
-                guard !reduceMotion else { return }
-                while !Task.isCancelled {
-                    travel = 0
-                    do { try await Task.sleep(for: .milliseconds(docked ? 400 : 750)) }
-                    catch { return }
-                    withAnimation(.easeInOut(duration: docked ? 1.9 : 2.8)) { travel = 1 }
-                    do { try await Task.sleep(for: .seconds(docked ? 7 : 12)) }
-                    catch { return }
+        Group {
+            if reduceMotion {
+                Capsule().strokeBorder(ink.opacity(0.34), lineWidth: 1)
+            } else if let start = sweepStart {
+                TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { tick in
+                    let progress = CGFloat(min(1, max(0, tick.date.timeIntervalSince(start) / duration)))
+                    flow(progress: progress)
                 }
+            } else {
+                Capsule().strokeBorder(ink.opacity(0.10), lineWidth: 0.75)
             }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .task(id: reduceMotion) {
+            sweepStart = nil
+            guard !reduceMotion else { return }
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .milliseconds(docked ? 400 : 750)) }
+                catch { return }
+                sweepStart = Date()
+                do { try await Task.sleep(for: .seconds(duration)) }
+                catch { sweepStart = nil; return }
+                sweepStart = nil
+                do { try await Task.sleep(for: .seconds(docked ? 7 : 12)) }
+                catch { return }
+            }
+        }
     }
 }
 
 private struct MoriDetailSpaceView: View {
     let action: MoriAction
     let accentColor: Color
+    let appearance: MoriAppearance
     let l10n: L10n
     let recentFocusMinutes: Double
     let motionIntensity: Double
@@ -2694,6 +2908,7 @@ private struct MoriDetailSpaceView: View {
                 // request drives its thinking phase.
                 chatPhase: chatPhase,
                 energyBand: energyBand,
+                appearance: appearance,
                 onInteract: onInteract,
                 captureTransitionTarget: true,
                 onFirstFrameReady: onHeroFrameReady
@@ -2906,17 +3121,18 @@ private struct MoriDetailSpaceView: View {
     @ViewBuilder
     private var composerEdgeOverlay: some View {
         if let side = composerDockSide {
-            composerEdgeButton
+            composerEdgeButton(side: side)
                 .modifier(MoriLiveChromeReveal(settled: liveChrome, progress: revealProgress, start: 0.46, end: 0.96, travel: 0))
                 .position(dockGeometry.center(side: side, fraction: composerDockFraction))
         } else if composerGripActive, canHideComposer,
                   let (side, fraction) = dockGeometry.destination(composerDrag) {
             // Use the exact release destination, including the back-swipe
             // reserve. Withdraw immediately when the drag leaves the zone.
-            let center = dockGeometry.center(side: side, fraction: fraction)
+            let center = dockGeometry.visualCenter(side: side, fraction: fraction)
             Capsule()
                 .fill(focusIndicatorInk(for: accentColor, colorScheme: colorScheme, increased: false))
-                .frame(width: 40, height: 4)
+                .frame(width: MoriComposerDockGeometry.indicatorWidth,
+                       height: MoriComposerDockGeometry.indicatorHeight)
                 .position(center)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
@@ -3007,12 +3223,14 @@ private struct MoriDetailSpaceView: View {
         focusIndicatorInk(for: accentColor, colorScheme: colorScheme, increased: false)
     }
 
-    private var composerEdgeButton: some View {
+    private func composerEdgeButton(side: MoriComposerDockSide) -> some View {
         Button(action: restoreComposerFromEdge) {
             Capsule()
                 .fill(composerInk.opacity(0.80))
-                .frame(width: 38, height: 4)
-                .frame(width: 60, height: 18)
+                .frame(width: MoriComposerDockGeometry.indicatorWidth,
+                       height: MoriComposerDockGeometry.indicatorHeight)
+                .frame(width: MoriComposerDockGeometry.visualWidth,
+                       height: MoriComposerDockGeometry.visualHeight)
                 .background {
                     Color.clear
                         .adaptiveCapsuleSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme)
@@ -3025,7 +3243,10 @@ private struct MoriDetailSpaceView: View {
                         MoriComposerLight(ink: composerInk, docked: true)
                     }
                 }
-                .frame(width: 68, height: 44)
+                // Physical screen edge, not semantic RTL alignment.
+                .offset(x: side == .leading ? -MoriComposerDockGeometry.visualInset : MoriComposerDockGeometry.visualInset)
+                .frame(width: MoriComposerDockGeometry.hitWidth,
+                       height: MoriComposerDockGeometry.hitHeight)
                 .contentShape(Rectangle())
         }
         .buttonStyle(SpringCapsuleStyle(shape: Rectangle(), pressedScale: reduceMotion ? 1 : 0.95))
@@ -3785,6 +4006,8 @@ struct ContentView: View {
     @AppStorage("focusclock.health.permissionIntroSeen.v1") private var healthPermissionIntroSeen: Bool = false
     @State private var showHealthPermissionIntro: Bool = false
     @AppStorage("focusclock.mori.offline.v1") private var moriOfflineMode = false
+    @AppStorage(MoriAppearance.storageKey) private var moriColorHex: String = ""
+    private var moriAppearance: MoriAppearance { MoriAppearance(storedHex: moriColorHex) }
     @AppStorage("focusclock.mori.aiEndpoint.v1") private var moriAIEndpoint: String = ""
     @AppStorage("focusclock.mori.ai.chatConsentEndpoint.v1") private var moriAIConsentedEndpoint: String = ""
     @AppStorage("zilvzhong.v7.manualReadiness") private var manualReadinessRaw: String = ""
@@ -4265,6 +4488,7 @@ struct ContentView: View {
         MoriDetailSpaceView(
             action: moriBehaviorFrame.action,
             accentColor: accentColor,
+            appearance: moriAppearance,
             l10n: l10n,
             recentFocusMinutes: moriUserSignals.recentFocusMinutes ?? 0,
             motionIntensity: moriBehaviorFrame.motionIntensity,
@@ -4664,6 +4888,7 @@ struct ContentView: View {
                                 isActive: scenePhase == .active && moriWaveIsActive,
                                 isFocusActive: isRunning && !isBreakMode,
                                 prefersReducedCadence: false,
+                                appearance: moriAppearance,
                                 expansion: Double(moriParticleExpansion),
                                 expansionAnchor: sourceAnchor,
                                 expansionTarget: targetAnchor,
@@ -4912,7 +5137,7 @@ struct ContentView: View {
         case .timeline:
             content = AnyView(timelineOverviewView(profile: profile, ownsPage: ownsPage))
         case .settings:
-            content = AnyView(settingsTabView(profile: profile))
+            content = AnyView(settingsTabView(profile: profile, ownsPage: ownsPage))
         }
 
         return content
@@ -5455,6 +5680,7 @@ struct ContentView: View {
             prefersReducedCadence: true,
             chatPhase: moriChatPhase,
             energyBand: MoriBehaviorEngine.energyBand(for: moriIndividualState),
+            appearance: moriAppearance,
             onInteract: { _ in
                 interactWithMori()
                 openMoriSpace()
@@ -5994,7 +6220,7 @@ struct ContentView: View {
         .focusContentSurface(colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
     }
 
-    private func settingsTabView(profile: DeviceLayoutProfile) -> some View {
+    private func settingsTabView(profile: DeviceLayoutProfile, ownsPage: Bool) -> some View {
         ScrollView(showsIndicators: false) {
             VStack(spacing: 16) {
                 VStack(alignment: .leading, spacing: 10) {
@@ -6136,6 +6362,10 @@ struct ContentView: View {
                     Text(l10n.themeColorSection).font(.subheadline.weight(.semibold)).padding(.horizontal, 16)
                     ColorSwatchCapsuleRow(swatches: ColorSwatchOption.themes, selectedHex: $themeHex, customPickerColor: $customThemeColor, accentColor: accentColor, effectiveColorScheme: effectiveColorScheme, l10n: l10n)
                 }.padding(.vertical, 14).focusContentSurface(colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
+
+                MoriAppearanceSettingsCard(selectedHex: $moriColorHex, l10n: l10n,
+                    accentColor: accentColor, colorScheme: effectiveColorScheme,
+                    isActive: ownsPage && scenePhase == .active && selectedTab == .settings)
 
                 VStack(alignment: .leading, spacing: 10) {
                     Text(l10n.bgColorSection).font(.subheadline.weight(.semibold)).padding(.horizontal, 16)

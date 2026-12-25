@@ -201,6 +201,40 @@ final class FocusInteractionMotionTests: XCTestCase {
         }
     }
 
+    func testFusionNeckTangentsFollowActualNativeRoundedShoulders() {
+        for height: CGFloat in [44, 64, 94] {
+            for progress: CGFloat in [0.2, 0.46, 0.72, 0.9] {
+                for count: CGFloat in [1, 3] {
+                    let width: CGFloat = 362
+                    let layout = LiquidSwipeGeometry(width: width, height: height, count: count,
+                                                      gap: LiquidSwipeGeometry.spacing(width: width, height: height, count: count))
+                    let pull = layout.fullReveal * progress
+                    let card = CGRect(x: 0, y: 0, width: layout.cardWidth(pull), height: height)
+                    let lobe = CGRect(x: card.maxX + layout.gap * progress, y: (height - layout.actionHeight(pull)) / 2,
+                                      width: layout.actionWidth(pull), height: layout.actionHeight(pull))
+                    let l = RoundedRectangle(cornerRadius: layout.cornerRadius, style: .continuous).path(in: card)
+                    let r = RoundedRectangle(cornerRadius: layout.buttonRadius * progress, style: .continuous).path(in: lobe)
+                    let bridge = FocusGooeyBridge(strength: layout.bridgeStrength(pull))
+                    guard let c = bridge.upperContour(left: l, leftBounds: card, right: r, rightBounds: lobe),
+                          let p = bridge.path(left: l, leftBounds: card, right: r, rightBounds: lobe) else {
+                        XCTFail("An intermediate neck must exist."); continue
+                    }
+                    XCTAssertGreaterThan(c.leftTangent.y, c.left.y)
+                    XCTAssertGreaterThan(c.rightTangent.y, c.right.y)
+                    XCTAssertGreaterThanOrEqual(c.leftTangent.x, c.left.x)
+                    XCTAssertLessThanOrEqual(c.rightTangent.x, c.right.x)
+                    XCTAssertEqual(c.leftThroatControl.y, c.throat.y)
+                    XCTAssertEqual(c.rightThroatControl.y, c.throat.y)
+                    XCTAssertLessThan(c.leftTangent.x, c.leftThroatControl.x)
+                    XCTAssertGreaterThan(c.rightTangent.x, c.rightThroatControl.x)
+                    XCTAssertTrue(p.contains(CGPoint(x: c.throat.x, y: height / 2)))
+                    XCTAssertTrue(l.contains(CGPoint(x: c.left.x - 0.05, y: c.left.y)))
+                    XCTAssertTrue(r.contains(CGPoint(x: c.right.x + 0.05, y: c.right.y)))
+                }
+            }
+        }
+    }
+
     func testFusedNotificationPathActuallyContainsNecksAndSeparatesAtRest() {
         for count: CGFloat in [1, 3] {
             let height: CGFloat = 64

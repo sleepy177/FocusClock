@@ -7,8 +7,15 @@
 档案创建时分支 HEAD：`e39747130c82322a7ad95bfae041cdd82bd0a869`
 仓库：`sleepy177/FocusClock`  
 工作分支：`work/mori-life-system`  
-最近已验证设备编译源码 `92c074f0fa3acdcd520d9bd5657f1c82c29af74d`
+最近已验证设备编译源码 `4118339a8b7099a7de387558edd7bf7f8ae92ab8`
 稳定分支：`main`（禁止擅自修改、合并或重置）
+
+## 12 月 25 日 23:33 · #795 任务/洞察/健康跨页可靠性实际设备验收
+
+- source `4118339a8b7099a7de387558edd7bf7f8ae92ab8`，[#795 run 51806091555](https://github.com/sleepy177/FocusClock/actions/runs/51806091555) 两个 job 实际 success；33 份 Git 源及配置 blob 与本地预检全一致。真实 Mac Host 新日志明确通过：`Host task board: independent legacy/canonical records, damaged backup, completion/deletion, failed edit preserved exact prior bytes and retry.` 以及 `Host historical insights and health windows: deleted/renamed and unassigned task history, exact short-second month bins, overlapping midnight sleep stages clipped to comparable windows, partial-day and invalid-metric rejection.` 原先精确计时开始/暂停/继续/完成、历史、隐私、Mori、玻璃等全套源/Host 检查均通过；源码 parse 与 XcodeGen success；Xcode 26.6、真 iPhoneOS 26.5 SDK、ARM64 Release **BUILD SUCCEEDED**。
+- [实际 IPA 唯一 artifact 17857083015](https://github.com/sleepy177/FocusClock/actions/runs/51806091555/artifacts/17857083015)：已实下载外 ZIP 135587504 bytes SHA `749a75458d2d0be69582053a7036c335b8ffd91b8e7a57355f0afbe9f3ee6f16`，仅含 IPA，双 CRC 均通过。IPA 135859795 bytes，SHA `cd62ec4c3b9c6462a5853e00182faa0b0f17a94324064ed36f45a49e8bd559d7` 与 CI 日志一致；实际 App 和 FocusWidget 均 ARM64、无签名/无 embedded.mobileprovision，双方标准 `PrivacyInfo.xcprivacy`，`default.metallib` 和中英 BGE 编译模型权重都在。已存 Library，主Dot已一次统一交付用户（不重复发）。
+- 本轮没有视觉重构：仅在任务实际写失败时恢复玻璃卡、设置日期时显示、已选任务状态、明确完成时间图与必要权限/无障碍反馈。已认可主题圈/Mori 44刻线眼睛/Sweep/潮汐健康/流光和竖条、主Dock直切、任务/日周月原生展开保持；本轮无模拟器、UI测试、截图、录像/自主demo或Worker部署。真实设备签名、AppGroup、小组件、灵动岛、权限拒绝/读取、异常前台行为、动态图形与产品视觉仍待用户设备确认；本构建非正式可上传签名包。main 仍 `41c4adc73f7888e806444b3792d71ef84c9ee17b`。
+- 建议下一验收从真实场景闭环（失败后继续/已选解除/历史归属/权限拒绝或部分读取）而非频繁追加新视觉或无意义构建；先对已知隐私/提审材料、签名/真机与大陆合规门槛落实条件，除非确实发现新源缺陷不重复设备编译。已共享所有用户固定设计。 
 
 ## 12 月 25 日 23:20 · 任务、历史、洞察和健康的真实跨页可靠性修复（设备编译待验证）
 

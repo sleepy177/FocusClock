@@ -7,8 +7,19 @@
 档案创建时分支 HEAD：`e39747130c82322a7ad95bfae041cdd82bd0a869`
 仓库：`sleepy177/FocusClock`  
 工作分支：`work/mori-life-system`  
-最近已验证设备编译源码 `dd90a38da93e44c312cbeddb923597c3fe587a17`
+最近已验证设备编译源码 `035dea1d94fa17c7e7fa4caf85715ca8c15ec842`
 稳定分支：`main`（禁止擅自修改、合并或重置）
+
+## 12 月 25 日 21:49 · #791 正常设备编译、完整验包与四组修复交接
+
+- 原独立 6.3-Astra Ultra Work 于21:29正常恢复后确实完成四组源修复，实际 source `035dea1d94fa17c7e7fa4caf85715ca8c15ec842`（分支 `work/mori-life-system`，main `41c4adc7` 不动）。现原独立窗口的周额度真实耗尽，恢复时间12/31 00:04北京前不反复尝试；主Dot与当前可用6.2协作单线续接。无额外构建、无Worker部署、无模拟器。
+- **原生Mori输入/取消与健康转移**：delegate只接受当前真实UITextView，不让卸载编辑器覆盖新草稿；收键盘以实际resign成功为准，提交使用最终已确认UIKit文本与同一明确草稿并保留IME。思考时停止按钮放同一真实44pt浮栏，不再是卷走/滑出区的唯一取消。健康吸入期间保持原当前滚动位置，不预先scrollTo顶部，不同时插入真实聊天卡造成布局跳动；真实失败或取消立刻结束准备/吸入并恢复滚动/重试，快速成功也不人为延长AI思考。保留初入健康卡、实际许可、历史/本机/同接收方隐私和用户最新弧光整球+44刻线思考造型。
+- **真实吸入剪裁**：旧固定52pt扩张和370位移硬截止已移除，实际卡片frame持续更新、原始布局不变；同一个Metal潮汐shader按当前真实size、进度和方向计算轴向扩张及采样预算，色散仍原生真实内容，非贴图或缩放渐隐替代。Mac host 6336真实运动样本，412超过旧52pt范围，全部在新界内；真实长大字/实机玻璃shader和性能仍待确认。
+- **GPU handoff**：第一次frame及入口/退场终点command buffer若实际GPU完成失败，按仍有效renderer generation和目标重新开放回调，防止一次失败后永久堵塞交接，无假成功回调/双球。保留已有Mori光学扫掠和新建任务原生曲线、四主Dock直接切换、R角、持握和宽柔光。
+- **任务计划和历史可靠性**：新增 `FocusNextPlan` 使当前活动session的逻辑ID/标题/色/时长保持开场快照，不让任务重命名、改模式/时长、删除或完成改写历史；Widget结束后仅idle恢复未来计划，冷启恢复真实存在且未完成的选择。新增 `FocusCollectionStorage` 独立逐行恢复合法唯一task/history成员，保留原始损坏字符串（独立只读备份slot）后才能替换，Widget完成队列只ack已有成功保存记录的ID。真实Host新增12重启（编辑/解除任务、倒计时/正计时、queued/recorded恢复），两独立损坏和重复集合恢复合规。`saveRecords()` 当前返回实际应用UserDefaults回读成功，**不等价于断电持久性**。下一轮源码尚待检查：本App `finishSession` 在本地记录写入失败后仍清除当前session/发布idle（ContentView 7214–7295，7249–7250）；兼容层单独legacy finish指令缺journal时，新的idle恢复把remaining归total，可能使旧手动完成掉记录（6976/7082）。现代widget journal写入本身也无成功return（FocusWidgetSnapshot 330 / FocusWidgetIntents.finish），下一轮应针对实证处理，勿把#791当作已证实断电事务。
+- [#791 run 51793893881](https://github.com/sleepy177/FocusClock/actions/runs/51793893881) 实际两个job success，Xcode26.6 iPhoneOS Release **BUILD SUCCEEDED**。真实Static preflight 51 Float及全部历史固定契约/Swift parse/XcodeGen均过；Mac host 8计时恢复/8缓存Activity/4串行、6+6颜色、32停靠恢复、12任务计划、6336真实卡片采样、受保护迁移与同接收方wire、2340持握、2002静态/慢光、9直切保持页身份、1212整球飞掠、44唯一代表与5324径向刻线参考均过；无模拟器/截图/录像。
+- [唯一 artifact 17852007604](https://github.com/sleepy177/FocusClock/actions/runs/51793893881/artifacts/17852007604) 外ZIP **135448050** 字节、SHA256 `d5aa9e279f3e769bd3c10ed99e7ee7998601027a9e6355df5c29d54b563c8a4c`，实下载核验外CRC、仅FocusClock.ipa；内IPA **135719729** 字节、SHA256 `f38bdc502374c068958057157d0f81d8de990eb6155f1a56e1791ef01a7dcf50`，与CI一致。内CRC、两个ARM64未签可执行、无profile/代码签名；标准主App PrivacyInfo CA92.1/1C8F.1与OtherUserContent、Widget 1C8F.1；真实Metal92956B、BGEEN132515210B、BGEZH94165024B。已保存Library且主Dot已一次性交付用户（消息 Sentinel_e82485c7cf748191b06c1524fae27d58），请勿重复发。仍非真机签名验收/正式可上架archive；实际健康、Mori吸入/发送/思考和材质/动态字体、无适配AppGroup的免费签名、正式隐私/远端保留仍需验证。
+- **此前唯一用户要求的 #787 演示已终止且主Dot已解释**：第一次临时driver三处Xcode26.6旧日志API导致编译失败；仅纠正日志字符串的一次安全补充 `run 51792539738` Mac job 160117145387 真实排队13:29:51–13:44:52 UTC，15分01秒后cancelled，runner_id=0/step=[]，未分配Mac、未编译或录制，无视频artifact（仅双模型缓存ZIP 3天自动到期）。无法取更具体runner原因，不能归咎产品或妄称有成片。临时workflow/driver已原子清除（`eb251e9a`），正常 #787 IPA此前已一次交付，严禁再次启动演示/模拟器。当前#791普通设备构建与此无关。
 
 ## 12 月 25 日 21:30后 · 用户请求的唯一实录，临时驱动纠正与源码写入交接
 

@@ -3,6 +3,14 @@
 Date: 2026-12-25  
 Branch: `work/mori-life-system`
 
+## 12 月 25 日 21:49 · #791 真实正常设备编译，四组源码修复
+
+- [#791](https://github.com/sleepy177/FocusClock/actions/runs/51793893881) source `035dea1d` 两job真实成功；Xcode26.6 iPhoneOS Release，静态51Float/原有全部固定合同、Mac宿主新增12任务计划重启、损坏/重复task/history，6336实际卡片运动点（412旧52pt越界，全部新界内）；全部上一轮持握、软光、直切、整球飞行、44短径线、通知/健康/隐私数值合同过。仅正常device build，无新模拟器。
+- 实际输入正向：当前单一UIKit编辑器提交最终文本，拒绝未确认IME和旧renderer回调；实际收键盘后方允许停靠/发送，停止回复按钮在可见浮栏，真实失败/取消立即恢复编辑和滚动。健康吸入先不插入聊天布局/不跳至顶部，四真实卡按当前frame和方向持续算轴向shader输出/采样边界，原潮汐/色散不变；首次GPU失败允许有效generation/端点再次回调，避免卡死，不假装已呈现。
+- 保留全部用户最新视觉：四主Dock直接跳页面，任务新建与日周月原生真实源曲线/回源；默认/独立选色珠光球整球穹光飞掠和真实44短径线眼睛思考；初入仅健康卡与真实输入栏、同心底部R角、单玻璃ID竖条停靠与宽柔流光、通知真实可逆玻璃，未更改用户选择外观。不宣称光学、真实性能、命中和实际送回/吸入在真实设备验收；签名AppGroup、权限、网络/远端策略待核。
+- 唯一真实IPA 135719729B SHA256 f38bdc502374c068958057157d0f81d8de990eb6155f1a56e1791ef01a7dcf50，双CRC、ARM64 App/Widget、Metal双模型、标准双manifest通过；主Dot已一次性交付（消息 Sentinel_e82485c7cf748191b06c1524fae27d58）。
+- 用户20:53:24要求的唯一#787实录实际未产生视频，第一次仅临时日志API编译失败；一次纠正的 [run51792539738](https://github.com/sleepy177/FocusClock/actions/runs/51792539738) Mac runner排队15分01秒后cancelled（runner_id=0，steps=[]），未实际录制，无MP4。主Dot已解释，临时workflow/driver已删除。此后全禁模拟器、截图、录屏及主动demo，绝不凭旧演示或编译声称新画面已经通过。
+
 ## 12 月 25 日 21:19 · #787正常实际验包已一次交付
 
 - [#787](https://github.com/sleepy177/FocusClock/actions/runs/51790099329) source dd90a38da93e44c312cbeddb923597c3fe587a17，真实Xcode26.6 iPhoneOS Release及Mac Foundation/源合同均过；32源/配置准确，真Host 2340持握/2002暖光/9直切保持身份/1212整球飞行/44唯一代表/5324径向线参考，全部计时、缓存、隐私、色材、通知、吸入合同保持。唯一IPA135690685字节 SHA256 f34c7f84cb26fe23c0a1ef4022bd7f5b89da24604a9a5803384e35ab21dd1d91；实核双CRC、ARM64未签名、隐私清单双份、Metal双模型，用户已一次收到。本源代表实际最新视觉修改，非真机视觉验收。#785/#786为真实Mac宿主CGSize/CGPoint bridge编译失败，最终显式CoreGraphics和真实标量比较，不弱化回归。

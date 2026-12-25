@@ -65,6 +65,8 @@
 
 - **实际App隐私/可访问性候选：** 在真实健康、对话、专注任务/历史和私人文案上标记Apple公开 [privacySensitive](https://developer.apple.com/documentation/SwiftUI/View/privacySensitive%28_%3A%29)，仅真实 [privacy redaction reason](https://developer.apple.com/documentation/swiftui/redactionreasons/privacy) 存在才标准处理敏感内容，特定自定义辅助标签给通用名称。未强制活动画面遮罩、未测试或宣称系统截图/录屏/任务切换器保护，普通视觉和操作不改。长聊天原完整本机消息只在聊天分支LazyVStack与等值视图优化，健康格真实测量保持，Reduce Motion相应改变；源码证据非物理帧率，需真实签名UI、VoiceOver、长回复首行和系统隐私上下文验证。#808已实际向用户交付。
 
+- #809真实两job success、iPhoneOS Release232s、全部旧Mac合成/真实双CPU通过；实包136188333 bytes、1.0/build809 ARM64未签、双privacy/15表135/Metal/双模型许可均过，App实际公开SwiftUI privacySensitive/RedactionReasons/EquatableView链接符号存在，#808为0。实际系统红acted环境/VoiceOver、长对话/输入/首行/帧率和系统截图保护未物理核，不声称此能力或签名/上架已完成。
+
 ## 提审还必须完成
 
 - [ ] #797仅前台音效与实际绝对时钟；可选系统本机通知已在真实 #798 新Host/设备CI验证编译与本机纯策略；实际系统交付未验证。默认关，仅用户实际确认/系统许可后安排真实倒计时结束单次提示。无网络、任务/健康/聊天或推送注册，声音跟原开关和系统许可，真实交付需签名设备核权限、后台/锁屏、暂停/恢复/手动结束、跨Widget/App及系统免打扰/延迟，不能宣称必达或后台唤醒。

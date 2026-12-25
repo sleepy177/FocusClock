@@ -3,6 +3,13 @@
 Date: 2026-12-25  
 Branch: `work/mori-life-system`
 
+## 12 月 26 日 04:41 · #809 聊天长历史与App隐私标记真实验包
+
+- Source `43fec91a3ccc2046c25cb39d70338dc0836c7da9`，[#809 run51844104096](https://github.com/sleepy177/FocusClock/actions/runs/51844104096) 两实际job terminal success；58份本地完整旧静态+新的互斥健康/聊天完整消息ID、等值视图、减少动态、系统隐私标记/AX及实际健康域合同与Git逐blob一致。旧Host55s、几何206与原生控件151另3s、在线67另4s、终止/前台声52另4s、真实ImageIO/删除55另4s、健康59+50另5s，双真实CPU/私有历史35s，BGE中512 cosine1.0/英384 0.99999964。Swift parse/XcodeGen成功，实际iPhoneOS ARM64 Release **BUILD SUCCEEDED** 232s，无编译warning。没有模拟器或新图形/实际个人数据/真实服务调用测试。
+- [实际 artifact17871857101](https://github.com/sleepy177/FocusClock/actions/runs/51844104096/artifacts/17871857101) 外ZIP135910128 bytes SHA `97f5e510bec03f86b130c3d8d5add6b384e623114f29398a1da30b7b574d11ac`，双CRC，唯一IPA136188333 bytes（136.19 MB）SHA `f629f6845f6f87918c17b7d1ca893a6b1bd335c5c2d8f826e64d13464b683637` 与实CI一致，两ARM64未签1.0/build809、双PrivacyInfo、15表135值、Metal93004、双模型真实FP32 metadata512/384及双MIT、所有前轮App独占五语说明/host不入包、两目标arm64仅必需、iPhone/iPad。实际App公开SwiftUI符号：`privacySensitive` 1674 / `RedactionReasons` 21 / `EquatableView` 12 个字节串匹配，而实#808上述App均为0；`LazyVStack` 实包295 vs #808的131；这些是二进制符号验证非调用数/视图数量/FPS。确保实际新标记/等值构建存在，不能据此虚报截图/录屏保护或设备手感。Library完整候选交主Dot按用户规则择时发送；不直接重复发旧#808。
+- 用户04:22瑞士风格和04:18模型适配偏好已实写共享AGENTS/Interface-QA，实际只将参考作为后续排版规则，未重做用户确定视觉，本轮普通Mori动画/输入布局/数据事务保留。真实签名/VoiceOver/长历史滚动及系统privacy redaction context、设备性能、生产/提审仍待验证。
+- 另实际后续源审查：普通未关联任务的时长轮每个live选择同步共享快照/读写+WidgetCenter.reloadAllTimelines+本机通知协调，关联任务已经有320ms合并；两小时/分钟轮同用单拖动绑定，一轮结尾可能错误标另一轮结束。需要保本地即时反馈、以真实两轮任一活动判断/短合并、实际确认/离开/后台边界及同一真实Widget owner下最终提交，Start使用最新实际本地计划原子提交、失败保值不伪idle，不改正常旋轮/主题环；轮展示与关闭中的旧不条件scale/spring需尊重Reduce Motion。另 `ReadinessEngine.reason()` 硬编码中文、`ReadinessCard.effectiveReason` 直接显示，在实际英/韩/日/俄仍为中文；用相同实际有效信号/相同阈值的结构理由和已有L10n动态显示，语言切换不额外读取Health。主Dot已批准下一轮合并，不独立无意义构建。
+
 ## 12 月 26 日 · Mori长对话渲染/减少动态与系统隐私标记（待真实设备CI）
 
 - #808实际完整验包已主Dot确认送达，不再发旧包。当前源 `MoriDetailSpaceView.conversationStage` 原eager VStack包含所有本机历史 `ForEach(conversation)`，每条assistant bubble实际重走Foundation Markdown格式化；输入更新、滚动及既有Mori状态更新会重评父视图。记录越久的同步绘制/重算成本有真实源码依据；不声称已在设备测出掉帧原因或FPS。按 [Apple LazyVStack](https://developer.apple.com/documentation/swiftui/lazyvstack) 和 [EquatableView](https://developer.apple.com/documentation/swiftui/equatableview) 只优化真正长列表。实际healthVisible 与 showingConversation && !preparingMessage 互斥，健康页仍eagerVStack+原nonlazyGrid、全部真实卡片测量及扭曲吸收路径不变；聊天页改原生LazyVStack，仅创建需要显示的消息，不裁剪/合并/清除任何历史。等值 `MoriChatBubble` 包含同一消息ID/完整内容/角色、主题色、深浅材质、字号、减少动态和系统privacy环境，跳过相同值的重评而不缓存/拷贝个人对话文件；消息读取/原生Markdown/Text选择/键盘草稿/同一ScrollViewReader/滚到长回复首行/底部ID和明确历史入口继续。真正Reduce Motion时消息插入/移除不飞动或缩放、自动滚动不强行动画、健康吸收中的额外avatar比例弹簧关闭；普通模式原曲线/形状/效果保留。

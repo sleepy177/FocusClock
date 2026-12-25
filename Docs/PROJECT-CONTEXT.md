@@ -10,6 +10,11 @@
 本次真机构建源码 `ee9ea8feb2d4dc4c4c8d8c06251066d2a68c04ab`
 稳定分支：`main`（禁止擅自修改、合并或重置）
 
+## 12 月 25 日 16:21 · 实际产物和演示已交付部分
+
+- #768 `cb2672424f6a1809921292f2c3897492c5d31c8b` [run 51749833785](https://github.com/sleepy177/FocusClock/actions/runs/51749833785) 两 job 成功；[唯一 IPA 产物 17835336045](https://github.com/sleepy177/FocusClock/actions/runs/51749833785/artifacts/17835336045)。实际验证外 ZIP SHA256 94a1795e68d1b1efb27ab4a649ecd3126a98831fa0175445a397f9a32cf03f84、双 ZIP CRC；内 IPA 135553344 字节，SHA256 252e68c4df85f6582d22e6c8a09a954255f41c6d2daa3760b7780958ff3d013a；App、Widget 均 ARM64 无 LC_CODE_SIGNATURE，Metal 和双 CoreML 在包内，主包和扩展中各自规定名称的 PrivacyInfo.xcprivacy 均已解析并验证用途码。#768 已交付，不重复发；不是商店签名/真机验收。
+- 本次用户明确要求的单次演示第一段已交付，88.4 秒真 iPhone Simulator 录屏，覆盖计时→暂停→结束确认→新增 Reading 任务→任务行滑出三按钮再收回→设置。[实际录制 run](https://github.com/sleepy177/FocusClock/actions/runs/51750579219) 真实视频可用，但录制步骤12分钟超时：点洞察后 Dock 选中、内容仍停在设置。未证明真机故障，不能宣称已看见 Mori。已交付的片段删掉长等待，不使用重画或截图替代。为同一个已请求的完整演示，仅续录未覆盖的洞察与 Mori，用真实页面、干净离线环境，不改 App 行为、不发第二个 IPA。今后仍严禁自主制作演示。
+
 ## 12 月 25 日 15:50 · 仅此一次完整实录，IPA 原计划不变
 
 - 用户区分两件事：**IPA 按原计划自主构建，适时交付；不要自行构建演示。** 以后需要 demo 由用户明确提出。今天用户主动要求整个 App 的演示，15:49:44 明确同意仅这一次真实 iPhone 模拟器录屏。此例外不恢复日常模拟器测试、截图或录屏，不要求今后主动制作演示。

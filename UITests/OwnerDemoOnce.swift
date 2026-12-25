@@ -24,6 +24,7 @@ final class OwnerDemoOnce: XCTestCase {
         @discardableResult func tap(_ id: String) -> Bool {
             let item = target(id)
             guard ready(item) else { visited.append("unavailable: " + id); return false }
+            print("TOUR step " + id, terminator: "\n"); fflush(stdout)
             item.tap()
             visited.append("tap: " + id)
             Thread.sleep(forTimeInterval: 1.0)
@@ -33,28 +34,6 @@ final class OwnerDemoOnce: XCTestCase {
         try Data().write(to: docs.appendingPathComponent("focusclock-owner-tour.began"))
         // Give the host a moment to attach the recorder before the first tap.
         sleep(5)
-        _ = tap("timer.primary")
-        sleep(3)
-        _ = tap("timer.primary")
-        if tap("timer.end") { _ = tap("timer.end") }
-        if tap("dock.3"), tap("task.new") {
-            let title = target("task.editor.title")
-            if ready(title) {
-                title.tap(); title.typeText("Reading")
-                _ = tap("task.editor.save")
-            }
-            let row = app.descendants(matching: .any).matching(
-                NSPredicate(format: "identifier BEGINSWITH %@", "swipe.card.task_")).firstMatch
-            if ready(row) {
-                let from = row.coordinate(withNormalizedOffset: CGVector(dx:0.85,dy:0.5))
-                let to = row.coordinate(withNormalizedOffset: CGVector(dx:0.13,dy:0.5))
-                from.press(forDuration:0.15,thenDragTo:to)
-                visited.append("task drag")
-                sleep(2)
-                to.press(forDuration:0.15,thenDragTo:from)
-            }
-        }
-        if tap("dock.5") { sleep(2) }
         if tap("dock.4") {
             let day = app.buttons["日"].firstMatch
             if ready(day,1) { day.tap() }
@@ -83,7 +62,7 @@ final class OwnerDemoOnce: XCTestCase {
                 _ = tap("mori.close")
             }
         }
-        _ = tap("dock.0")
+        if target("mori.close").exists { _ = tap("mori.close") }
         sleep(2)
         try visited.joined(separator:"\n").write(to:docs.appendingPathComponent("focusclock-owner-tour.steps"),atomically:true,encoding:.utf8)
         try Data().write(to: docs.appendingPathComponent("focusclock-owner-tour.ended"))

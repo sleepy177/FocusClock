@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   prepare_models:
-    if: github.event.head_commit.message == 'Record one owner-requested FocusClock walkthrough 20261225-154944' && github.run_attempt == 1
+    if: github.event.head_commit.message == 'Complete only Insights and Mori for the requested 20261225 walkthrough' && github.run_attempt == 1
     runs-on: ubuntu-latest
     timeout-minutes: 35
     outputs:
@@ -54,8 +54,8 @@ jobs:
       contents: read
       actions: write
     needs: prepare_models
-    if: github.event.head_commit.message == 'Record one owner-requested FocusClock walkthrough 20261225-154944' && github.run_attempt == 1
-    runs-on: macos-26-intel
+    if: github.event.head_commit.message == 'Complete only Insights and Mori for the requested 20261225 walkthrough' && github.run_attempt == 1
+    runs-on: macos-26
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -79,7 +79,7 @@ jobs:
         run: |
           echo "Runner architecture: $(uname -m)"
           sw_vers
-          test "$(uname -m)" = "x86_64"
+          test "$(uname -m)" = "arm64"
           python3 - <<'PY'
           import subprocess
 
@@ -128,7 +128,7 @@ jobs:
           xcrun simctl status_bar "$ID" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100
           xcodebuild build-for-testing -project FocusClock.xcodeproj -scheme FocusClockVisualQA -destination "platform=iOS Simulator,id=$ID" -derivedDataPath tour-build CODE_SIGNING_ALLOWED=NO
       - name: Record only the requested real walkthrough
-        timeout-minutes: 12
+        timeout-minutes: 11
         run: |
           set -euo pipefail
           mkdir -p owner-demo
@@ -136,6 +136,8 @@ jobs:
           DATA="$HOME/Library/Developer/CoreSimulator/Devices/$ID/data/Containers/Data/Application"
           xcodebuild test-without-building -project FocusClock.xcodeproj -scheme FocusClockVisualQA -destination "platform=iOS Simulator,id=$ID" -derivedDataPath tour-build -parallel-testing-enabled NO -only-testing:FocusClockUITests/OwnerDemoOnce/testWalkthrough CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/owner-tour.log" 2>&1 &
           tester=$!
+          tail -n 0 -f "$RUNNER_TEMP/owner-tour.log" &
+          tailer=$!
           marker=""
           for n in $(seq 1 270); do
             marker=$(find "$DATA" -name focusclock-owner-tour.began -print -quit 2>/dev/null || true)
@@ -152,13 +154,15 @@ jobs:
             wait "$recorder" || true
           }
           trap finalize EXIT
-          for n in $(seq 1 340); do
+          for n in $(seq 1 205); do
             if [ -e "$docs/focusclock-owner-tour.ended" ] || ! kill -0 "$tester" 2>/dev/null; then break; fi
             sleep 1
           done
           finalize
           trap - EXIT
           cat "$docs/focusclock-owner-tour.steps" 2>/dev/null || true
+          if [ ! -e "$docs/focusclock-owner-tour.ended" ]; then kill "$tester" 2>/dev/null || true; fi
+          kill "$tailer" 2>/dev/null || true
           wait "$tester" || { tail -100 "$RUNNER_TEMP/owner-tour.log"; exit 1; }
           test -e "$docs/focusclock-owner-tour.ended"
           test -s owner-demo/FocusClock-walkthrough.mp4
@@ -166,7 +170,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: FocusClock-requested-demo
+          name: FocusClock-requested-demo-Insights-Mori
           path: owner-demo/FocusClock-walkthrough.mp4
           if-no-files-found: warn
           retention-days: 3

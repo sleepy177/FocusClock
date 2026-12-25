@@ -1910,6 +1910,119 @@ private struct MoriLiveChromeReveal: ViewModifier {
     }
 }
 
+// The editable surface itself owns the native hit target and accessibility
+// identity. A SwiftUI multiline TextField's inner label was exposed with a
+// 20-point AX frame despite a 44-point outer frame, causing intermittent taps.
+private struct MoriNativeComposer: UIViewRepresentable {
+    @Binding var text: String
+    @Binding var focused: Bool
+    let placeholder: String
+    let accentColor: Color
+    let colorScheme: ColorScheme
+    let onSubmit: () -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeUIView(context: Context) -> UITextView {
+        let view = UITextView()
+        view.backgroundColor = .clear
+        view.isOpaque = false
+        view.isEditable = true
+        view.isSelectable = true
+        view.isScrollEnabled = true
+        view.showsVerticalScrollIndicator = false
+        view.alwaysBounceVertical = false
+        view.textContainer.lineFragmentPadding = 0
+        view.textContainer.widthTracksTextView = true
+        view.adjustsFontForContentSizeCategory = true
+        view.returnKeyType = .send
+        view.enablesReturnKeyAutomatically = true
+        view.accessibilityIdentifier = "mori.composer"
+        view.isAccessibilityElement = true
+        view.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        view.delegate = context.coordinator
+        configure(view)
+        view.text = text
+        return view
+    }
+
+    private func configure(_ view: UITextView) {
+        let font = UIFont.preferredFont(forTextStyle: .subheadline, compatibleWith: view.traitCollection)
+        if view.font != font { view.font = font }
+        let inset = max(8, (44 - font.lineHeight) / 2)
+        let insets = UIEdgeInsets(top: inset, left: 0, bottom: inset, right: 0)
+        if view.textContainerInset != insets { view.textContainerInset = insets }
+        view.textColor = colorScheme == .dark ? .white : .black
+        view.tintColor = UIColor(accentColor)
+        view.keyboardAppearance = colorScheme == .dark ? .dark : .light
+        view.accessibilityLabel = placeholder
+    }
+
+    func updateUIView(_ view: UITextView, context: Context) {
+        context.coordinator.parent = self
+        configure(view)
+        // Do not replace marked Chinese/Japanese/etc. IME composition, or
+        // reset the user's caret when SwiftUI updates unrelated animation state.
+        if view.markedTextRange == nil && view.text != text {
+            view.text = text
+            view.invalidateIntrinsicContentSize()
+        }
+        // Native touches acquire focus. External close, health and send
+        // actions may dismiss it. Avoid changing SwiftUI state during update.
+        if !focused && view.isFirstResponder {
+            let coordinator = context.coordinator
+            DispatchQueue.main.async { [weak view, weak coordinator] in
+                guard let view, let coordinator, !coordinator.parent.focused,
+                      view.isFirstResponder else { return }
+                view.resignFirstResponder()
+            }
+        }
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView view: UITextView, context: Context) -> CGSize? {
+        guard let width = proposal.width, width.isFinite, width > 0 else { return nil }
+        let font = view.font ?? UIFont.preferredFont(forTextStyle: .subheadline)
+        let verticalInsets = view.textContainerInset.top + view.textContainerInset.bottom
+        let minHeight = max(44, ceil(font.lineHeight + verticalInsets))
+        let maxHeight = max(minHeight, ceil(3 * font.lineHeight + verticalInsets))
+        let natural = view.sizeThatFits(CGSize(width: width, height: CGFloat.greatestFiniteMagnitude)).height
+        return CGSize(width: width, height: min(maxHeight, max(minHeight, ceil(natural))))
+    }
+
+    static func dismantleUIView(_ view: UITextView, coordinator: Coordinator) {
+        view.delegate = nil
+        view.resignFirstResponder()
+    }
+
+    final class Coordinator: NSObject, UITextViewDelegate {
+        var parent: MoriNativeComposer
+
+        init(_ parent: MoriNativeComposer) { self.parent = parent }
+
+        func textViewDidBeginEditing(_ textView: UITextView) {
+            parent.focused = true
+        }
+
+        func textViewDidEndEditing(_ textView: UITextView) {
+            parent.focused = false
+        }
+
+        func textViewDidChange(_ textView: UITextView) {
+            parent.text = textView.text ?? ""
+            textView.invalidateIntrinsicContentSize()
+        }
+
+        func textView(_ textView: UITextView, shouldChangeTextIn range: NSRange, replacementText replacement: String) -> Bool {
+            // An IME candidate confirmation is not a message submission.
+            guard replacement == "\n", textView.markedTextRange == nil else { return true }
+            parent.text = textView.text ?? ""
+            parent.onSubmit()
+            return false
+        }
+    }
+}
+
 private struct MoriDetailSpaceView: View {
     let action: MoriAction
     let accentColor: Color
@@ -1944,7 +2057,7 @@ private struct MoriDetailSpaceView: View {
     let onClose: () -> Void
 
     @Binding var draftMessage: String
-    @FocusState private var chatInputFocused: Bool
+    @State private var chatInputFocused = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("mori.chat.conversation.v1") private var conversationJSON: String = "[]"
     @AppStorage("focusclock.mori.ai.chatConsentEndpoint.v1") private var consentedAIEndpoint: String = ""
@@ -2453,23 +2566,26 @@ private struct MoriDetailSpaceView: View {
                     .accessibilityLabel(localized(zh: "消息过长，请缩短后发送", en: "Message too long; shorten it before sending", ko: "메시지가 너무 깁니다", ja: "メッセージが長すぎます", ru: "Сообщение слишком длинное"))
             }
             HStack(alignment: .center, spacing: 10) {
-                TextField(
-                    l10n.moriChatPlaceholder,
+                MoriNativeComposer(
                     text: $draftMessage,
-                    prompt: Text(l10n.moriChatPlaceholder).foregroundStyle(.secondary),
-                    axis: .vertical
+                    focused: $chatInputFocused,
+                    placeholder: l10n.moriChatPlaceholder,
+                    accentColor: accentColor,
+                    colorScheme: colorScheme,
+                    onSubmit: sendMessage
                 )
-                    .font(.subheadline)
-                    .lineLimit(1...3)
-                    .focused($chatInputFocused)
-                    .submitLabel(.send)
-                    .onSubmit(sendMessage)
-                    .textFieldStyle(.plain)
-                    .layoutPriority(1)
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
-                    .accessibilityLabel(l10n.moriChatPlaceholder)
-                    .accessibilityIdentifier("mori.composer")
+                .layoutPriority(1)
+                .frame(minHeight: 44)
+                .overlay(alignment: .leading) {
+                    if draftMessage.isEmpty {
+                        Text(l10n.moriChatPlaceholder)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                }
 
                 Button(action: sendMessage) {
                     Image(systemName: "arrow.up")

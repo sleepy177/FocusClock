@@ -2246,6 +2246,29 @@ private struct MoriCloseControl: View {
     }
 }
 
+/// During travel the chrome follows the whole-component reveal. After the
+/// particle renderer hands off, mount the actual controls in their native
+/// layout, without an animatable offset on their accessibility projection.
+/// Both branches meet at full opacity and zero translation.
+private struct MoriLiveChromeReveal: ViewModifier {
+    let settled: Bool
+    let progress: Double
+    let start: Double
+    let end: Double
+    let travel: CGFloat
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if settled {
+            content
+        } else {
+            content.modifier(MoriComponentReveal(progress: progress, start: start, end: end, travel: travel))
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
 private struct MoriDetailSpaceView: View {
     let action: MoriAction
     let accentColor: Color
@@ -2299,6 +2322,7 @@ private struct MoriDetailSpaceView: View {
     @State private var moriComposerHeight: CGFloat = 104
     @State private var moriScrollCoverage = FocusScrollEdgeCoverage()
     private var moriFrostFeather: CGFloat { chatInputFocused ? 48 : 104 }
+    private var liveChrome: Bool { isPresented && !isClosing }
 
     private enum PendingAIAction {
         case send(String)
@@ -2330,13 +2354,14 @@ private struct MoriDetailSpaceView: View {
                         .foregroundStyle(.primary)
                         .frame(width: 44, height: 44)
                         .adaptiveCapsuleSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, interactive: true)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .padding(.leading, 16)
                 .disabled(chatBusy)
                 .accessibilityLabel(localized(zh: "健康数据", en: "Health metrics", ko: "건강 데이터", ja: "健康データ", ru: "Данные здоровья"))
                 .accessibilityIdentifier("mori.health.show")
-                .modifier(MoriComponentReveal(progress: revealProgress, start: 0.23, end: 0.69, travel: 5))
+                .padding(.leading, 16)
+                .modifier(MoriLiveChromeReveal(settled: liveChrome, progress: revealProgress, start: 0.23, end: 0.69, travel: 5))
             }
             .overlay(alignment: .topTrailing) {
                 if isPresented && !isClosing {
@@ -2376,6 +2401,7 @@ private struct MoriDetailSpaceView: View {
                 .opacity(moriChromeFrostVisible ? 1 : 0)
                 .modifier(MoriComponentReveal(progress: revealProgress, start: 0.32, end: 0.90, travel: 0))
                 .allowsHitTesting(false)
+                .accessibilityHidden(true)
             }
             if moriScrollCoverage.showsBottomMaterial {
                 GeometryReader { chrome in
@@ -2387,6 +2413,7 @@ private struct MoriDetailSpaceView: View {
                 .opacity(moriChromeFrostVisible ? 1 : 0)
                 .modifier(MoriComponentReveal(progress: revealProgress, start: 0.32, end: 0.90, travel: 0))
                 .allowsHitTesting(false)
+                .accessibilityHidden(true)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -2411,7 +2438,7 @@ private struct MoriDetailSpaceView: View {
                             .onChange(of: measure.size.height) { _, height in moriComposerHeight = height }
                     }
                 }
-                .modifier(MoriComponentReveal(progress: revealProgress, start: 0.46, end: 0.96, travel: 18))
+                .modifier(MoriLiveChromeReveal(settled: liveChrome, progress: revealProgress, start: 0.46, end: 0.96, travel: 18))
         }
         .coordinateSpace(name: "mori-suction-space")
         .onChange(of: isClosing) { _, closing in
@@ -2798,6 +2825,8 @@ private struct MoriDetailSpaceView: View {
                     .onSubmit(sendMessage)
                     .textFieldStyle(.plain)
                     .layoutPriority(1)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
                     .accessibilityLabel(l10n.moriChatPlaceholder)
                     .accessibilityIdentifier("mori.composer")
 
@@ -2818,11 +2847,15 @@ private struct MoriDetailSpaceView: View {
             }
             .padding(.horizontal, 15)
             .padding(.vertical, 8)
-            .adaptiveCapsuleSurface(
-                useLiquidGlass: useLiquidGlass,
-                colorScheme: colorScheme,
-                interactive: true
-            )
+            // Glass is the background, never an interactive host covering
+            // the native text field and send control. The focus outline
+            // supplies the material response to actual text input.
+            .background {
+                Color.clear
+                    .adaptiveCapsuleSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
             .focusFieldOutline(chatInputFocused, accent: accentColor)
             .shadow(color: Color.black.opacity(useLiquidGlass ? 0 : (colorScheme == .dark ? 0.16 : 0.06)),
                     radius: 8, y: 3)
@@ -3971,6 +4004,7 @@ struct ContentView: View {
                         }
                 )
                 .allowsHitTesting(showMoriSpace && moriSpaceContentVisible)
+                .accessibilityHidden(true)
         }
     }
 

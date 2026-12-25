@@ -55,8 +55,8 @@ struct MoriPresentedExpansion {
 /// sampled into real point sprites; there is no analytic core primitive.
 enum MoriParticleDesign {
     static let bodyCount = 36_864
-    static let eyeColumns = 12
-    static let eyeRows = 24
+    static let eyeColumns = 16
+    static let eyeRows = 28
     static let eyeCenters: [(Float, Float)] = [(-0.17, -1), (0.17, 1)]
 
     static func bodyPoint(at index: Int) -> SIMD3<Float> {
@@ -79,12 +79,13 @@ enum MoriParticleDesign {
     }
 
     static func eyePoint(column: Int, row: Int, center: Float) -> SIMD3<Float>? {
-        let localX = Float(column) / Float(eyeColumns) * 0.064
-        let localY = Float(row) / Float(eyeRows) * 0.128
-        // Capsule cross section rather than a separate analytic white eye.
-        let endY = max(0, abs(localY) - 0.064)
-        guard localX * localX + endY * endY <= 0.064 * 0.064 else { return nil }
-        let tilt: Float = -0.10
+        let u = Float(column) / Float(eyeColumns)
+        let v = Float(row) / Float(eyeRows)
+        // Two densely sampled vertical ovals rather than painted eyes.
+        guard u * u + v * v <= 1 else { return nil }
+        let localX = u * 0.064
+        let localY = v * 0.104
+        let tilt: Float = 0
         let x = center + localX * cos(tilt) - localY * sin(tilt)
         let y = 0.17 + localX * sin(tilt) + localY * cos(tilt)
         let z = 0.70 * sqrt(max(0.08, 1 - (x * x) / (0.84 * 0.84) - (y * y) / (0.78 * 0.78)))
@@ -515,7 +516,7 @@ struct MoriParticleView: UIViewRepresentable {
             depthDescriptor.isDepthWriteEnabled = false
             depthState = device.makeDepthStencilState(descriptor: depthDescriptor)
 
-            // A dense organic shell plus white face sites. Every one of
+            // A dense organic shell plus dark oval face sites. Every one of
             // these points is submitted for idle, thinking, entrance and
             // return, avoiding the former analytic-core crossfade.
             var values: [Particle] = []

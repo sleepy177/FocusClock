@@ -2314,6 +2314,44 @@ private struct MoriNativeComposer: UIViewRepresentable {
     }
 }
 
+private enum MoriComposerDockSide: Equatable {
+    case leading, trailing
+}
+
+/// All coordinates are inside the actual keyboard-safe screen viewport.
+/// The resting composer keeps its native layout; only a deliberate grip
+/// drag may park it. No horizontal swipe on chat content changes this state.
+private struct MoriComposerDockGeometry {
+    let viewport: CGSize
+    let composerHeight: CGFloat
+    let headerHeight: CGFloat
+
+    var horizontalLimit: CGFloat { max(0, viewport.width / 2 - 24) }
+    var gripY: CGFloat { max(0, viewport.height - composerHeight + 14) }
+    var safeTop: CGFloat { min(max(38, headerHeight + 35), max(38, viewport.height - 38)) }
+    var safeBottom: CGFloat { max(safeTop, viewport.height - 36) }
+
+    func offset(_ translation: CGSize) -> CGSize {
+        CGSize(width: min(horizontalLimit, max(-horizontalLimit, translation.width)),
+               height: min(0, max(safeTop - gripY, translation.height)))
+    }
+
+    func destination(_ translation: CGSize) -> (MoriComposerDockSide, CGFloat)? {
+        guard viewport.width >= 160, viewport.height >= 160,
+              abs(translation.width) >= max(62, viewport.width * 0.20) else { return nil }
+        let side: MoriComposerDockSide = translation.width < 0 ? .leading : .trailing
+        let y = min(safeBottom, max(safeTop, gripY + translation.height))
+        return (side, y / max(1, viewport.height))
+    }
+
+    func center(side: MoriComposerDockSide, fraction: CGFloat) -> CGPoint {
+        // Reserve the parent edge-return gesture's outer 28 points.
+        let x: CGFloat = side == .leading ? 55 : viewport.width - 29
+        return CGPoint(x: min(max(x, 28), max(28, viewport.width - 28)),
+                       y: min(safeBottom, max(safeTop, viewport.height * fraction)))
+    }
+}
+
 private struct MoriDetailSpaceView: View {
     let action: MoriAction
     let accentColor: Color
@@ -2362,6 +2400,16 @@ private struct MoriDetailSpaceView: View {
     @State private var healthCardAbsorptionTask: Task<Void, Never>?
     @State private var restoredConversation = false
     @State private var readingMotion = MoriReadingMotion()
+    @Namespace private var composerDockNamespace
+    @State private var composerDockSide: MoriComposerDockSide?
+    @State private var composerDockFraction: CGFloat = 0.7
+    @State private var composerDockViewport = CGSize.zero
+    @State private var composerDockOffset = CGSize.zero
+    @State private var composerGripActive = false
+    @GestureState private var composerDockGestureActive = false
+    @State private var suppressGripTapUntil: CFTimeInterval = 0
+    @State private var composerGuideLight = false
+    @AppStorage("mori.composer.dockGuideShown.v1") private var composerDockGuideShown = false
     @State private var healthScrollRequest = 0
     @State private var moriHeaderHeight: CGFloat = 136
     @State private var moriComposerHeight: CGFloat = 104
@@ -2475,15 +2523,43 @@ private struct MoriDetailSpaceView: View {
         // The enclosing ZStack respects the keyboard safe area. The floating
         // composer moves with that boundary while content can scroll below it.
         .overlay(alignment: .bottom) {
-            chatComposer
-                .background {
-                    GeometryReader { measure in
-                        Color.clear
-                            .onAppear { moriComposerHeight = measure.size.height }
-                            .onChange(of: measure.size.height) { _, height in moriComposerHeight = height }
+            if composerDockSide == nil {
+                chatComposer
+                    .background {
+                        GeometryReader { measure in
+                            Color.clear
+                                .onAppear { moriComposerHeight = measure.size.height }
+                                .onChange(of: measure.size.height) { _, height in moriComposerHeight = height }
+                        }
                     }
+                    .offset(x: composerDockOffset.width, y: composerDockOffset.height)
+                    .modifier(MoriLiveChromeReveal(settled: liveChrome, progress: revealProgress, start: 0.46, end: 0.96, travel: 18))
+                    .transition(.identity)
+            }
+        }
+        .overlay {
+            if let side = composerDockSide {
+                GeometryReader { proxy in
+                    let geometry = MoriComposerDockGeometry(viewport: proxy.size,
+                        composerHeight: moriComposerHeight, headerHeight: moriHeaderHeight)
+                    composerEdgeButton
+                        .position(geometry.center(side: side, fraction: composerDockFraction))
                 }
-                .modifier(MoriLiveChromeReveal(settled: liveChrome, progress: revealProgress, start: 0.46, end: 0.96, travel: 18))
+            }
+        }
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { composerDockViewport = $0 }
+        .onChange(of: composerDockGestureActive) { _, active in
+            if !active && composerGripActive { cancelComposerDockDrag() }
+        }
+        .task(id: liveChrome) {
+            guard liveChrome, !composerDockGuideShown else { return }
+            try? await Task.sleep(for: .milliseconds(550))
+            guard !Task.isCancelled, canHideComposer, composerDockSide == nil else { return }
+            composerDockGuideShown = true
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.28)) { composerGuideLight = true }
+            try? await Task.sleep(for: .milliseconds(900))
+            guard !Task.isCancelled else { return }
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.28)) { composerGuideLight = false }
         }
         .coordinateSpace(name: "mori-suction-space")
         .onChange(of: isClosing) { _, closing in
@@ -2493,6 +2569,10 @@ private struct MoriDetailSpaceView: View {
             if !presented {
                 cancelPendingSuction()
                 readingMotion.reset()
+                composerDockSide = nil
+                composerDockOffset = .zero
+                composerGripActive = false
+                composerGuideLight = false
             }
         }
         .onChange(of: chatInputFocused) { _, focused in
@@ -2762,13 +2842,104 @@ private struct MoriDetailSpaceView: View {
 
     private func setComposerHidden(_ hidden: Bool) {
         guard !hidden || canHideComposer else { return }
+        if !hidden, composerDockSide != nil { restoreComposerFromEdge(); return }
         withAnimation(reduceMotion ? .easeOut(duration: 0.12) : .spring(response: 0.36, dampingFraction: 0.86)) {
             readingMotion.setHidden(hidden)
         }
     }
 
+    private var dockGeometry: MoriComposerDockGeometry {
+        MoriComposerDockGeometry(viewport: composerDockViewport,
+            composerHeight: moriComposerHeight, headerHeight: moriHeaderHeight)
+    }
+
+    private func cancelComposerDockDrag() {
+        if composerGripActive { suppressGripTapUntil = CACurrentMediaTime() + 0.35 }
+        composerGripActive = false
+        withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.82)) {
+            composerDockOffset = .zero
+        }
+    }
+
+    private func parkComposer(_ translation: CGSize) {
+        suppressGripTapUntil = CACurrentMediaTime() + 0.35
+        guard canHideComposer, let destination = dockGeometry.destination(translation) else {
+            cancelComposerDockDrag()
+            return
+        }
+        composerGripActive = false
+        HapticCompat.selection()
+        withAnimation(reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.83)) {
+            composerDockFraction = destination.1
+            composerDockSide = destination.0
+            composerDockOffset = .zero
+            readingMotion.setHidden(false)
+            moriComposerHeight = 12
+        }
+    }
+
+    private func restoreComposerFromEdge() {
+        // The draft always lives in draftMessage, not in the compact button.
+        // Restoring does not begin typing or force the keyboard open.
+        HapticCompat.selection()
+        withAnimation(reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.83)) {
+            composerDockSide = nil
+            composerDockOffset = .zero
+            readingMotion.setHidden(false)
+        }
+    }
+
+    private var composerDockGesture: some Gesture {
+        LongPressGesture(minimumDuration: 0.36, maximumDistance: 14)
+            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .global))
+            .updating($composerDockGestureActive) { value, state, _ in
+                switch value {
+                case .first(let pressed): state = pressed
+                case .second(let pressed, _): state = pressed
+                }
+            }
+            .onChanged { value in
+                guard canHideComposer, composerDockSide == nil else { return }
+                if case .second(true, let drag) = value {
+                    if !composerGripActive {
+                        composerGripActive = true
+                        suppressGripTapUntil = CACurrentMediaTime() + 0.5
+                        HapticCompat.selection()
+                    }
+                    if let drag { composerDockOffset = dockGeometry.offset(drag.translation) }
+                }
+            }
+            .onEnded { value in
+                if case .second(true, let drag) = value, let drag {
+                    parkComposer(drag.translation)
+                } else {
+                    cancelComposerDockDrag()
+                }
+            }
+    }
+
+    private var composerEdgeButton: some View {
+        Button(action: restoreComposerFromEdge) {
+            Image(systemName: "text.bubble")
+                .font(.system(size: 19, weight: .medium))
+                .foregroundStyle(.primary)
+                .frame(width: 48, height: 58)
+                .background {
+                    Color.clear
+                        .adaptiveCapsuleSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme)
+                        .matchedGeometryEffect(id: "composer-glass", in: composerDockNamespace, properties: .frame)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+                .contentShape(Capsule())
+        }
+        .buttonStyle(SpringCapsuleStyle())
+        .accessibilityLabel(localized(zh: "恢复消息输入栏", en: "Restore message field", ko: "입력창 복원", ja: "入力欄を戻す", ru: "Вернуть поле ввода"))
+        .accessibilityIdentifier("mori.composer.docked")
+    }
+
     private func updateReadingScroll(_ delta: CGFloat) {
-        guard canHideComposer, !conversation.isEmpty else {
+        guard canHideComposer, composerDockSide == nil, !composerGripActive, !conversation.isEmpty else {
             readingMotion.endScroll()
             return
         }
@@ -2779,12 +2950,13 @@ private struct MoriDetailSpaceView: View {
 
     private var composerHandle: some View {
         Button {
+            guard CACurrentMediaTime() >= suppressGripTapUntil else { return }
             setComposerHidden(!readingMotion.isHidden)
         } label: {
             Capsule()
-                .fill(Color.secondary.opacity(0.48))
+                .fill((composerGuideLight || composerGripActive) ? accentColor : Color.secondary.opacity(0.48))
                 .frame(width: 32, height: 4)
-                .frame(width: 76, height: 28)
+                .frame(width: 76, height: 44)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -2792,14 +2964,11 @@ private struct MoriDetailSpaceView: View {
             ? localized(zh: "显示输入栏", en: "Show message field", ko: "입력창 표시", ja: "入力欄を表示", ru: "Показать поле ввода")
             : localized(zh: "收起输入栏", en: "Hide message field", ko: "입력창 숨기기", ja: "入力欄を隠す", ru: "Скрыть поле ввода"))
         .accessibilityIdentifier("mori.composer.handle")
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 12)
-                .onEnded { value in
-                    let dy = value.translation.height
-                    guard abs(dy) > 18, abs(dy) > abs(value.translation.width) else { return }
-                    setComposerHidden(dy > 0)
-                }
-        )
+        .accessibilityHint(localized(zh: "长按拖向屏幕边缘，停靠后点一下恢复", en: "Hold and drag to a screen edge, tap to restore", ko: "길게 눌러 화면 가장자리로 끌고 탭하여 복원", ja: "長押しして画面端へ移動し、タップして戻す", ru: "Удерживайте и перетащите к краю экрана, нажмите, чтобы вернуть"))
+        .accessibilityAction(named: localized(zh: "停靠到屏幕右侧", en: "Dock to right edge", ko: "오른쪽에 고정", ja: "右端へ移動", ru: "Закрепить справа")) {
+            parkComposer(CGSize(width: dockGeometry.horizontalLimit, height: 0))
+        }
+        .simultaneousGesture(composerDockGesture)
     }
 
     private var chatComposer: some View {
@@ -2901,10 +3070,18 @@ private struct MoriDetailSpaceView: View {
             .background {
                 Color.clear
                     .adaptiveCapsuleSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme)
+                    .matchedGeometryEffect(id: "composer-glass", in: composerDockNamespace, properties: .frame)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
             .focusFieldOutline(chatInputFocused, accent: accentColor)
+            .overlay {
+                Capsule()
+                    .strokeBorder(accentColor.opacity(composerGripActive ? 0.85 : (composerGuideLight ? 0.55 : 0)), lineWidth: composerGripActive ? 2 : 1.25)
+                    .shadow(color: accentColor.opacity(composerGripActive ? 0.30 : (composerGuideLight ? 0.18 : 0)), radius: 6)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
             .shadow(color: Color.black.opacity(useLiquidGlass ? 0 : (colorScheme == .dark ? 0.16 : 0.06)),
                     radius: 8, y: 3)
         }

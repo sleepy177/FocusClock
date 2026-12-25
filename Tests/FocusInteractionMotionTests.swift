@@ -152,7 +152,7 @@ final class FocusInteractionMotionTests: XCTestCase {
     }
 
     func testNotificationButtonsNeverBecomeFullHeightStripes() {
-        for width: CGFloat in [240, 280, 320, 393, 540, 768] {
+        for width: CGFloat in [225, 240, 280, 320, 393, 540, 768] {
             for height: CGFloat in [64, 72, 88, 118] {
                 for count: CGFloat in [1, 2, 3] {
                     let gap = LiquidSwipeGeometry.spacing(width: width, height: height, count: count)

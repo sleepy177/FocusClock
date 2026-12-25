@@ -47,7 +47,10 @@ struct LiquidSwipeGeometry {
     /// Keep a visible trailing portion of the notification when parked.
     var minimumVisibleCard: CGFloat { min(max(0, width), max(72, min(128, width * 0.38))) }
     var fullReveal: CGFloat {
-        min(max(0, width - minimumVisibleCard), max(0, count) * (max(1, height) + gap))
+        // While Clear absorbs the other actions, one full-size button still
+        // has to fit under the travelling card, even on a narrow split view.
+        let limit = count > 1 ? width * count / (count + 1.36) : width
+        return min(max(0, width - minimumVisibleCard), max(0, count) * (max(1, height) + gap), limit)
     }
     var step: CGFloat { fullReveal / max(1, count) }
     var buttonWidth: CGFloat { max(0, step - gap) }
@@ -57,7 +60,10 @@ struct LiquidSwipeGeometry {
     var confirmationPull: CGFloat {
         min(maximumPull, max(fullReveal + mergeDistance, width * 0.69))
     }
-    private var mergeDistance: CGFloat { max(1, min(step * 0.66, (maximumPull - fullReveal) * 0.54)) }
+    private var mergeDistance: CGFloat {
+        let room = count > 1 ? width - fullReveal - step : (maximumPull - fullReveal) * 0.54
+        return max(1, min(step * 0.66, room))
+    }
 
     static func spacing(width: CGFloat, height: CGFloat, count: CGFloat) -> CGFloat {
         let available = width - min(128, max(72, width * 0.38))

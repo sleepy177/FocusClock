@@ -3,13 +3,19 @@
 Date: 2026-12-25  
 Branch: `work/mori-life-system`
 
+## 12 月 26 日 · 健康快照同一查询日/时区及过期状态（待真实设备CI）
+
+- #806 实际通过并由主Dot确认已向用户交付，不再重复发。现审计真实 `HealthKitService`：原8个并发查询分别用 Date()/Calendar.current，心率与HRV七日回调中再取 Calendar.current；跨当地午夜/时区时本期与基线可能来自不同日期窗口。原 `latestSignals` 与 `snapshot` 无查询日检查，长驻前台时健康卡、Mori状态判断和专注结束时的健康派生字段可能误作为今天，点击旧推荐也缺少即时检查。
+- 本轮统一实际 `FocusHealthReadScope`：捕获同一参考瞬时、固定 Calendar/TimeZone、当地日起止、昨日及前七日开始，八条现有查询同源；当前睡眠仅剪到实际读取时间，RHR/HRV原样本的基线为半开区间、同一固定日历分组，保持真实健康类型及比较规则。25/23小时DST按日历而非24小时计算，活动集合查询也带同一日历/时区。发布原始当前样本与有足够证据的估计为单个原子视图状态；提交和读取都检查是同当地日/时区/非未来查询瞬时。沿既有前台时钟释放昨天的内存样本，不加健康读取、后台监控或缓存，不改变手动自我评估；刷新期间旧同日有效样本可以保留，实际新空样本替换，不复活旧分数。用户在现有健康卡点击重新读取，过期场景以五语真实解释代替错误权限推测；旧推荐点击也会重新核对当前值。原授权代次和现有四个刷新调用地点不变，不读真实用户健康数据、无用户数据网络/Worker/main。
+- 本地完整旧source-only验证及新静态（8调用同域、没有任何回调实时取Date/Calendar.current、四个实际刷新入口不增、真实当前判断）已通过。新增独立有界 Mac Foundation host 59项合成实日期/时区窗口：北京时间午夜、时区切换/相同偏移但不同zone、系统时间回退、夏令23/25小时、闰日/年份及真实half-open截止，等待实际宿主运行及iPhoneOS Release。非HealthKit权限/系统采样/设备UI实测；签名真机必须核前台跨日、时区改变、停止读取/晚回调、点击刷新、无数据和继续专注。保留已经定稿的#787/后续所有原生视觉。
+
 ## 12 月 26 日 03:51 · #806真实ImageIO像素/照片隐私回归及IPA验收
 
 - Source `e82be1f9f70f4271888b8b867b96d0f893b6ed85`，[#806 run51838107119](https://github.com/sleepy177/FocusClock/actions/runs/51838107119) 两实际job terminal success；57份Git源码/资源/manifest/workflow与隔离静态逐blob相等，全旧静态、原Mac恢复/通知/隐私40秒、206几何/151原生控件3秒、在线67另5秒、终止与前台声52另5秒、新真实ImageIO及删除代次8秒、双模型真实CPU/私有历史54另22秒（中source cosine1.0/英0.99999964），Swift parse/XcodeGen通过。Xcode26.6/iPhoneOS26.5 ARM64 Release实际 **BUILD SUCCEEDED**（201秒）无编译warning。
 
 - 真正Mac ImageIO日志 `Host actual ImageIO oriented synthetic 4200x3150: active 2160x2880 24883200 pixel bytes; thumbnail 240x320 307200 pixel bytes; JPEG 111033 bytes.` 独立55项实际source ImageIO/像素格式/方向/metadata/文件所有权与删除generation测试全部通过，不操作Picker UI、模拟器或真实用户照片。实际合成GPS不复制至新的JPEG、原图/旧照字节不改变，失败/取消/已真实删除但索引仍有retry entry不接收过期回调，未删其它照片；测试黑/白对照保持真实深浅材质判断。不用合成图JPEG尺寸推断用户所有图或iOS解码峰值/真机FPS。两模型继续实际真Mac CPU通过；不等于iPhone GPU/NE实测。
 
-- [实际 artifact17868929330](https://github.com/sleepy177/FocusClock/actions/runs/51838107119/artifacts/17868929330) 外ZIP135870768 bytes SHA `acfe1a34ba1bcc6715bec2561d212d2808cbadaadd517b692b2f6f5c52618a91`，唯一IPA两层CRC全过，IPA136147683 bytes（136.15MB）SHA `8839e30587e62f2bd28f28e1be333cb1f5cf2eb93898946f1ff3a2340666d9cf` 与真实CI完全一致；实App和Widget均ARM64未签名/profile、两实际Info.plist版本1.0/build806、双PrivacyInfo逐值源一致、Metal93004 bytes、双实际FP32 BGE metadata/独立校准原型中512/英384、两MIT许可、五种App健康用途与两端13系统meta共15表135值等全部核；App二进制实际新本地照片临时导入路径/五国语言照片保存失败说明，Widget未包含导入实现，Host-only合成测试没进产品。已保存Library候选由主Dot统一发，不重复旧#805。
+- [实际 artifact17868929330](https://github.com/sleepy177/FocusClock/actions/runs/51838107119/artifacts/17868929330) 外ZIP135870768 bytes SHA `acfe1a34ba1bcc6715bec2561d212d2808cbadaadd517b692b2f6f5c52618a91`，唯一IPA两层CRC全过，IPA136147683 bytes（136.15MB）SHA `8839e30587e62f2bd28f28e1be333cb1f5cf2eb93898946f1ff3a2340666d9cf` 与真实CI完全一致；实App和Widget均ARM64未签名/profile、两实际Info.plist版本1.0/build806、双PrivacyInfo逐值源一致、Metal93004 bytes、双实际FP32 BGE metadata/独立校准原型中512/英384、两MIT许可、五种App健康用途与两端13系统meta共15表135值等全部核；App二进制实际新本地照片临时导入路径/五国语言照片保存失败说明，Widget未包含导入实现，Host-only合成测试没进产品。已保存Library且主Dot确认已向用户交付，不重复旧#805或#806。
 
 - 现真实源码稳态仅选中一份高质量实际像素背景（最长2880）、图库≤8小预览（320），取图file-first、临时拷贝保护并清理、串行后台实际像素采样、用户最后选择及物理删除墓碑归属正确。现有图库原图不自动重写/删除、不上传；正常UI材质/裁切/模糊/其他用户#787视觉保留。实际签名设备PhotosPicker/iCloud、极端图像、UI手感/内存/RSS/温度、安全组/健康/线上真实服务和提审仍待验证；无模拟器、录像、真实外部网络服务调用/用户照片、Worker部署/main。
 

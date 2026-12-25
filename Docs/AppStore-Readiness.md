@@ -55,6 +55,8 @@
 - **正式数据标签：** [Apple App Privacy Details](https://developer.apple.com/app-store/app-privacy-details/) 按实际服务处理、请求之后能访问的数据与IP的真实用途判断。当前 App manifest Other User Content/Not Linked/Not Tracking/UserDefaults理由与Widget manifest确实存在；生产身份关联/日志、保留、提供者实际策略、医疗信息自由文本等仍需调查实际流程，不能把当前manifest当已证明全部披露。源码无主动健康/专注/任务/照片上送及广告/分析SDK；线上自由文本不保证无用户敏感信息。默认WorkerIP限流，不推断实际存储或追踪。
 - 正式提交依旧不在本轮授权范围。无模拟器、截图、自动demo、Worker部署或main改动。
 
+- **HealthKit 当前日期一致性**：#806旧源8个独立 `Date()`/`Calendar.current` 窗口可能跨当地午夜或时区，旧快照可能长期显示为今天。候选源码改用实际同一民用日窗口、完成/用值前重新验证、过期释放并由当前已有按钮刷新；不新增健康读取/权限、后台轮询、存储或上送。独立真实Mac Foundation合成日历和iPhoneOS Release等待CI，实际HealthKit授权、跨日和时区/无数据仍为签名真机验收项。健康功能仅作个人自我管理趋势，非医疗诊断。#806已确认主Dot实际送达。
+
 ## 提审还必须完成
 
 - [ ] #797仅前台音效与实际绝对时钟；可选系统本机通知已在真实 #798 新Host/设备CI验证编译与本机纯策略；实际系统交付未验证。默认关，仅用户实际确认/系统许可后安排真实倒计时结束单次提示。无网络、任务/健康/聊天或推送注册，声音跟原开关和系统许可，真实交付需签名设备核权限、后台/锁屏、暂停/恢复/手动结束、跨Widget/App及系统免打扰/延迟，不能宣称必达或后台唤醒。

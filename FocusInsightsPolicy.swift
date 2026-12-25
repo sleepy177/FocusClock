@@ -125,3 +125,70 @@ enum FocusSleepWindowPolicy {
         return result.isFinite && result < Double(Int.max) / 1000 ? result : nil
     }
 }
+
+
+/// One in-memory refresh uses one fixed local calendar and reference instant.
+/// Raw metrics and their baselines must belong to that exact calendar day.
+/// No scheduled health reads, persisted raw data, or real HealthKit dependency.
+struct FocusHealthReadScope: Equatable, Sendable {
+    let referenceDate: Date
+    let calendar: Calendar
+    let day: DateInterval
+    let baselineStart: Date
+    let yesterdayStart: Date
+
+    init?(at referenceDate: Date, calendar: Calendar) {
+        // Explicitly freeze the time zone even if the caller used an
+        // autoupdating calendar; the query callbacks retain this value.
+        var fixedCalendar = Calendar(identifier: calendar.identifier)
+        fixedCalendar.locale = calendar.locale
+        fixedCalendar.timeZone = calendar.timeZone
+        fixedCalendar.firstWeekday = calendar.firstWeekday
+        fixedCalendar.minimumDaysInFirstWeek = calendar.minimumDaysInFirstWeek
+        guard referenceDate.timeIntervalSinceReferenceDate.isFinite,
+              let day = fixedCalendar.dateInterval(of: .day, for: referenceDate),
+              day.duration > 0,
+              let baselineStart = fixedCalendar.date(byAdding: .day, value: -7, to: day.start),
+              let yesterdayStart = fixedCalendar.date(byAdding: .day, value: -1, to: day.start),
+              baselineStart < yesterdayStart, yesterdayStart < day.start else { return nil }
+        self.referenceDate = referenceDate
+        self.calendar = fixedCalendar
+        self.day = day
+        self.baselineStart = baselineStart
+        self.yesterdayStart = yesterdayStart
+    }
+
+    var lastNight: DateInterval? {
+        guard let planned = FocusSleepWindowPolicy.nightEnding(on: referenceDate, calendar: calendar) else { return nil }
+        let end = min(referenceDate, planned.end)
+        guard end > planned.start else { return nil }
+        return DateInterval(start: planned.start, end: end)
+    }
+
+    var precedingNights: [DateInterval] {
+        FocusSleepWindowPolicy.precedingNights(at: referenceDate, calendar: calendar)
+    }
+
+    var baselineWindow: DateInterval { DateInterval(start: baselineStart, end: day.start) }
+
+    func containsBaselineSample(start: Date) -> Bool {
+        // Ensure a provider sample at today's exact midnight cannot leak
+        // into the comparison with the previous seven full calendar days.
+        start >= baselineStart && start < day.start
+    }
+
+    func containsCurrentSample(start: Date) -> Bool {
+        start >= day.start && start <= referenceDate
+    }
+
+    func isCurrent(at now: Date, calendar currentCalendar: Calendar) -> Bool {
+        // Check every use, not just when the UI next redraws. A moved clock
+        // must never expose a reading whose captured query instant is future.
+        guard now >= referenceDate, now < day.end,
+              currentCalendar.identifier == calendar.identifier,
+              currentCalendar.timeZone.identifier == calendar.timeZone.identifier,
+              let currentDay = currentCalendar.dateInterval(of: .day, for: now)
+        else { return false }
+        return currentDay.start == day.start && currentDay.end == day.end
+    }
+}

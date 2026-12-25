@@ -179,6 +179,9 @@ jobs:
           offline_host = pathlib.Path("Scripts/MoriOfflineModelCheck.swift").read_text()
           record_storage = pathlib.Path("FocusCollectionStorage.swift").read_text()
           insights_policy = pathlib.Path("FocusInsightsPolicy.swift").read_text()
+          health_scope_host = pathlib.Path("Scripts/FocusHealthReadScopeCheck.swift").read_text()
+          health_service = app[app.index("final class HealthKitService"):app.index("// MARK: - Readiness Card", app.index("final class HealthKitService"))]
+          health_queries = health_service[health_service.index("nonisolated private static func querySleepLastNight"):]
           background_storage = pathlib.Path("FocusBackgroundFileStorage.swift").read_text()
           background_codec = pathlib.Path("FocusBackgroundImageCodec.swift").read_text()
           background_host = pathlib.Path("Scripts/FocusBackgroundPhotoCheck.swift").read_text()
@@ -667,9 +670,21 @@ jobs:
               "Health permission outcomes are generation-bound, readiness only current, and overnight comparisons clipped":
                   all(x in app for x in ("guard generation == refreshGeneration, activeAuthorizationID == requestID", "guard healthPermissionRequestID == requestID",
                   "liveHealthReadiness", "healthKit.latestSignals?.hasEnoughForReadiness == true", "snapshot: liveHealthReadiness",
-                  "liveHealthReadiness?.level.rawValue", "FocusSleepWindowPolicy.precedingNights", "FocusSleepWindowPolicy.completeDay", "FocusSleepWindowPolicy.sleepHours"))
+                  "liveHealthReadiness?.level.rawValue", "scope.precedingNights", "FocusSleepWindowPolicy.completeDay", "FocusSleepWindowPolicy.sleepHours"))
+                  and "FocusSleepWindowPolicy.precedingNights" in insights_policy
                   and "persistReadinessSnapshot" not in app and "SleepIntervalMerger.totalDuration(clipped)" in insights_policy
                   and "checkHistoricalInsightsAndSleep()" in recovery_host,
+              "All eight HealthKit reads share one dated scope, stale readings never become today's data":
+                  health_service.count("(store: hkStore, scope: scope)") == 8
+                  and health_queries.count("scope: FocusHealthReadScope") == 8
+                  and "Date()" not in health_queries and "Calendar.current" not in health_queries
+                  and health_queries.count("scope.containsBaselineSample(start: sample.startDate)") == 2
+                  and health_queries.count("scope.containsCurrentSample(start: s.startDate)") == 2
+                  and all(x in health_service for x in ("FocusHealthReadScope(at: Date(), calendar: .current)", "guard scope.isCurrent(at: Date(), calendar: .current)", "reading.scope.isCurrent(at: Date(), calendar: .current)", "@Published private var reading: Reading?", "currentReading?.signals", "currentReading?.snapshot", "reading = Reading(scope: scope, signals: signals, snapshot: snap)", "reading = nil", "expiredReading = true"))
+                  and all(x in insights_policy for x in ("struct FocusHealthReadScope", "Calendar(identifier: calendar.identifier)", "currentCalendar.timeZone.identifier == calendar.timeZone.identifier", "now >= referenceDate, now < day.end", "currentDay.start == day.start && currentDay.end == day.end", "start >= baselineStart && start < day.start"))
+                  and all(x in app for x in ("healthKit.discardExpiredReading()", "healthNeedsCurrentReading: healthKitEnabled && healthKit.needsCurrentReading", "guard currentMinutes == mins else { return }", "Refresh for the current day"))
+                  and app.count("healthKit.refresh()") == 4
+                  and all(x in health_scope_host for x in ("DST spring day 23 hours", "DST fall day 25 hours", "midnight invalidates", "clock rollback", "late prior-zone response rejected")),
               "Foreground and widget completion require a verified exact history or first journal event":
                   all(x in widget_snapshot for x in ("isExactEndedEvent", "snapshot.sessionID == id",
                   "guard defaults.data(forKey: key) == data", "return event", "FocusCompletionWriteOutcome"))
@@ -1119,6 +1134,12 @@ jobs:
         run: |
           xcrun --sdk macosx swiftc -sdk "$(xcrun --sdk macosx --show-sdk-path)" -parse-as-library -framework CoreGraphics -framework ImageIO -framework CoreTransferable FocusBackgroundFileStorage.swift FocusBackgroundImageCodec.swift Scripts/FocusBackgroundPhotoCheck.swift -o "$RUNNER_TEMP/focus-background-photo-check"
           "$RUNNER_TEMP/focus-background-photo-check"
+
+      - name: Verify coherent health date and time-zone scope on native macOS Foundation host
+        timeout-minutes: 3
+        run: |
+          xcrun --sdk macosx swiftc -sdk "$(xcrun --sdk macosx --show-sdk-path)" -parse-as-library FocusInsightsPolicy.swift MoriLifeSystem.swift Scripts/FocusHealthReadScopeCheck.swift -o "$RUNNER_TEMP/focus-health-read-scope-check"
+          "$RUNNER_TEMP/focus-health-read-scope-check"
 
       - name: Verify actual bilingual offline Core ML and private history on native macOS CPU
         timeout-minutes: 6

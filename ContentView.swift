@@ -2145,12 +2145,36 @@ enum ReadinessEngine {
 
 @MainActor
 final class HealthKitService: ObservableObject {
-    @Published var snapshot: ReadinessSnapshot?
-    @Published var latestSignals: ReadinessSignals?
+    private struct Reading {
+        let scope: FocusHealthReadScope
+        let signals: ReadinessSignals
+        let snapshot: ReadinessSnapshot?
+    }
+    // Publish a coherent metric/snapshot pair. Old readings are never used
+    // even between a day/time-zone change and the next SwiftUI redraw.
+    @Published private var reading: Reading?
+    @Published private var expiredReading = false
     @Published var hasRequestedAuthorization: Bool = false
     @Published var isRequestingAuthorization: Bool = false
     @Published var isAvailable: Bool = false
-    @Published var lastRefresh: Date?
+
+    private var currentReading: Reading? {
+        guard hasRequestedAuthorization, let reading,
+              reading.scope.isCurrent(at: Date(), calendar: .current) else { return nil }
+        return reading
+    }
+    var snapshot: ReadinessSnapshot? { currentReading?.snapshot }
+    var latestSignals: ReadinessSignals? { currentReading?.signals }
+    var needsCurrentReading: Bool {
+        hasRequestedAuthorization && (expiredReading || (reading != nil && currentReading == nil))
+    }
+
+    func discardExpiredReading() {
+        guard let reading, !reading.scope.isCurrent(at: Date(), calendar: .current) else { return }
+        // Release stale health samples; do not turn this into another read.
+        self.reading = nil
+        expiredReading = true
+    }
 #if canImport(HealthKit)
     private let store = HKHealthStore()
     private var readTypes: Set<HKObjectType> {
@@ -2212,7 +2236,9 @@ final class HealthKitService: ObservableObject {
     }
     func refresh() async {
 #if canImport(HealthKit)
-        guard isAvailable, hasRequestedAuthorization, activeRefreshID == nil else { return }
+        discardExpiredReading()
+        guard isAvailable, hasRequestedAuthorization, activeRefreshID == nil,
+              let scope = FocusHealthReadScope(at: Date(), calendar: .current) else { return }
         let refreshID = UUID()
         activeRefreshID = refreshID
         defer {
@@ -2220,16 +2246,21 @@ final class HealthKitService: ObservableObject {
         }
         let generation = refreshGeneration
         let hkStore = self.store
-        async let sleepL = Self.querySleepLastNight(store: hkStore)
-        async let sleepM = Self.querySleepMedian7Days(store: hkStore)
-        async let rhrT = Self.queryRestingHeartRateToday(store: hkStore)
-        async let rhrM = Self.queryRestingHeartRateMedian7Days(store: hkStore)
-        async let hrvT = Self.queryHRVToday(store: hkStore)
-        async let hrvM = Self.queryHRVMedian7Days(store: hkStore)
-        async let actY = Self.queryYesterdayActivity(store: hkStore)
-        async let actM = Self.queryActivityMedian7Days(store: hkStore)
+        async let sleepL = Self.querySleepLastNight(store: hkStore, scope: scope)
+        async let sleepM = Self.querySleepMedian7Days(store: hkStore, scope: scope)
+        async let rhrT = Self.queryRestingHeartRateToday(store: hkStore, scope: scope)
+        async let rhrM = Self.queryRestingHeartRateMedian7Days(store: hkStore, scope: scope)
+        async let hrvT = Self.queryHRVToday(store: hkStore, scope: scope)
+        async let hrvM = Self.queryHRVMedian7Days(store: hkStore, scope: scope)
+        async let actY = Self.queryYesterdayActivity(store: hkStore, scope: scope)
+        async let actM = Self.queryActivityMedian7Days(store: hkStore, scope: scope)
         let (sL, sM, rT, rM, hT, hM, aY, aM) = await (sleepL, sleepM, rhrT, rhrM, hrvT, hrvM, actY, actM)
         guard generation == refreshGeneration, activeRefreshID == refreshID else { return }
+        guard scope.isCurrent(at: Date(), calendar: .current) else {
+            discardExpiredReading()
+            expiredReading = true
+            return
+        }
         let sleep = FocusSleepWindowPolicy.positive(sL)
         let resting = FocusSleepWindowPolicy.positive(rT)
         let restingBaseline = FocusSleepWindowPolicy.positive(rM)
@@ -2243,20 +2274,12 @@ final class HealthKitService: ObservableObject {
             sleepHours: sleep, restingHeartRateBPM: resting,
             hrvMilliseconds: hrv, yesterdayActiveEnergyKcal: activity
         )
-        self.latestSignals = signals
-        guard signals.hasReadableMetrics else {
-            self.snapshot = nil
-            self.lastRefresh = Date()
-            return
-        }
-        guard signals.hasEnoughForReadiness else {
-            self.snapshot = nil
-            self.lastRefresh = Date()
-            return
-        }
-        let snap = ReadinessEngine.evaluate(signals)
-        self.snapshot = snap
-        self.lastRefresh = Date()
+        let snap = signals.hasReadableMetrics && signals.hasEnoughForReadiness
+            ? ReadinessEngine.evaluate(signals) : nil
+        // Replace with this exact result even when permission yielded no
+        // samples or comparisons. Never resurrect a previous estimate.
+        reading = Reading(scope: scope, signals: signals, snapshot: snap)
+        expiredReading = false
 #endif
     }
 
@@ -2266,11 +2289,10 @@ final class HealthKitService: ObservableObject {
         activeRefreshID = nil
         activeAuthorizationID = nil
         isRequestingAuthorization = false
-        latestSignals = nil
-        snapshot = nil
+        reading = nil
+        expiredReading = false
         hasRequestedAuthorization = false
         UserDefaults.standard.set(false, forKey: authorizationRequestedKey)
-        lastRefresh = nil
     }
 #if canImport(HealthKit)
     nonisolated private static func sleepInterval(for sample: HKCategorySample) -> DateInterval? {
@@ -2282,12 +2304,9 @@ final class HealthKitService: ObservableObject {
         return DateInterval(start: sample.startDate, end: sample.endDate)
     }
 
-    nonisolated private static func querySleepLastNight(store: HKHealthStore) async -> Double? {
+    nonisolated private static func querySleepLastNight(store: HKHealthStore, scope: FocusHealthReadScope) async -> Double? {
         guard let type = HKObjectType.categoryType(forIdentifier: .sleepAnalysis) else { return nil }
-        let calendar = Calendar.current
-        let now = Date()
-        guard let planned = FocusSleepWindowPolicy.nightEnding(on: now, calendar: calendar) else { return nil }
-        let window = DateInterval(start: planned.start, end: min(now, planned.end))
+        guard let window = scope.lastNight else { return nil }
         let predicate = HKQuery.predicateForSamples(withStart: window.start, end: window.end, options: [])
         return await withCheckedContinuation { continuation in
             let q = HKSampleQuery(sampleType: type, predicate: predicate, limit: HKObjectQueryNoLimit, sortDescriptors: nil) { _, samples, _ in
@@ -2298,10 +2317,9 @@ final class HealthKitService: ObservableObject {
             store.execute(q)
         }
     }
-    nonisolated private static func querySleepMedian7Days(store: HKHealthStore) async -> Double? {
+    nonisolated private static func querySleepMedian7Days(store: HKHealthStore, scope: FocusHealthReadScope) async -> Double? {
         guard let type = HKObjectType.categoryType(forIdentifier: .sleepAnalysis) else { return nil }
-        let calendar = Calendar.current
-        let windows = FocusSleepWindowPolicy.precedingNights(at: Date(), calendar: calendar)
+        let windows = scope.precedingNights
         guard let start = windows.first?.start, let end = windows.last?.end else { return nil }
         let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: [])
         return await withCheckedContinuation { continuation in
@@ -2314,31 +2332,29 @@ final class HealthKitService: ObservableObject {
             store.execute(q)
         }
     }
-    nonisolated private static func queryRestingHeartRateToday(store: HKHealthStore) async -> Double? {
+    nonisolated private static func queryRestingHeartRateToday(store: HKHealthStore, scope: FocusHealthReadScope) async -> Double? {
         guard let type = HKQuantityType.quantityType(forIdentifier: .restingHeartRate) else { return nil }
-        let start = Calendar.current.startOfDay(for: Date())
-        let predicate = HKQuery.predicateForSamples(withStart: start, end: Date(), options: .strictStartDate)
+        let predicate = HKQuery.predicateForSamples(withStart: scope.day.start, end: scope.referenceDate, options: .strictStartDate)
         return await withCheckedContinuation { continuation in
             let q = HKSampleQuery(sampleType: type, predicate: predicate, limit: 1, sortDescriptors: [NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: false)]) { _, samples, _ in
-                guard let s = samples?.first as? HKQuantitySample else { continuation.resume(returning: nil); return }
+                guard let s = samples?.first as? HKQuantitySample,
+                      scope.containsCurrentSample(start: s.startDate) else { continuation.resume(returning: nil); return }
                 continuation.resume(returning: s.quantity.doubleValue(for: HKUnit.count().unitDivided(by: .minute())))
             }
             store.execute(q)
         }
     }
-    nonisolated private static func queryRestingHeartRateMedian7Days(store: HKHealthStore) async -> Double? {
+    nonisolated private static func queryRestingHeartRateMedian7Days(store: HKHealthStore, scope: FocusHealthReadScope) async -> Double? {
         guard let type = HKQuantityType.quantityType(forIdentifier: .restingHeartRate) else { return nil }
-        let end = Calendar.current.startOfDay(for: Date())
-        let start = Calendar.current.date(byAdding: .day, value: -7, to: end) ?? end
-        let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
+        let predicate = HKQuery.predicateForSamples(withStart: scope.baselineStart, end: scope.day.start, options: .strictStartDate)
         return await withCheckedContinuation { continuation in
             let q = HKSampleQuery(sampleType: type, predicate: predicate, limit: HKObjectQueryNoLimit, sortDescriptors: nil) { _, samples, _ in
                 guard let samples = samples as? [HKQuantitySample], !samples.isEmpty else { continuation.resume(returning: nil); return }
                 var daily: [Date: [Double]] = [:]
-                for sample in samples {
+                for sample in samples where scope.containsBaselineSample(start: sample.startDate) {
                     let value = sample.quantity.doubleValue(for: HKUnit.count().unitDivided(by: .minute()))
                     guard FocusSleepWindowPolicy.positive(value) != nil else { continue }
-                    let day = Calendar.current.startOfDay(for: sample.startDate)
+                    let day = scope.calendar.startOfDay(for: sample.startDate)
                     daily[day, default: []].append(value)
                 }
                 continuation.resume(returning: BaselineMath.medianOfDailySamples(daily, minimumDays: 3))
@@ -2346,31 +2362,29 @@ final class HealthKitService: ObservableObject {
             store.execute(q)
         }
     }
-    nonisolated private static func queryHRVToday(store: HKHealthStore) async -> Double? {
+    nonisolated private static func queryHRVToday(store: HKHealthStore, scope: FocusHealthReadScope) async -> Double? {
         guard let type = HKQuantityType.quantityType(forIdentifier: .heartRateVariabilitySDNN) else { return nil }
-        let start = Calendar.current.startOfDay(for: Date())
-        let predicate = HKQuery.predicateForSamples(withStart: start, end: Date(), options: .strictStartDate)
+        let predicate = HKQuery.predicateForSamples(withStart: scope.day.start, end: scope.referenceDate, options: .strictStartDate)
         return await withCheckedContinuation { continuation in
             let q = HKSampleQuery(sampleType: type, predicate: predicate, limit: 1, sortDescriptors: [NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: false)]) { _, samples, _ in
-                guard let s = samples?.first as? HKQuantitySample else { continuation.resume(returning: nil); return }
+                guard let s = samples?.first as? HKQuantitySample,
+                      scope.containsCurrentSample(start: s.startDate) else { continuation.resume(returning: nil); return }
                 continuation.resume(returning: s.quantity.doubleValue(for: HKUnit.secondUnit(with: .milli)))
             }
             store.execute(q)
         }
     }
-    nonisolated private static func queryHRVMedian7Days(store: HKHealthStore) async -> Double? {
+    nonisolated private static func queryHRVMedian7Days(store: HKHealthStore, scope: FocusHealthReadScope) async -> Double? {
         guard let type = HKQuantityType.quantityType(forIdentifier: .heartRateVariabilitySDNN) else { return nil }
-        let end = Calendar.current.startOfDay(for: Date())
-        let start = Calendar.current.date(byAdding: .day, value: -7, to: end) ?? end
-        let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
+        let predicate = HKQuery.predicateForSamples(withStart: scope.baselineStart, end: scope.day.start, options: .strictStartDate)
         return await withCheckedContinuation { continuation in
             let q = HKSampleQuery(sampleType: type, predicate: predicate, limit: HKObjectQueryNoLimit, sortDescriptors: nil) { _, samples, _ in
                 guard let samples = samples as? [HKQuantitySample], !samples.isEmpty else { continuation.resume(returning: nil); return }
                 var daily: [Date: [Double]] = [:]
-                for sample in samples {
+                for sample in samples where scope.containsBaselineSample(start: sample.startDate) {
                     let value = sample.quantity.doubleValue(for: HKUnit.secondUnit(with: .milli))
                     guard FocusSleepWindowPolicy.positive(value) != nil else { continue }
-                    let day = Calendar.current.startOfDay(for: sample.startDate)
+                    let day = scope.calendar.startOfDay(for: sample.startDate)
                     daily[day, default: []].append(value)
                 }
                 continuation.resume(returning: BaselineMath.medianOfDailySamples(daily, minimumDays: 3))
@@ -2378,12 +2392,9 @@ final class HealthKitService: ObservableObject {
             store.execute(q)
         }
     }
-    nonisolated private static func queryYesterdayActivity(store: HKHealthStore) async -> Double? {
+    nonisolated private static func queryYesterdayActivity(store: HKHealthStore, scope: FocusHealthReadScope) async -> Double? {
         guard let type = HKQuantityType.quantityType(forIdentifier: .activeEnergyBurned) else { return nil }
-        let calendar = Calendar.current
-        let startOfToday = calendar.startOfDay(for: Date())
-        let start = calendar.date(byAdding: .day, value: -1, to: startOfToday) ?? startOfToday
-        let predicate = HKQuery.predicateForSamples(withStart: start, end: startOfToday, options: .strictStartDate)
+        let predicate = HKQuery.predicateForSamples(withStart: scope.yesterdayStart, end: scope.day.start, options: .strictStartDate)
         return await withCheckedContinuation { continuation in
             let q = HKStatisticsQuery(quantityType: type, quantitySamplePredicate: predicate, options: .cumulativeSum) { _, stats, _ in
                 guard let sum = stats?.sumQuantity() else { continuation.resume(returning: nil); return }
@@ -2392,18 +2403,16 @@ final class HealthKitService: ObservableObject {
             store.execute(q)
         }
     }
-    nonisolated private static func queryActivityMedian7Days(store: HKHealthStore) async -> Double? {
+    nonisolated private static func queryActivityMedian7Days(store: HKHealthStore, scope: FocusHealthReadScope) async -> Double? {
         guard let type = HKQuantityType.quantityType(forIdentifier: .activeEnergyBurned) else { return nil }
-        let calendar = Calendar.current
-        let end = calendar.startOfDay(for: Date())
-        let start = calendar.date(byAdding: .day, value: -7, to: end) ?? end
+        let start = scope.baselineStart, end = scope.day.start
         let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
         return await withCheckedContinuation { continuation in
-            let q = HKStatisticsCollectionQuery(quantityType: type, quantitySamplePredicate: predicate, options: .cumulativeSum, anchorDate: start, intervalComponents: DateComponents(day: 1))
+            let q = HKStatisticsCollectionQuery(quantityType: type, quantitySamplePredicate: predicate, options: .cumulativeSum, anchorDate: start, intervalComponents: DateComponents(calendar: scope.calendar, timeZone: scope.calendar.timeZone, day: 1))
             q.initialResultsHandler = { _, collection, _ in
                 guard let collection = collection else { continuation.resume(returning: nil); return }
                 var vals: [Double] = []
-                let window = DateInterval(start: start, end: end)
+                let window = scope.baselineWindow
                 collection.enumerateStatistics(from: start, to: end) { stat, _ in
                     guard FocusSleepWindowPolicy.completeDay(start: stat.startDate, end: stat.endDate, within: window) else { return }
                     if let sum = stat.sumQuantity(), let value = FocusSleepWindowPolicy.nonnegative(sum.doubleValue(for: .kilocalorie())) { vals.append(value) }
@@ -2974,6 +2983,7 @@ private struct MoriDetailSpaceView: View {
     let sessionCount: Int
     let healthSignals: ReadinessSignals?
     let healthAccessRequested: Bool
+    let healthNeedsCurrentReading: Bool
     let healthAccessAvailable: Bool
     let healthAccessIssue: Bool
     let healthRequesting: Bool
@@ -4065,7 +4075,10 @@ private struct MoriDetailSpaceView: View {
                     Image(systemName: "heart.text.square")
                         .font(.system(size: 19, weight: .semibold))
                         .foregroundStyle(focusReadableAccent(for: accentColor, colorScheme: colorScheme))
-                    Text(localized(
+                    Text(healthNeedsCurrentReading ? localized(
+                        zh: "重新读取当前日期的数据", en: "Refresh for the current day",
+                        ko: "오늘의 데이터 다시 읽기", ja: "今日のデータを再取得", ru: "Обновите данные за сегодня"
+                    ) : localized(
                         zh: "暂时没有可读取的健康数据",
                         en: "No readable health data yet",
                         ko: "읽을 수 있는 건강 데이터가 없습니다",
@@ -4073,7 +4086,13 @@ private struct MoriDetailSpaceView: View {
                         ru: "Нет доступных данных о здоровье"
                     ))
                     .font(.caption.weight(.semibold))
-                    Text(localized(
+                    Text(healthNeedsCurrentReading ? localized(
+                        zh: "之前的数据不再代表当前日期或时区。按下方按钮重新读取，不影响你的专注记录。",
+                        en: "The previous reading no longer matches the current date or time zone. Check again below; your focus history is unchanged.",
+                        ko: "이전 데이터는 현재 날짜 또는 시간대와 일치하지 않습니다. 아래에서 다시 확인하세요. 집중 기록은 그대로 유지됩니다.",
+                        ja: "以前のデータは現在の日付または時間帯と一致しません。下から再取得できます。集中の記録は変わりません。",
+                        ru: "Прежние данные не соответствуют текущей дате или часовому поясу. Проверьте снова; история фокусировки не изменится."
+                    ) : localized(
                         zh: "Apple 健康不会向应用透露你是否拒绝了读取权限。请检查系统设置中的健康数据访问权限；没有健康数据也不影响专注功能。",
                         en: "Apple Health does not tell apps whether read access was denied. Check Zhixu's Health permissions in Settings. Focus features continue to work without health data.",
                         ko: "Apple 건강은 읽기 권한 거부 여부를 앱에 알려주지 않습니다. 설정에서 건강 데이터 접근 권한을 확인하세요. 건강 데이터 없이도 집중 기능은 계속 사용할 수 있습니다.",
@@ -5324,6 +5343,7 @@ struct ContentView: View {
             }.count,
             healthSignals: healthKitEnabled ? healthKit.latestSignals : nil,
             healthAccessRequested: healthKitEnabled && healthKit.hasRequestedAuthorization,
+            healthNeedsCurrentReading: healthKitEnabled && healthKit.needsCurrentReading,
             healthAccessAvailable: healthKit.isAvailable,
             healthAccessIssue: healthAccessIssue,
             healthRequesting: healthKit.isRequestingAuthorization || healthPermissionRequestID != nil,
@@ -5717,6 +5737,9 @@ struct ContentView: View {
     }
 
     private func handleRootTick() {
+        // Existing foreground clock releases old readings only, never
+        // schedules or performs an additional HealthKit query.
+        if scenePhase == .active { healthKit.discardExpiredReading() }
         handleWidgetCommand()
         if scenePhase == .active && (selectedTab == .timer || selectedTab == .readiness || selectedTab == .timeline) {
         moriClockTick = (moriClockTick + 1) % 10_000
@@ -6697,6 +6720,12 @@ struct ContentView: View {
                     accentColor: accentColor,
                     l10n: l10n,
                     onApplySuggestion: { mins in
+                        // Recheck on actual tap: a stale pre-midnight card
+                        // cannot start an obsolete health-derived plan.
+                        let currentMinutes = manualReadiness.map { level in
+                            switch level { case .low: return 8; case .moderate: return 25; case .high: return 45 }
+                        } ?? liveHealthReadiness?.recommendedFocusMinutes
+                        guard currentMinutes == mins else { return }
                         handleWidgetCommand()
                         guard !isRunning, !isPaused, commitPendingTimerTaskDuration() else { return }
                         hasConfiguredInitialDuration = true

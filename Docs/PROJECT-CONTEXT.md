@@ -7,8 +7,14 @@
 档案创建时分支 HEAD：`e39747130c82322a7ad95bfae041cdd82bd0a869`
 仓库：`sleepy177/FocusClock`  
 工作分支：`work/mori-life-system`  
-最近已验证设备编译源码 `e777de0ea1db6b3311bbe47e6e72a66d4b247a86`
+最近已验证设备编译源码 `dd90a38da93e44c312cbeddb923597c3fe587a17`
 稳定分支：`main`（禁止擅自修改、合并或重置）
+
+## 12 月 25 日 21:17 · #787正常设备CI真实成功，用户20:53单次新演示
+
+- [#787 run 51790099329](https://github.com/sleepy177/FocusClock/actions/runs/51790099329) source dd90a38da93e44c312cbeddb923597c3fe587a17，真实两job成功。#785/#786确切Mac宿主日志 CGSize.zero/CGSize与CGPoint的Equatable overlay没有引入；最终显式CoreGraphics及实际标量比较，不改几何/粒子/光效、不取消回归断言。Concentric Rectangle官方Shape不必假定InsettableShape：用同一真实shape上的装饰stroke和其形状内限，玻璃/输入与实际热区不裁；#787已确证SwiftUI/Metal和设备正常Release成功。
+- 真实 CI 和 Mac Foundation：2340镜像且不截断持握姿态、2002软光样本和Reduce Motion静止、9次直切唯一owner/访问页状态、1212可逆飞掠、44个真正身体代表/5324刻线间隔参数，8计时、8共享缓存、4串行、32停靠恢复、受保护迁移/损坏保留/清除和同接收方wire、通知/吸入/实际颜色参考均成功。唯一 [IPA artifact 17850910644](https://github.com/sleepy177/FocusClock/actions/runs/51790099329/artifacts/17850910644)，outer ZIP135420690字节、SHA256 19da0e9e42d8ab1fcb13e790d3fb68411cc86dc723e1e3fbfe5ab2af6bcdea44，正在独立实下载验内IPA，不宣称实机视觉通过。
+- 用户20:53:24明确要求改完直接给真实思考演示，现仅对已完成设备编译的固定 #787 产品源码例外运行一次。临时驱动以真实UIKit键盘Return/Send为主、实际可用AX frame才点击收键盘/箭头；录制握手成功再动作，实际离线合成普通问题、不假状态/不延长思考/不调用真实用户数据、观察真实Mori完整弧光/健康卡吸入/圆刻环眼睛/返回、新竖条宽柔光、四Dock硬切及用户赞许的新建任务曲线。录不到结果如实，原始VFR保留、不虚补帧。临时source仅专用workflow/driver与本记录，正式普通IPA不再次构建，Worker与main不改；结束删除临时文件恢复全面日常禁止。
 
 ## 12 月 25 日 20:33–20:55 · 最新视觉纠正合并（源码，实际 CI 待核）
 

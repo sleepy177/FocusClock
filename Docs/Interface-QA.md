@@ -3,6 +3,12 @@
 Date: 2026-12-23  
 Branch: `work/mori-life-system`
 
+## 12 月 25 日 14:44 · Thinking Orbs、真实思考态反馈及轻光
+
+- 用户先提供 “thinking orbs”，随后发实际截图并明确细粒子密集导致强烈不适，又要求“可以带点光效，像siri ai一样”。实际图片仅审查角色：浅底的小圆中有大量几乎像黑色噪点的过细粒子；不能把这种旧 36k 微点云当成合格思考态。不要保留/分发截图中其他私人文字。不知道该实机图确切包号，不把它误称为 #762 新版。
+- [Thinking orbs — Libraries.dev](https://libraries.dev/orbs) 与 [Jakub Antalik 开源仓库](https://github.com/Jakubantalik/thinking-orbs) 已核实，MIT（[许可](https://github.com/Jakubantalik/thinking-orbs/blob/main/LICENSE)），有 SwiftUI 支持，九种语义动效、按尺寸单独调参、主题/减弱动态/离屏暂停。另有同名 [Thinking Orbs](https://www.thinkingorbs.com/)；结合用户此前 Libraries.dev 与 Jakub 链接，优先理解为前者。不复制其产品图像/付费素材，也不引入 WebView 或第二套角色叠在本体上。
+- 新思考态严格保持珠白Mori的真实同一粒子群：高密度仅用于静态实体；运动时原点真实汇聚成少量可分辨的较大圆润珠点，在有节奏的三层轨道中转动，思考完成沿原点重组；点的轻微冷色光晕来自同一粒子渲染器，不新增彩虹闪烁、遮盖或随机假AI进度。根据实际已存在 chatPhase 表达思考/返回，不假编查询、分析等工具状态。尊重深浅色及 Reduce Motion；保留全屏扩散和真实用户已认可的任务新建、专注胶囊效果。No simulator.
+
 ## User's exact in-app interaction reference — 2026-12-25 14:34 (Asia/Shanghai)
 
 The owner specifically praised the existing **新建任务** expansion and the real merging/stringing when the two **专注开始后的胶囊** approach. This is stronger evidence than another approximate external mockup. Preserve the original create task `focusNavigationSource("task-create")` / `focusNavigationDestination("task-create")` implementation unchanged. For task/history swipes use the same actual focus controls' native capsule glass material family, `adaptiveCapsuleSurface`, `adaptiveGlassID`, real material container spacing (14pt ordinarily), and stable identities. Let the physical card translation and actual native glass surfaces approach, merge, stretch and reverse; do not substitute a path drawn over the row or a fading fake mask. Keep equal actual heights, correct touch targets, complete/edit/high-red delete and explicit confirmation; no drag-to-delete or loss of accessibility. Existing task-create animation is an explicitly accepted reference, not a target for redesign. No simulator.

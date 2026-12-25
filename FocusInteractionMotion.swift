@@ -118,34 +118,83 @@ struct FocusDockWaveStack {
     }
 }
 
-/// Taper the material at the center of each gap as the two lobes part.
-/// The ends stay under the rounded controls, never on top of the labels.
-struct FocusGooeyBridge: Shape {
+/// Smooth a physical connection into both native rounded silhouettes.
+/// Sample the real curve at the shoulder so the neck is tangent to the
+/// card and to the next lobe, even when the latter is still very small.
+struct FocusGooeyBridge {
     let strength: CGFloat
 
-    func path(in rect: CGRect) -> Path {
-        let y = rect.midY
-        let shoulder = rect.height * 0.34
-        let throat = shoulder * 0.72 * min(1, max(0, strength))
-        let x = rect.midX
-        let bend = rect.width * 0.30
-        var path = Path()
-        path.move(to: CGPoint(x: rect.minX, y: y - shoulder))
-        path.addCurve(to: CGPoint(x: x, y: y - throat),
-                      control1: CGPoint(x: rect.minX + bend, y: y - throat),
-                      control2: CGPoint(x: x - bend, y: y - throat))
-        path.addCurve(to: CGPoint(x: rect.maxX, y: y - shoulder),
-                      control1: CGPoint(x: x + bend, y: y - throat),
-                      control2: CGPoint(x: rect.maxX - bend, y: y - throat))
-        path.addLine(to: CGPoint(x: rect.maxX, y: y + shoulder))
-        path.addCurve(to: CGPoint(x: x, y: y + throat),
-                      control1: CGPoint(x: rect.maxX - bend, y: y + throat),
-                      control2: CGPoint(x: x + bend, y: y + throat))
-        path.addCurve(to: CGPoint(x: rect.minX, y: y + shoulder),
-                      control1: CGPoint(x: x - bend, y: y + throat),
-                      control2: CGPoint(x: rect.minX + bend, y: y + throat))
-        path.closeSubpath()
-        return path
+    struct UpperContour {
+        let left: CGPoint
+        let leftTangent: CGPoint
+        let leftThroatControl: CGPoint
+        let throat: CGPoint
+        let rightThroatControl: CGPoint
+        let rightTangent: CGPoint
+        let right: CGPoint
+    }
+
+    private func sideX(_ path: Path, bounds: CGRect, y: CGFloat, trailing: Bool) -> CGFloat {
+        // The horizontal slice of a rounded rectangle is a single interval.
+        // Bisection is bounded and reuses its native Path rather than
+        // introducing a raster mask or an unrelated circular approximation.
+        var lo = trailing ? bounds.midX : bounds.minX
+        var hi = trailing ? bounds.maxX : bounds.midX
+        for _ in 0..<12 {
+            let x = (lo + hi) / 2
+            if path.contains(CGPoint(x: x, y: y)) == trailing { lo = x }
+            else { hi = x }
+        }
+        return (lo + hi) / 2
+    }
+
+    func upperContour(left: Path, leftBounds: CGRect, right: Path, rightBounds: CGRect) -> UpperContour? {
+        let u = min(1, max(0, strength))
+        let h = min(leftBounds.height, rightBounds.height)
+        guard u > 0.001, h > 0 else { return nil }
+        let center = leftBounds.midY
+        let shoulder = h * (0.25 + 0.17 * u)
+        let y = center - shoulder
+        let throatY = center - h * 0.13 * u
+        let lx = sideX(left, bounds: leftBounds, y: y, trailing: true)
+        let rx = sideX(right, bounds: rightBounds, y: y, trailing: false)
+        let span = rx - lx
+        guard span > 0 else { return nil }
+        let delta = min(0.45, max(0.04, h * 0.025))
+        let leftSlope = max(0, (sideX(left, bounds: leftBounds, y: y + delta, trailing: true)
+                              - sideX(left, bounds: leftBounds, y: y - delta, trailing: true)) / (2 * delta))
+        let rightSlope = max(0, (sideX(right, bounds: rightBounds, y: y - delta, trailing: false)
+                               - sideX(right, bounds: rightBounds, y: y + delta, trailing: false)) / (2 * delta))
+        // The two outer Bézier derivatives match the rounded shoulders.
+        // Limit their length, not direction, to keep the neck monotonic.
+        let maxDy = (throatY - y) * 0.62
+        let dyL = min(maxDy, span * 0.23 / max(0.01, leftSlope))
+        let dyR = min(maxDy, span * 0.23 / max(0.01, rightSlope))
+        let mid = (lx + rx) / 2
+        let inset = min(0.2, span * 0.015)
+        let p = CGPoint(x: lx - inset, y: y)
+        let q = CGPoint(x: rx + inset, y: y)
+        return UpperContour(
+            left: p, leftTangent: CGPoint(x: p.x + leftSlope * dyL, y: y + dyL),
+            leftThroatControl: CGPoint(x: mid - span * 0.15, y: throatY),
+            throat: CGPoint(x: mid, y: throatY),
+            rightThroatControl: CGPoint(x: mid + span * 0.15, y: throatY),
+            rightTangent: CGPoint(x: q.x - rightSlope * dyR, y: y + dyR), right: q)
+    }
+
+    func path(left: Path, leftBounds: CGRect, right: Path, rightBounds: CGRect) -> Path? {
+        guard let c = upperContour(left: left, leftBounds: leftBounds, right: right, rightBounds: rightBounds) else { return nil }
+        let y = leftBounds.midY
+        func reflect(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x, y: 2 * y - p.y) }
+        var result = Path()
+        result.move(to: c.left)
+        result.addCurve(to: c.throat, control1: c.leftTangent, control2: c.leftThroatControl)
+        result.addCurve(to: c.right, control1: c.rightThroatControl, control2: c.rightTangent)
+        result.addLine(to: reflect(c.right))
+        result.addCurve(to: reflect(c.throat), control1: reflect(c.rightTangent), control2: reflect(c.rightThroatControl))
+        result.addCurve(to: reflect(c.left), control1: reflect(c.leftThroatControl), control2: reflect(c.leftTangent))
+        result.closeSubpath()
+        return result
     }
 }
 
@@ -456,9 +505,10 @@ struct FocusSwipeFusionShape: Shape {
         let height = layout.actionHeight(pull)
         let gap = layout.gap * fraction
         let strength = layout.bridgeStrength(pull)
-        let overlap = layout.bridgeOverlap(pull)
         let card = CGRect(x: rect.minX, y: rect.minY, width: cardWidth, height: rect.height)
-        var merged = RoundedRectangle(cornerRadius: layout.cornerRadius, style: .continuous).path(in: card)
+        var previousBounds = card
+        var previous = RoundedRectangle(cornerRadius: layout.cornerRadius, style: .continuous).path(in: card)
+        var merged = previous
         guard fraction > 0, width > 0, height > 0 else { return merged }
         let radius = layout.buttonRadius * fraction
         for index in 0..<Int(layout.count) {
@@ -466,13 +516,13 @@ struct FocusSwipeFusionShape: Shape {
             let lobe = CGRect(x: seamX + gap, y: rect.midY - height / 2,
                               width: width, height: height)
             let rounded = RoundedRectangle(cornerRadius: radius, style: .continuous).path(in: lobe)
-            if strength > 0.001 && overlap > 0 {
-                let neck = CGRect(x: seamX - overlap, y: rect.midY - height / 2,
-                                  width: gap + overlap * 2, height: height)
-                let connection = FocusGooeyBridge(strength: strength).path(in: neck)
+            if let connection = FocusGooeyBridge(strength: strength).path(
+                left: previous, leftBounds: previousBounds, right: rounded, rightBounds: lobe) {
                 merged = merged.union(connection)
             }
             merged = merged.union(rounded)
+            previous = rounded
+            previousBounds = lobe
         }
         return merged
     }

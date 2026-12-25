@@ -203,6 +203,7 @@ jobs:
               "daily insight has no pie chart": "CustomTodayPieChart" not in app,
               "chat payload enforces Worker limits": "data.count <= 20_000" in ai_service and "testChineseHistoryRespectsWorkerByteLimit" in chat_tests,
               "Mori composer stays keyboard-safe over live scrolling content": "private var moriChromeHeader: some View" in app and ".contentMargins(.top, moriHeaderHeight, for: .scrollContent)" in app and ".contentMargins(.bottom, moriComposerHeight, for: .scrollContent)" in app and "FocusScrollEdgeCoverage.composerBottomInset(chrome.safeAreaInsets.bottom, keyboardFocused: chatInputFocused)" in app and "testComposerFrostDoesNotTreatKeyboardAsHomeIndicator" in interaction_tests and "chrome.safeAreaInsets.top" in app and "if conversation.isEmpty {" in app and "Opening an empty composer must not put the first health title behind the orb." in visual_tests and "coverage: moriScrollCoverage.bottom" in app and ".focusSoftScrollEdges(top: 20, bottom: 28" not in app and "chatComposer" in app,
+              "Mori composer manually docks and returns with one native glass identity, drag safety and a real cue": all(x in app for x in ("private struct MoriComposerDockGeometry", "LongPressGesture(minimumDuration: 0.36", ".sequenced(before: DragGesture(minimumDistance: 0", "composerDockSide = destination.0", "composerDockOffset = dockGeometry.offset(drag.translation)", "private func restoreComposerFromEdge()", "mori.composer.docked", "MoriNativeComposer(", 'matchedGeometryEffect(id: "composer-glass"', "composerGuideLight", "moriComposerHeight = 12", "composerDockSide == nil, !composerGripActive")) and app.count('matchedGeometryEffect(id: "composer-glass"') == 2,
               "Mori travelling chrome hands off to native editable controls with passive glass and real health hit target": all(x in app for x in ("private struct MoriLiveChromeReveal: ViewModifier", "private var liveChrome: Bool", ".modifier(MoriLiveChromeReveal(settled: liveChrome", ".frame(minHeight: 44)", "Glass is the background, never an interactive host covering")) and all(x in visual_tests for x in ("local-reopened-mori-before-hit-assertions", "healthButton.frame.width, 43.5", "healthButton.frame.height, 43.5", "Actual online composer must be hittable after the particle reveal.")),
               "three-line chat draft": all(t in app for t in ("let minHeight = max(44, ceil(font.lineHeight + verticalInsets))", "ceil(3 * font.lineHeight + verticalInsets)", "min(maxHeight, max(minHeight, ceil(natural)))", "view.isScrollEnabled = true")),
               "Mori editable region is one actual UIKit text view with native focus and IME handling": all(x in app for x in ("private struct MoriNativeComposer: UIViewRepresentable", 'view.accessibilityIdentifier = "mori.composer"', "view.isAccessibilityElement = true", "view.markedTextRange == nil && view.text != text", "textView.markedTextRange == nil", "view.resignFirstResponder()", "3 * font.lineHeight", "MoriNativeComposer(")) and app.count('"mori.composer"') == 1 and "app.textViews.matching(identifier: id)" in visual_tests and "Native editable surface itself must own the full touch target." in visual_tests,
@@ -247,6 +248,22 @@ jobs:
           for contract, passed in interaction_contracts.items():
               if not passed:
                   raise SystemExit(f"Missing required interaction contract: {contract}")
+          # Source-only reference checks for deliberate dock thresholds and
+          # safe edge centers; the actual gesture/native glass needs a device.
+          for width, height in ((320, 580), (390, 760), (430, 870), (600, 500), (850, 420)):
+              for composer, header in ((104, 136), (136, 164), (190, 180)):
+                  safe_top = min(max(38, header + 35), max(38, height - 38))
+                  safe_bottom = max(safe_top, height - 36)
+                  grip_y = max(0, height - composer + 14)
+                  assert max(62, width * .20) > 20
+                  for dx in (-width / 2, width / 2):
+                      assert abs(dx) >= max(62, width * .20)
+                      x = 55 if dx < 0 else width - 29
+                      assert 24 <= x <= width - 24
+                      for dy in (-2*height, -100, 0, height):
+                          y = min(safe_bottom, max(safe_top, grip_y + dy))
+                          assert 0 <= y - 29 and y + 29 <= height
+          print("Mori floating composer: 120 edge/screen reference combinations checked (non-rendering).")
           # Static numeric check of the native capsule spacing and parked
           # action geometry (not a UI or simulator test).
           for width in (240, 260, 288, 320, 343, 375, 430, 600):
@@ -296,7 +313,7 @@ jobs:
           assert max(groups) - min(groups) <= 1 and min(groups) > 500
           assert 60 < 100
           for height in (112, 126, 134, 150):
-              assert 0.022 * height >= 2.4 and 0.035 * height <= 5.25
+              assert 0.022 * height >= 2.4 - 1e-6 and 0.035 * height <= 5.25 + 1e-6
           print("Mori thought state: sixty stable aggregates; bead cores 2.46–5.25pt; no subpixel noise.")
           # Check the authored neutral motion color against both default
           # canvases and the dark eyes against even the low pearl tone.

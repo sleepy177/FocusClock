@@ -10,6 +10,15 @@
 核对时分支 HEAD：`df8d6dda400b74c58783c372c4e8a6261f4a3643`  
 稳定分支：`main`（禁止擅自修改、合并或重置）
 
+## 08:46 真正独立回归故障定位与自然拉丝修整 — 2026-12-25 北京时间
+
+- #729完整job `159755448038` 已结束，原始日志实查：local test failure `MoriVisualUITests.swift:221` 实际点新建任务、编辑器出现、键盘输入 Motion QA 后 title.value未包含文字；不是旧的 task.new not-hittable。Online test `:431` 真实先打开洞察/Mori，但 composer存在却不hittable，未真正发送网络请求，不能推断DeepSeek故障。独立 Swipe test 在模拟器重启 `bootstatus` 90s wrapper exit124，确切原始日志 Waiting on Data Migration/System App，不是删除确认业务断言。Dark visual首个dock.4命中失败仍待单独定位。
+- 实下载三份 QA artifacts 并核验ZIP SHA，Zstandard XCResult原日志：Rhythm `17810035114` SHA `e7bd01da8ea37f96723b9b3b4caa296727c0934ffd7db731362e1b2121320549` **testOptionalRhythmSuggestion实际1/1 pass**；Local `17808148657` SHA `8569196f974d031700a37a81ab3b06534f809f98007e34547a4ee4fbcb83b615` 同一真实第221行 fail；Online `17809624638` SHA `14493938375757482a569ded8b84c072f948f3388ceb066c006798fd7be53679` 同一431行 fail。#729已交付，不重复。
+- 源码 `8c743c1` 任务两编辑框装饰圆角描边明确不接受击中/AX，避免覆盖实际原生TextField；`c3f7644` Mori真实波浪结束同时以 same predicate 控制可访问与可击中，不再暴露尚未可交互的字段。独立 `dddc8be` local 先等待真实hittable控件、真实keyboard、实际typed value稳定5秒并在断言前保留静帧，原始文字/类别断言仍保留；online 确认实际composer存在且hittable才开始键盘和同意流程，实际且有界18s，失败截图。未宣称修复已验收。
+- 实图#729 mid-lobe颈口硬折角后，`3c11437` 真实物理连颈由原来矩形范围固定肩改成基于**同一个原生连续圆角 Path**的横截面，有界二分12次求肩点及邻近真实曲线斜率；Bezier首尾导数切线匹配两侧肩部、中间水平连续并按实际拉动强度收颈，保留原圆角路径/union、实际宽高/拖动/可逆/二段删除/无人工mask，不引入贴图；`fa6605e` 新单测多高度/比例/1或3按钮的肩切线、闭合实路径与连接点，原几何与实时测试保持。注意实际运行性能及中间实际视觉是否更自然，尚待CI，不以算法证明真机手感。
+- 最新source `ff24822864f3dec0e34614bf99b888e3ac4098ff` #735 run `51696432071` in_progress。独立重启的 Swipe/Rhythm/Online bootstatus由90秒延长至实际允许240秒，步骤超时相应扩展（保留重启与严格测试，不把runner超时当业务通过），加两份真实预检gate要求新切线测试。实际从最终提交重新下载全部20个源文件运行两份完整Python gate，46 uniforms均通过。下一轮先查实际 Release/137 unit + light/dark fixture真正PNG（中段全图观察颈口，必要时测性能）、实际local/swipe/online状态。避免在真实CI完成前盲复触发相同构建。早间已交付#729；1/1目标不变。
+- Work5h100%、week39%、eligible仅Dot，main `41c4adc73f7888e806444b3792d71ef84c9ee17b` 实际未变。
+
 ## 07:45 当日阶段真实交付 — 2026-12-25 北京时间
 
 - **已交付#729** source `53043042887aecafd3950b8616c240f5a8fa8b0f`, run `51680751643`。Release/Metal/预检真实通过。IPA artifact `17806698183` ZIP SHA256 `ed89d6c5da22f8b475388c1026adbf1d17f006f5f179d554221cc531cd6cb066`，双ZIP完整性实下载核验，IPA **135424030 bytes SHA256 ae4c750746996dc2c3968c9b73a706ab839c5e03181985321f958f12e8c931ad**，保存私有ChatGPT Library libfile_53bbf5f4f4d88191900a5bccab2bdb45，名称 FocusClock-729-5304304.ipa，保存大小和身份核验通过。实际发给用户消息 Sentinel_fc6bdc6cbb688191839c3e9e4e76c9f3（北京时间07:45），链接 https://chatgpt.com/library?file_id=libfile_53bbf5f4f4d88191900a5bccab2bdb45&account_id=personal 及 GitHub https://github.com/sleepy177/FocusClock/actions/runs/51680751643/artifacts/17806698183。不要重复交付，用户可不必频繁实测，1月1日仍是质量目标。

@@ -39,6 +39,13 @@ struct LiquidSwipeMotion {
 }
 
 
+/// Shared with the user's proven start/pause/end timer capsule fusion.
+/// Equal settled spacing lets native Liquid Glass separate when parked and
+/// physically join again as the actual silhouettes approach each other.
+enum FocusLiquidGlassFusion {
+    static let spacing: CGFloat = 14
+}
+
 /// Scalar layout in points. The notification stays at its original width.
 /// Distances are measured leftwards from the fixed trailing margin.
 struct NotificationTravel {
@@ -47,7 +54,13 @@ struct NotificationTravel {
     let count: Int
 
     var corner: CGFloat { min(26, height * 0.35) }
-    var gap: CGFloat { min(9, max(6, height * 0.115)) }
+    var gap: CGFloat {
+        // Preserve the proven 14-point spacing on ordinary widths; narrow
+        // split views reserve at least 44 points for a parked action when
+        // room permits rather than squashing an icon into a sliver.
+        let available = (width - min(100, width * 0.27)) / CGFloat(max(1, count))
+        return min(FocusLiquidGlassFusion.spacing, max(6, available - 44))
+    }
     var step: CGFloat {
         // Reserve a tappable piece of the original card in the resting state.
         let available = (width - min(100, width * 0.27)) / CGFloat(count)

@@ -168,6 +168,7 @@ jobs:
           widget_tests = pathlib.Path("Tests/FocusWidgetSnapshotTests.swift").read_text()
           wave = pathlib.Path("MoriWaveTransition.swift").read_text()
           interaction = pathlib.Path("FocusInteractionMotion.swift").read_text()
+          swipe_motion = pathlib.Path("LiquidSwipeMotion.swift").read_text()
           dial = pathlib.Path("FocusDialMotion.swift").read_text()
           interaction_tests = pathlib.Path("Tests/FocusInteractionMotionTests.swift").read_text()
           visual_tests = pathlib.Path("UITests/MoriVisualUITests.swift").read_text()
@@ -179,7 +180,8 @@ jobs:
               "Only the newest live dock page owns anchors, renderer, and task commands": "func owns(_ id: UUID)" in interaction and "focusDockLayerOwner" in interaction and "captureTransitionSource: ownsPage" in app and "guard ownsPage && createRequested" in tasks and "testOnlyNewestDockLayerOwnsSharedCommandsAndRenderer" in interaction_tests,
               "Mori foreground stays whole while only its background reveals radially": "MoriComponentReveal" in wave and app.count(".mask(MoriWaveMask(progress: moriRevealProgress, source: moriSourceFrame))") == 1 and "testMoriForegroundRevealsWholeComponentsAndReverses" in interaction_tests,
               "native rows in tasks and both history lists": "NativeSwipeRow(" in app and "NativeSwipeRow(" in tasks and app.count(".focusCardList(maxWidth:") == 2 and ".focusCardList(maxWidth: 620)" in tasks and "LiquidSwipeDeleteRow" not in app+tasks,
-              "native notification motion and system fallback": all(x in app for x in ("struct NotificationPan: UIGestureRecognizerRepresentable", ".gesture(NotificationPan(move: move, finish: finish))", ".adaptiveGlassContainer(useLiquidGlass: useLiquidGlass, spacing: max(1, layout.gap - 1))", ".offset(x: -x)", ".listStyle(.plain)", ".listRowInsets(EdgeInsets())", ".swipeActions(edge: .trailing, allowsFullSwipe: false)")),
+              "native notification motion and system fallback": all(x in app for x in ("struct NotificationPan: UIGestureRecognizerRepresentable", ".gesture(NotificationPan(move: move, finish: finish))", ".adaptiveGlassContainer(useLiquidGlass: useLiquidGlass, spacing: layout.gap)", ".offset(x: -x)", ".listStyle(.plain)", ".listRowInsets(EdgeInsets())", ".swipeActions(edge: .trailing, allowsFullSwipe: false)")),
+              "task and history capsules use the exact proven timer glass family and stable material identities": all(x in app for x in ("let settledSpacing = FocusLiquidGlassFusion.spacing", ".adaptiveGlassContainer(useLiquidGlass: useLiquidGlass, spacing: FocusLiquidGlassFusion.spacing)", "private var notificationGlassNamespace", 'destructive ? "notification-delete" : "notification-', '.adaptiveGlassID("notification-card", in: notificationGlassNamespace', ".adaptiveCapsuleSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, interactive: true)", ".clipShape(Capsule()).contentShape(Capsule())")) and "static let spacing: CGFloat = 14" in swipe_motion and "available - 44" in swipe_motion and 'focusNavigationSource("task-create"' in tasks and 'focusNavigationDestination("task-create"' in tasks,
               "a gesture cannot commit a deletion": "onConfirmDelete" not in app.split("private func finish(_ velocity: CGFloat, cancelled: Bool)")[1].split("private func requestDelete()")[0] and "guard openRow.wrappedValue == rowKey, abs(currentReveal() - layout.confirm) < 2" in app and "settle(layout.confirm)" in app,
               "widget intents execute in the app process": all(f"struct {name}: LiveActivityIntent" in widget_intents for name in ("StartFocusWidgetIntent", "ToggleFocusWidgetIntent", "EndFocusWidgetIntent")),
               "widget does not fake unavailable shared state": "containerURL(forSecurityApplicationGroupIdentifier:" in widget_snapshot and "FocusWidgetFallbackControls" in home_widget and "FocusWidgetFallbackControls" in today_widget,
@@ -245,6 +247,19 @@ jobs:
           for contract, passed in interaction_contracts.items():
               if not passed:
                   raise SystemExit(f"Missing required interaction contract: {contract}")
+          # Static numeric check of the native capsule spacing and parked
+          # action geometry (not a UI or simulator test).
+          for width in (240, 260, 288, 320, 343, 375, 430, 600):
+              for height in (64, 72, 92, 120):
+                  for count in (1, 2, 3):
+                      available = (width - min(100, width * 0.27)) / count
+                      gap = min(14, max(6, available - 44))
+                      step = min(available, min(108, max(82, height * 1.28 + gap)))
+                      assert step - gap >= 44 - 1e-6, (width, height, count)
+                      assert step * count <= width - min(100, width * 0.27) + 1e-6
+                      if width >= 288:
+                          assert gap == 14
+          print("Notification/focus glass rail: 96 parked geometry combinations checked (non-rendering).")
           # Non-simulator numerical oracle of the square-to-disc field
           # envelope in physical coordinates. It checks the geometry, not
           # GPU rendering, visual timing, touch or real-device acceptance.

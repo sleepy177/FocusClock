@@ -100,7 +100,7 @@ If online review is included in the submitted version, use an innocuous syntheti
 
 ## 五、正式提交的独立阻断和素材准备
 
-- #797 没有系统本机后台通知；当前后续源码实现独立默认关的可选本机倒计时结束提示（实际设备CI/物理送达验收待完成）。文案仅说可选、取决于系统许可和设置，不能宣传后台必达、精确时刻或唤醒App。
+- #797 没有系统本机后台通知；实际 #798 已编译并通过Host纯通知策略，独立默认关的可选本机倒计时结束提示已实现（签名后物理送达验收待完成）。文案仅说可选、取决于系统许可和设置，不能宣传后台必达、精确时刻或唤醒App。
 
 - **签名及分发：** Apple Developer 账号、真实 Team ID/Bundle ID（当前 com.focusclock.user.app 与 .widget）、分发签名及扩展/Entitlements 匹配、AppGroup/HealthKit/Live Activities 真机测试、App Store Connect distribution archive 与验证；当前已验证 IPA 明确未签名。
 - **公开合规：** 实际开发主体/客服与隐私联系信息、公开政策和支持链接、App 内实际链接、合作方真实留存/保护/权利处理证据、生产服务安全性/配额，真机在线可用。中国大陆需另完成 [中国大陆合规信息](https://developer.apple.com/help/app-store-connect/manage-compliance-information/view-china-mainland-compliance-information/) 的相应模型备案/具体授权/安全评估等，ICP 如适用；当前未决定地区，不擅自屏蔽或移除功能。

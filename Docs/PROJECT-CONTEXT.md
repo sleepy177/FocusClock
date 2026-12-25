@@ -10,6 +10,12 @@
 本次真机构建源码 `ee9ea8feb2d4dc4c4c8d8c06251066d2a68c04ab`
 稳定分支：`main`（禁止擅自修改、合并或重置）
 
+## 12 月 25 日 15:05 · #767 实际交付、Astra 子代理协同
+
+- 用户要求直接指挥高能力子代理，全部项目上下文共享，Dot负责同步。单独可见工作窗口已创建但 Work 额度当前为0，首轮实际受限，预计北京时间16:29重置，已安排重置后同窗启动当前catalog最强 GPT-6.3-Astra Ultra（用户最新授权），不新建第二个可见任务。当前主Dot内的 GPT-6.2-Astra Ultra 子代理已实际读本仓库AGENTS.md、PROJECT-CONTEXT.md、Interface-QA.md及CI并成功完成只读验证，现由主Dot转交用户最新指令。任何工作先核对HEAD与窗口活动，避免并行改同一文件。无需把无关个人资料或内部指令放入仓库。
+- #767 source `c96341d9dc4e9a831e8dbb386074951760d5abe2` run51742594803 两job实际success；唯一 artifact17831782877 外ZIP SHA256 ee96ae81e10a87a94e297d0c4579a0313e313c07315f2299253e9917fbfb4d1d，6.2-Astra Ultra 实际下载并验证外/内CRC与双SHA；内IPA **135553050 bytes SHA256 521f7db20e93d719d5b3a8d6d23a2f6dc993c55e966c770eed537a9716e702e2**，主App和Widget均ARM64，无LC_CODE_SIGNATURE、签名目录/embedded provisioning profile；Metal、双CoreML模型均存在。实际保存 Library `libfile_61e19edded988191946556c7210bd1f5`，FocusClock-767-c96341d.ipa。已通过Dot私聊交付消息 Sentinel_871b46519c5881918fd7792045c18519 和 [GitHub IPA直链](https://github.com/sleepy177/FocusClock/actions/runs/51742594803/artifacts/17831782877)。无需再发旧包。
+- #767 包含当前珠白Mori、60大珠点冷光思考、同粒子回收、输入栏长按边缘吸附/点击回位以及获认可专注胶囊同原生材质复用。静态/编译/包完整性不等于真机验收，不做模拟器。用户随后新指令由实际协作者处理，写回最新接续记录、保留已有成果；1月1日08目标不变。
+
 ## 12 月 25 日 14:50 · 用户实机思考态、原生浮动输入栏和新合并构建
 
 - 本轮用户先给出 “Thinking Orbs”，真实截图显示旧思考态呈密集黑色噪点团，明确要求不再使用如此过细的粒子，并希望如 Siri 一样带点轻光。截图的具体旧包号不明，不声称新包复现。已核实 [Libraries.dev Thinking orbs](https://libraries.dev/orbs)、[Jakub Antalik MIT 原仓库](https://github.com/Jakubantalik/thinking-orbs)，借鉴实际语义动效、有节奏运动、主题、减弱动态，不复制网页、品牌素材或添加第二个角色。用户还要求考虑看到的真实感受、优先平静、明确、可预测而非炫技。详细同步 [Interface-QA.md](Interface-QA.md)。

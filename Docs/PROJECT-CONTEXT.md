@@ -10,6 +10,13 @@
 本次真机构建源码 `ee9ea8feb2d4dc4c4c8d8c06251066d2a68c04ab`
 稳定分支：`main`（禁止擅自修改、合并或重置）
 
+## 12 月 25 日 15:46 · 小组件到零与扩展隐私清单
+
+- 审查专注快照、Widget intent、队列恢复和 Live Activity 后，确认了一个具体时间边界：桌面倒计时与锁屏/灵动岛文本先取一次当前时间判断尚未结束，又取一次构造 Swift 闭区间；若恰在两次之间到期，可能生成反向区间。不是用户真机已观察到的崩溃。开发分支 `cb2672424f6a1809921292f2c3897492c5d31c8b` 让两处使用同一个时间样本，未到期用系统计时、到期及以后显示 00:00；不改变记录、计时模式或外观。增加缺失截止时间、到期之前、等于、之后的回归源码；未运行模拟器或 XCTest。
+- 实际查验已交付 #767 包：主 App 隐私清单名正确；扩展内却为 `FocusWidgetPrivacyInfo.xcprivacy`。本次移动同一文件至独立资源目录，期望扩展内名称为 `PrivacyInfo.xcprivacy`。构建会在真正的 .app 和 .appex 中分别解析并检查标准文件名以及 UserDefaults 原因码（App CA92.1、1C8F.1；Widget 1C8F.1），不以源码文件存在代替打包验证。
+- 已对本次 Git 树的 21 个源文件逐个校验 blob 标识并通过完整非模拟器静态门槛；XcodeGen 工程配置、Actions YAML 与内嵌 Python 语法通过。实际 [设备 Release 构建 #768](https://github.com/sleepy177/FocusClock/actions/runs/51749833785) 已启动，模型准备成功；完成前不宣称新 IPA 可用。#767 仍是最近一次交付；不重复发包，用户无需为此单独测试。未使用模拟器。免费签名无 App Group 的限制不变。
+- 12/25 提审准备资料：Apple [当前上传工具链要求](https://developer.apple.com/support/upcoming-requirements/requirement-20260428a/)（Xcode 26+、iOS 26 SDK+），[即将到来的 SDK 要求](https://developer.apple.com/app-store/submitting/)（2027 年 4 月起 SDK 27、最低部署目标 15+，不是本次 1 月的门槛），[隐私清单](https://developer.apple.com/documentation/BundleResources/privacy-manifest-files)、[审核指南 5.1.2/5.1.3](https://developer.apple.com/app-store/review/guidelines/)（第三方 AI 共享个人数据须明示并先取得同意，健康数据用途受限）。正式提审时重新对照实际 App、权限/数据流、SDK 和最新官方版本。未签名测试 IPA 不能当作可直接上传的正式包，未提交审核。
+
 ## 12 月 25 日 15:05 · #767 实际交付、Astra 子代理协同
 
 - 用户要求直接指挥高能力子代理，全部项目上下文共享，Dot负责同步。单独可见工作窗口已创建但 Work 额度当前为0，首轮实际受限，预计北京时间16:29重置，已安排重置后同窗启动当前catalog最强 GPT-6.3-Astra Ultra（用户最新授权），不新建第二个可见任务。当前主Dot内的 GPT-6.2-Astra Ultra 子代理已实际读本仓库AGENTS.md、PROJECT-CONTEXT.md、Interface-QA.md及CI并成功完成只读验证，现由主Dot转交用户最新指令。任何工作先核对HEAD与窗口活动，避免并行改同一文件。无需把无关个人资料或内部指令放入仓库。

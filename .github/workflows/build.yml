@@ -402,3 +402,25 @@ jobs:
             gh api --method DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id"
           done
           cat Build-Info.txt FocusClock.ipa.sha256
+
+  cancel_legacy_simulators:
+    if: github.ref == 'refs/heads/work/mori-life-system' && contains(github.event.head_commit.message, '[stop-legacy-tests]')
+    permissions:
+      actions: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Stop only the three outstanding pre-change simulator runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for run in 51718453096 51718655130 51721717289; do
+            endpoint="repos/$GITHUB_REPOSITORY/actions/runs/$run"
+            metadata="$(gh api "$endpoint")"
+            jq -e '.head_branch == "work/mori-life-system" and .name == "Build Unsigned IPA"' <<<"$metadata" >/dev/null
+            if jq -e '.status == "in_progress" or .status == "queued"' <<<"$metadata" >/dev/null; then
+              echo "Cancelling $run"
+              gh api -X POST "$endpoint/cancel" --silent
+            fi
+          done

@@ -653,3 +653,23 @@ struct FocusInsightContentReveal: AnimatableModifier {
             .offset(y: 10 * (1 - min(1, max(0, progress))))
     }
 }
+
+/// Only the active Dock page may register a source for a date, including
+/// when an earlier copy is still finishing its radial reveal.
+private struct FocusInsightNavigationSource: ViewModifier {
+    @Environment(\.focusDockLayerOwner) private var ownsPage
+    let date: Date
+    let namespace: Namespace.ID
+    let enabled: Bool
+
+    func body(content: Content) -> some View {
+        content.focusNavigationSource(date, in: namespace, enabled: ownsPage && enabled)
+    }
+}
+
+extension View {
+    func focusInsightNavigationSource(_ date: Date, in namespace: Namespace.ID,
+                                      enabled: Bool) -> some View {
+        modifier(FocusInsightNavigationSource(date: date, namespace: namespace, enabled: enabled))
+    }
+}

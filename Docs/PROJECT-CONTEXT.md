@@ -10,6 +10,14 @@
 本次设备编译源码 `dea1825c22be2907f2c1ff20f928d9dae89e4263`
 稳定分支：`main`（禁止擅自修改、合并或重置）
 
+## 12 月 25 日 17:22 · 对此前反复明确的三个问题实施修复
+
+- 用户 17:06–17:18 再次纠正长期要求，明确这些不是新加功能，而是以前已说过的遗漏/退化：Mori 健康卡开场和真实思考吸入、进出光学黑洞、四 Dock 白闪与遮罩、日/周/月真实日期从原处展开如新建任务。已写进 AGENTS.md 固定防退化清单以及 Interface-QA.md；不得以后因切换窗口遗漏。
+- #773 source f99aaedf22dcdc049eff09bbfc5b4e2746f21c5c，[run 51759956603](https://github.com/sleepy177/FocusClock/actions/runs/51759956603) 两 job 实际通过。[唯一产物 17837424481](https://github.com/sleepy177/FocusClock/actions/runs/51759956603/artifacts/17837424481)，外 ZIP SHA256 277992bba865a79e7843b42c7566ae368f1770fef036720c3e17d8fd849597ec，已实下载双 CRC；内 IPA 135577316 字节 SHA256 397d2a8388a26b8ceac590df71a75c118437d804dccc8dd7d8cfed2dd0092530；App/Widget ARM64 未签，双 CoreML、Metal、两份标准隐私清单及原因码实际存在。已保存真实备选文件，不当作本轮吸入/白闪/日期修复已完成；交付由主窗口统筹。
+- 实际改动：健康页初始不展开历史，只显示健康卡/必要权限、真实 Mori、浮动输入；导航按钮切换对话历史与健康。发送同步检查授权/请求是否被接受，真实 thinking 起即进入吸入准备（留 180ms 让原生键盘退场并测卡位置），而非先做动画再发请求。可见四卡沿不同的真实中心点与同一目标做收敛螺旋，不先堆叠，原生 SwiftUI Layer Metal shader 用反采样对各卡做径向伸长、切向收缩、弯曲和小幅波长分离，透明 overscan 不重新裁圆角；末尾才消隐。HealthKit 卡片只在本机画面，不加入网络消息。真实进/出波前同一可逆光学透镜作用在主题背景及可采样健康卡，原生玻璃/Metal 粒子仍独立渲染，旅行粒子带克制色散光。秒回消息不伪造额外思考，关闭时取消真实请求及视觉任务。
+- Dock 原互补 alpha 掩膜可产生 25% 半透明缺口，改为保留底层完整，来页同一不透明自选主题底并由实际径向波前原生路径覆盖，不减去旧页的 alpha；原生列表和材质不通过位图 shader。未删除动画。日期日标签、周行、月单元都以源日期的实际控件注册唯一 active Dock 对应的 matchedTransitionSource，同一 Task 原生 sheet zoom destination；关闭按钮/左缘右滑返回与原生拖动收起，不再全页淡出或叠伪卡、不改用户认可的 New Task。
+- Apple [Shader boundingRect](https://developer.apple.com/documentation/swiftui/shader/argument/boundingrect) 实际用 rect float4，Shader 只采样实际可栅格图层。本轮仍需 device Release 与真实签名后的用户验收，尤其动画色散、快速四页连续切换、真实日期返回与无键盘/授权/关闭竞态。绝不自主启动模拟器或演示。
+
 ## 12 月 25 日 17:04 · 追加纠正与合并修改
 
 - 17:02 用户限定全项目 Apple 视觉参考只使用 iOS 26 与 27，对齐最新官方 Liquid Glass，保留 iOS 26 渐进模糊；底层按需要自行选用，旧系统兼容不降低当前系统效果。已同步 AGENTS.md 与 [界面验收记录](Interface-QA.md)，其中保留用户原话、Google 原文、演示与未确认的历史链接。

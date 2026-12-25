@@ -2463,6 +2463,8 @@ private struct MoriDetailSpaceView: View {
     let isPresented: Bool
     let isClosing: Bool
     let revealProgress: Double
+    let portalSource: CGRect
+    let portalViewport: CGRect
     let heroVisible: Bool
     let onHeroFrameReady: () -> Void
     let sessionCount: Int
@@ -2497,9 +2499,9 @@ private struct MoriDetailSpaceView: View {
     @State private var pendingAIAction: PendingAIAction?
     @State private var isPreparingHealthCards = false
     @State private var suctionCenter: CGPoint = .zero
-    @State private var isStackingHealthCards = false
     @State private var isAbsorbingHealthCards = false
-    @State private var cardsGathered = false
+    @State private var showingConversation = false
+    private var healthVisible: Bool { !showingConversation || preparingMessage }
     @State private var healthCardAbsorptionTask: Task<Void, Never>?
     @State private var pendingDelivery: (id: UUID, draft: String)?
     @State private var restoredConversation = false
@@ -2528,7 +2530,7 @@ private struct MoriDetailSpaceView: View {
     }
 
     private var preparingMessage: Bool {
-        isPreparingHealthCards || isStackingHealthCards || isAbsorbingHealthCards
+        isPreparingHealthCards || isAbsorbingHealthCards
     }
 
     private var chatBusy: Bool {
@@ -2557,9 +2559,12 @@ private struct MoriDetailSpaceView: View {
                 Button {
                     dismissComposerKeyboard()
                     setComposerHidden(false)
+                    if !conversation.isEmpty || showingConversation {
+                        showingConversation.toggle()
+                    }
                     healthScrollRequest += 1
                 } label: {
-                    Image(systemName: "heart.text.square")
+                    Image(systemName: showingConversation || conversation.isEmpty ? "heart.text.square" : "bubble.left.and.bubble.right")
                         .font(.system(size: 17, weight: .medium))
                         .foregroundStyle(.primary)
                         .frame(width: 44, height: 44)
@@ -2567,9 +2572,11 @@ private struct MoriDetailSpaceView: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .disabled(chatBusy)
-                .accessibilityLabel(localized(zh: "健康数据", en: "Health metrics", ko: "건강 데이터", ja: "健康データ", ru: "Данные здоровья"))
-                .accessibilityIdentifier("mori.health.show")
+                 .disabled(chatBusy)
+                .accessibilityLabel(showingConversation || conversation.isEmpty
+                    ? localized(zh: "健康数据", en: "Health metrics", ko: "건강 데이터", ja: "健康データ", ru: "Данные здоровья")
+                    : localized(zh: "对话记录", en: "Conversation history", ko: "대화 기록", ja: "会話履歴", ru: "История диалога"))
+                .accessibilityIdentifier(showingConversation || conversation.isEmpty ? "mori.health.show" : "mori.history.show")
                 .padding(.leading, 16)
                 .modifier(MoriLiveChromeReveal(settled: liveChrome, progress: revealProgress, start: 0.23, end: 0.69, travel: 5))
             }
@@ -2588,7 +2595,7 @@ private struct MoriDetailSpaceView: View {
     }
 
     private var moriChromeFrostVisible: Bool {
-        !isPreparingHealthCards && !isStackingHealthCards && !isAbsorbingHealthCards && !isClosing
+        !preparingMessage && !isClosing
     }
 
     var body: some View {
@@ -2677,6 +2684,7 @@ private struct MoriDetailSpaceView: View {
         .onChange(of: isPresented) { _, presented in
             if !presented {
                 cancelPendingSuction()
+                showingConversation = false
                 readingMotion.reset()
                 composerDockSide = nil
                 composerDrag = .zero
@@ -2690,13 +2698,7 @@ private struct MoriDetailSpaceView: View {
         .onChange(of: chatBusy) { _, busy in
             if busy { setComposerHidden(false) }
         }
-        .onChange(of: chatPhase) { _, phase in
-            if phase != .thinking && cardsGathered {
-                withAnimation(reduceMotion ? .easeOut(duration: 0.18) : .spring(response: 0.56, dampingFraction: 0.82)) {
-                    cardsGathered = false
-                }
-            }
-        }
+        // A completed reply never recreates health cards over the chat.
         .onAppear {
             if conversation.isEmpty,
                let data = conversationJSON.data(using: .utf8),
@@ -2736,9 +2738,7 @@ private struct MoriDetailSpaceView: View {
                let json = String(data: data, encoding: .utf8) { conversationJSON = json }
         }
         isPreparingHealthCards = false
-        isStackingHealthCards = false
         isAbsorbingHealthCards = false
-        cardsGathered = false
         pendingAIAction = nil
         showAIConsent = false
         dismissComposerKeyboard()
@@ -2752,8 +2752,8 @@ private struct MoriDetailSpaceView: View {
                 motionIntensity: motionIntensity,
                 isActive: isActive,
                 isFocusActive: isFocusActive,
-                // Keep the black body as the destination of the cards.
-                // Only a genuine AI request triggers the thinking routes.
+                // The same physical orb receives the cards. Only a genuine
+                // request drives its thinking phase.
                 chatPhase: chatPhase,
                 energyBand: energyBand,
                 onInteract: onInteract,
@@ -2787,32 +2787,18 @@ private struct MoriDetailSpaceView: View {
         ScrollViewReader { proxy in
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(spacing: 20) {
-                    healthMetricsSection
-                        .padding(.horizontal, 2)
-                        .id("mori-health-top")
-                    if !conversation.isEmpty {
-                        HStack {
-                            Spacer()
-                            Button {
-                                setComposerHidden(false)
-                                withAnimation(.easeInOut(duration: 0.26)) {
-                                    proxy.scrollTo("mori-chat-bottom", anchor: .bottom)
-                                }
-                            } label: {
-                                Image(systemName: "arrow.down")
-                                    .font(.system(size: 14, weight: .semibold))
-                                    .frame(width: 44, height: 44)
-                                    .adaptiveCapsuleSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, interactive: true)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(localized(zh: "查看最新消息", en: "Latest messages", ko: "최신 메시지", ja: "最新のメッセージ", ru: "Последние сообщения"))
-                            .accessibilityIdentifier("mori.latest")
-                        }
+                    if healthVisible {
+                        healthMetricsSection
+                            .padding(.horizontal, 2)
+                            .id("mori-health-top")
+                            .transition(.identity)
+                            .zIndex(preparingMessage ? 4 : 0)
                     }
-
-                    conversationMessages
-                    conversationStatus
-                    taskEditorShortcut
+                    if showingConversation {
+                        conversationMessages
+                        conversationStatus
+                        taskEditorShortcut
+                    }
                     Color.clear.frame(height: 1).id("mori-chat-bottom")
                 }
                 .padding(.horizontal, 22)
@@ -2822,8 +2808,8 @@ private struct MoriDetailSpaceView: View {
             }
             .scrollBounceBehavior(.basedOnSize, axes: .vertical)
             .scrollDismissesKeyboard(.interactively)
-            .scrollClipDisabled(isStackingHealthCards || isAbsorbingHealthCards)
-            .scrollDisabled(isStackingHealthCards || isAbsorbingHealthCards)
+            .scrollClipDisabled(preparingMessage)
+            .scrollDisabled(isAbsorbingHealthCards)
             .contentMargins(.top, moriHeaderHeight, for: .scrollContent)
             .contentMargins(.bottom, moriComposerHeight, for: .scrollContent)
             .modifier(FocusScrollCoverageObserver(onChange: { moriScrollCoverage = $0 }))
@@ -2837,7 +2823,11 @@ private struct MoriDetailSpaceView: View {
             }
             .onChange(of: healthScrollRequest) { _, _ in
                 withAnimation(reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.86)) {
-                    proxy.scrollTo("mori-health-top", anchor: .top)
+                    if showingConversation {
+                        proxy.scrollTo("mori-chat-bottom", anchor: .bottom)
+                    } else {
+                        proxy.scrollTo("mori-health-top", anchor: .top)
+                    }
                 }
             }
             .onChange(of: isPreparingHealthCards) { _, preparing in
@@ -2847,12 +2837,23 @@ private struct MoriDetailSpaceView: View {
                     }
                 }
             }
+            .onChange(of: preparingMessage) { _, preparing in
+                if !preparing && showingConversation {
+                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.24)) {
+                        if let last = conversation.last, last.role == "assistant" {
+                            proxy.scrollTo(last.id, anchor: .top)
+                        } else {
+                            proxy.scrollTo("mori-chat-bottom", anchor: .bottom)
+                        }
+                    }
+                }
+            }
             .onChange(of: conversation.count) { _, _ in
                 if restoredConversation {
                     restoredConversation = false
                     return
                 }
-                guard !isPreparingHealthCards && !isStackingHealthCards && !isAbsorbingHealthCards else { return }
+                guard showingConversation, !preparingMessage else { return }
                 withAnimation(.easeOut(duration: 0.22)) {
                     if let last = conversation.last, last.role == "assistant" {
                         // Start long replies at the beginning, not their last
@@ -2864,7 +2865,7 @@ private struct MoriDetailSpaceView: View {
                 }
             }
             .onChange(of: chatPhase) { _, phase in
-                if phase == .thinking {
+                if phase == .thinking && !preparingMessage && showingConversation {
                     withAnimation(.easeOut(duration: 0.22)) {
                         proxy.scrollTo("mori-chat-bottom", anchor: .bottom)
                     }
@@ -2876,7 +2877,7 @@ private struct MoriDetailSpaceView: View {
                         // An empty conversation has no message to reveal.
                         // Keep health labels below the live orb instead of
                         // automatically dragging them behind the frosted header.
-                        if conversation.isEmpty {
+                        if !showingConversation {
                             proxy.scrollTo("mori-health-top", anchor: .top)
                         } else {
                             proxy.scrollTo("mori-chat-bottom", anchor: .bottom)
@@ -3287,34 +3288,37 @@ private struct MoriDetailSpaceView: View {
         }
 
         return VStack(spacing: 10) {
-            LazyVGrid(
-                columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)],
-                spacing: 12
-            ) {
+            // The four real cards remain measurable even when the
+            // bottom row is beyond the keyboard-safe viewport.
+            Grid(horizontalSpacing: 12, verticalSpacing: 12) {
+                GridRow {
                 healthMetricTile(
                     title: localized(zh: "活动能量", en: "Activity energy", ko: "활동 에너지", ja: "活動エネルギー", ru: "Энергия активности"),
                     value: healthAccessRequested ? value("active-energy", fallback: "— kcal") : "••••",
                     detail: healthAccessRequested ? detail("active-energy") : localized(zh: "昨日活动", en: "Yesterday", ko: "어제", ja: "昨日", ru: "Вчера")
                 )
-                .modifier(MoriStackSuctionEffect(stacking: isStackingHealthCards, absorbing: isAbsorbingHealthCards || cardsGathered, target: suctionCenter, delay: 0.00))
+                .modifier(MoriCardSuctionEffect(absorbing: isAbsorbingHealthCards, target: suctionCenter, delay: 0.00))
                 healthMetricTile(
                     title: localized(zh: "心率", en: "Heart", ko: "심박수", ja: "心拍", ru: "Пульс"),
                     value: healthAccessRequested ? value("resting-heart-rate", fallback: "— bpm") : "••••",
                     detail: healthAccessRequested ? detail("resting-heart-rate") : localized(zh: "静息心率", en: "Resting heart rate", ko: "안정 시 심박수", ja: "安静時心拍数", ru: "Пульс в покое")
                 )
-                .modifier(MoriStackSuctionEffect(stacking: isStackingHealthCards, absorbing: isAbsorbingHealthCards || cardsGathered, target: suctionCenter, delay: 0.10))
+                .modifier(MoriCardSuctionEffect(absorbing: isAbsorbingHealthCards, target: suctionCenter, delay: 0.10))
+                }
+                GridRow {
                 healthMetricTile(
                     title: localized(zh: "睡眠时长", en: "Sleep time", ko: "수면 시간", ja: "睡眠時間", ru: "Сон"),
                     value: healthAccessRequested ? value("sleep", fallback: "— h") : "••••",
                     detail: healthAccessRequested ? detail("sleep") : localized(zh: "昨夜睡眠", en: "Last night", ko: "지난밤", ja: "昨夜", ru: "Прошлая ночь")
                 )
-                .modifier(MoriStackSuctionEffect(stacking: isStackingHealthCards, absorbing: isAbsorbingHealthCards || cardsGathered, target: suctionCenter, delay: 0.20))
+                .modifier(MoriCardSuctionEffect(absorbing: isAbsorbingHealthCards, target: suctionCenter, delay: 0.20))
                 healthMetricTile(
                     title: "HRV",
                     value: healthAccessRequested ? value("hrv", fallback: "— ms") : "••••",
                     detail: healthAccessRequested ? detail("hrv") : localized(zh: "心率变异性", en: "Heart rate variability", ko: "심박 변이도", ja: "心拍変動", ru: "Вариабельность пульса")
                 )
-                .modifier(MoriStackSuctionEffect(stacking: isStackingHealthCards, absorbing: isAbsorbingHealthCards || cardsGathered, target: suctionCenter, delay: 0.30))
+                .modifier(MoriCardSuctionEffect(absorbing: isAbsorbingHealthCards, target: suctionCenter, delay: 0.30))
+                }
             }
             .zIndex(1)
             .accessibilityIdentifier("mori.health.metrics")
@@ -3395,7 +3399,8 @@ private struct MoriDetailSpaceView: View {
             }
         }
         .padding(.horizontal, 2)
-        .allowsHitTesting(!isStackingHealthCards && !isAbsorbingHealthCards)
+        .allowsHitTesting(!preparingMessage)
+        .accessibilityHidden(preparingMessage)
     }
 
     private var availableHealthMetrics: [MoriHealthMetric] {
@@ -3479,6 +3484,7 @@ private struct MoriDetailSpaceView: View {
         // there is no fake gloss or additional glass layer on every metric.
         tile.focusContentSurface(colorScheme: colorScheme, cornerRadius: 18,
                                  stableCompositing: true)
+            .modifier(MoriPortalOptics(progress: revealProgress, source: portalSource, viewport: portalViewport))
     }
 
     private func localized(zh: String, en: String, ko: String, ja: String, ru: String) -> String {
@@ -3544,47 +3550,39 @@ private struct MoriDetailSpaceView: View {
 
     private func performSend(_ message: String) {
         guard liveChrome, !chatBusy, MoriAIService.canSend(message) else { return }
+        let absorbVisibleCards = !showingConversation
         dismissComposerKeyboard()
         let outgoing = MoriChatMessage(role: "user", content: message, localOnly: localMode)
-        // Until dispatch, the outgoing bubble owns this draft. Keep the
-        // original (including whitespace) for exact cancellation rollback.
+        // Failed synchronous submission rolls back the exact draft. Once
+        // accepted, closing cancels the AI task without erasing sent history.
         pendingDelivery = (outgoing.id, draftMessage)
-        isPreparingHealthCards = true
+        isPreparingHealthCards = absorbVisibleCards
         conversation.append(outgoing)
         draftMessage = ""
+        guard pendingDelivery?.id == outgoing.id, conversation.last?.id == outgoing.id,
+              trySubmitConversation() else {
+            cancelPendingSuction()
+            return
+        }
+        pendingDelivery = nil
         onSendMessage(message)
+        showingConversation = true
+        healthScrollRequest += absorbVisibleCards ? 0 : 1
+        guard absorbVisibleCards else { return }
 
+        // The accepted request is already thinking while the real cards
+        // move. Never defer network or local work behind decorative motion.
         healthCardAbsorptionTask?.cancel()
-        let absorptionDuration = reduceMotion ? 0.25 : 1.28
         healthCardAbsorptionTask = Task { @MainActor in
-            // Return to the actual card positions before the stack moves.
-            try? await Task.sleep(nanoseconds: 380_000_000)
+            await Task.yield()
+            try? await Task.sleep(for: .milliseconds(reduceMotion ? 0 : 180))
             guard !Task.isCancelled else { return }
-            withAnimation(.spring(response: 0.42, dampingFraction: 0.74)) {
-                isPreparingHealthCards = false
-                isStackingHealthCards = true
-            }
-            try? await Task.sleep(nanoseconds: reduceMotion ? 220_000_000 : 460_000_000)
+            isAbsorbingHealthCards = true
+            isPreparingHealthCards = false
+            try? await Task.sleep(for: .milliseconds(reduceMotion ? 220 : 1370))
             guard !Task.isCancelled else { return }
-            withAnimation(.spring(response: 0.52, dampingFraction: 0.72)) {
-                isStackingHealthCards = false
-                isAbsorbingHealthCards = true
-            }
-
-            // The AI request starts only after the staggered card suction has
-            // completed, so Mori does not enter the thinking state prematurely.
-            try? await Task.sleep(nanoseconds: UInt64(absorptionDuration * 1_000_000_000))
-            guard !Task.isCancelled else { return }
-            guard pendingDelivery?.id == outgoing.id, conversation.last?.id == outgoing.id,
-                  trySubmitConversation() else {
-                cancelPendingSuction()
-                return
-            }
-            pendingDelivery = nil
-            healthCardAbsorptionTask = nil
-            cardsGathered = true
             isAbsorbingHealthCards = false
-            isStackingHealthCards = false
+            healthCardAbsorptionTask = nil
         }
     }
 
@@ -3623,8 +3621,10 @@ private struct MoriChatBubble: View {
     }
 }
 
-private struct MoriStackSuctionEffect: ViewModifier {
-    let stacking: Bool
+/// Each real card keeps its own measured center; it never first becomes a
+/// scaled pile. The orbit advances toward a single visible singularity and
+/// the same scalar drives its tidal strain and wavelength-separated sampling.
+private struct MoriCardSuctionEffect: ViewModifier {
     let absorbing: Bool
     let target: CGPoint
     let delay: Double
@@ -3632,55 +3632,38 @@ private struct MoriStackSuctionEffect: ViewModifier {
     @State private var cardCenter: CGPoint = .zero
 
     func body(content: Content) -> some View {
-        let x = target.x - cardCenter.x
-        let y = target.y - cardCenter.y
-        let stackY = y + 90 + CGFloat(delay * 28)
-        return content
+        content
             .background {
                 GeometryReader { proxy in
                     let frame = proxy.frame(in: .named("mori-suction-space"))
                     Color.clear
                         .onAppear { cardCenter = CGPoint(x: frame.midX, y: frame.midY) }
                         .onChange(of: frame) { _, value in
-                            guard !stacking && !absorbing else { return }
+                            guard !absorbing else { return }
                             cardCenter = CGPoint(x: value.midX, y: value.midY)
                         }
                 }
             }
-            .compositingGroup()
-            .modifier(MoriCardWarp(progress: absorbing && !reduceMotion ? 1 : 0, delay: delay))
-            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .rotationEffect(.degrees(reduceMotion ? 0 : (stacking ? (x > 0 ? -7 : 7) : (absorbing ? (x > 0 ? 24 : -24) : 0))))
-            .scaleEffect(reduceMotion ? 1 : (stacking ? 0.72 : (absorbing ? 0.035 : 1)), anchor: .center)
-            .offset(
-                x: reduceMotion ? 0 : (stacking || absorbing ? x : 0),
-                y: reduceMotion ? 0 : (stacking ? stackY : (absorbing ? y : 0))
-            )
-            .blur(radius: stacking ? 0.6 : (absorbing ? 3.0 : 0))
-            .opacity(reduceMotion && absorbing ? 0 : 1)
-            .allowsHitTesting(!stacking && !absorbing)
-            .accessibilityHidden(stacking || absorbing)
-            .zIndex(stacking || absorbing ? (delay == 0.30 ? 4 : delay == 0.20 ? 3 : delay == 0.10 ? 2 : 1) : 0)
-            .animation(
-                reduceMotion
-                    ? .easeOut(duration: 0.22)
-                    : .spring(response: stacking ? 0.46 : 0.62, dampingFraction: stacking ? 0.72 : 0.78).delay(delay * 0.35),
-                value: stacking
-            )
-            .animation(
-                reduceMotion
-                    ? .easeOut(duration: 0.25)
-                    : .timingCurve(0.18, 0.72, 0.22, 1, duration: 0.78).delay(delay),
-                value: absorbing
-            )
+            .modifier(MoriCardWarp(progress: absorbing ? 1 : 0, origin: cardCenter,
+                                   target: target, delay: delay, reduceMotion: reduceMotion))
+            .allowsHitTesting(!absorbing)
+            .accessibilityHidden(absorbing)
+            .zIndex(absorbing ? 8 - delay : 0)
+            .animation(reduceMotion
+                ? .easeOut(duration: 0.20)
+                : .timingCurve(0.42, 0.02, 0.88, 0.93, duration: 1.04).delay(delay), value: absorbing)
     }
 }
 
-/// Animate the shader's scalar explicitly. Updating a Shader argument alone
-/// doesn't guarantee SwiftUI will emit intermediate uniform values.
+/// Explicitly interpolate the same physical parameter for the actual tile's
+/// center and the Metal inverse map. Transparent overscan is accounted for
+/// before sampling; nothing clips the distorted shape back to a rounded tile.
 private struct MoriCardWarp: AnimatableModifier {
     var progress: Double
+    let origin: CGPoint
+    let target: CGPoint
     let delay: Double
+    let reduceMotion: Bool
 
     var animatableData: Double {
         get { progress }
@@ -3688,20 +3671,29 @@ private struct MoriCardWarp: AnimatableModifier {
     }
 
     func body(content: Content) -> some View {
-        content.visualEffect { effect, geometry in
-            effect.distortionEffect(
-                ShaderLibrary.default.moriCardSuction(
-                    .float(Float(progress)),
-                    .float(Float(delay)),
-                    .float2(CGPoint(x: geometry.size.width, y: geometry.size.height))
-                ),
-                maxSampleOffset: CGSize(width: 180, height: 180),
-                isEnabled: progress > 0.001
-            )
-        }
-        // Keep the tile readable while it spirals. Fade only near the
-        // singularity rather than dissolving the entire stack in place.
-        .opacity(1 - pow(min(1, max(0, progress)), 2.8))
+        let p = min(1, max(0, progress))
+        let delta = CGVector(dx: origin.x - target.x, dy: origin.y - target.y)
+        let radius = max(0.001, hypot(delta.dx, delta.dy))
+        let angle = CGFloat((0.75 + delay * 1.4) * p * p + 0.24 * sin(.pi * p))
+        let cs = cos(angle), sn = sin(angle)
+        let distance = CGFloat(pow(1 - p, 1.12))
+        let orbit = CGVector(dx: (delta.dx * cs - delta.dy * sn) * distance,
+                             dy: (delta.dx * sn + delta.dy * cs) * distance)
+        let inward = CGPoint(x: -(delta.dx * cs - delta.dy * sn) / radius,
+                             y: -(delta.dx * sn + delta.dy * cs) / radius)
+        let offset = target == .zero || origin == .zero ? CGSize.zero
+            : CGSize(width: target.x + orbit.dx - origin.x,
+                     height: target.y + orbit.dy - origin.y)
+        let active = !reduceMotion && p > 0.001 && p < 0.999 && radius > 0.01 && target != .zero && origin != .zero
+        // Padding bounds the complete deformed card, but negative
+        // layout padding keeps its measured resting frame unchanged.
+        return content.padding(52)
+            .layerEffect(ShaderLibrary.default.moriCardSuction(
+                .float(Float(p)), .float(Float(delay)), .float2(inward), .float(52), .boundingRect),
+                maxSampleOffset: CGSize(width: 384, height: 384), isEnabled: active)
+            .padding(-52)
+            .offset(reduceMotion || p < 0.001 ? .zero : offset)
+            .opacity(reduceMotion ? 1 - p : 1 - max(0, min(1, (p - 0.90) / 0.10)))
     }
 }
 
@@ -3912,12 +3904,13 @@ struct ContentView: View {
     @State private var statsAnchorDate: Date = Date()
     @State private var selectedStatsDetailDate: Date? = nil
     @State private var timelinePath: [TimelineRoute] = []
-    @State private var statsDetailDate: Date?
-    @State private var statsDetailProgress: CGFloat = 0
-    @State private var statsDetailAnimating = false
-    @State private var statsDetailDragging = false
-    @State private var statsDetailAnimationTask: Task<Void, Never>?
-    private var timelineDetailActive: Bool { statsDetailDate != nil || !timelinePath.isEmpty }
+    private struct StatsDetailRoute: Identifiable {
+        let date: Date
+        var id: Date { date }
+    }
+    @Namespace private var statsDetailNamespace
+    @State private var statsDetailRoute: StatsDetailRoute?
+    private var timelineDetailActive: Bool { statsDetailRoute != nil || !timelinePath.isEmpty }
     @State private var confirmDeleteBgID: String? = nil
     @State private var mottoDraft: String = ""
     @State private var mottoJustSaved: Bool = false
@@ -4140,39 +4133,12 @@ struct ContentView: View {
         guard !timelineDetailActive, !dockWaveStack.isAnimating else { return }
         let day = Calendar.current.startOfDay(for: date)
         selectedStatsDetailDate = day
-        statsDetailProgress = 0
         detailScrollCoverage = FocusScrollEdgeCoverage()
-        statsDetailAnimating = true
-        statsDetailDate = day
+        statsDetailRoute = StatsDetailRoute(date: day)
     }
 
     private func resetStatsDayPresentation() {
-        statsDetailAnimationTask?.cancel()
-        statsDetailAnimationTask = nil
-        statsDetailDate = nil
-        statsDetailProgress = 0
-        statsDetailAnimating = false
-        statsDetailDragging = false
-    }
-
-    private func animateStatsDetail(to target: CGFloat, dismiss: Bool = false) {
-        statsDetailAnimationTask?.cancel()
-        statsDetailDragging = false
-        guard !accessibilityReduceMotion else {
-            statsDetailProgress = target
-            statsDetailAnimating = false
-            if dismiss { resetStatsDayPresentation() }
-            return
-        }
-        let duration = max(0.16, 0.40 * Double(abs(target - statsDetailProgress)))
-        statsDetailAnimating = true
-        withAnimation(.easeInOut(duration: duration)) { statsDetailProgress = target }
-        statsDetailAnimationTask = Task { @MainActor in
-            try? await Task.sleep(for: .seconds(duration))
-            guard !Task.isCancelled else { return }
-            statsDetailAnimating = false
-            if dismiss { resetStatsDayPresentation() }
-        }
+        statsDetailRoute = nil
     }
 
     private var monthlyHourlyBins: [(hour: Int, minutes: Int)] {
@@ -4354,7 +4320,7 @@ struct ContentView: View {
         task?.cancel()
     }
 
-    private var moriDetailSpaceView: some View {
+    private func moriDetailSpaceView(viewport: CGRect) -> some View {
         MoriDetailSpaceView(
             action: moriBehaviorFrame.action,
             accentColor: accentColor,
@@ -4368,6 +4334,8 @@ struct ContentView: View {
             isPresented: moriSpaceContentVisible,
             isClosing: moriTransitionDirection == .closing,
             revealProgress: moriRevealProgress,
+            portalSource: moriSourceFrame,
+            portalViewport: viewport,
             heroVisible: moriSpaceContentVisible,
             onHeroFrameReady: {
                 if moriTargetPreparing { moriTargetFrameReady = true }
@@ -4649,7 +4617,6 @@ struct ContentView: View {
             .onChange(of: accessibilityReduceMotion) { _, reduced in
                 if reduced {
                     settleInterruptedMoriTransition()
-                    if statsDetailDate != nil { animateStatsDetail(to: 1) }
                 }
             }
             .onDisappear { pendingEndSessionID = nil; confirmDeleteBgTask?.cancel(); mottoResetTask?.cancel(); photoLoadTask?.cancel(); settleInterruptedMoriTransition(); resetStatsDayPresentation() }
@@ -4720,11 +4687,13 @@ struct ContentView: View {
                     // with the same progress; never slice them with a radial mask.
                     // The full-screen Metal particle wave remains ABOVE both.
                     moriThemeBackdrop
+                        .modifier(MoriPortalOptics(progress: moriRevealProgress, source: moriSourceFrame,
+                                                    viewport: transitionGeometry.frame(in: .global)))
                         .mask(MoriWaveMask(progress: moriRevealProgress, source: moriSourceFrame))
                         .ignoresSafeArea(.container)
                         .allowsHitTesting(false)
                         .zIndex(1)
-                    moriDetailSpaceView
+                    moriDetailSpaceView(viewport: transitionGeometry.frame(in: .global))
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .allowsHitTesting(moriSpaceContentVisible && !moriWaveIsActive)
                         .accessibilityHidden(!moriSpaceContentVisible || moriWaveIsActive)
@@ -4861,7 +4830,6 @@ struct ContentView: View {
             let layers = dockWaveStack.layers
             ZStack {
                 ForEach(layers) { layer in
-                    let index = layers.firstIndex(where: { $0.id == layer.id }) ?? 0
                     let ownsPage = dockWaveStack.owns(layer.id)
                     let interactive = ownsPage && !dockWaveStack.isAnimating
                     activeTabContent(tab: layer.tab, profile: profile, ownsPage: ownsPage)
@@ -4873,9 +4841,12 @@ struct ContentView: View {
                             }
                         })
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .mask {
-                            FocusDockLayerMask(layer: layer, coveringLayers: Array(layers.dropFirst(index + 1)), now: now)
-                        }
+                        // Draw an opaque, theme-identical page behind each
+                        // incoming native view. Its geometrical reveal covers
+                        // the outgoing page; never subtract its alpha.
+                        .background { pageBackdrop }
+                        .clipShape(FocusDockRevealShape(progress: layer.progress(at: now),
+                                                        anchorX: layer.anchorX))
                         .allowsHitTesting(interactive)
                         .accessibilityHidden(!interactive)
                 }
@@ -4936,26 +4907,19 @@ struct ContentView: View {
                                 }
                             }
                     }
-                .opacity(1 - Double(statsDetailProgress))
-                .allowsHitTesting(statsDetailDate == nil)
-                .accessibilityHidden(statsDetailDate != nil)
-                .overlayPreferenceValue(FocusInsightAnchorKey.self) { anchors in
-                    GeometryReader { geometry in
-                        if let date = statsDetailDate {
-                            let fallback = CGRect(x: geometry.size.width * 0.5 - 28,
-                                                  y: 90, width: 56, height: 40)
-                            let source = anchors[date].map { geometry[$0] } ?? fallback
-                            statsDayPresentation(date: date, profile: profile,
-                                                 source: source, size: geometry.size)
-                        }
-                    }
-                }
                 .background { pageBackdrop }
                 .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(for: TimelineRoute.self) { route in
                     timelineDestination(route, profile: profile)
                 }
             }
+            // Keep the same backdrop behind the navigation host itself,
+            // including during its native modal presentation and return.
+            .background { pageBackdrop }
+        }
+        .sheet(item: $statsDetailRoute) { route in
+            statsDayPresentation(date: route.date)
+                .focusNavigationDestination(route.id, in: statsDetailNamespace, enabled: !accessibilityReduceMotion)
         }
     }
 
@@ -4963,7 +4927,7 @@ struct ContentView: View {
     // wallpaper without exposing a second set of records during a push/pop.
     private var pageBackdrop: some View {
         ZStack {
-            effectiveColorScheme == .dark ? Color.black : Color.white
+            themeCanvas
             backgroundLayer
         }
         .ignoresSafeArea()
@@ -5054,11 +5018,13 @@ struct ContentView: View {
 
     private var moriThemeBackdrop: some View {
         ZStack {
-            // Use the same background as the source page with a translucent
-            // legibility veil. The underlying tab is never visible through it.
-            effectiveColorScheme == .dark ? Color(white: 0.18) : Color.white
+            // Same opaque theme canvas as the source; only photos use a
+            // restrained readable veil. Solid custom colors stay unchanged.
+            themeCanvas
             backgroundLayer
-            Rectangle().fill(effectiveColorScheme == .dark ? Color(white: 0.23).opacity(0.70) : Color.white.opacity(hasActiveBgImage ? 0.64 : 0.20))
+            if hasActiveBgImage {
+                Rectangle().fill(effectiveColorScheme == .dark ? Color(white: 0.23).opacity(0.62) : Color.white.opacity(0.56))
+            }
         }
     }
 
@@ -5609,7 +5575,8 @@ struct ContentView: View {
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                            .focusInsightAnchor(Calendar.current.startOfDay(for: statsAnchorDate))
+                            .focusInsightNavigationSource(Calendar.current.startOfDay(for: statsAnchorDate),
+                                                          in: statsDetailNamespace, enabled: !accessibilityReduceMotion)
                             .accessibilityHint(l10n.statsDayDetailHint)
                             .accessibilityIdentifier("insights.day.detail")
                         } else {
@@ -5752,7 +5719,8 @@ struct ContentView: View {
                     .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
                 .buttonStyle(.plain)
-                .focusInsightAnchor(Calendar.current.startOfDay(for: date))
+                .focusInsightNavigationSource(Calendar.current.startOfDay(for: date),
+                                                      in: statsDetailNamespace, enabled: !accessibilityReduceMotion)
                 .focusSurfacePulse(accent: accentColor, cornerRadius: AppRadius.card)
                 .accessibilityLabel("\(date.formatted(.dateTime.weekday(.wide).month().day().locale(currentLocale))) · \(l10n.formatShortDuration(total)) · \(l10n.taskSessionCount(dayRecords.count))")
             }
@@ -5825,7 +5793,8 @@ struct ContentView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .focusInsightAnchor(Calendar.current.startOfDay(for: date))
+                        .focusInsightNavigationSource(Calendar.current.startOfDay(for: date),
+                                                      in: statsDetailNamespace, enabled: !accessibilityReduceMotion)
                         .focusSurfacePulse(accent: accentColor, cornerRadius: AppRadius.card)
                         .accessibilityLabel("\(date.formatted(.dateTime.year().month(.wide).day().weekday(.wide).locale(currentLocale))) · \(l10n.taskSessionCount(dayRecords.count)) · \(l10n.formatShortDuration(total))")
                     } else {
@@ -5896,14 +5865,14 @@ struct ContentView: View {
         }
     }
 
-    private func statsDayPresentation(date: Date, profile: DeviceLayoutProfile,
-                                      source: CGRect, size: CGSize) -> some View {
-        let headerHeight: CGFloat = 50
-        let feather = FocusScrollEdgeCoverage.feather(viewportHeight: size.height)
-        let cardWidth = max(1, min(size.width, profile.contentMaxWidth) - 2 * profile.horizontalMargin)
-        let target = CGRect(x: (size.width - cardWidth) / 2, y: headerHeight + 16,
-                            width: cardWidth, height: 78)
-        return ZStack {
+    private func statsDayPresentation(date: Date) -> some View {
+        // The same system sheet + matched transition source/destination used
+        // by New Task. No duplicate card, cropped overlay or whole-page fade.
+        GeometryReader { geometry in
+            let profile = DeviceLayoutProfile.resolve(width: geometry.size.width, height: geometry.size.height,
+                                                      hSize: horizontalSizeClass)
+            let headerHeight: CGFloat = 50
+            let feather = FocusScrollEdgeCoverage.feather(viewportHeight: geometry.size.height)
             ZStack {
                 statsDayDetailScreen(date: date, profile: profile)
                     .contentMargins(.top, headerHeight + 16, for: .scrollContent)
@@ -5914,12 +5883,14 @@ struct ContentView: View {
                         .frame(height: headerHeight + feather)
                         .frame(maxHeight: .infinity, alignment: .top)
                         .allowsHitTesting(false)
+                        .accessibilityHidden(true)
                 }
                 if detailScrollCoverage.showsBottomMaterial {
                     FocusFloatingChromeFrost(top: false, coverage: detailScrollCoverage.bottom)
                         .frame(height: feather)
                         .frame(maxHeight: .infinity, alignment: .bottom)
                         .allowsHitTesting(false)
+                        .accessibilityHidden(true)
                 }
             }
             .overlay(alignment: .top) {
@@ -5929,9 +5900,7 @@ struct ContentView: View {
                         .foregroundStyle(.primary)
                         .lineLimit(1)
                     HStack {
-                        Button {
-                            animateStatsDetail(to: 0, dismiss: true)
-                        } label: {
+                        Button { statsDetailRoute = nil } label: {
                             Image(systemName: "chevron.left")
                                 .font(.system(size: 16, weight: .semibold))
                                 .foregroundStyle(.primary)
@@ -5949,41 +5918,23 @@ struct ContentView: View {
                 }
                 .frame(height: headerHeight)
             }
-            .modifier(FocusInsightContentReveal(progress: statsDetailProgress))
-            .accessibilityHidden(statsDetailAnimating || statsDetailDragging)
-            .allowsHitTesting(!statsDetailAnimating && !statsDetailDragging)
-
-            if !accessibilityReduceMotion {
-                FocusInsightMorphSurface(progress: statsDetailProgress, source: source, target: target,
-                                         useLiquidGlass: useLiquidGlass, scheme: effectiveColorScheme)
-            }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .contentShape(Rectangle())
-        .onAppear { animateStatsDetail(to: 1) }
-        .accessibilityAction(.escape) { animateStatsDetail(to: 0, dismiss: true) }
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 12, coordinateSpace: .local)
-                .onChanged { value in
-                    guard !statsDetailAnimating else { return }
-                    let dx = value.translation.width
-                    let dy = value.translation.height
-                    guard statsDetailDragging || (value.startLocation.x <= 22 &&
-                            dx > 0 && abs(dx) > abs(dy) * 1.35) else { return }
-                    statsDetailDragging = true
-                    var transaction = Transaction(animation: nil)
-                    transaction.disablesAnimations = true
-                    withTransaction(transaction) {
-                        statsDetailProgress = min(1, max(0, 1 - dx / max(1, size.width)))
-                    }
-                }
-                .onEnded { value in
-                    guard statsDetailDragging else { return }
-                    let shouldDismiss = value.translation.width > size.width * 0.27 ||
-                        value.predictedEndTranslation.width > size.width * 0.40
-                    animateStatsDetail(to: shouldDismiss ? 0 : 1, dismiss: shouldDismiss)
-                }
-        )
+        .background { pageBackdrop }
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+        // Retain the outer-edge return gesture without intercepting row
+        // swipes. Dismissal still uses the system's matched transition.
+        .simultaneousGesture(DragGesture(minimumDistance: 20, coordinateSpace: .local)
+            .onEnded { value in
+                guard value.startLocation.x <= 22,
+                      value.translation.width > 72,
+                      value.translation.width > abs(value.translation.height) * 1.35 else { return }
+                statsDetailRoute = nil
+            })
+        .accessibilityAction(.escape) { statsDetailRoute = nil }
+        .environment(\.locale, currentLocale)
+        .preferredColorScheme(effectivePreferredColorScheme)
+        .tint(accentColor)
     }
 
     private func statsDayDetailScreen(date: Date, profile: DeviceLayoutProfile) -> some View {

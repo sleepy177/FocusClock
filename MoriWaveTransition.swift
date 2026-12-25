@@ -187,31 +187,65 @@ enum FocusDockWaveDesign {
     static var duration: Double { style.duration }
 }
 
-// Complementary reveal masks let the shared background remain stationary.
-// The outgoing page is covered only where a later page has arrived; it
-// cannot flash white, overlap text, or disappear in a global crossfade.
-struct FocusDockLayerMask: View {
-    let layer: FocusDockWaveStack.Layer
-    let coveringLayers: [FocusDockWaveStack.Layer]
-    let now: CFTimeInterval
+// The whole new page carries the same opaque theme canvas; only the new
+// region is geometrically clipped. An outgoing page is never erased where
+// the incoming page has partial alpha (which otherwise creates a visible hole).
+// Keep a real native page hierarchy, with no bitmap shader between a List
+// or native glass and the system compositor.
+struct FocusDockRevealShape: Shape {
+    let progress: Double
+    let anchorX: CGFloat
 
-    var body: some View {
-        GeometryReader { proxy in
-            let viewport = proxy.frame(in: .global)
-            ZStack {
-                mask(for: layer, viewport: viewport)
-                ForEach(coveringLayers) { covering in
-                    mask(for: covering, viewport: viewport)
-                        .blendMode(.destinationOut)
-                }
-            }
-            .compositingGroup()
+    func path(in rect: CGRect) -> Path {
+        if progress >= 0.999 { return Path(rect) }
+        if progress <= 0.001 { return Path() }
+        let source = CGRect(x: rect.width * anchorX - 12, y: rect.height - 8, width: 24, height: 24)
+        let front = WaveFront(progress: progress, source: source, size: rect.size,
+                              style: FocusDockWaveDesign.style)
+        if front.hasCleared { return Path(rect) }
+        guard front.launched else { return Path() }
+        let radius = max(0, front.radius)
+        var result = Path()
+        for i in 0...96 {
+            let theta = Double(i) * 2 * .pi / 96
+            let bend = front.swell * (0.62 * sin(2 * theta + front.time * 1.1) +
+                                      0.38 * sin(3 * theta - front.time * 1.5 + 1.7))
+            let r = max(0, radius - bend)
+            let point = CGPoint(x: rect.minX + front.origin.x + CGFloat(r * cos(theta)),
+                                y: rect.minY + front.origin.y + CGFloat(r * sin(theta)))
+            if i == 0 { result.move(to: point) } else { result.addLine(to: point) }
         }
+        result.closeSubpath()
+        return result
+    }
+}
+
+/// One window-space wave drives the optical surface of the live theme
+/// backdrop and each rasterizable health tile. At rest the original material
+/// is drawn unmodified. Native controls and the same Metal orb stay separate.
+struct MoriPortalOptics: AnimatableModifier {
+    var progress: Double
+    let source: CGRect
+    let viewport: CGRect
+    var animatableData: Double {
+        get { progress }
+        set { progress = newValue }
     }
 
-    private func mask(for layer: FocusDockWaveStack.Layer, viewport: CGRect) -> some View {
-        let source = CGRect(x: viewport.minX + viewport.width * layer.anchorX - 12,
-                            y: viewport.maxY - 8, width: 24, height: 24)
-        return MoriWaveMask(progress: layer.progress(at: now), source: source, style: FocusDockWaveDesign.style)
+    func body(content: Content) -> some View {
+        let p = min(1, max(0, progress))
+        let origin = MoriWaveGeometry.localFrame(source, in: viewport)
+        let front = WaveFront(progress: p, source: origin, size: viewport.size, style: MoriWaveDesign.style)
+        return content.visualEffect { effect, geometry in
+            let localFrame = geometry.frame(in: .global)
+            let localOrigin = CGPoint(x: front.origin.x + viewport.minX - localFrame.minX,
+                                      y: front.origin.y + viewport.minY - localFrame.minY)
+            effect.layerEffect(ShaderLibrary.default.moriPortalLens(
+                .float2(localOrigin), .float(Float(front.radius)),
+                .float(Float(min(1, max(0, front.energy + front.gravity / 35)))),
+                .float(Float(p)), .boundingRect),
+                maxSampleOffset: CGSize(width: 42, height: 42),
+                isEnabled: p > 0.001 && p < 0.999 && viewport.width > 0 && source.width > 0)
+        }
     }
 }

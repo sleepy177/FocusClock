@@ -1,4 +1,5 @@
 #include <metal_stdlib>
+#include <SwiftUI/SwiftUI_Metal.h>
 using namespace metal;
 
 struct Particle {
@@ -453,6 +454,13 @@ vertex VertexOut moriParticleVertex(
         : mix(float3(0.26, 0.36, 0.62), float3(0.08, 0.28, 0.67), groupDepth);
     color = mix(color, thoughtInk, beadPresence);
     float beadGlow = groupLeader ? beadPresence * (0.55 + 0.20 * groupDepth) : 0.0;
+    // Full-space entry uses the same particles, lit by a narrow optical
+    // band. Keep the monochrome resting sphere and existing coverage.
+    float portalGlow = bloom * smoothstep(0.66, 1.0, waveBand);
+    float3 portalInk = mix(float3(0.30, 0.56, 0.88), float3(0.58, 0.48, 0.81),
+                           0.5 + 0.5 * sin(ringPhase * 0.64));
+    color = mix(color, portalInk, portalGlow * 0.68);
+    beadGlow = max(beadGlow, portalGlow * 0.30);
 
     VertexOut out;
     float clipDepth = clamp(0.5 - pos.z * 0.12, 0.0, 1.0);
@@ -483,40 +491,74 @@ fragment float4 moriParticleFragment(VertexOut in [[stage_in]], float2 pointCoor
 }
 
 
-// SwiftUI distortion shader for the health-card-to-Mori transition.
-// The card surface spirals around its own center while the center collapses
-// toward a singularity; the companion SwiftUI transform carries the card
-// toward Mori's on-screen position.
-[[ stitchable ]] float2 moriCardSuction(
-    float2 position,
-    float progress,
-    float phase,
-    float2 size
+// Inverse optical mapping of the actual on-screen card. Radial strain
+// stretches it along the singularity, tangential compression sends it
+// into the orbit, and a differential twist curls the far side behind it.
+// RGB sampling separates wavelengths at the moving, warped edges.
+[[ stitchable ]] half4 moriCardSuction(
+    float2 position, SwiftUI::Layer layer,
+    float progress, float phase, float2 inward, float overscan, float4 bounds
 ) {
-    float2 center = size * 0.5;
-    float2 delta = position - center;
-    float distanceToCenter = length(delta);
-    float normalizedDistance = distanceToCenter / max(1.0, length(size) * 0.5);
-    float radialFalloff = exp(-normalizedDistance * 3.4);
-    float eased = smoothstep(0.0, 1.0, clamp(progress, 0.0, 1.0));
+    float p = clamp(progress, 0.0, 1.0);
+    float2 center = bounds.xy + bounds.zw * 0.5;
+    float2 ext = max(float2(1.0), bounds.zw * 0.5 - overscan);
+    inward = normalize(inward + float2(1e-5, 0.0));
+    float2 tangent = float2(-inward.y, inward.x);
+    float2 d = position - center;
+    float x = dot(d, inward);
+    float y = dot(d, tangent);
+    float pulse = sin(M_PI_F * p);
+    float contraction = max(0.018, pow(1.0 - p, 1.35));
+    float stretch = contraction * (1.0 + 2.30 * pulse);
+    float squeeze = contraction * (1.0 - 0.62 * pulse);
+    float span = max(1.0, length(ext));
+    // A continuous hook-like tide; sampling the inverse removes any
+    // polygon or circular silhouette left by a post-warp clipping mask.
+    float curve = 0.42 * pulse * span;
+    float u = x / stretch;
+    float v = (y - curve * (u / span) * (u / span) * (u < 0.0 ? -1.0 : 1.0)) / squeeze;
+    float spin = (0.64 * pulse + phase * 0.75 * p)
+        * clamp(1.0 - length(float2(u, v)) / (span * 2.0), 0.0, 1.0);
+    float cs = cos(spin), sn = sin(spin);
+    float2 base = center + inward * (u * cs - v * sn)
+                         + tangent * (u * sn + v * cs);
+    // Do not advertise more displacement than the caller's sampling budget.
+    if (any(abs(base - position) > 370.0)) return half4(0.0);
+    float split = min(4.8, (2.4 + 3.2 * p) * pulse);
+    float2 lo = bounds.xy + 0.5;
+    float2 hi = max(lo, bounds.xy + bounds.zw - 0.5);
+    if (any(base < lo - 6.0) || any(base > hi + 6.0)) return half4(0.0);
+    half4 central = layer.sample(clamp(base, lo, hi));
+    half4 warm = layer.sample(clamp(base + tangent * split + inward * (split * 0.38), lo, hi));
+    half4 cool = layer.sample(clamp(base - tangent * split - inward * (split * 0.38), lo, hi));
+    half alpha = max(central.a, max(warm.a, cool.a) * half(0.72));
+    half3 rgb = half3(warm.r, central.g, cool.b) * half(0.76) + central.rgb * half(0.24);
+    // Preserve premultiplied alpha through the optical fringe.
+    return half4(min(rgb, half3(alpha)), alpha);
+}
 
-    // Spiral angular velocity increases toward the singularity.
-    float angle = eased * (2.8 + phase * 1.4) * radialFalloff;
-    float sine = sin(angle);
-    float cosine = cos(angle);
-    float2 spiral = float2(
-        cosine * delta.x - sine * delta.y,
-        sine * delta.x + cosine * delta.y
-    );
-
-    // Distortion effects use inverse sampling: sample OUTWARD to pinch the
-    // rendered card inward. Sampling toward the centre instead magnifies
-    // the card into a large solid polygon as the progress increases.
-    float pinch = 1.0 + eased * (0.80 + 0.40 * radialFalloff);
-    float ripple = sin(normalizedDistance * 34.0 - eased * 22.0 + phase) *
-        5.0 * eased * radialFalloff;
-    float2 direction = delta / max(distanceToCenter, 0.001);
-    float2 warped = center + spiral * pinch + direction * ripple;
-    float2 displacement = clamp(warped - position, float2(-160.0), float2(160.0));
-    return position + displacement * eased;
+// A compact gravitational lens shared by the actual theme backdrop and each
+// rasterizable health tile. Native glass/MTKView are kept in their own live
+// hierarchy, not sampled as if they were bitmap layers.
+[[ stitchable ]] half4 moriPortalLens(
+    float2 position, SwiftUI::Layer layer,
+    float2 origin, float radius, float energy, float phase, float4 b
+) {
+    float2 d = position - origin;
+    float r = max(1.0, length(d));
+    float2 n = d / r;
+    float2 t = float2(-n.y, n.x);
+    float band = (r - radius) / 46.0;
+    float pulse = exp(-band * band) * energy;
+    float2 displacement = (n * (18.0 + 6.0 * sin(phase * 6.0)) + t * 9.0) * pulse;
+    float2 source = position + displacement;
+    float2 split = (n * 2.8 + t * 1.4) * pulse;
+    float2 lo = b.xy + 0.5, hi = max(lo, b.xy + b.zw - 0.5);
+    half4 middle = layer.sample(clamp(source, lo, hi));
+    half4 warm = layer.sample(clamp(source + split, lo, hi));
+    half4 cool = layer.sample(clamp(source - split, lo, hi));
+    half3 refracted = half3(warm.r, middle.g, cool.b);
+    half3 sheen = half3(0.48, 0.67, 0.98) * middle.a;
+    half edge = half(exp(-band * band * 7.0) * energy * 0.15);
+    return half4(min(mix(refracted, sheen, edge), half3(middle.a)), middle.a);
 }

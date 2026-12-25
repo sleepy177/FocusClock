@@ -7,8 +7,13 @@
 档案创建时分支 HEAD：`e39747130c82322a7ad95bfae041cdd82bd0a869`
 仓库：`sleepy177/FocusClock`  
 工作分支：`work/mori-life-system`  
-本次设备编译源码 `dea1825c22be2907f2c1ff20f928d9dae89e4263`
+最近已验证设备编译源码 `ddb421b05dbab7e2d531d89940ef3c0feba9f6e3`
 稳定分支：`main`（禁止擅自修改、合并或重置）
+
+## 12 月 25 日 18:56 · 单次演示临时文件清理、原录制继续排队
+
+- 18:42 第一份真实 148.433 秒片段已交付，消息确认，未重发。最后一次短续录 [run 51772448429](https://github.com/sleepy177/FocusClock/actions/runs/51772448429) 固定产品版本 e9ef05b89135f4ac5ffe1bfe025e084cdb3f1b9f（和 ddb421b 真机 #776 产品源码相同；compare 仅临时两文件与 Docs）。模型准备已完成，Apple Silicon build 仍 queued，未产出录像，不声称第二段成功。
+- 此专用 run 没有 concurrency/cancel-in-progress，checkout@v4 [官方默认行为](https://github.com/actions/checkout/tree/v4#usage) 固定 push event SHA，实际 run head_sha 已核；后续正常 Device Release 使用不同 runner 标签 macos-26-intel 与独立含 SHA 的 concurrency，不会因本次分支清理而把 #776 短续录切换到新源码。主 Dot 明确批准先清理临时 workflow 与驱动，保留原唯一排队 run 待核实。绝不触发第三次录制、重跑该 demo 或自动模拟器；待现有 run 真实结果再补档。清理不含产品源码与 build marker。
 
 ## 12 月 25 日 18:42 · #776 一次演示交付及最后短续录
 

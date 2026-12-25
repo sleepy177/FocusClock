@@ -55,6 +55,7 @@ struct MoriPresentedExpansion {
 /// sampled into real point sprites; there is no analytic core primitive.
 enum MoriParticleDesign {
     static let bodyCount = 36_864
+    static let thoughtGroupCount = 60
     static let eyeColumns = 16
     static let eyeRows = 28
     static let eyeCenters: [(Float, Float)] = [(-0.17, -1), (0.17, 1)]
@@ -263,6 +264,7 @@ struct MoriParticleView: UIViewRepresentable {
             var chatBodyRollTo: Float
             var darkBackground: Float
             var actionRelease: Float
+            var reducedMotion: Float
         }
 
         private var device: MTLDevice?
@@ -651,7 +653,8 @@ struct MoriParticleView: UIViewRepresentable {
                 chatBodyRollFrom: chatFromPose.bodyRoll,
                 chatBodyRollTo: chatTargetPose.bodyRoll,
                 darkBackground: darkBackground ? 1 : 0,
-                actionRelease: reduceMotion || fullScreen ? 0 : actionReleaseMotion.value(at: frameTime)
+                actionRelease: reduceMotion || fullScreen ? 0 : actionReleaseMotion.value(at: frameTime),
+                reducedMotion: reduceMotion ? 1 : 0
             )
             encoder.setRenderPipelineState(pipeline)
             if let depthState { encoder.setDepthStencilState(depthState) }

@@ -32,6 +32,22 @@ enum FocusLiveActivityCoordinator {
         }
     }
 
+    /// The journal is the already verified first logical end, independent
+    /// of a failed raw idle-plan write. The Activity is only a projection.
+    /// A fresh effective read must permit retiring that exact old ID, and
+    /// finalize checks the actual owner again while serializing ActivityKit.
+    @discardableResult
+    static func finishJournaled(_ committedJournal: FocusWidgetPendingCompletion,
+                                langRaw: String? = nil, showCompleted: Bool) -> Task<Void, Never> {
+        guard FocusActivitySessionPolicy.mayRequestJournaledFinish(committedJournal,
+            observation: FocusWidgetSharedStore.readForMutation()) else { return Task {} }
+        let snapshot = committedJournal.snapshot
+        return finish(sessionID: committedJournal.id, completedNaturally: committedJournal.completedNaturally,
+                      modeRaw: snapshot.modeRaw, title: snapshot.title, colorHex: snapshot.colorHex,
+                      totalSeconds: snapshot.totalSeconds, recordedSeconds: committedJournal.recordedSeconds,
+                      langRaw: langRaw ?? snapshot.languageRaw ?? "zh-Hans", showCompleted: showCompleted)
+    }
+
     @discardableResult
     static func clearOrphansIfIdle() -> Task<Void, Never> {
         queue.enqueue { await clearIdleActivities(preserve: nil) }

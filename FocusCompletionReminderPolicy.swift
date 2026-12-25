@@ -48,6 +48,21 @@ struct FocusCompletionReminderChanges: Equatable {
     let schedule: FocusCompletionReminderPlan?
 }
 
+/// The notification delegate suppresses our owned reminder while the app
+/// is foregrounded. A brief inactive sheet/Control Center is not a known
+/// background interval, so it must not reset this process-local window.
+struct FocusForegroundSoundWindow {
+    private(set) var since: Date?
+
+    mutating func becameActive(at now: Date) {
+        if since == nil { since = now }
+    }
+
+    mutating func enteredBackground() {
+        since = nil
+    }
+}
+
 enum FocusCompletionReminderPolicy {
     static let enabledKey = "focusclock.notifications.completion.enabled.v1"
     static let everEnabledKey = "focusclock.notifications.completion.everEnabled.v1"
@@ -103,12 +118,17 @@ enum FocusCompletionReminderPolicy {
     }
 
     /// Foreground arrivals are suppressed by the application notification
-    /// delegate. If an accepted background reminder has had time to fire,
-    /// don't play the old in-app completion sound a second time on return.
-    /// This is deliberately not proof of system delivery.
+    /// delegate. A known continuous foreground deadline therefore needs
+    /// the selected app sound even when the timer callback was delayed.
+    /// Only an actual background/unknown interval may use the accepted
+    /// reminder's late-return heuristic; acceptance is not delivery proof.
     static func shouldPlayForegroundSound(enabled: Bool, sessionID: UUID, completedAt: Date?,
-                                          now: Date, accepted: FocusCompletionReminderPlan?) -> Bool {
+                                          now: Date, accepted: FocusCompletionReminderPlan?,
+                                          foregroundSince: Date? = nil) -> Bool {
         guard enabled else { return false }
+        if let completedAt, let foregroundSince, foregroundSince <= completedAt, completedAt <= now {
+            return true
+        }
         guard let completedAt, let accepted, accepted.sessionID == sessionID, accepted.sound,
               abs(accepted.deadline.timeIntervalSince(completedAt)) < 0.1,
               now.timeIntervalSince(completedAt) > 2 else { return true }

@@ -165,6 +165,7 @@ jobs:
           widget_snapshot = pathlib.Path("FocusWidgetSnapshot.swift").read_text()
           activity_policy = pathlib.Path("FocusActivitySessionPolicy.swift").read_text()
           activity_coordinator = pathlib.Path("FocusLiveActivityCoordinator.swift").read_text()
+          projection_host = pathlib.Path("Scripts/FocusProjectionTerminalCheck.swift").read_text()
           project = pathlib.Path("project.yml").read_text()
           mori_appearance = pathlib.Path("MoriAppearance.swift").read_text()
           home_widget = pathlib.Path("FocusHomeWidget.swift").read_text()
@@ -688,7 +689,33 @@ jobs:
               "App and widget publish through the one logical ActivityKit coordinator": all(t in app for t in ("FocusLiveActivityCoordinator.refresh(sessionID: id", "FocusLiveActivityCoordinator.finish(sessionID: event.id", "FocusLiveActivityCoordinator.clearOrphansIfIdle()", "snapshot.sessionID = UUID()")) and "FocusLiveActivityManager" not in app and all(t in widget_intents for t in ("FocusLiveActivityCoordinator.refresh(sessionID: id", "FocusLiveActivityCoordinator.finish(sessionID: committed.id")) and "FocusWidgetActivityBridge" not in widget_intents and project.count("- FocusActivitySessionPolicy.swift") == 2 and project.count("- FocusLiveActivityCoordinator.swift") == 2,
               "Cached signed widget controls are bound to their rendered session and phase": "func acceptsWidgetCommand" in activity_policy and "guard hasSharedContainer" in activity_policy and "expectedPhase == (snapshot.isPaused" in activity_policy and "if currentFallback { return true }" in activity_policy and "FocusActivitySessionPolicy.acceptsWidgetCommand" in widget_intents and "ToggleFocusWidgetIntent(snapshot: snapshot)" in home_widget and "ToggleFocusWidgetIntent(snapshot: snapshot)" in today_widget and "EndFocusWidgetIntent(snapshot: snapshot)" in home_widget and "EndFocusWidgetIntent(snapshot: snapshot)" in today_widget and "ToggleFocusWidgetIntent(currentFallback: true)" in home_widget and "EndFocusWidgetIntent(currentFallback: true)" in home_widget,
               "ActivityKit writes are serialized across await and use current persistent session ownership": all(t in activity_policy for t in ("FocusActivitySerialQueue", "await predecessor.value", "await operation()", "snapshot.sessionID == sessionID", "UUID(uuidString: attributeID) == sessionID", "func partition")) and all(t in activity_coordinator for t in ("private static let queue = FocusActivitySerialQueue()", "queue.enqueue", "FocusWidgetSharedStore.readForMutation()", "current(sessionID) != nil", "let latest = current(sessionID)", "FocusActivitySessionPolicy.partition", "FocusActivityAttributes(sessionID: sessionID.uuidString)", "FocusActivitySessionPolicy.matches", "mayRetireActivity(sessionID) == true", "clearIdleActivities(preserve:")) and "Activity<FocusActivityAttributes>.activities.first" not in activity_coordinator and "UUID().uuidString" not in activity_coordinator,
-              "Live Activity finish is published only after verified idle timer write": "if syncHomeWidget(ending: event) {" in app and "pendingIdlePublication = event" in app and app.index("if syncHomeWidget(ending: event) {", app.index("private func finishSession")) < app.index("publishFinishedActivity(event)", app.index("private func finishSession")) and widget_intents.index("guard let committed = FocusWidgetSharedStore.enqueuePendingCompletion(") < widget_intents.index("FocusWidgetSharedStore.commit(snapshot.idleAfterOneTimeFocus(), basedOn: idleBase)") < widget_intents.index("FocusLiveActivityCoordinator.finish(sessionID: committed.id"),
+              "Live Activity finish requires verified raw idle or exact committed journal and effective owner": (
+                  all(x in app for x in ("if syncHomeWidget(ending: event) {", "pendingIdlePublication = event",
+                      "if let journal {", "FocusLiveActivityCoordinator.finishJournaled(journal", "showCompleted: journal.completedNaturally",
+                      "FocusLiveActivityCoordinator.finishJournaled(journal, showCompleted: false)", "publishFinishedActivity(event)"))
+                  and app.index("if syncHomeWidget(ending: event) {", app.index("private func finishSession")) < app.index("publishFinishedActivity(event)", app.index("private func finishSession"))
+                  and app.index("pendingIdlePublication = event", app.index("private func finishSession")) < app.index("FocusLiveActivityCoordinator.finishJournaled(journal", app.index("private func finishSession"))
+                  and all(x in activity_policy for x in ("func mayRequestJournaledFinish", "committedJournal.isExactEndedEvent",
+                      "observation?.mayRetireActivity(committedJournal.id) == true"))
+                  and all(x in activity_coordinator for x in ("func finishJournaled", "FocusActivitySessionPolicy.mayRequestJournaledFinish",
+                      "observation: FocusWidgetSharedStore.readForMutation()", "return finish(sessionID: committedJournal.id",
+                      "mayRetireActivity(sessionID) == true"))
+                  and widget_intents.index("guard let committed = FocusWidgetSharedStore.enqueuePendingCompletion(") < widget_intents.index("FocusWidgetSharedStore.commit(snapshot.idleAfterOneTimeFocus(), basedOn: idleBase)") < widget_intents.index("FocusLiveActivityCoordinator.finishJournaled(committed, showCompleted: false)") < widget_intents.index("FocusLiveActivityCoordinator.finish(sessionID: committed.id")
+                  and all(x in projection_host for x in ("second raw publication rejected", "verified terminal independently permits same-ID projection retirement",
+                      "unreadable storage cannot retire activity", "older journal may retire A while distinct B is live",
+                      "break or short round can retire Activity without inventing history"))),
+              "owned reminder suppresses system foreground sound but preserves known foreground app completion": (
+                  all(x in completion_reminder_policy for x in ("FocusForegroundSoundWindow", "if since == nil { since = now }",
+                      "mutating func enteredBackground()", "foregroundSince <= completedAt", "completedAt <= now",
+                      "now.timeIntervalSince(completedAt) > 2"))
+                  and all(x in completion_notifications for x in ("private var foregroundSoundWindow", "foregroundSoundWindow.becameActive(at: now)",
+                      "foregroundSoundWindow.enteredBackground()", "foregroundSince: foregroundSoundWindow.since"))
+                  and all(x in app for x in ("if scenePhase == .active { completionNotificationManager.noteForeground() }",
+                      "if newPhase == .background {\n            completionNotificationManager.noteBackground()",
+                      "if newPhase == .active {\n        completionNotificationManager.noteForeground()"))
+                  and all(x in projection_host for x in ("transient inactive does not reset", "late in-app callback still plays selected sound",
+                      "deadline before real return keeps existing possible-background dedupe", "user disabled completion sound",
+                      "different logical reminder cannot suppress"))),
               "widget completion events use independent persistent keys": "pendingCompletionKeyPrefix" in widget_snapshot and "loadPendingCompletions()" in app,
               "widget completion queue is acknowledged after persistence": "acknowledgePendingCompletions(" in app,
               "widget completion replay uses a stable record ID": "id: completion.id" in app,
@@ -1042,6 +1069,12 @@ jobs:
         run: |
           xcrun --sdk macosx swiftc -sdk "$(xcrun --sdk macosx --show-sdk-path)" -parse-as-library MoriLifeSystem.swift MoriConversationStorage.swift MoriAIService.swift Scripts/MoriReplyLimitCheck.swift -o "$RUNNER_TEMP/mori-reply-limit-check"
           "$RUNNER_TEMP/mori-reply-limit-check"
+
+      - name: Verify exact journaled Activity retirement and foreground sound using Foundation source on macOS host
+        timeout-minutes: 3
+        run: |
+          xcrun --sdk macosx swiftc -sdk "$(xcrun --sdk macosx --show-sdk-path)" -parse-as-library FocusWidgetSnapshot.swift FocusActivitySessionPolicy.swift FocusCompletionReminderPolicy.swift Scripts/FocusProjectionTerminalCheck.swift -o "$RUNNER_TEMP/focus-projection-terminal-check"
+          "$RUNNER_TEMP/focus-projection-terminal-check"
 
       - name: Verify actual bilingual offline Core ML and private history on native macOS CPU
         timeout-minutes: 6

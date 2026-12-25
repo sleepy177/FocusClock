@@ -5624,11 +5624,13 @@ struct ContentView: View {
         .onChange(of: scenePhase) { _, newPhase in
         if newPhase != .active { pendingEndSessionID = nil; showMoriHistoryClearConfirmation = false }
         if newPhase == .background {
+            completionNotificationManager.noteBackground()
             _ = commitPendingTimerTaskDuration()
             settleInterruptedMoriTransition()
             FocusCompletionNotificationCoordinator.reconcile()
         }
         if newPhase == .active {
+        completionNotificationManager.noteForeground()
         loadDataIfNeeded()
         loadTaskBoardIfNeeded()
         loadBackgroundGalleryIfNeeded()
@@ -5706,6 +5708,7 @@ struct ContentView: View {
         if moriAIEndpoint.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             moriAIEndpoint = "https://zhixu-mori-ai.zhixu-mori.workers.dev"
         }
+        if scenePhase == .active { completionNotificationManager.noteForeground() }
         loadDataIfNeeded()
         // A LiveActivityIntent may launch the process in the background
         // specifically to write the timer. The initial inactive UI must
@@ -8059,6 +8062,11 @@ struct ContentView: View {
         guard let idleBase = FocusWidgetSharedStore.readForMutation(),
               idleBase.knownIdle, idleBase.snapshot.sessionID == authoritative.id,
               FocusWidgetSharedStore.commit(restaged, basedOn: idleBase) else {
+            // No late natural-completion animation for an earlier legacy
+            // end, but a durable journal may safely remove its stale clock.
+            if let journal {
+                FocusLiveActivityCoordinator.finishJournaled(journal, showCompleted: false)
+            }
             reportRecordStorageIssue()
             return false
         }
@@ -8630,8 +8638,9 @@ struct ContentView: View {
                 } else { elapsedSeconds = 0 }
             }
         }
-        // Do not acknowledge a recoverable journal, or publish an Activity
-        // finish, until the actual idle snapshot has been accepted.
+        // Acknowledgement still requires the actual idle plan and durable
+        // history. The already committed exact journal can independently
+        // retire its old projected Activity if the effective owner permits.
         if syncHomeWidget(ending: event) {
             if journal != nil && (saved || !event.requiresHistoryRecord) {
                 FocusWidgetSharedStore.acknowledgePendingCompletions([event.id])
@@ -8639,6 +8648,10 @@ struct ContentView: View {
             publishFinishedActivity(event)
         } else {
             pendingIdlePublication = event
+            if let journal {
+                FocusLiveActivityCoordinator.finishJournaled(journal, langRaw: appLanguage.rawValue,
+                    showCompleted: journal.completedNaturally)
+            }
             reportRecordStorageIssue()
         }
     }

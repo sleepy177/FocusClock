@@ -21,6 +21,16 @@ enum FocusActivitySessionPolicy {
         (snapshot.isRunning || snapshot.isPaused) && snapshot.sessionID == sessionID
     }
 
+    /// Only an independently replayable exact terminal event may retire a
+    /// projected Activity before the second raw idle/next-plan publication.
+    /// The current effective storage must still prove that the same ID is
+    /// no longer live; an unknown or unreadable owner is not evidence.
+    static func mayRequestJournaledFinish(_ committedJournal: FocusWidgetPendingCompletion?,
+                                          observation: FocusWidgetMutationRead?) -> Bool {
+        guard let committedJournal, committedJournal.isExactEndedEvent else { return false }
+        return observation?.mayRetireActivity(committedJournal.id) == true
+    }
+
     /// Signed widgets must act on the exact timer shown in their cached
     /// timeline. Only the deliberately stateless, unsigned fallback controls
     /// may act on the current timer (the screen explicitly says unavailable).

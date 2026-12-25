@@ -10,6 +10,12 @@
 最近已验证设备编译源码 `2b40b030dcaa0349142134f03113fcb23d330e60`
 稳定分支：`main`（禁止擅自修改、合并或重置）
 
+## 12 月 26 日 · 精确终止journal独立退休旧灵动岛、已知连续前台完成声（待设备CI）
+
+- 实源确认App `finishSession` 与Widget `finish` 此前把ActivityKit最终结束绑定到第二次raw idle/next-plan发布成功。有时独立终止journal已真实接受、同一ID的有效`readForMutation`已恢复为终态、App UI/本机提醒都结束，但第二次写失败时没有派发岛卡最终状态，仍留旧运行计时等待前台恢复。现在仅接受真正已验证精确journal，经新的 `mayRequestJournaledFinish` 检查真实有效owner允许退休该ID，调用同一个有序`finishJournaled` → `finalize`，ActivityKit执行中再次检查owner。若同ID仍active/paused、未知/坏数据、未存储则不能早结束；若真实不同新ID已开始仍只结束旧A，绝不终止新B。不提前ack/rewrite journal，旧raw idle/下一计划提交和历史记录验证仍独立必须完成；正常原生完成/Widget即时结束完全保留，旧legacy补偿不弹迟到完成态。依据 Apple [Activity.end/dismissal](https://developer.apple.com/documentation/activitykit/activity/end%28_%3Adismissalpolicy%3A%29) 真实App前后台可请求结束，不保证操作系统及时展示。
+- 可选本机倒计时提醒已明确opt-in，原 `willPresent` 对自家提醒返回空（前台声音由App播放）；旧代码却只要已预约匹配截止并迟到>2秒即压App完成声，即使App从未实际进入后台，可能二者都不响。新增仅进程内连续前台开始时间，实际active建立、真正background清除、普通inactive/系统提示不重置。若真实截止位于这段，保留用户选定的App声；实际跨后台/未知进程仍保留旧可能去重复规则，accepted不等于实际收到，不声称系统送达，更不覆盖用户关闭声音。Apple [ScenePhase](https://developer.apple.com/documentation/swiftui/scenephase)、[前台通知委托](https://developer.apple.com/documentation/usernotifications/unusernotificationcenterdelegate/usernotificationcenter%28_%3Awillpresent%3Awithcompletionhandler%3A%29) 为公开接口。没有新权限、后台常驻或实际通知发送测试。
+- 新增独立有界真正Foundation `Scripts/FocusProjectionTerminalCheck.swift`，用合成专属defaults执行实际clock/journal/mutation：真实A先结束、第二次raw写因有效归属变化被拒、原bytes与journal保持、有效终态许可旧岛X、缺/坏存储明确拒绝、B后来实际开始不受旧A影响，并覆盖自然、休息、短轮/零正计时不添历史、已知前台迟到、真实背景/未知及关闭声音。只校验真实owner与控制策略，不调用ActivityKit或UserNotifications、不使用真实数据。保留全部旧恢复/隐私/通知、几何151/206、在线67及真实Mac CPU双模型54宿主、#787已认可全部视觉。当地源隔离全静态、两YAML已过；下一次真正iPhoneOS Release合并一次，如需用户真机验证只在交付后安排。无模拟器、真实外部网络、Worker部署/main；免费签名AppGroup与系统到点交付仍未完成独立签名设备验收。
+
 ## 12 月 26 日 03:05 · #804真实Mac CPU双模型推理、私有历史及设备IPA最终验收
 
 - 源 `2b40b030dcaa0349142134f03113fcb23d330e60`，[#804 run51832139995](https://github.com/sleepy177/FocusClock/actions/runs/51832139995) 两job真实terminal success；54份实际Git源/资源/manifest/workflow与当地全静态隔离文件逐blob一致。旧恢复/隐私/通知Foundation 55秒、206几何/151控件另3秒、联网有界67另9秒，真实Mac Intel CPU Core ML新宿主48秒、Swift parse/XcodeGen全成功。实际Xcode26.6/iPhoneOS26.5 ARM64 Release **BUILD SUCCEEDED**（336秒），无编译warning；GitHub Actions Node20强制Node24的工具迁移提示不属于App编译错误，后续适当更新经过验证的actions依赖，勿为它重复IPA。

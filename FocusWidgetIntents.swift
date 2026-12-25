@@ -197,10 +197,12 @@ private enum FocusWidgetIntentController {
         guard let idleBase = FocusWidgetSharedStore.readForMutation(),
               idleBase.knownIdle, idleBase.snapshot.sessionID == committed.id,
               FocusWidgetSharedStore.commit(snapshot.idleAfterOneTimeFocus(), basedOn: idleBase) else {
-            // The exact journal still owns the completion. A later
-            // foreground or widget read can safely reconstruct idle.
+            // The exact journal still owns the completion. Do not leave a
+            // running Island/Lock Screen projection awaiting app foreground
+            // simply because publishing the next idle plan failed.
             FocusWidgetSharedStore.postCommand("sync")
             WidgetCenter.shared.reloadAllTimelines()
+            await FocusLiveActivityCoordinator.finishJournaled(committed, showCompleted: false).value
             await reminder.value
             return
         }

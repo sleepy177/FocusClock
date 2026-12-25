@@ -34,6 +34,7 @@ final class FocusCompletionNotificationManager: ObservableObject {
     private let planKey = "focusclock.reminder.plan"
     private var inMemoryTerminals: [UUID] = []
     private var systemSoundAllowed = false
+    private var foregroundSoundWindow = FocusForegroundSoundWindow()
 
     @Published private(set) var authorization: FocusCompletionNotificationAuthorization = .unknown
     @Published private(set) var schedulingIssue = false
@@ -159,10 +160,21 @@ final class FocusCompletionNotificationManager: ObservableObject {
         }
     }
 
+    // Only actual scene foreground/background changes alter this in-memory
+    // window; system permission sheets and transient .inactive do not.
+    func noteForeground(at now: Date = Date()) {
+        foregroundSoundWindow.becameActive(at: now)
+    }
+
+    func noteBackground() {
+        foregroundSoundWindow.enteredBackground()
+    }
+
     func shouldPlayForegroundSound(enabled: Bool, sessionID: UUID, completedAt: Date?) -> Bool {
         let useAccepted = defaults.bool(forKey: FocusCompletionReminderPolicy.enabledKey) && authorization != .denied
         return FocusCompletionReminderPolicy.shouldPlayForegroundSound(enabled: enabled, sessionID: sessionID,
-            completedAt: completedAt, now: Date(), accepted: useAccepted ? lastAcceptedPlan() : nil)
+            completedAt: completedAt, now: Date(), accepted: useAccepted ? lastAcceptedPlan() : nil,
+            foregroundSince: foregroundSoundWindow.since)
     }
 
     private func reconcileActual() async {

@@ -3,6 +3,14 @@
 Date: 2026-12-23  
 Branch: `work/mori-life-system`
 
+## Latest owner visual correction — 2026-12-25 14:30 (Asia/Shanghai)
+
+The owner rejected current Mori outright and suggested Dot-like simplicity as a fallback. The verified current Dot appearance was a glossy white circular figure with two dark ovals, no accessories. Treat that as a direction, **not** an asset or a trademark/name to reproduce. The new independent Mori uses a soft pearl/porcelain-like sphere and quiet oval eyes; this supersedes the older mandatory black body/white eye palette. No mouth, ears, clutter, photo, mask, analytic disk or old PNG. Core requirement remains unchanged: each visible point belongs to the same stable, real GPU particle population; during tap/movement/thought it deconstructs then physically reassembles.
+
+- Implementation: `7a3e519` per-site coherent projected normal and soft light (not a separate gradient disc); restrained slate color while sites detach with the same real motion; dark oval eyes join the same field.
+- `84dc4ad` native dense oval sampling 16 by 28, 1401 deterministic sites per eye; body 36,864 unchanged. `21d5b43` updates future geometric regression definitions, but **not** run under the owner's no-simulator rule.
+- `1d783ca098d4f2b474a13b776413259b43578bf9` #759 run 51740260216 queued, device-target Release and source checks only. Static reference contrast measured 4.17:1 on default light, 3.90:1 on dark for the dispersed slate, and 7.41:1 eyes on low pearl tone. These are numerical reference values, not actual render validation. Keep photos custom and the actual black-orb historical build if the owner wants a comparison, but no new shipment without verification. User’s own device is the visual acceptance gate.
+
 ## User reference — 2026-12-25 14:27 (Asia/Shanghai): parallax scrolling
 
 - [枯白啃设计：用上视差滚动，UI 立马精致](https://v.douyin.com/F_UFHVGFBhA/), resolves to [Douyin video](https://www.douyin.com/video/7721143172130147647). The public page returned no readable video/text; the transcript connector has exhausted its free allowance. Do not claim the exact example or video has been inspected. The user-provided title identifies the intended parallax principle.

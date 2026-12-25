@@ -1,0 +1,17 @@
+# FocusClock / 知序 — Cross-session project handoff
+
+The owner wants Dot and every FocusClock project/development window to share the same requirements and progress, rather than rely on separate chat memories.
+
+## Before work
+1. Confirm the current working branch HEAD, then read `Docs/PROJECT-CONTEXT.md` (newest entry first) and `Docs/Interface-QA.md` (newest user references and acceptance criteria first). Treat the latest explicit owner directions as authoritative; the documentation records actual source and verification status, not an assumption that all changes are accepted.
+2. Check the latest actual GitHub Actions source commit, run and artifacts. Distinguish device-target compilation, source-only checks, and the owner's real-device acceptance. Never claim that a compiled IPA proves the requested visual effect.
+3. Work only on `work/mori-life-system`. Coordinate to avoid simultaneous edits. Never modify or merge `main` without explicit authorization.
+
+## At each change / handoff
+- Record user design links and feedback in `Docs/Interface-QA.md` with the original URL, whether the original reference was accessible, useful implementation choices and acceptance criteria. Do not silently omit a new user direction or pretend an unavailable post was read.
+- Record meaningful implementation progress and outstanding defects in the newest section of `Docs/PROJECT-CONTEXT.md`: source commit, actual CI run/outcome and artifact, pending work, real-device limitations, and superseding user instructions. Update both docs when appropriate so future windows start from the same facts.
+- Prefer Apple public native SwiftUI/UIKit/Metal APIs, preserve original interaction and user privacy. User's current maximum IPA size is 500,000,000 bytes; no arbitrary padding or removal of useful effects. Preserve the required timer ring, notification-like reversible real motion and safety, same-particle solid black Mori, and explicit privacy choices. No private Apple APIs or unauthorized assets.
+- **No simulator tests, simulator UI tests, simulator screenshots, or simulator recordings** unless the owner expressly changes this requirement. Use source-only checks, device-target Release compilation, ZIP/SHA integrity and owner real-device acceptance. Give the owner only a verified IPA and direct GitHub artifact link when delivering builds, not supporting archives.
+- Current goal: release candidate suitable for App Store review preparation by January 1, 2027, 08:00 Beijing time. Do not submit, pay, or claim Apple approval without separate authorization. Retain unsigned IPA for the owner's existing signing workflow.
+
+The shared repository documents are the project source of truth. Chat summaries and automated task notes should point to them rather than replace them.

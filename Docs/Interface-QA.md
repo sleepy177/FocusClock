@@ -3,6 +3,16 @@
 Date: 2026-12-25  
 Branch: `work/mori-life-system`
 
+## 12 月 26 日 03:51 · #806真实ImageIO像素/照片隐私回归及IPA验收
+
+- Source `e82be1f9f70f4271888b8b867b96d0f893b6ed85`，[#806 run51838107119](https://github.com/sleepy177/FocusClock/actions/runs/51838107119) 两实际job terminal success；57份Git源码/资源/manifest/workflow与隔离静态逐blob相等，全旧静态、原Mac恢复/通知/隐私40秒、206几何/151原生控件3秒、在线67另5秒、终止与前台声52另5秒、新真实ImageIO及删除代次8秒、双模型真实CPU/私有历史54另22秒（中source cosine1.0/英0.99999964），Swift parse/XcodeGen通过。Xcode26.6/iPhoneOS26.5 ARM64 Release实际 **BUILD SUCCEEDED**（201秒）无编译warning。
+
+- 真正Mac ImageIO日志 `Host actual ImageIO oriented synthetic 4200x3150: active 2160x2880 24883200 pixel bytes; thumbnail 240x320 307200 pixel bytes; JPEG 111033 bytes.` 独立55项实际source ImageIO/像素格式/方向/metadata/文件所有权与删除generation测试全部通过，不操作Picker UI、模拟器或真实用户照片。实际合成GPS不复制至新的JPEG、原图/旧照字节不改变，失败/取消/已真实删除但索引仍有retry entry不接收过期回调，未删其它照片；测试黑/白对照保持真实深浅材质判断。不用合成图JPEG尺寸推断用户所有图或iOS解码峰值/真机FPS。两模型继续实际真Mac CPU通过；不等于iPhone GPU/NE实测。
+
+- [实际 artifact17868929330](https://github.com/sleepy177/FocusClock/actions/runs/51838107119/artifacts/17868929330) 外ZIP135870768 bytes SHA `acfe1a34ba1bcc6715bec2561d212d2808cbadaadd517b692b2f6f5c52618a91`，唯一IPA两层CRC全过，IPA136147683 bytes（136.15MB）SHA `8839e30587e62f2bd28f28e1be333cb1f5cf2eb93898946f1ff3a2340666d9cf` 与真实CI完全一致；实App和Widget均ARM64未签名/profile、两实际Info.plist版本1.0/build806、双PrivacyInfo逐值源一致、Metal93004 bytes、双实际FP32 BGE metadata/独立校准原型中512/英384、两MIT许可、五种App健康用途与两端13系统meta共15表135值等全部核；App二进制实际新本地照片临时导入路径/五国语言照片保存失败说明，Widget未包含导入实现，Host-only合成测试没进产品。已保存Library候选由主Dot统一发，不重复旧#805。
+
+- 现真实源码稳态仅选中一份高质量实际像素背景（最长2880）、图库≤8小预览（320），取图file-first、临时拷贝保护并清理、串行后台实际像素采样、用户最后选择及物理删除墓碑归属正确。现有图库原图不自动重写/删除、不上传；正常UI材质/裁切/模糊/其他用户#787视觉保留。实际签名设备PhotosPicker/iCloud、极端图像、UI手感/内存/RSS/温度、安全组/健康/线上真实服务和提审仍待验证；无模拟器、录像、真实外部网络服务调用/用户照片、Worker部署/main。
+
 ## 12 月 26 日 · 背景照片真实像素预算、单活动图与已删除照片晚回调隐私（待设备CI）
 
 - 实源原 `BackgroundGalleryStore.save` 用UIImage点尺寸“1440”及 UIGraphicsImageRenderer 默认设备scale，3×可能输出4320像素；更严重实际 `bgImageCache[saved.id] = uiImage` 缓存Picker原始整张图而非缩图，启动又真实decode全部最多8张，48MP图片单张典型4字节/像素已约192MB、保存或缓存多张存在明显内存风险。按 Apple [ImageIO真实像素上限](https://developer.apple.com/documentation/imageio/kcgimagesourcethumbnailmaxpixelsize)、[ImageIO orientation transform](https://developer.apple.com/documentation/imageio/kcgimagesourcecreatethumbnailwithtransform)、[WWDC iOS memory](https://developer.apple.com/videos/play/wwdc2018/416/) 改为真实原生 `CGImageSourceCreateThumbnailAtIndex`，HEIF取实际primary、按照片EXIF方向/比例、最大2880实际像素当前选中背景（近主流iPhone/iPad屏幕长边）及320像素图库缩略图，≤8份缩略且稳态只保留单一活动高清图，切换时先真实解码准备再同步更新，旧背景可继续显示、不加遮罩、不改裁剪/模糊/颜色/玻璃走向。保持正常SDR色域，异常高位深在已降采样像素上归≤32bit。原旧图库文件只读显示降采样，不重写或删除原用户照片，不截断旧索引。

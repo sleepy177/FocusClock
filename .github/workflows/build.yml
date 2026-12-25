@@ -410,17 +410,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - name: Stop only the three outstanding pre-change simulator runs
+      - name: Force stop only the two remaining pre-change simulator runs
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          for run in 51718453096 51718655130 51721717289; do
+          for run in 51718453096 51721717289; do
             endpoint="repos/$GITHUB_REPOSITORY/actions/runs/$run"
             metadata="$(gh api "$endpoint")"
             jq -e '.head_branch == "work/mori-life-system" and .name == "Build Unsigned IPA"' <<<"$metadata" >/dev/null
             if jq -e '.status == "in_progress" or .status == "queued"' <<<"$metadata" >/dev/null; then
               echo "Cancelling $run"
-              gh api -X POST "$endpoint/cancel" --silent
+              gh api -X POST "$endpoint/force-cancel" --silent
             fi
           done

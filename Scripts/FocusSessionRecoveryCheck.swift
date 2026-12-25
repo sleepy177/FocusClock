@@ -408,6 +408,113 @@ struct FocusSessionRecoveryCheck {
         print("Host atomic focus records: exact legacy/canonical damage backups, stale preference isolation, deletion, invalid UTF-8 and blocked writes preserved.")
     }
 
+    static func checkTaskBoardStorage(root: URL, defaults: UserDefaults) throws {
+        struct Item: Codable, Identifiable, Equatable {
+            let id: Int
+            let completed: Bool
+        }
+        let key = FocusRecordStore.taskLegacyKey
+        let historyKey = FocusRecordStore.legacyKey
+        let historyOriginal = "[history-must-not-change]"
+        let original = #"[{"id":1,"completed":false},null,{"id":2,"completed":true}]"#
+        defaults.set(original, forKey: key)
+        defaults.set(historyOriginal, forKey: historyKey)
+        let directory = root.appendingPathComponent("focus-tasks", isDirectory: true)
+        let taskStore = FocusRecordStore(directory: directory, defaults: defaults,
+            legacyPreferenceKey: key, fileStem: "tasks-v1", damagedStem: "tasks-unreadable-v1")
+        let legacy = try taskStore.load(Item.self)
+        precondition(legacy.values == [Item(id: 1, completed: false), Item(id: 2, completed: true)])
+        precondition(legacy.damaged == original && defaults.string(forKey: key) == original)
+        try taskStore.save(legacy.values, preserving: legacy.damaged)
+        let originalCopy = try Data(contentsOf: directory.appendingPathComponent("tasks-unreadable-v1.json"))
+        precondition(originalCopy == Data(original.utf8))
+        precondition(defaults.object(forKey: key) == nil && defaults.string(forKey: historyKey) == historyOriginal)
+        // A stale legacy board must not replace a canonical completion or deletion.
+        try taskStore.save([Item(id: 1, completed: true)], preserving: nil)
+        defaults.set(original, forKey: key)
+        let completed = try taskStore.load(Item.self)
+        precondition(completed.values == [Item(id: 1, completed: true)])
+        try taskStore.save([Item](), preserving: nil)
+        defaults.set(original, forKey: key)
+        let empty = try taskStore.load(Item.self)
+        precondition(empty.values.isEmpty && empty.damaged == nil)
+
+        // Force failure before canonical rename while keeping existing task
+        // bytes and the required damaged-source backup. Editing/deleting
+        // cannot succeed when that backup is not actually writable.
+        try taskStore.save([Item(id: 7, completed: false)], preserving: nil)
+        let before = try Data(contentsOf: taskStore.fileURL)
+        let backupBlocker = directory.appendingPathComponent("tasks-unreadable-v1.1.json", isDirectory: true)
+        try FileManager.default.createDirectory(at: backupBlocker, withIntermediateDirectories: false)
+        do {
+            try taskStore.save([Item(id: 7, completed: true)], preserving: "[bad-new-original]")
+            preconditionFailure("Task edit accepted despite required unreadable backup")
+        } catch {}
+        let current = try Data(contentsOf: taskStore.fileURL)
+        precondition(current == before && defaults.string(forKey: historyKey) == historyOriginal)
+        try FileManager.default.removeItem(at: backupBlocker)
+        try taskStore.save([Item](), preserving: "[bad-new-original]")
+        let retry = try taskStore.load(Item.self)
+        precondition(retry.values.isEmpty)
+        let retryCopy = try Data(contentsOf: directory.appendingPathComponent("tasks-unreadable-v1.1.json"))
+        precondition(retryCopy == Data("[bad-new-original]".utf8))
+        defaults.removeObject(forKey: key)
+        defaults.removeObject(forKey: historyKey)
+        print("Host task board: independent legacy/canonical records, damaged backup, completion/deletion, failed edit preserved exact prior bytes and retry.")
+    }
+
+    static func checkHistoricalInsightsAndSleep() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 8 * 3600)!
+        func date(_ day: Int, _ hour: Int, _ minute: Int = 0, _ month: Int = 12) -> Date {
+            calendar.date(from: DateComponents(year: 2026, month: month, day: day, hour: hour, minute: minute))!
+        }
+        let deletedTask = UUID(), otherTask = UUID()
+        let samples = [
+            FocusInsightSample(id: UUID(), taskID: deletedTask, taskTitle: "old name", title: "old name",
+                colorHex: "111111", completedAt: date(24, 23, 58), durationSeconds: 10),
+            FocusInsightSample(id: UUID(), taskID: deletedTask, taskTitle: "new name", title: "new name",
+                colorHex: "222222", completedAt: date(25, 0, 2), durationSeconds: 29),
+            FocusInsightSample(id: UUID(), taskID: otherTask, taskTitle: nil, title: "legacy captured",
+                colorHex: "333333", completedAt: date(25, 0, 7), durationSeconds: 5),
+            FocusInsightSample(id: UUID(), taskID: nil, taskTitle: nil, title: "unlinked",
+                colorHex: "444444", completedAt: date(25, 12), durationSeconds: 63),
+            FocusInsightSample(id: UUID(), taskID: nil, taskTitle: nil, title: "previous month",
+                colorHex: "444444", completedAt: date(30, 23, 59, 11), durationSeconds: 180)
+        ]
+        let summary = FocusInsightsPolicy.taskSummaries(Array(samples.prefix(4)))
+        precondition(summary.groups.count == 2 && summary.unassignedCount == 1)
+        precondition(summary.groups[0] == HistoricalTaskInsight(id: deletedTask, title: "new name",
+            colorHex: "222222", totalSeconds: 39, sessionCount: 2))
+        precondition(summary.groups[1].id == otherTask && summary.groups[1].title == "legacy captured")
+        let bins = FocusInsightsPolicy.monthlyCompletionBins(samples, anchor: date(25, 12), calendar: calendar)
+        precondition(bins.count == 12 && bins[0].seconds == 34 && bins[6].seconds == 63 && bins[11].seconds == 10)
+        precondition(FocusInsightsPolicy.sumSeconds(bins.map(\.seconds)) == 107)
+        precondition(FocusInsightsPolicy.sumSeconds([Int.max, 1, -1]) == Int.max)
+
+        let now = date(25, 8), night = FocusSleepWindowPolicy.nightEnding(on: now, calendar: calendar)!
+        precondition(night.start == date(24, 18) && night.end == date(25, 12))
+        let previous = FocusSleepWindowPolicy.precedingNights(at: now, calendar: calendar)
+        precondition(previous.count == 7 && previous.first?.start == date(17, 18) && previous.last?.end == date(24, 12))
+        let nightSamples = [
+            DateInterval(start: date(24, 17), end: date(24, 19)),
+            DateInterval(start: date(24, 23), end: date(25, 3)),
+            DateInterval(start: date(25, 2), end: date(25, 5)),
+            DateInterval(start: date(25, 7), end: date(25, 13))
+        ]
+        let observed = DateInterval(start: night.start, end: now)
+        precondition(FocusSleepWindowPolicy.sleepHours(nightSamples, in: observed) == 8)
+        precondition(FocusSleepWindowPolicy.sleepHours(nightSamples, in: night) == 12)
+        precondition(FocusSleepWindowPolicy.sleepHours(nightSamples, in: previous[0]) == nil)
+        let dayWindow = DateInterval(start: date(18, 0), end: date(25, 0))
+        precondition(FocusSleepWindowPolicy.completeDay(start: date(24, 0), end: date(25, 0), within: dayWindow))
+        precondition(!FocusSleepWindowPolicy.completeDay(start: date(25, 0), end: date(26, 0), within: dayWindow))
+        precondition(FocusSleepWindowPolicy.positive(.infinity) == nil && FocusSleepWindowPolicy.positive(.nan) == nil)
+        precondition(FocusSleepWindowPolicy.nonnegative(-1) == nil && FocusSleepWindowPolicy.ratio(0, 10) == 0)
+        precondition(FocusSleepWindowPolicy.ratio(10, 0) == nil)
+        print("Host historical insights and health windows: deleted/renamed and unassigned task history, exact short-second month bins, overlapping midnight sleep stages clipped to comparable windows, partial-day and invalid-metric rejection.")
+    }
+
     // Forward-map actual interior points with the inverse shader's parameters.
     // A positive old overflow count ensures the former clipping is exercised.
     static func checkCardSupport() {
@@ -619,6 +726,8 @@ struct FocusSessionRecoveryCheck {
             try checkNoHistoryEndsAndLegacyOrdering(at: now, defaults: defaults)
             try checkVerifiedTimerTransitions(at: now, defaults: defaults)
             try checkAtomicFocusRecords(root: root, defaults: defaults)
+            try checkTaskBoardStorage(root: root, defaults: defaults)
+            checkHistoricalInsightsAndSleep()
             checkCardSupport()
             let legacy = #"[{"role":"user","content":"legacy synthetic"},{"role":"assistant","content":"local synthetic","localOnly":true}]"#
             let store = MoriConversationStore(directory: root.appendingPathComponent("history", isDirectory: true), defaults: defaults)

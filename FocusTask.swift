@@ -8,6 +8,9 @@ extension L10n {
 private extension L10n {
     var taskBoardSubtitle: String { taskText("设置专注模式、时长和任务属性", "Set focus mode, duration, and task details", "집중 모드, 시간 및 작업 속성 설정", "集中モード、時間、タスク属性を設定", "Настройте режим, длительность и параметры задачи") }
     var taskEmptyTitle: String { taskText("还没有进行中的任务", "No active tasks", "진행 중인 작업이 없습니다", "進行中のタスクはありません", "Нет активных задач") }
+    var taskStorageUnavailable: String { taskText("暂时无法读取任务", "Tasks temporarily unavailable", "작업을 일시적으로 읽을 수 없습니다", "タスクを一時的に読み込めません", "Задачи временно недоступны") }
+    var taskSaveFailed: String { taskText("任务尚未保存", "Task not saved yet", "작업이 아직 저장되지 않았습니다", "タスクはまだ保存されていません", "Задача ещё не сохранена") }
+    var taskSaveFailedMessage: String { taskText("当前填写内容仍在，原有任务不会被覆盖。你可以重试。", "Your draft and existing tasks are kept. You can retry.", "작성 중인 내용과 기존 작업은 유지됩니다. 다시 시도할 수 있습니다.", "入力内容と既存のタスクは保持されています。再試行できます。", "Черновик и существующие задачи сохранены. Можно повторить попытку.") }
     var taskEmptyHint: String { taskText("创建任务后，点击任务即可将它带入专注计时。", "Create a task, then tap it to use it in the focus timer.", "작업을 만든 뒤 탭하면 집중 타이머에 연결됩니다.", "タスクを作成してタップすると集中タイマーに設定できます。", "Создайте задачу и нажмите на неё, чтобы связать с таймером.") }
     var taskActive: String { taskText("进行中", "Active", "진행 중", "進行中", "Активные") }
     var taskCompleted: String { taskText("已完成", "Completed", "완료", "完了", "Завершённые") }
@@ -135,15 +138,13 @@ private struct TaskEditorRoute: Identifiable {
     init(task: FocusTask? = nil) { self.task = task }
 }
 
-struct TaskFocusSummary: Identifiable {
-    let task: FocusTask
-    let totalSeconds: Int
-    let sessionCount: Int
-    var id: UUID { task.id }
-}
-
 struct TaskBoardView: View {
-    @Binding var tasks: [FocusTask]
+    let tasks: [FocusTask]
+    let storageReady: Bool
+    let onRetryStorage: () -> Void
+    let onSaveTask: (FocusTask, Bool) -> Bool
+    let onSetCompleted: (UUID, Bool) -> Bool
+    let onDeleteTask: (UUID) -> Bool
     let l10n: L10n
     let accentColor: Color
     let useLiquidGlass: Bool
@@ -189,9 +190,28 @@ struct TaskBoardView: View {
                 .focusSurfacePulse(accent: accentColor, cornerRadius: 20)
                 .focusNavigationSource("task-create", in: taskEditorNamespace, enabled: !reduceMotion)
                 .accessibilityIdentifier("task.new")
+                .disabled(!storageReady)
                 .focusListCell()
             }
-            if activeTasks.isEmpty {
+            if !storageReady {
+                Section {
+                    VStack(spacing: 8) {
+                        Image(systemName: "exclamationmark.circle")
+                            .font(.system(size: 24))
+                            .foregroundStyle(.secondary)
+                        Text(l10n.taskStorageUnavailable)
+                            .font(.subheadline.weight(.semibold))
+                        Button(l10n.recordStorageRetry, action: onRetryStorage)
+                            .font(.subheadline.weight(.semibold))
+                            .frame(minHeight: 44)
+                            .buttonStyle(.plain)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(16)
+                    .focusContentSurface(colorScheme: colorScheme, cornerRadius: 20)
+                    .focusListCell()
+                }
+            } else if activeTasks.isEmpty {
                 Section {
                     VStack(spacing: 8) {
                         Image(systemName: "checklist")
@@ -220,7 +240,7 @@ struct TaskBoardView: View {
                 }
             }
 
-            if !completedTasks.isEmpty {
+            if storageReady && !completedTasks.isEmpty {
                 Section {
                     sectionHeader(l10n.taskCompleted, count: completedTasks.count)
                         .focusListCell()
@@ -236,6 +256,7 @@ struct TaskBoardView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onAppear { openRequestedEditor() }
         .onChange(of: createRequested) { _, _ in openRequestedEditor() }
+        .onChange(of: storageReady) { _, ready in if ready { openRequestedEditor() } }
         .onChange(of: ownsPage) { _, active in
             if active { openRequestedEditor() }
         }
@@ -247,11 +268,7 @@ struct TaskBoardView: View {
                 colorScheme: colorScheme,
                 task: route.task
             ) { saved in
-                if let index = tasks.firstIndex(where: { $0.id == saved.id }) {
-                    tasks[index] = saved
-                } else {
-                    tasks.insert(saved, at: 0)
-                }
+                onSaveTask(saved, route.task != nil)
             }
             .focusNavigationDestination("task-create", in: taskEditorNamespace, enabled: route.task == nil && !reduceMotion)
         }
@@ -260,7 +277,7 @@ struct TaskBoardView: View {
     private func openRequestedEditor() {
         // Old wave layers may still be visible but must never consume the
         // shared command before the current Tasks page mounts.
-        guard ownsPage && createRequested else { return }
+        guard ownsPage && createRequested, storageReady else { return }
         createRequested = false
         editorRoute = TaskEditorRoute()
     }
@@ -283,10 +300,13 @@ struct TaskBoardView: View {
     }
 
     private func taskRow(_ task: FocusTask) -> some View {
-        let rowLabel = [task.title, task.isCompleted ? l10n.taskCompleted : "",
-                        task.category.trimmingCharacters(in: .whitespacesAndNewlines),
+        let locale = Locale(identifier: l10n.lang.localeIdentifier)
+        let category = task.category.trimmingCharacters(in: .whitespacesAndNewlines)
+        let due = task.dueDate.map { l10n.dueDatePrefix + " " + $0.formatted(.dateTime.year().month(.abbreviated).day().locale(locale)) }
+        let details = [due ?? "", category].filter { !$0.isEmpty }.joined(separator: " · ")
+        let rowLabel = [task.title, task.isCompleted ? l10n.taskCompleted : "", category, due ?? "",
                         task.priority == .normal ? "" : l10n.priorityName(task.priority),
-                        l10n.formatMinutes(task.estimatedMinutes)]
+                        l10n.modeLabel(task.mode), l10n.formatMinutes(task.estimatedMinutes)]
             .filter { !$0.isEmpty }.joined(separator: ", ")
         return NativeSwipeRow(
             rowKey: "task_\(task.id.uuidString)",
@@ -296,18 +316,15 @@ struct TaskBoardView: View {
             l10n: l10n,
             onTapCard: task.isCompleted ? nil : { onSelect(task) },
             onComplete: task.isCompleted ? nil : {
-                guard let index = tasks.firstIndex(where: { $0.id == task.id }) else { return }
                 withAnimation(reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.82)) {
-                    tasks[index].isCompleted = true
+                    _ = onSetCompleted(task.id, true)
                 }
             },
             onEdit: {
                 editorRoute = TaskEditorRoute(task: task)
             },
             completeTitle: l10n.taskMarkComplete,
-            onConfirmDelete: {
-                tasks.removeAll { $0.id == task.id }
-            }
+            onConfirmDelete: { onDeleteTask(task.id) }
         ) {
             HStack(spacing: 8) {
                 HStack(spacing: 12) {
@@ -337,8 +354,8 @@ struct TaskBoardView: View {
                                 Spacer(minLength: 4)
                             }
 
-                            if !task.category.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                                Text(task.category)
+                            if !details.isEmpty {
+                                Text(details)
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                                     .lineLimit(1)
@@ -387,7 +404,7 @@ private struct TaskColorSwatch: View {
                         )
                         .padding(-4)
                 }
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity, minHeight: 44)
                 .contentShape(Rectangle())
         }
         .buttonStyle(SpringCapsuleStyle(shape: Circle(), pressedScale: 0.92))
@@ -405,7 +422,7 @@ private struct TaskEditorSheet: View {
     let accentColor: Color
     let useLiquidGlass: Bool
     let colorScheme: ColorScheme
-    let onSave: (FocusTask) -> Void
+    let onSave: (FocusTask) -> Bool
     private let existingTask: FocusTask?
 
     @State private var title: String
@@ -419,6 +436,7 @@ private struct TaskEditorSheet: View {
     @State private var selectedHex: String
     @State private var hasDueDate: Bool
     @State private var dueDate: Date
+    @State private var saveFailed = false
 
     private let colorOptions = ["#0A84FF", "#30B0C7", "#34C759", "#AF52DE", "#FF9500", "#FF375F"]
     private var durationMinutes: Int { min(720, max(1, wheelHours * 60 + wheelMinutes)) }
@@ -430,7 +448,7 @@ private struct TaskEditorSheet: View {
         useLiquidGlass: Bool,
         colorScheme: ColorScheme,
         task: FocusTask? = nil,
-        onSave: @escaping (FocusTask) -> Void
+        onSave: @escaping (FocusTask) -> Bool
     ) {
         self.l10n = l10n
         self.accentColor = accentColor
@@ -661,6 +679,10 @@ private struct TaskEditorSheet: View {
             .compatHapticSelection(cognitiveLoad)
             .compatHapticSelection(selectedHex)
         }
+        .alert(l10n.taskSaveFailed, isPresented: $saveFailed) {
+            Button(l10n.recordStorageRetry) { saveTask() }
+            Button(l10n.cancel, role: .cancel) {}
+        } message: { Text(l10n.taskSaveFailedMessage) }
         .tint(accentColor)
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
@@ -683,7 +705,10 @@ private struct TaskEditorSheet: View {
             cognitiveLoad: cognitiveLoad,
             colorHex: selectedHex
         )
-        onSave(saved)
+        guard onSave(saved) else {
+            saveFailed = true
+            return
+        }
         dismiss()
     }
 }

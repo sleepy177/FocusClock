@@ -51,27 +51,46 @@ enum FocusCollectionStorage {
 /// locked or unreadable canonical file.
 struct FocusRecordStore {
     static let legacyKey = "zilvzhong.v7.recordsJSON"
+    static let taskLegacyKey = "focusclock.tasks.v1"
     private let directory: URL
     private let defaults: UserDefaults
     private let manager: FileManager
+    let legacyPreferenceKey: String
+    private let fileStem: String
+    private let damagedStem: String
 
-    var fileURL: URL { directory.appendingPathComponent("records-v1.json", isDirectory: false) }
+    var fileURL: URL { directory.appendingPathComponent(fileStem + ".json", isDirectory: false) }
 
     enum StorageError: Error {
         case invalidText
         case cannotVerifyWrite
     }
 
-    init(directory: URL, defaults: UserDefaults = .standard, manager: FileManager = .default) {
+    init(directory: URL, defaults: UserDefaults = .standard, manager: FileManager = .default,
+         legacyPreferenceKey: String = FocusRecordStore.legacyKey,
+         fileStem: String = "records-v1", damagedStem: String = "records-unreadable-v1") {
         self.directory = directory
         self.defaults = defaults
         self.manager = manager
+        self.legacyPreferenceKey = legacyPreferenceKey
+        self.fileStem = fileStem
+        self.damagedStem = damagedStem
     }
 
     static func live() throws -> Self {
         let base = try FileManager.default.url(for: .applicationSupportDirectory,
                                              in: .userDomainMask, appropriateFor: nil, create: true)
         return Self(directory: base.appendingPathComponent("FocusPrivateRecords", isDirectory: true))
+    }
+
+    /// Task ownership is independent of historical records. Reuse the
+    /// tested atomic replacement machinery with separate paths and keys.
+    static func taskBoard() throws -> Self {
+        let base = try FileManager.default.url(for: .applicationSupportDirectory,
+                                             in: .userDomainMask, appropriateFor: nil, create: true)
+        return Self(directory: base.appendingPathComponent("FocusPrivateTasks", isDirectory: true),
+                    legacyPreferenceKey: Self.taskLegacyKey,
+                    fileStem: "tasks-v1", damagedStem: "tasks-unreadable-v1")
     }
 
     func load<Element: Codable & Identifiable>(_ type: Element.Type) throws
@@ -84,7 +103,7 @@ struct FocusRecordStore {
         } catch {
             let ns = error as NSError
             guard ns.domain == NSCocoaErrorDomain && ns.code == CocoaError.Code.fileReadNoSuchFile.rawValue else { throw error }
-            if let legacy = defaults.object(forKey: Self.legacyKey) {
+            if let legacy = defaults.object(forKey: legacyPreferenceKey) {
                 guard let text = legacy as? String else { throw StorageError.invalidText }
                 source = text
             } else {
@@ -104,14 +123,14 @@ struct FocusRecordStore {
         try writeAtomically(bytes, to: fileURL)
         // The committed file now owns history. Do not keep a second legacy
         // preference which might resurrect deleted history on a later launch.
-        defaults.removeObject(forKey: Self.legacyKey)
+        defaults.removeObject(forKey: legacyPreferenceKey)
     }
 
     private func preserveOriginal(_ bytes: Data) throws {
         var index = 0
         while true {
             let suffix = index == 0 ? "" : ".\(index)"
-            let target = directory.appendingPathComponent("records-unreadable-v1" + suffix + ".json")
+            let target = directory.appendingPathComponent(damagedStem + suffix + ".json")
             do {
                 if try Data(contentsOf: target) == bytes { return }
                 index += 1

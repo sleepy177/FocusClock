@@ -189,8 +189,8 @@ struct L10n {
     var resume: String { t(zh: "继续", en: "Resume", ko: "계속", ja: "再開", ru: "Продолжить") }
     var end: String { t(zh: "结束", en: "End", ko: "종료", ja: "終了", ru: "Завершить") }
     var confirmEnd: String { t(zh: "确认结束", en: "Confirm", ko: "종료 확인", ja: "終了を確認", ru: "Точно?") }
-    var recordStorageWarning: String { t(zh: "专注状态暂时无法保存", en: "Focus data temporarily unavailable", ko: "집중 데이터를 일시적으로 저장할 수 없습니다", ja: "集中データを一時的に保存できません", ru: "Данные фокуса временно недоступны") }
-    var recordStorageMessage: String { t(zh: "原有记录不会被覆盖。开始、暂停或继续只有保存成功后才生效；存储恢复后可再次操作。若本次结束还未保存，请先保留应用并重试。", en: "Existing records will not be overwritten. Start, pause or resume takes effect only after saving succeeds; retry when storage is available. If this session's end is not yet saved, keep the app open and retry.", ko: "기존 기록은 덮어쓰지 않습니다. 시작, 일시 정지 또는 재개는 저장이 성공한 뒤에만 반영됩니다. 저장소가 복구되면 다시 시도하세요. 종료 기록을 저장하지 못했다면 앱을 열어 둔 채 재시도하세요.", ja: "既存の記録は上書きされません。開始・一時停止・再開は保存に成功してから反映されます。保存領域が回復したら再試行してください。終了記録が未保存の場合はアプリを開いたまま再試行してください。", ru: "Существующие записи не будут перезаписаны. Запуск, пауза и возобновление вступают в силу только после сохранения. Повторите попытку, когда хранилище станет доступно. Если завершение сеанса ещё не сохранено, оставьте приложение открытым и повторите попытку.") }
+    var recordStorageWarning: String { t(zh: "知序数据暂时无法保存", en: "Zhixu data temporarily unavailable", ko: "집중 데이터를 일시적으로 저장할 수 없습니다", ja: "集中データを一時的に保存できません", ru: "Данные фокуса временно недоступны") }
+    var recordStorageMessage: String { t(zh: "原有任务与记录不会被覆盖。开始、暂停或继续只有保存成功后才生效；存储恢复后可再次操作。若本次结束还未保存，请先保留应用并重试。", en: "Existing tasks and records will not be overwritten. Start, pause or resume takes effect only after saving succeeds; retry when storage is available. If this session's end is not yet saved, keep the app open and retry.", ko: "기존 기록은 덮어쓰지 않습니다. 시작, 일시 정지 또는 재개는 저장이 성공한 뒤에만 반영됩니다. 저장소가 복구되면 다시 시도하세요. 종료 기록을 저장하지 못했다면 앱을 열어 둔 채 재시도하세요.", ja: "既存の記録は上書きされません。開始・一時停止・再開は保存に成功してから反映されます。保存領域が回復したら再試行してください。終了記録が未保存の場合はアプリを開いたまま再試行してください。", ru: "Существующие записи не будут перезаписаны. Запуск, пауза и возобновление вступают в силу только после сохранения. Повторите попытку, когда хранилище станет доступно. Если завершение сеанса ещё не сохранено, оставьте приложение открытым и повторите попытку.") }
     var recordStorageRetry: String { t(zh: "重试", en: "Retry", ko: "다시 시도", ja: "再試行", ru: "Повторить") }
     var adjustDuration: String { t(zh: "调节倒计时时长", en: "Adjust Duration", ko: "시간 조절", ja: "時間を調整", ru: "Длительность") }
     var done: String { t(zh: "完成", en: "Done", ko: "완료", ja: "完了", ru: "Готово") }
@@ -211,6 +211,19 @@ struct L10n {
         if h > 0 { return t(zh: "\(h)小时", en: "\(h)h", ko: "\(h)시간", ja: "\(h)時間", ru: "\(h) ч") }
         return t(zh: "\(m)分", en: "\(m)m", ko: "\(m)분", ja: "\(m)分", ru: "\(m) мин")
     }
+    func formatExactDuration(_ totalSeconds: Int) -> String {
+        let seconds = max(0, totalSeconds)
+        let whole = seconds / 60 * 60
+        let tail = seconds % 60
+        if whole == 0 || tail == 0 { return formatShortDuration(seconds) }
+        return formatShortDuration(whole) + " " + formatShortDuration(tail)
+    }
+    func completionHourRange(_ hour: Int) -> String {
+        let range = String(format: "%02d:00–%02d:00", hour, hour + 2)
+        return range + t(zh: " 完成", en: " completed", ko: " 완료", ja: " 完了", ru: " завершено")
+    }
+    var previousPeriod: String { t(zh: "上一时段", en: "Previous period", ko: "이전 기간", ja: "前の期間", ru: "Предыдущий период") }
+    var nextPeriod: String { t(zh: "下一时段", en: "Next period", ko: "다음 기간", ja: "次の期間", ru: "Следующий период") }
     var cancel: String { t(zh: "取消", en: "Cancel", ko: "취소", ja: "キャンセル", ru: "Отмена") }
     var save: String { t(zh: "保存", en: "Save", ko: "저장", ja: "保存", ru: "Сохранить") }
     var saved: String { t(zh: "已保存", en: "Saved", ko: "저장됨", ja: "保存済み", ru: "Сохранено") }
@@ -231,11 +244,11 @@ struct L10n {
     var healthPermissionIntroLater: String { t(zh: "暂不", en: "Not now", ko: "나중에", ja: "今はしない", ru: "Не сейчас") }
     var healthPermissionIntroMessage: String {
         t(
-            zh: "知序希望读取 Apple 健康中的睡眠、静息心率、心率变异性（HRV）和活动能量，并可能读取过去 7 天的相关记录以建立个人基线。授权后，应用启动或从后台返回前台时会读取这些项目；你也可在沐芽健康卡片中手动重新读取。数据只在本机用于状态趋势与休息建议，不会写入 Apple 健康，也不会发送给沐芽 AI。不授权时，沐芽不会显示健康指标或基于健康数据的趋势与休息建议，但专注计时、任务和记录仍可使用。你可以选择暂不授权，之后再开启。",
-            en: "Zhixu can read sleep, resting heart rate, heart-rate variability (HRV), and active energy from Apple Health, including relevant records from the previous 7 days for a personal baseline. After access is enabled, it reads these categories when the app opens or returns to the foreground; you can also refresh them manually from Mori's health cards. Data stays on this device for readiness trends and break suggestions; it is not written to Apple Health or sent to Mori AI. Without access, Mori won't show Health metrics or health-based trends and break suggestions, but timers, tasks and records remain available. You can decline now and enable access later from Mori.",
-            ko: "知序는 Apple 건강에서 수면, 안정 시 심박수, 심박변이도(HRV), 활동 에너지 및 개인 기준선을 위한 최근 7일 관련 기록을 읽을 수 있습니다. 권한을 허용하면 앱을 열거나 백그라운드에서 다시 돌아올 때 해당 항목을 읽으며, Mori의 건강 카드에서 수동으로 다시 읽을 수도 있습니다. 데이터는 상태 추세와 휴식 제안을 위해 이 기기에서만 사용되며 Apple 건강에 기록되거나 Mori AI로 전송되지 않습니다. 권한이 없으면 건강 지표와 건강 데이터 기반 추세/휴식 제안은 표시되지 않지만 타이머, 작업, 기록은 계속 사용할 수 있습니다. 지금 거절해도 나중에 Mori에서 켤 수 있습니다.",
-            ja: "知序は Apple ヘルスから睡眠、安静時心拍数、心拍変動（HRV）、アクティブエネルギー、および個人基準値用の過去7日間の関連記録を読み取ります。アクセスを許可すると、アプリの起動時またはバックグラウンドから戻ったときに読み取り、Moriの健康カードから手動で再読み込みできます。データは状態の傾向と休憩提案のため端末内だけで使用し、Apple ヘルスへの書き込みや Mori AI への送信は行いません。許可しない場合、健康指標や健康データに基づく傾向・休憩提案は表示されませんが、タイマー、タスク、記録は引き続き利用できます。後から Mori で有効にできます。",
-            ru: "知序 может читать данные Apple Health: сон, пульс в покое, вариабельность сердечного ритма (HRV), активную энергию и соответствующие записи за последние 7 дней для личной базовой линии. После предоставления доступа приложение считывает эти категории при запуске или возвращении на передний план; их также можно обновить вручную в карточках здоровья Mori. Данные остаются на устройстве и используются для анализа состояния и рекомендаций по отдыху; они не записываются в Apple Health и не отправляются Mori AI. Без доступа Mori не показывает показатели здоровья и основанные на них тенденции/советы об отдыхе, но таймеры, задачи и записи остаются доступны. Доступ можно включить позже."
+            zh: "知序希望读取 Apple 健康中的睡眠、静息心率、心率变异性（HRV）和活动能量，并读取最近 7 个完整日及前 7 个完整夜晚（跨午夜）以建立个人基线。授权后，应用启动或从后台返回前台时会读取这些项目；你也可在沐芽健康卡片中手动重新读取。数据只在本机用于状态趋势与休息建议，不会写入 Apple 健康，也不会发送给沐芽 AI。不授权时，沐芽不会显示健康指标或基于健康数据的趋势与休息建议，但专注计时、任务和记录仍可使用。你可以选择暂不授权，之后再开启。",
+            en: "Zhixu can read sleep, resting heart rate, heart-rate variability (HRV), and active energy from Apple Health, including the previous seven complete days and seven comparable nights spanning midnight to establish a personal baseline. After access is enabled, it reads these categories when the app opens or returns to the foreground; you can also refresh them manually from Mori's health cards. Data stays on this device for readiness trends and break suggestions; it is not written to Apple Health or sent to Mori AI. Without access, Mori won't show Health metrics or health-based trends and break suggestions, but timers, tasks and records remain available. You can decline now and enable access later from Mori.",
+            ko: "知序는 Apple 건강에서 수면, 안정 시 심박수, 심박변이도(HRV), 활동 에너지 및 개인 기준선을 위한 이전 7일과 자정을 넘는 이전 7일 밤의 관련 기록을 읽을 수 있습니다. 권한을 허용하면 앱을 열거나 백그라운드에서 다시 돌아올 때 해당 항목을 읽으며, Mori의 건강 카드에서 수동으로 다시 읽을 수도 있습니다. 데이터는 상태 추세와 휴식 제안을 위해 이 기기에서만 사용되며 Apple 건강에 기록되거나 Mori AI로 전송되지 않습니다. 권한이 없으면 건강 지표와 건강 데이터 기반 추세/휴식 제안은 표시되지 않지만 타이머, 작업, 기록은 계속 사용할 수 있습니다. 지금 거절해도 나중에 Mori에서 켤 수 있습니다.",
+            ja: "知序は Apple ヘルスから睡眠、安静時心拍数、心拍変動（HRV）、アクティブエネルギー、および個人基準値用の過去7日間および日付をまたぐ過去7夜の関連記録を読み取ります。アクセスを許可すると、アプリの起動時またはバックグラウンドから戻ったときに読み取り、Moriの健康カードから手動で再読み込みできます。データは状態の傾向と休憩提案のため端末内だけで使用し、Apple ヘルスへの書き込みや Mori AI への送信は行いません。許可しない場合、健康指標や健康データに基づく傾向・休憩提案は表示されませんが、タイマー、タスク、記録は引き続き利用できます。後から Mori で有効にできます。",
+            ru: "知序 может читать данные Apple Health: сон, пульс в покое, вариабельность сердечного ритма (HRV), активную энергию и соответствующие записи за предыдущие 7 полных дней и 7 ночей, включая данные по обе стороны полуночи, для личной базовой линии. После предоставления доступа приложение считывает эти категории при запуске или возвращении на передний план; их также можно обновить вручную в карточках здоровья Mori. Данные остаются на устройстве и используются для анализа состояния и рекомендаций по отдыху; они не записываются в Apple Health и не отправляются Mori AI. Без доступа Mori не показывает показатели здоровья и основанные на них тенденции/советы об отдыхе, но таймеры, задачи и записи остаются доступны. Доступ можно включить позже."
         )
     }
     var materialSection: String { t(zh: "界面材质", en: "Appearance", ko: "화면 재질", ja: "外観スタイル", ru: "Стиль") }
@@ -415,6 +428,7 @@ struct L10n {
     var taskInsightsTitle: String { t(zh: "任务表现", en: "Task Performance", ko: "작업 성과", ja: "タスク実績", ru: "Результаты задач") }
     var taskInsightsEmpty: String { t(zh: "完成几次关联任务的专注后，这里会显示各项任务的投入时间。", en: "Focus on linked tasks a few times to see where your time goes.", ko: "작업을 연결해 몇 차례 집중하면 시간이 어떻게 사용되는지 표시됩니다.", ja: "タスクを関連付けて集中すると、投入時間が表示されます。", ru: "Свяжите задачи с несколькими сессиями, чтобы увидеть затраченное время.") }
     var unlinkedFocus: String { t(zh: "未关联任务", en: "Unassigned", ko: "연결되지 않은 작업", ja: "未関連タスク", ru: "Без задачи") }
+    var unlinkSelectedTask: String { t(zh: "解除任务关联", en: "Clear selected task", ko: "선택 작업 연결 해제", ja: "選択タスクの関連付けを解除", ru: "Отвязать задачу") }
     func taskSessionCount(_ count: Int) -> String { t(zh: "\(count) 次专注", en: "\(count) sessions", ko: "\(count)회 집중", ja: "\(count) 回", ru: "Сессий: \(count)") }
     var todayStatsTitle: String { t(zh: "今日专注", en: "Today", ko: "오늘의 집중", ja: "今日の集中", ru: "Сегодня") }
     var statCountLabel: String { t(zh: "次数", en: "Sessions", ko: "횟수", ja: "回数", ru: "Сессии") }
@@ -426,7 +440,7 @@ struct L10n {
     var statsMonth: String { t(zh: "月", en: "Month", ko: "월", ja: "月", ru: "Мес") }
     var emptyRangeHint: String { t(zh: "当前时段暂无数据，点击计时开始专注吧", en: "No data for this period yet. Start a focus session!", ko: "이 기간의 기록이 없습니다. 집중을 시작해 보세요", ja: "この期間のデータはまだありません", ru: "Нет данных за период. Начните фокус!") }
     var statsHistoryTitle: String { t(zh: "专注记录", en: "Session Records", ko: "집중 기록", ja: "集中記録", ru: "История сессий") }
-    var statsHourlyTitle: String { t(zh: "本月专注时段分布", en: "Monthly Focus by Hour", ko: "월간 시간대별 집중", ja: "月間時間帯別の集中", ru: "По часам за месяц") }
+    var statsHourlyTitle: String { t(zh: "本月完成时段分布", en: "Monthly Focus by Finish Time", ko: "월간 완료 시간대별 집중", ja: "月間完了時間帯別の集中", ru: "По времени завершения за месяц") }
     var statsEmptyMonth: String { t(zh: "本月暂无时段数据", en: "No hourly data this month", ko: "이번 달 시간대 기록 없음", ja: "今月の時間帯データなし", ru: "Нет данных за месяц") }
     func statsHourLabel(_ hour: Int) -> String { t(zh: "\(hour)点", en: "\(hour)h", ko: "\(hour)시", ja: "\(hour)時", ru: "\(hour)ч") }
     var statsMinUnit: String { t(zh: "分钟", en: "min", ko: "분", ja: "分", ru: "мин") }
@@ -1010,7 +1024,7 @@ struct NativeSwipeRow<RowContent: View>: View {
     let onComplete: (() -> Void)?
     let onEdit: (() -> Void)?
     let completeTitle: String
-    let onConfirmDelete: () -> Void
+    let onConfirmDelete: () -> Bool
     @ViewBuilder let content: () -> RowContent
 
     @State private var confirming = false
@@ -1113,7 +1127,17 @@ struct NativeSwipeRow<RowContent: View>: View {
             guard deletionToken == token else { return }
             deletionToken = nil
             if openRow.wrappedValue == rowKey { openRow.wrappedValue = nil }
-            withAnimation(reduceMotion ? nil : .snappy(duration: 0.28)) { onConfirmDelete() }
+            var committed = false
+            withAnimation(reduceMotion ? nil : .snappy(duration: 0.28)) { committed = onConfirmDelete() }
+            if !committed {
+                // Persistence refused the proposed deletion. Bring the same
+                // card back, fully visible and hittable, without a duplicate.
+                committing = false
+                withAnimation(reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.84)) {
+                    leaving = false
+                    reset()
+                }
+            }
         }
     }
 
@@ -1325,7 +1349,7 @@ struct NativeSwipeRow<RowContent: View>: View {
         }
         .confirmationDialog(Text(rowAccessibilityLabel), isPresented: $confirming, titleVisibility: .visible) {
             Button(role: .destructive) {
-                withAnimation(reduceMotion ? nil : .default) { onConfirmDelete() }
+                withAnimation(reduceMotion ? nil : .default) { _ = onConfirmDelete() }
             } label: {
                 Text(l10n.confirmDelete)
             }
@@ -1881,6 +1905,7 @@ final class HealthKitService: ObservableObject {
     @Published var snapshot: ReadinessSnapshot?
     @Published var latestSignals: ReadinessSignals?
     @Published var hasRequestedAuthorization: Bool = false
+    @Published var isRequestingAuthorization: Bool = false
     @Published var isAvailable: Bool = false
     @Published var lastRefresh: Date?
 #if canImport(HealthKit)
@@ -1899,6 +1924,7 @@ final class HealthKitService: ObservableObject {
     private let authorizationRequestedKey = "healthkit.read.authorization.requested.v1"
     private var refreshGeneration: UInt64 = 0
     private var activeRefreshID: UUID?
+    private var activeAuthorizationID: UUID?
 
     init() {
         self.hasRequestedAuthorization = UserDefaults.standard.bool(forKey: authorizationRequestedKey)
@@ -1910,18 +1936,29 @@ final class HealthKitService: ObservableObject {
     }
     func requestAuthorization() async -> Bool {
 #if canImport(HealthKit)
-        guard HKHealthStore.isHealthDataAvailable() else { return false }
+        guard HKHealthStore.isHealthDataAvailable(), activeAuthorizationID == nil else { return false }
         let generation = refreshGeneration
+        let requestID = UUID()
+        activeAuthorizationID = requestID
+        isRequestingAuthorization = true
+        defer {
+            if activeAuthorizationID == requestID {
+                activeAuthorizationID = nil
+                isRequestingAuthorization = false
+            }
+        }
         do {
             try await store.requestAuthorization(toShare: [], read: readTypes)
             // A user may disable access while the system sheet is open.
             // Ignore the late completion if the request was invalidated.
-            guard generation == refreshGeneration else { return false }
+            guard generation == refreshGeneration, activeAuthorizationID == requestID else { return false }
             // A successful request is not proof that HealthKit read access was granted.
             self.hasRequestedAuthorization = true
             UserDefaults.standard.set(true, forKey: authorizationRequestedKey)
             return true
         } catch {
+            // A late *failure* is just as stale as a late success.
+            guard generation == refreshGeneration, activeAuthorizationID == requestID else { return false }
             self.hasRequestedAuthorization = false
             UserDefaults.standard.set(false, forKey: authorizationRequestedKey)
             return false
@@ -1950,15 +1987,18 @@ final class HealthKitService: ObservableObject {
         async let actM = Self.queryActivityMedian7Days(store: hkStore)
         let (sL, sM, rT, rM, hT, hM, aY, aM) = await (sleepL, sleepM, rhrT, rhrM, hrvT, hrvM, actY, actM)
         guard generation == refreshGeneration, activeRefreshID == refreshID else { return }
+        let sleep = FocusSleepWindowPolicy.positive(sL)
+        let resting = FocusSleepWindowPolicy.positive(rT)
+        let restingBaseline = FocusSleepWindowPolicy.positive(rM)
+        let hrv = FocusSleepWindowPolicy.positive(hT)
+        let activity = FocusSleepWindowPolicy.nonnegative(aY)
         let signals = ReadinessSignals(
-            sleepRatio: (sL != nil && sM != nil && sM! > 0) ? sL! / sM! : nil,
-            rhrDelta: (rT != nil && rM != nil) ? rT! - rM! : nil,
-            hrvRatio: (hT != nil && hM != nil && hM! > 0) ? hT! / hM! : nil,
-            yesterdayLoad: (aY != nil && aM != nil && aM! > 0) ? aY! / aM! : nil,
-            sleepHours: sL,
-            restingHeartRateBPM: rT,
-            hrvMilliseconds: hT,
-            yesterdayActiveEnergyKcal: aY
+            sleepRatio: FocusSleepWindowPolicy.ratio(sleep, sM),
+            rhrDelta: resting.flatMap { value in restingBaseline.map { value - $0 } },
+            hrvRatio: FocusSleepWindowPolicy.ratio(hrv, hM),
+            yesterdayLoad: FocusSleepWindowPolicy.ratio(activity, aM),
+            sleepHours: sleep, restingHeartRateBPM: resting,
+            hrvMilliseconds: hrv, yesterdayActiveEnergyKcal: activity
         )
         self.latestSignals = signals
         guard signals.hasReadableMetrics else {
@@ -1981,6 +2021,8 @@ final class HealthKitService: ObservableObject {
         // Invalidate in-flight HealthKit queries so they cannot repopulate cleared data.
         refreshGeneration &+= 1
         activeRefreshID = nil
+        activeAuthorizationID = nil
+        isRequestingAuthorization = false
         latestSignals = nil
         snapshot = nil
         hasRequestedAuthorization = false
@@ -2001,16 +2043,14 @@ final class HealthKitService: ObservableObject {
         guard let type = HKObjectType.categoryType(forIdentifier: .sleepAnalysis) else { return nil }
         let calendar = Calendar.current
         let now = Date()
-        let startOfToday = calendar.startOfDay(for: now)
-        let start = calendar.date(byAdding: .hour, value: -6, to: startOfToday) ?? startOfToday
-        let end = calendar.date(byAdding: .hour, value: 12, to: startOfToday) ?? now
-        let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
+        guard let planned = FocusSleepWindowPolicy.nightEnding(on: now, calendar: calendar) else { return nil }
+        let window = DateInterval(start: planned.start, end: min(now, planned.end))
+        let predicate = HKQuery.predicateForSamples(withStart: window.start, end: window.end, options: [])
         return await withCheckedContinuation { continuation in
             let q = HKSampleQuery(sampleType: type, predicate: predicate, limit: HKObjectQueryNoLimit, sortDescriptors: nil) { _, samples, _ in
                 guard let samples = samples as? [HKCategorySample] else { continuation.resume(returning: nil); return }
                 let intervals = samples.compactMap { sleepInterval(for: $0) }
-                let total = SleepIntervalMerger.totalDuration(intervals)
-                continuation.resume(returning: total > 0 ? total / 3600 : nil)
+                continuation.resume(returning: FocusSleepWindowPolicy.sleepHours(intervals, in: window))
             }
             store.execute(q)
         }
@@ -2018,21 +2058,14 @@ final class HealthKitService: ObservableObject {
     nonisolated private static func querySleepMedian7Days(store: HKHealthStore) async -> Double? {
         guard let type = HKObjectType.categoryType(forIdentifier: .sleepAnalysis) else { return nil }
         let calendar = Calendar.current
-        let end = calendar.startOfDay(for: Date())
-        let start = calendar.date(byAdding: .day, value: -7, to: end) ?? end
-        let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
+        let windows = FocusSleepWindowPolicy.precedingNights(at: Date(), calendar: calendar)
+        guard let start = windows.first?.start, let end = windows.last?.end else { return nil }
+        let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: [])
         return await withCheckedContinuation { continuation in
             let q = HKSampleQuery(sampleType: type, predicate: predicate, limit: HKObjectQueryNoLimit, sortDescriptors: nil) { _, samples, _ in
                 guard let samples = samples as? [HKCategorySample] else { continuation.resume(returning: nil); return }
-                var daily: [Date: [DateInterval]] = [:]
-                for sample in samples {
-                    guard let interval = sleepInterval(for: sample) else { continue }
-                    let day = calendar.startOfDay(for: sample.startDate)
-                    daily[day, default: []].append(interval)
-                }
-                let vals = daily.values
-                    .map { SleepIntervalMerger.totalDuration($0) / 3600 }
-                    .filter { $0 > 0 }
+                let intervals = samples.compactMap { sleepInterval(for: $0) }
+                let vals = windows.compactMap { FocusSleepWindowPolicy.sleepHours(intervals, in: $0) }
                 continuation.resume(returning: BaselineMath.median(vals, minimumCount: 3))
             }
             store.execute(q)
@@ -2061,7 +2094,7 @@ final class HealthKitService: ObservableObject {
                 var daily: [Date: [Double]] = [:]
                 for sample in samples {
                     let value = sample.quantity.doubleValue(for: HKUnit.count().unitDivided(by: .minute()))
-                    guard value > 0 else { continue }
+                    guard FocusSleepWindowPolicy.positive(value) != nil else { continue }
                     let day = Calendar.current.startOfDay(for: sample.startDate)
                     daily[day, default: []].append(value)
                 }
@@ -2093,7 +2126,7 @@ final class HealthKitService: ObservableObject {
                 var daily: [Date: [Double]] = [:]
                 for sample in samples {
                     let value = sample.quantity.doubleValue(for: HKUnit.secondUnit(with: .milli))
-                    guard value > 0 else { continue }
+                    guard FocusSleepWindowPolicy.positive(value) != nil else { continue }
                     let day = Calendar.current.startOfDay(for: sample.startDate)
                     daily[day, default: []].append(value)
                 }
@@ -2127,8 +2160,10 @@ final class HealthKitService: ObservableObject {
             q.initialResultsHandler = { _, collection, _ in
                 guard let collection = collection else { continuation.resume(returning: nil); return }
                 var vals: [Double] = []
+                let window = DateInterval(start: start, end: end)
                 collection.enumerateStatistics(from: start, to: end) { stat, _ in
-                    if let sum = stat.sumQuantity() { vals.append(sum.doubleValue(for: .kilocalorie())) }
+                    guard FocusSleepWindowPolicy.completeDay(start: stat.startDate, end: stat.endDate, within: window) else { return }
+                    if let sum = stat.sumQuantity(), let value = FocusSleepWindowPolicy.nonnegative(sum.doubleValue(for: .kilocalorie())) { vals.append(value) }
                 }
                 continuation.resume(returning: BaselineMath.median(vals, minimumCount: 3))
             }
@@ -2696,6 +2731,9 @@ private struct MoriDetailSpaceView: View {
     let sessionCount: Int
     let healthSignals: ReadinessSignals?
     let healthAccessRequested: Bool
+    let healthAccessAvailable: Bool
+    let healthAccessIssue: Bool
+    let healthRequesting: Bool
     let onRequestHealthAccess: () -> Void
     let onDisableHealthAccess: () -> Void
     let healthDisclosureVisible: Bool
@@ -3717,22 +3755,41 @@ private struct MoriDetailSpaceView: View {
                     Image(systemName: "lock.heart.fill")
                         .font(.system(size: 19, weight: .semibold))
                         .foregroundStyle(focusReadableAccent(for: accentColor, colorScheme: colorScheme))
-                    Text(localized(
+                    Text(healthAccessAvailable ? localized(
                         zh: "授权 Apple 健康后查看数据",
                         en: "Allow Apple Health to view metrics",
                         ko: "Apple 건강 접근 허용", ja: "Apple ヘルスへのアクセスを許可", ru: "Разрешите доступ к Apple Health"
+                    ) : localized(
+                        zh: "当前设备暂时无法读取 Apple 健康", en: "Apple Health is unavailable on this device",
+                        ko: "이 기기에서 Apple 건강을 사용할 수 없습니다", ja: "この端末では Apple ヘルスを利用できません", ru: "Apple Health недоступен на этом устройстве"
                     ))
                     .font(.caption.weight(.semibold))
-                    Button(action: onRequestHealthAccess) {
-                        Text(localized(zh: "授予权限", en: "Grant access", ko: "권한 허용", ja: "アクセスを許可", ru: "Разрешить"))
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(focusContrastForeground(for: accentColor, colorScheme: colorScheme))
-                            .padding(.horizontal, 15)
-                            .padding(.vertical, 8)
-                            .background(Capsule().fill(accentColor))
+                    if healthAccessIssue || !healthAccessAvailable {
+                        Text(localized(
+                            zh: "健康数据访问尚未完成，没有健康数据也可以正常专注。",
+                            en: "Health access has not completed. Focus works without health data.",
+                            ko: "건강 데이터 접근이 완료되지 않았습니다. 건강 데이터 없이도 집중할 수 있습니다.",
+                            ja: "健康データへのアクセスが完了していません。健康データなしでも集中できます。",
+                            ru: "Доступ к здоровью не завершён. Фокус работает и без этих данных."
+                        ))
+                        .font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("mori.health.grant")
+                    if healthAccessAvailable {
+                        Button(action: onRequestHealthAccess) {
+                            Text(healthRequesting ? localized(zh: "请求中", en: "Requesting", ko: "요청 중", ja: "リクエスト中", ru: "Запрос") :
+                                localized(zh: "授予权限", en: "Grant access", ko: "권한 허용", ja: "アクセスを許可", ru: "Разрешить"))
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(focusContrastForeground(for: accentColor, colorScheme: colorScheme))
+                                .padding(.horizontal, 15)
+                                .padding(.vertical, 8)
+                                .background(Capsule().fill(accentColor))
+                                .frame(minWidth: 44, minHeight: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(healthRequesting)
+                        .accessibilityIdentifier("mori.health.grant")
+                    }
                 }
                 .padding(.vertical, 5)
                 .frame(maxWidth: .infinity)
@@ -3764,6 +3821,8 @@ private struct MoriDetailSpaceView: View {
                         Text(localized(zh: "重新读取", en: "Check again", ko: "다시 확인", ja: "再確認", ru: "Проверить снова"))
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(focusReadableAccent(for: accentColor, colorScheme: colorScheme))
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
@@ -3782,6 +3841,8 @@ private struct MoriDetailSpaceView: View {
                         Text(localized(zh: "停止读取", en: "Stop", ko: "중지", ja: "停止", ru: "Стоп"))
                             .font(.caption2.weight(.medium))
                             .foregroundStyle(.secondary)
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
@@ -4162,22 +4223,26 @@ private struct ReadinessCard: View {
                         Text(l10n.readinessApplySuggestion).font(.caption.weight(.semibold)).foregroundStyle(focusContrastForeground(for: accentColor, colorScheme: colorScheme))
                             .padding(.horizontal, 13).padding(.vertical, 9)
                             .background(Capsule().fill(accentColor))
-                            .contentShape(Capsule())
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
                     }.buttonStyle(SpringCapsuleStyle())
                 }
                 Button { onUseOriginal() } label: {
                     Text(l10n.readinessUseOriginal).font(.caption.weight(.semibold)).foregroundStyle(.primary)
                         .padding(.horizontal, 13).padding(.vertical, 9)
                         .background(Capsule().fill(Color.primary.opacity(0.10)))
-                        .contentShape(Capsule())
+                        .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
                 }.buttonStyle(SpringCapsuleStyle())
                 Spacer(minLength: 0)
                 Button { withAnimation(.spring(response: 0.30, dampingFraction: 0.80)) { showManualPicker.toggle() } } label: {
                     Image(systemName: "slider.horizontal.3").font(.system(size: 14, weight: .semibold)).foregroundStyle(.secondary)
                         .frame(width: 36, height: 36)
                         .background(Circle().fill(Color.primary.opacity(0.10)))
-                        .contentShape(Circle())
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }.buttonStyle(SpringCapsuleStyle(shape: Circle()))
+                .accessibilityLabel(l10n.readinessCardTitle)
             }
             if showManualPicker {
                 HStack(spacing: 8) {
@@ -4191,7 +4256,8 @@ private struct ReadinessCard: View {
                                 .foregroundStyle(selected ? .white : .primary)
                                 .padding(.horizontal, 10).padding(.vertical, 7)
                                 .background(Capsule().fill(selected ? accentColor : Color.primary.opacity(0.10)))
-                                .contentShape(Capsule())
+                                .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
                         }.buttonStyle(SpringCapsuleStyle())
                     }
                     if manualLevel != nil {
@@ -4202,7 +4268,8 @@ private struct ReadinessCard: View {
                             Text(l10n.readinessAuto).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                                 .padding(.horizontal, 10).padding(.vertical, 7)
                                 .background(Capsule().fill(Color.primary.opacity(0.08)))
-                                .contentShape(Capsule())
+                                .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
                         }.buttonStyle(SpringCapsuleStyle())
                     }
                 }
@@ -4267,9 +4334,15 @@ struct ContentView: View {
     @AppStorage("zilvzhong.v7.bgImageBlur") private var bgImageBlur: Double = 0
     @AppStorage("zilvzhong.v7.savedBgImagesJSON") private var savedBgImagesJSON: String = "[]"
     @AppStorage("zilvzhong.v7.activeBgImageID") private var activeBgImageID: String = ""
-    @AppStorage("focusclock.tasks.v1") private var tasksJSON: String = "[]"
     @State private var damagedRecordSource: String?
     @State private var damagedTaskSource: String?
+    @State private var taskBoardReady = false
+    @State private var nextTaskRetryAt = Date.distantPast
+    @State private var pendingTimerTaskID: UUID?
+    @State private var pendingTimerTaskMinutes: Int?
+    @State private var timerTaskDurationWork: Task<Void, Never>?
+    @AppStorage("focusclock.timer.ordinaryMinutes.v1") private var ordinaryFocusMinutes = 0
+    @AppStorage("focusclock.timer.ordinaryMode.v1") private var ordinaryFocusModeRaw = ""
     @State private var focusRecordsReady = false
     @State private var recordWarningPresented = false
     @State private var showRecordStorageWarning = false
@@ -4284,6 +4357,8 @@ struct ContentView: View {
     @AppStorage("zilvzhong.v7.healthKitEnabled") private var healthKitEnabled: Bool = false
     @AppStorage("focusclock.health.permissionIntroSeen.v1") private var healthPermissionIntroSeen: Bool = false
     @State private var showHealthPermissionIntro: Bool = false
+    @State private var healthPermissionRequestID: UUID?
+    @State private var healthAccessIssue = false
     @AppStorage("focusclock.mori.offline.v1") private var moriOfflineMode = false
     @AppStorage(MoriAppearance.storageKey) private var moriColorHex: String = ""
     private var moriAppearance: MoriAppearance { MoriAppearance(storedHex: moriColorHex) }
@@ -4366,7 +4441,6 @@ struct ContentView: View {
     @State private var hapticMediumTrigger: Int = 0
     @State private var hapticSuccessTrigger: Int = 0
     @State private var hapticWarningTrigger: Int = 0
-    @State private var readinessSnapshot: ReadinessSnapshot? = nil
     @State private var moriIndividualState = MoriIndividualState()
     @State private var moriTouchUntil: Date = .distantPast
     @State private var moriClockTick: Int = 0
@@ -4475,8 +4549,8 @@ struct ContentView: View {
     }
     private var selectedTask: FocusTask? { tasks.first { $0.id == selectedTaskID && !$0.isCompleted } }
     private var todayRecords: [SessionRecord] { records.filter { Calendar.current.isDateInToday($0.completedAt) } }
-    private var todayTotalSeconds: Int { todayRecords.reduce(0) { $0 + $1.durationSeconds } }
-    private var lifetimeTotalSeconds: Int { records.reduce(0) { $0 + $1.durationSeconds } }
+    private var todayTotalSeconds: Int { todayRecords.reduce(0) { FocusInsightsPolicy.addSeconds($0, $1.durationSeconds) } }
+    private var lifetimeTotalSeconds: Int { records.reduce(0) { FocusInsightsPolicy.addSeconds($0, $1.durationSeconds) } }
     private var dailyAverageSeconds: Int {
         guard !records.isEmpty else { return 0 }
         let cal = Calendar.current
@@ -4526,7 +4600,7 @@ struct ContentView: View {
     }
 
     private func totalSeconds(on date: Date) -> Int {
-        records(on: date).reduce(0) { $0 + $1.durationSeconds }
+        records(on: date).reduce(0) { FocusInsightsPolicy.addSeconds($0, $1.durationSeconds) }
     }
     private var statsRangeDateLabel: String {
         var cal = Calendar.current
@@ -4590,15 +4664,13 @@ struct ContentView: View {
         statsDetailRoute = nil
     }
 
-    private var monthlyHourlyBins: [(hour: Int, minutes: Int)] {
-        let cal = Calendar.current
-        let monthRecs = records.filter { cal.isDate($0.completedAt, equalTo: statsAnchorDate, toGranularity: .month) }
-        var buckets = Array(repeating: 0, count: 12) // 0, 2, 4, ..., 22
-        for rec in monthRecs {
-            let h = cal.component(.hour, from: rec.completedAt)
-            buckets[min(11, max(0, h / 2))] += rec.durationSeconds
-        }
-        return buckets.enumerated().map { (hour: $0.offset * 2, minutes: Int(round(Double($0.element) / 60.0))) }
+    private func insightSamples(_ source: [SessionRecord]) -> [FocusInsightSample] {
+        source.map { FocusInsightSample(id: $0.id, taskID: $0.taskID, taskTitle: $0.taskTitleSnapshot,
+            title: $0.title, colorHex: $0.colorHex, completedAt: $0.completedAt, durationSeconds: $0.durationSeconds) }
+    }
+
+    private var monthlyCompletionBins: [FocusCompletionHourBin] {
+        FocusInsightsPolicy.monthlyCompletionBins(insightSamples(records), anchor: statsAnchorDate, calendar: .current)
     }
     private var homeHeaderTitle: String {
         let t = customMotto.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -4627,6 +4699,14 @@ struct ContentView: View {
         }
     }
 
+    // A previously saved estimate is not current evidence. A partial
+    // refreshed sample set must never resurrect an older readiness score.
+    private var liveHealthReadiness: ReadinessSnapshot? {
+        guard healthKitEnabled, healthKit.hasRequestedAuthorization,
+              healthKit.latestSignals?.hasEnoughForReadiness == true else { return nil }
+        return healthKit.snapshot
+    }
+
     private var moriUserSignals: MoriUserSignals {
         let recent = records.filter { $0.completedAt >= Date().addingTimeInterval(-7 * 24 * 60 * 60) }
         let recentTen = records.sorted { $0.completedAt > $1.completedAt }.prefix(10)
@@ -4635,7 +4715,7 @@ struct ContentView: View {
         let currentTaskID = activeSessionTaskID ?? selectedTaskID
         let currentTask = currentTaskID.flatMap { id in tasks.first { $0.id == id } }
         let readiness: MoriUserSignals.MoriReadiness? = {
-            let healthDerivedLevel = healthKitEnabled && healthKit.hasReadableData ? readinessSnapshot?.level : nil
+            let healthDerivedLevel = liveHealthReadiness?.level
             let level = manualReadiness ?? healthDerivedLevel
             guard let level else { return nil }
             let healthCoverage = healthKitEnabled && healthKit.hasReadableData ? (healthKit.latestSignals.map { signals in
@@ -4651,11 +4731,11 @@ struct ContentView: View {
             case .moderate: mapped = .moderate
             case .high: mapped = .high
             }
-            return .init(level: mapped, confidence: confidence, source: manualReadiness != nil ? "manual" : "saved-readiness")
+            return .init(level: mapped, confidence: confidence, source: manualReadiness != nil ? "manual" : "current-health-estimate")
         }()
         return MoriUserSignals(
             focusPhase: focusPhase,
-            recentFocusMinutes: recent.isEmpty ? nil : Double(recent.reduce(0) { $0 + $1.durationSeconds }) / 60.0,
+            recentFocusMinutes: recent.isEmpty ? nil : Double(recent.reduce(0) { FocusInsightsPolicy.addSeconds($0, $1.durationSeconds) }) / 60.0,
             recentInterruptionRate: interruptionRate,
             currentTaskCategory: currentTask?.category,
             currentTaskLoad: currentTask?.cognitiveLoad.rawValue,
@@ -4807,7 +4887,7 @@ struct ContentView: View {
         activeChatRecipient = isLocal ? nil : endpoint
         let recent = records.filter { $0.completedAt >= Date().addingTimeInterval(-7 * 24 * 60 * 60) }
         let offlineContext = MoriOfflineContext(sessionCount: recent.count,
-            totalMinutes: recent.reduce(0) { $0 + $1.durationSeconds } / 60,
+            totalMinutes: recent.reduce(0) { FocusInsightsPolicy.addSeconds($0, $1.durationSeconds) } / 60,
             interruptions: recent.filter { $0.wasInterrupted == true }.count,
             pendingTasks: tasks.filter { !$0.isCompleted }.count)
         let preferChinese = l10n.lang == .zhHans
@@ -4893,7 +4973,12 @@ struct ContentView: View {
             sessionCount: records.filter { $0.completedAt >= Date().addingTimeInterval(-7 * 24 * 60 * 60) }.count,
             healthSignals: healthKitEnabled ? healthKit.latestSignals : nil,
             healthAccessRequested: healthKitEnabled && healthKit.hasRequestedAuthorization,
+            healthAccessAvailable: healthKit.isAvailable,
+            healthAccessIssue: healthAccessIssue,
+            healthRequesting: healthKit.isRequestingAuthorization || healthPermissionRequestID != nil,
             onRequestHealthAccess: {
+                guard healthKit.isAvailable, healthPermissionRequestID == nil, !healthKit.isRequestingAuthorization else { return }
+                healthAccessIssue = false
                 if healthKitEnabled && healthKit.hasRequestedAuthorization {
                     // A second tap refreshes samples; iOS will not necessarily show
                     // the authorization sheet again after the first request.
@@ -4908,9 +4993,11 @@ struct ContentView: View {
                 }
             },
             onDisableHealthAccess: {
+                healthPermissionRequestID = nil
+                healthAccessIssue = false
                 healthKitEnabled = false
                 healthKit.clear()
-                readinessSnapshot = nil
+
                 readinessSnapshotJSON = ""
             },
             healthDisclosureVisible: showHealthPermissionIntro,
@@ -5151,7 +5238,9 @@ struct ContentView: View {
             .onChange(of: tasks) { previous, _ in
                 syncSelectedTaskAfterTaskMutation(previous: previous)
                 if scenePhase == .active { syncHomeWidget() }
-                saveTasks()
+            }
+            .onChange(of: isDraggingWheel) { _, active in
+                if !active { scheduleTimerTaskDurationCommit() }
             }
             .onChange(of: moriConversation) { _, _ in
                 if moriHistoryReady { _ = persistMoriHistory() }
@@ -5160,6 +5249,7 @@ struct ContentView: View {
             showMoriHistoryClearConfirmation = false
             pendingEndSessionID = nil
             confirmDeleteBgID = nil; confirmDeleteBgTask?.cancel()
+            _ = commitPendingTimerTaskDuration()
             showDurationWheel = false; isDraggingWheel = false
             timelinePath.removeAll()
             resetStatsDayPresentation()
@@ -5171,9 +5261,13 @@ struct ContentView: View {
             }
             .onChange(of: scenePhase) { _, newPhase in
             if newPhase != .active { pendingEndSessionID = nil; showMoriHistoryClearConfirmation = false }
-            if newPhase == .background { settleInterruptedMoriTransition() }
+            if newPhase == .background {
+                _ = commitPendingTimerTaskDuration()
+                settleInterruptedMoriTransition()
+            }
             if newPhase == .active {
             loadDataIfNeeded()
+            loadTaskBoardIfNeeded()
             loadMoriHistoryIfNeeded()
             handleWidgetCommand()
             syncTimerWithClock()
@@ -5189,17 +5283,25 @@ struct ContentView: View {
                     settleInterruptedMoriTransition()
                 }
             }
-            .onDisappear { pendingEndSessionID = nil; confirmDeleteBgTask?.cancel(); mottoResetTask?.cancel(); photoLoadTask?.cancel(); settleInterruptedMoriTransition(); resetStatsDayPresentation() }
+            .onDisappear { pendingEndSessionID = nil; confirmDeleteBgTask?.cancel(); mottoResetTask?.cancel(); photoLoadTask?.cancel(); timerTaskDurationWork?.cancel(); settleInterruptedMoriTransition(); resetStatsDayPresentation() }
             .onChange(of: selectedPhotoItem) { _, newItem in handlePhotoSelection(newItem) }
-            .onChange(of: healthKit.snapshot) { _, snap in
-            if let snap = snap {
-            readinessSnapshot = snap
-            persistReadinessSnapshot(snap)
-            if let readiness = moriUserSignals.readiness,
-            readiness.normalizedConfidence >= 0.65 {
-            applyMoriEvent(.readinessChanged(readiness.level))
+            .onChange(of: healthKit.snapshot) { _, _ in
+                if liveHealthReadiness != nil {
+                    // Scores are derived from current readings only; no new health cache.
+                    readinessSnapshotJSON = ""
+                    if let readiness = moriUserSignals.readiness, readiness.normalizedConfidence >= 0.65 {
+                        applyMoriEvent(.readinessChanged(readiness.level))
+                    }
+                } else {
+
+                    readinessSnapshotJSON = ""
+                }
             }
-            }
+            .onChange(of: healthKit.latestSignals) { _, _ in
+                if liveHealthReadiness == nil {
+
+                    readinessSnapshotJSON = ""
+                }
             }
             .onChange(of: moriBehaviorFrame.action) { _, action in recordMoriAction(action) }
             .onAppear {
@@ -5368,10 +5470,23 @@ struct ContentView: View {
         ) {
             Button(l10n.healthPermissionIntroContinue) {
                 healthPermissionIntroSeen = true
-                healthKitEnabled = true
-                Task {
-                    if await healthKit.requestAuthorization() {
+                guard healthKit.isAvailable, healthPermissionRequestID == nil else { return }
+                let requestID = UUID()
+                healthPermissionRequestID = requestID
+                healthAccessIssue = false
+                Task { @MainActor in
+                    let requested = await healthKit.requestAuthorization()
+                    guard healthPermissionRequestID == requestID else { return }
+                    healthPermissionRequestID = nil
+                    if requested {
+                        healthKitEnabled = true
                         await healthKit.refresh()
+                    } else {
+                        healthKitEnabled = false
+                        healthKit.clear()
+
+                        readinessSnapshotJSON = ""
+                        healthAccessIssue = true
                     }
                 }
             }
@@ -5511,15 +5626,26 @@ struct ContentView: View {
         case .tasks:
             content = AnyView(
                 TaskBoardView(
-                    tasks: $tasks,
+                    tasks: tasks,
+                    storageReady: taskBoardReady,
+                    onRetryStorage: {
+                        nextTaskRetryAt = .distantPast
+                        loadTaskBoardIfNeeded()
+                    },
+                    onSaveTask: saveTaskFromEditor,
+                    onSetCompleted: setTaskCompletion,
+                    onDeleteTask: deleteTask,
                     l10n: l10n,
                     accentColor: accentColor,
                     useLiquidGlass: useLiquidGlass,
                     colorScheme: effectiveColorScheme,
                     onSelect: { task in
-                        guard !isRunning && !isPaused else { return }
-                        selectedTaskID = task.id
-                        applyTaskPlan(task)
+                        handleWidgetCommand()
+                        guard !isRunning && !isPaused, commitPendingTimerTaskDuration(),
+                              let current = tasks.first(where: { $0.id == task.id && !$0.isCompleted }) else { return }
+                        if selectedTask == nil { rememberOrdinaryFocusPlan() }
+                        selectedTaskID = current.id
+                        applyTaskPlan(current)
                         syncHomeWidget()
                         selectTab(.timer)
                     },
@@ -5709,14 +5835,25 @@ struct ContentView: View {
                             if newTotalMins > 720 { wheelHours = 12; wheelMinutes = 0 }
                             else if newTotalMins < 1 { wheelHours = 0; wheelMinutes = 1 }
                             totalSessionSeconds = clamped * 60; remainingSeconds = clamped * 60; focusMinutes = clamped
-                            if let selectedTaskID,
-                               let taskIndex = tasks.firstIndex(where: { $0.id == selectedTaskID }) {
-                                tasks[taskIndex].estimatedMinutes = clamped
-                                saveTasks()
+                            if let selectedTaskID, selectedTask != nil {
+                                // Live wheel feedback is immediate; the task
+                                // file is committed at the settled selection,
+                                // never synchronously for each moving row.
+                                pendingTimerTaskID = selectedTaskID
+                                pendingTimerTaskMinutes = clamped
+                                scheduleTimerTaskDurationCommit()
+                            } else {
+                                rememberOrdinaryFocusPlan()
+                                syncHomeWidget()
                             }
-                            syncHomeWidget()
                         },
-                        onDone: { hasConfiguredInitialDuration = true; isDraggingWheel = false; withAnimation(.spring(response: 0.42, dampingFraction: 0.82)) { showDurationWheel = false } }
+                        onDone: {
+                            guard commitPendingTimerTaskDuration() else { return }
+                            hasConfiguredInitialDuration = true
+                            isDraggingWheel = false
+                            syncHomeWidget()
+                            withAnimation(.spring(response: 0.42, dampingFraction: 0.82)) { showDurationWheel = false }
+                        }
                     )
                     .frame(maxWidth: profile.timerControlMaxWidth)
                     .transition(.asymmetric(insertion: .scale(scale: 0.90, anchor: .center).combined(with: .opacity), removal: .scale(scale: 0.92, anchor: .center).combined(with: .opacity)))
@@ -5764,9 +5901,8 @@ struct ContentView: View {
                     running: isRunning && !isPaused,
                     accent: accentColor, scheme: effectiveColorScheme
                 )
-                VStack(spacing: 8) {
-                    Text(statusSubtitle).font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
-                        .accessibilityIdentifier("timer.status")
+                VStack(spacing: selectedTask != nil && !isRunning && !isPaused ? 0 : 8) {
+                    timerStatusLabel
                     if shouldShowFirstSessionPrompt {
                         VStack(spacing: 7) {
                             Text(l10n.firstSessionPromptTitle)
@@ -5798,10 +5934,41 @@ struct ContentView: View {
                 guard mode == .countdown, !isRunning, !isPaused, !isBreakMode else { return }
                 let baseMins = max(1, totalSessionSeconds / 60)
                 wheelHours = baseMins / 60; wheelMinutes = baseMins % 60
+                if showDurationWheel && !commitPendingTimerTaskDuration() { return }
                 withAnimation(.spring(response: 0.42, dampingFraction: 0.82)) { showDurationWheel.toggle() }
             }
         }
         .frame(height: profile.dialMaxSize + 12)
+    }
+
+    @ViewBuilder private var timerStatusLabel: some View {
+        if !isRunning && !isPaused, let task = selectedTask {
+            // The existing status slot identifies the selected task; the
+            // only extra action is a real, idle-only clear selection.
+            Button(action: unlinkIdleTask) {
+                HStack(spacing: 5) {
+                    Text(task.title).lineLimit(1).minimumScaleFactor(0.75)
+                    Image(systemName: "xmark.circle.fill").font(.system(size: 14, weight: .medium))
+                }
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.secondary)
+                .frame(minHeight: 44)
+                .padding(.horizontal, 8)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(l10n.unlinkSelectedTask)
+            .accessibilityValue(task.title)
+            .accessibilityIdentifier("timer.status")
+        } else if (isRunning || isPaused), activeSessionTaskID != nil, !isBreakMode {
+            Text(statusSubtitle + " · " + activeSessionTaskTitle)
+                .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                .lineLimit(1).minimumScaleFactor(0.75).padding(.horizontal, 10)
+                .accessibilityIdentifier("timer.status")
+        } else {
+            Text(statusSubtitle).font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                .accessibilityIdentifier("timer.status")
+        }
     }
 
     private var statusSubtitle: String {
@@ -5941,14 +6108,15 @@ struct ContentView: View {
                 .focusContentSurface(colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
 
                 ReadinessCard(
-                    snapshot: healthKitEnabled && healthKit.hasReadableData ? readinessSnapshot : nil,
+                    snapshot: liveHealthReadiness,
                     manualLevel: manualReadiness,
                     useLiquidGlass: useLiquidGlass,
                     colorScheme: effectiveColorScheme,
                     accentColor: accentColor,
                     l10n: l10n,
                     onApplySuggestion: { mins in
-                        guard !isRunning, !isPaused else { return }
+                        handleWidgetCommand()
+                        guard !isRunning, !isPaused, commitPendingTimerTaskDuration() else { return }
                         hasConfiguredInitialDuration = true
                         isBreakMode = false
                         mode = .countdown
@@ -6007,16 +6175,9 @@ struct ContentView: View {
     }
 
     private func taskInsightsCard(records source: [SessionRecord]) -> some View {
-        let summaries = tasks.compactMap { task -> TaskFocusSummary? in
-            let matching = source.filter { $0.taskID == task.id }
-            guard !matching.isEmpty else { return nil }
-            return TaskFocusSummary(
-                task: task,
-                totalSeconds: matching.reduce(0) { $0 + $1.durationSeconds },
-                sessionCount: matching.count
-            )
-        }.sorted { $0.totalSeconds > $1.totalSeconds }
-        let unassignedCount = source.filter { $0.taskID == nil }.count
+        let aggregate = FocusInsightsPolicy.taskSummaries(insightSamples(source))
+        let summaries = aggregate.groups
+        let unassignedCount = aggregate.unassignedCount
 
         return VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 6) {
@@ -6038,10 +6199,10 @@ struct ContentView: View {
                 ForEach(summaries.prefix(4)) { summary in
                     HStack(spacing: 10) {
                         Circle()
-                            .fill(summary.task.priority == .high ? Color.orange : (summary.task.priority == .low ? Color.secondary : accentColor))
+                            .fill(Color(hex: summary.colorHex) ?? accentColor)
                             .frame(width: 7, height: 7)
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(summary.task.title)
+                            Text(summary.title)
                                 .font(.subheadline.weight(.medium))
                                 .foregroundStyle(.primary)
                                 .lineLimit(1)
@@ -6167,6 +6328,7 @@ struct ContentView: View {
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel(l10n.previousPeriod)
                         Button { shiftStatsAnchor(1) } label: {
                             Image(systemName: "chevron.right")
                                 .font(.system(size: 12, weight: .semibold))
@@ -6177,6 +6339,7 @@ struct ContentView: View {
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel(l10n.nextPeriod)
                         .disabled(!canShiftStatsForward)
                     }
                     Picker("", selection: $statsRange) {
@@ -6244,12 +6407,12 @@ struct ContentView: View {
     private var statsWeekList: some View {
         let dates = statsWeekDates
         let maxTotal = max(1, dates.map { date in
-            records(on: date).reduce(0) { $0 + $1.durationSeconds }
+            records(on: date).reduce(0) { FocusInsightsPolicy.addSeconds($0, $1.durationSeconds) }
         }.max() ?? 1)
         return VStack(spacing: 7) {
             ForEach(dates, id: \.self) { date in
                 let dayRecords = records(on: date)
-                let total = dayRecords.reduce(0) { $0 + $1.durationSeconds }
+                let total = dayRecords.reduce(0) { FocusInsightsPolicy.addSeconds($0, $1.durationSeconds) }
                 let selected = selectedStatsDetailDate.map { Calendar.current.isDate($0, inSameDayAs: date) } ?? false
                 Button {
                     openStatsDayDetail(date)
@@ -6317,7 +6480,7 @@ struct ContentView: View {
                 ForEach(Array(statsMonthCalendarCells.enumerated()), id: \.offset) { _, cellDate in
                     if let date = cellDate {
                         let dayRecords = records(on: date)
-                        let total = dayRecords.reduce(0) { $0 + $1.durationSeconds }
+                        let total = dayRecords.reduce(0) { FocusInsightsPolicy.addSeconds($0, $1.durationSeconds) }
                         let isSelected = selectedStatsDetailDate.map { calendar.isDate($0, inSameDayAs: date) } ?? false
                         let isToday = calendar.isDateInToday(date)
                         let dayRole = FocusCalendarDayRole.resolve(selected: isSelected, today: isToday, hasRecords: !dayRecords.isEmpty)
@@ -6400,10 +6563,12 @@ struct ContentView: View {
                         // the row so an old event does not revive it.
                         guard FocusWidgetSharedStore.acknowledgePendingCompletions([rec.id]) else {
                             reportRecordStorageIssue()
-                            return
+                            return false
                         }
                         let updated = records.filter { $0.id != rec.id }
-                        if saveRecords(updated) { syncHomeWidget() }
+                        guard saveRecords(updated) else { return false }
+                        syncHomeWidget()
+                        return true
                     }
                 ) {
                     HStack(spacing: 10) {
@@ -6518,7 +6683,7 @@ struct ContentView: View {
 
     private func statsDayDetailScreen(date: Date, profile: DeviceLayoutProfile) -> some View {
         let dayRecords = records(on: date)
-        let total = dayRecords.reduce(0) { $0 + $1.durationSeconds }
+        let total = dayRecords.reduce(0) { FocusInsightsPolicy.addSeconds($0, $1.durationSeconds) }
         return List {
             Section {
                 VStack(alignment: .leading, spacing: 8) {
@@ -6565,9 +6730,9 @@ struct ContentView: View {
     }
 
     private var hourlyBarChartCard: some View {
-        let bins = monthlyHourlyBins
-        let maxMinutes = max(1, bins.map(\.minutes).max() ?? 1)
-        let hasData = bins.contains(where: { $0.minutes > 0 })
+        let bins = monthlyCompletionBins
+        let maxSeconds = max(1, bins.map(\.seconds).max() ?? 1)
+        let hasData = bins.contains(where: { $0.seconds > 0 })
         return VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 8) {
                 Text(l10n.statsHourlyTitle)
@@ -6586,13 +6751,15 @@ struct ContentView: View {
             if hasData {
                 HStack(alignment: .bottom, spacing: 5) {
                         ForEach(bins, id: \.hour) { bin in
-                            let ratio = Double(bin.minutes) / Double(maxMinutes)
-                            let isPeak = bin.minutes > 0 && bin.minutes == maxMinutes
+                            let ratio = Double(bin.seconds) / Double(maxSeconds)
+                            let isPeak = bin.seconds > 0 && bin.seconds == maxSeconds
                             VStack(spacing: 6) {
-                                Text(bin.minutes > 0 ? "\(bin.minutes)" : "")
+                                Text(bin.seconds > 0 ? l10n.formatShortDuration(bin.seconds) : "")
                                     .font(.system(size: 10, weight: .semibold, design: .rounded))
                                     .monospacedDigit()
                                     .foregroundStyle(isPeak ? focusReadableAccent(for: accentColor, colorScheme: effectiveColorScheme) : Color.secondary)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.7)
                                     .frame(height: 14)
                                 FocusInsightBar(ratio: ratio, direction: .vertical,
                                                 tint: isPeak ? accentColor : accentColor.opacity(0.42))
@@ -6604,13 +6771,16 @@ struct ContentView: View {
                                     .minimumScaleFactor(0.70)
                             }
                             .frame(maxWidth: .infinity)
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(l10n.completionHourRange(bin.hour))
+                            .accessibilityValue(l10n.formatExactDuration(bin.seconds))
                         }
                     }
                     .padding(.vertical, 4)
                     .padding(.horizontal, 2)
                 HStack {
                     Spacer()
-                    Text(l10n.formatShortDuration(bins.reduce(0) { $0 + $1.minutes * 60 }))
+                    Text(l10n.formatExactDuration(FocusInsightsPolicy.sumSeconds(bins.map(\.seconds))))
                         .font(.caption2)
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
@@ -6960,6 +7130,7 @@ struct ContentView: View {
             if blockedLocalCompletion != nil { return }
         }
         loadRecordHistoryIfNeeded()
+        loadTaskBoardIfNeeded()
         // A legacy exact end can coexist with pending journals for different
         // older IDs. Protect it before any bulk drain/command acknowledgement.
         guard settleExactLegacyFinish() else { return }
@@ -7184,7 +7355,7 @@ struct ContentView: View {
                 return
             }
         }
-        selectedTaskID = restoredTask?.id
+        selectedTaskID = taskBoardReady ? restoredTask?.id : nextID
         pendingEndSessionID = nil
         if active || snapshot.sessionCompletedAt != nil { hasStartedSessionBefore = true }
         activeSessionIdentity = snapshot.sessionID
@@ -7194,10 +7365,12 @@ struct ContentView: View {
             if let restoredTask, snapshot.restoreAfterFocusSeconds == nil {
                 applyTaskPlan(restoredTask)
             } else {
+                let minutes = min(720, max(1, totalSessionSeconds / 60))
                 if let original = snapshot.restoreAfterFocusSeconds {
                     focusMinutes = min(720, max(1, original / 60))
+                } else if snapshot.modeRaw == "countdown" || snapshot.totalSeconds >= 60 {
+                    focusMinutes = minutes
                 }
-                let minutes = min(720, max(1, totalSessionSeconds / 60))
                 wheelHours = minutes / 60
                 wheelMinutes = minutes % 60
             }
@@ -7219,6 +7392,11 @@ struct ContentView: View {
             accumulatedElapsedSeconds = elapsedSeconds
             targetEndDate = nil
         }
+        if !active && nextID != nil && restoredTask == nil && taskBoardReady {
+            restoreOrdinaryFocusPlan()
+        } else if !active && selectedTaskID == nil && !isBreakMode {
+            rememberOrdinaryFocusPlan()
+        }
     }
 
     private func reconcileLiveActivityAfterRestore() {
@@ -7234,6 +7412,18 @@ struct ContentView: View {
 
     private func currentNextFocusPlan() -> FocusNextPlan {
         let selection = selectedTask
+        if !taskBoardReady, let stored = FocusWidgetSharedStore.readForMutation()?.snapshot,
+           stored.sessionID == activeSessionIdentity, let preserved = stored.nextPlan {
+            return preserved
+        }
+        // Removing/completing a task during its active round does not change
+        // historical attribution, but the next starts in the ordinary plan.
+        if selection == nil && (isRunning || isPaused) && activeSessionTaskID != nil {
+            let minutes = min(720, max(1, ordinaryFocusMinutes > 0 ? ordinaryFocusMinutes : 25))
+            return FocusNextPlan(taskID: nil, title: l10n.focus, colorHex: themeHex,
+                modeRaw: (ClockMode(rawValue: ordinaryFocusModeRaw) ?? .countdown).rawValue,
+                totalSeconds: minutes * 60)
+        }
         return FocusNextPlan(taskID: selection?.id, title: selection?.title ?? l10n.focus,
                              colorHex: selection?.colorHex ?? themeHex,
                              modeRaw: (selection?.mode ?? mode).rawValue,
@@ -7266,19 +7456,19 @@ struct ContentView: View {
 
     private func sharedTodayBaseline(at now: Date) -> Int {
         let known = records.filter { Calendar.current.isDate($0.completedAt, inSameDayAs: now) }
-            .reduce(0) { $0 + $1.durationSeconds }
+            .reduce(0) { FocusInsightsPolicy.addSeconds($0, $1.durationSeconds) }
         let ids = Set(records.map(\.id))
         let pending = FocusWidgetSharedStore.loadPendingCompletions().filter {
             $0.requiresHistoryRecord && !ids.contains($0.id) &&
             Calendar.current.isDate($0.snapshot.sessionCompletedAt ?? $0.snapshot.updatedAt, inSameDayAs: now)
         }.reduce(0) { $0 + $1.recordedSeconds }
-        if focusRecordsReady { return known + pending }
+        if focusRecordsReady { return FocusInsightsPolicy.addSeconds(known, pending) }
         // If the authoritative history is temporarily locked, don't publish
         // an artificial zero or double count existing pending events.
         let prior = FocusWidgetSharedStore.load()
         let cached = Calendar.current.isDate(prior.updatedAt, inSameDayAs: now)
             ? max(0, prior.todayFocusSeconds ?? 0) : 0
-        return max(cached, known + pending)
+        return max(cached, FocusInsightsPolicy.addSeconds(known, pending))
     }
 
     private var hasUnsettledLegacyFinish: Bool {
@@ -7320,6 +7510,25 @@ struct ContentView: View {
         }
         let stored = observed.snapshot
         var proposed = makeWidgetSnapshot(at: Date())
+        if !taskBoardReady && (stored.taskID != nil || stored.nextPlan?.taskID != nil) {
+            if let ending {
+                // Preserve the exact captured next plan while the board is
+                // unreadable; a failed read is not evidence of deletion.
+                var preserved = ending.snapshot.idleAfterOneTimeFocus()
+                preserved.todayFocusSeconds = proposed.todayFocusSeconds
+                preserved.updatedAt = proposed.updatedAt
+                preserved.languageRaw = proposed.languageRaw
+                proposed = preserved
+            } else if proposed.isRunning || proposed.isPaused {
+                proposed.nextPlan = stored.nextPlan
+            } else {
+                var preserved = stored
+                preserved.todayFocusSeconds = proposed.todayFocusSeconds
+                preserved.languageRaw = proposed.languageRaw
+                // Do not change the exact active timer/terminal identity.
+                if !stored.isRunning && !stored.isPaused { proposed = preserved }
+            }
+        }
         if proposed.isRunning || proposed.isPaused {
             // Ordinary task/theme/history changes can refresh metadata, but
             // not replace a different or differently paused real clock.
@@ -7360,11 +7569,14 @@ struct ContentView: View {
     }
 
     private func switchMode(to newMode: ClockMode) {
-        guard !isRunning && !isPaused && newMode != mode else { return }
+        handleWidgetCommand()
+        guard !isRunning && !isPaused && newMode != mode, commitPendingTimerTaskDuration() else { return }
+        guard taskBoardReady || selectedTaskID == nil else { reportRecordStorageIssue(); return }
         if let selectedTaskID,
            let taskIndex = tasks.firstIndex(where: { $0.id == selectedTaskID }) {
-            tasks[taskIndex].mode = newMode
-            saveTasks()
+            var proposed = tasks
+            proposed[taskIndex].mode = newMode
+            guard commitTasks(proposed) else { return }
         }
         withAnimation(.compatSnappy(duration: 0.28)) {
             mode = newMode; showDurationWheel = false; isDraggingWheel = false
@@ -7376,6 +7588,7 @@ struct ContentView: View {
                 remainingSeconds = safeMins * 60; totalSessionSeconds = safeMins * 60
             } else { elapsedSeconds = 0 }
         }
+        rememberOrdinaryFocusPlan()
         syncHomeWidget()
     }
 
@@ -7389,6 +7602,9 @@ struct ContentView: View {
     private func startSession() {
         handleWidgetCommand()
         guard !isRunning, !isPaused, pendingIdlePublication == nil, !hasUnsettledLegacyFinish else { return }
+        guard taskBoardReady || selectedTaskID == nil else { reportRecordStorageIssue(); return }
+        if let pendingTimerTaskID, pendingTimerTaskID == selectedTaskID,
+           !commitPendingTimerTaskDuration() { return }
         guard let observed = FocusWidgetSharedStore.readForMutation() else {
             reportRecordStorageIssue()
             return
@@ -7530,7 +7746,7 @@ struct ContentView: View {
             proposed = FocusWidgetPendingCompletion(snapshot: ended, completedNaturally: natural)
             if proposed.requiresHistoryRecord {
                 let stateRaw = manualReadiness?.rawValue ??
-                    (healthKitEnabled && healthKit.hasReadableData ? readinessSnapshot?.level.rawValue : nil)
+                    liveHealthReadiness?.level.rawValue
                 pendingLocalRecordDetails[recordID] = SessionRecord(
                     id: recordID, title: ended.title, mode: ClockMode(rawValue: ended.modeRaw) ?? .countdown,
                     durationSeconds: proposed.recordedSeconds, colorHex: ended.colorHex,
@@ -7605,6 +7821,8 @@ struct ContentView: View {
                 targetEndDate = nil; sessionStartDate = nil; accumulatedElapsedSeconds = 0
                 if let selectedTask {
                     applyTaskPlan(selectedTask)
+                } else if snapshot.taskID != nil {
+                    restoreOrdinaryFocusPlan()
                 } else if mode == .countdown {
                     let mins = max(1, focusMinutes)
                     remainingSeconds = mins * 60; totalSessionSeconds = mins * 60
@@ -7656,12 +7874,6 @@ struct ContentView: View {
         syncTimerWithClock()
     }
 
-    private func persistReadinessSnapshot(_ snap: ReadinessSnapshot) {
-        if let data = try? JSONEncoder().encode(snap), let json = String(data: data, encoding: .utf8) {
-            readinessSnapshotJSON = json
-        }
-    }
-
     private func loadDataIfNeeded() {
         guard !didLoadData else { return }
         didLoadData = true
@@ -7685,15 +7897,24 @@ struct ContentView: View {
             records = decoded
         }
 #endif
-        let board = FocusCollectionStorage.read(FocusTask.self, from: tasksJSON)
-        damagedTaskSource = board.damaged
-        tasks = board.values
-        if let data = readinessSnapshotJSON.data(using: .utf8), let decoded = try? JSONDecoder().decode(ReadinessSnapshot.self, from: data) { readinessSnapshot = decoded }
+        loadTaskBoardIfNeeded()
+        // Clear obsolete derived health cache; history and explicit manual choices stay intact.
+        readinessSnapshotJSON = ""
         if let data = moriIndividualStateJSON.data(using: .utf8),
            let decoded = try? JSONDecoder().decode(MoriIndividualState.self, from: data) {
             moriIndividualState = decoded
         }
-        restoreTimerFromWidgetSnapshotIfNeeded()
+        if FocusWidgetSharedStore.readForMutation()?.wasStored == true {
+            restoreTimerFromWidgetSnapshotIfNeeded(allowInactive: true)
+        } else {
+            restoreTimerFromWidgetSnapshotIfNeeded()
+        }
+        if selectedTaskID == nil && activeSessionTaskID == nil && !isBreakMode {
+            if ordinaryFocusMinutes == 0 { rememberOrdinaryFocusPlan() }
+            else if FocusWidgetSharedStore.readForMutation()?.wasStored != true && !isRunning && !isPaused {
+                restoreOrdinaryFocusPlan()
+            }
+        }
 #if canImport(UIKit)
         if let data = savedBgImagesJSON.data(using: .utf8), let decoded = try? JSONDecoder().decode([SavedBgImageItem].self, from: data), !decoded.isEmpty {
             let originalCount = decoded.count
@@ -7745,7 +7966,10 @@ struct ContentView: View {
 
     private func retryRecordPersistence() {
         nextRecordRetryAt = .distantPast
+        nextTaskRetryAt = .distantPast
         recordWarningPresented = false
+        loadTaskBoardIfNeeded()
+        _ = commitPendingTimerTaskDuration()
         if let blocked = blockedLocalCompletion {
             finishSession(completedNaturally: blocked.completedNaturally)
         } else {
@@ -7780,6 +8004,7 @@ struct ContentView: View {
         }
         guard let updatedTask else {
             self.selectedTaskID = nil
+            if !isRunning && !isPaused { restoreOrdinaryFocusPlan() }
             return
         }
         // Loading the board, renaming A or editing B must not reset a
@@ -7801,12 +8026,154 @@ struct ContentView: View {
         elapsedSeconds = 0
     }
 
-    private func saveTasks() {
-        guard let data = try? JSONEncoder().encode(tasks),
-              let json = String(data: data, encoding: .utf8),
-              FocusCollectionStorage.preserve(damagedTaskSource, key: "focusclock.tasks.v1") else { return }
-        tasksJSON = json
-        if UserDefaults.standard.string(forKey: "focusclock.tasks.v1") == json { damagedTaskSource = nil }
+    private func loadTaskBoardIfNeeded() {
+        guard !taskBoardReady, Date() >= nextTaskRetryAt else { return }
+        do {
+            let loaded = try FocusRecordStore.taskBoard().load(FocusTask.self)
+            tasks = loaded.values
+            damagedTaskSource = loaded.damaged
+            taskBoardReady = true
+            nextTaskRetryAt = .distantPast
+            if blockedLocalCompletion == nil, pendingIdlePublication == nil,
+               let observed = FocusWidgetSharedStore.readForMutation(), observed.wasStored,
+               (observed.snapshot.isRunning || observed.snapshot.isPaused || observed.snapshot.taskID != nil) {
+                restoreTimerFromWidgetSnapshotIfNeeded(force: true, allowInactive: true)
+            }
+        } catch {
+            nextTaskRetryAt = Date().addingTimeInterval(4)
+            reportRecordStorageIssue()
+        }
+    }
+
+    /// Task board, editor and timer all mutate the same verified collection.
+    /// Do not dismiss an editor or animate a cell away for a failed write.
+    private func commitTasks(_ proposed: [FocusTask], reportFailure: Bool = true) -> Bool {
+        guard taskBoardReady, Date() >= nextTaskRetryAt else {
+            if reportFailure { reportRecordStorageIssue() }
+            return false
+        }
+        do {
+            try FocusRecordStore.taskBoard().save(proposed, preserving: damagedTaskSource)
+            tasks = proposed
+            damagedTaskSource = nil
+            nextTaskRetryAt = .distantPast
+            if focusRecordsReady { recordWarningPresented = false }
+            return true
+        } catch {
+            nextTaskRetryAt = Date().addingTimeInterval(2)
+            if reportFailure { reportRecordStorageIssue() }
+            return false
+        }
+    }
+
+    private func saveTaskFromEditor(_ saved: FocusTask, editing: Bool) -> Bool {
+        guard taskBoardReady else { return false }
+        var proposed = tasks
+        if editing {
+            guard let index = proposed.firstIndex(where: { $0.id == saved.id }) else { return false }
+            var updated = saved
+            updated.isCompleted = proposed[index].isCompleted
+            proposed[index] = updated
+        } else {
+            guard !proposed.contains(where: { $0.id == saved.id }) else { return false }
+            proposed.insert(saved, at: 0)
+        }
+        // The editor owns its local failure alert and retains its draft.
+        nextTaskRetryAt = .distantPast
+        guard commitTasks(proposed, reportFailure: false) else { return false }
+        if pendingTimerTaskID == saved.id {
+            timerTaskDurationWork?.cancel()
+            pendingTimerTaskID = nil; pendingTimerTaskMinutes = nil
+        }
+        return true
+    }
+
+    private func setTaskCompletion(_ id: UUID, _ completed: Bool) -> Bool {
+        guard taskBoardReady else { reportRecordStorageIssue(); return false }
+        var proposed = tasks
+        guard let index = proposed.firstIndex(where: { $0.id == id }) else { return false }
+        if proposed[index].isCompleted == completed { return true }
+        proposed[index].isCompleted = completed
+        guard commitTasks(proposed) else { return false }
+        if completed && pendingTimerTaskID == id {
+            timerTaskDurationWork?.cancel()
+            pendingTimerTaskID = nil; pendingTimerTaskMinutes = nil
+        }
+        return true
+    }
+
+    private func deleteTask(_ id: UUID) -> Bool {
+        guard taskBoardReady else { reportRecordStorageIssue(); return false }
+        let proposed = tasks.filter { $0.id != id }
+        guard proposed.count != tasks.count else { return true }
+        guard commitTasks(proposed) else { return false }
+        if pendingTimerTaskID == id {
+            timerTaskDurationWork?.cancel()
+            pendingTimerTaskID = nil; pendingTimerTaskMinutes = nil
+        }
+        return true
+    }
+
+    private func scheduleTimerTaskDurationCommit() {
+        timerTaskDurationWork?.cancel()
+        guard pendingTimerTaskID != nil else { return }
+        timerTaskDurationWork = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(320))
+            guard !Task.isCancelled, !isDraggingWheel else { return }
+            if commitPendingTimerTaskDuration(), scenePhase == .active { syncHomeWidget() }
+        }
+    }
+
+    @discardableResult
+    private func commitPendingTimerTaskDuration() -> Bool {
+        guard let id = pendingTimerTaskID, let minutes = pendingTimerTaskMinutes else { return true }
+        timerTaskDurationWork?.cancel()
+        timerTaskDurationWork = nil
+        guard taskBoardReady else { reportRecordStorageIssue(); return false }
+        guard let index = tasks.firstIndex(where: { $0.id == id && !$0.isCompleted }) else {
+            pendingTimerTaskID = nil; pendingTimerTaskMinutes = nil
+            return true
+        }
+        if tasks[index].estimatedMinutes != minutes {
+            var proposed = tasks
+            proposed[index].estimatedMinutes = minutes
+            guard commitTasks(proposed) else { return false }
+        }
+        pendingTimerTaskID = nil; pendingTimerTaskMinutes = nil
+        return true
+    }
+
+    private func rememberOrdinaryFocusPlan() {
+        guard selectedTaskID == nil, activeSessionTaskID == nil, !isBreakMode else { return }
+        ordinaryFocusMinutes = min(720, max(1, focusMinutes))
+        ordinaryFocusModeRaw = mode.rawValue
+    }
+
+    private func restoreOrdinaryFocusPlan() {
+        guard !isRunning && !isPaused else { return }
+        mode = ClockMode(rawValue: ordinaryFocusModeRaw) ?? .countdown
+        focusMinutes = min(720, max(1, ordinaryFocusMinutes > 0 ? ordinaryFocusMinutes : 25))
+        wheelHours = focusMinutes / 60; wheelMinutes = focusMinutes % 60
+        totalSessionSeconds = focusMinutes * 60
+        remainingSeconds = totalSessionSeconds
+        elapsedSeconds = 0
+        isBreakMode = false
+        pendingEndSessionID = nil
+        targetEndDate = nil; sessionStartDate = nil; accumulatedElapsedSeconds = 0
+    }
+
+    private func unlinkIdleTask() {
+        handleWidgetCommand()
+        guard !isRunning && !isPaused, selectedTask != nil else { return }
+        // A failed pending duration remains an identifiable draft for the
+        // old task; it does not prevent ordinary focus or alter history.
+        _ = commitPendingTimerTaskDuration()
+        withAnimation(.spring(response: 0.34, dampingFraction: 0.8)) {
+            selectedTaskID = nil
+            showDurationWheel = false; isDraggingWheel = false
+            restoreOrdinaryFocusPlan()
+        }
+        syncHomeWidget()
     }
 
 }

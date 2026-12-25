@@ -172,6 +172,7 @@ jobs:
           ai_service = pathlib.Path("MoriAIService.swift").read_text()
           mori_storage = pathlib.Path("MoriConversationStorage.swift").read_text()
           record_storage = pathlib.Path("FocusCollectionStorage.swift").read_text()
+          insights_policy = pathlib.Path("FocusInsightsPolicy.swift").read_text()
           recovery_host = pathlib.Path("Scripts/FocusSessionRecoveryCheck.swift").read_text()
           chrome_geometry = pathlib.Path("FocusChromeGeometry.swift").read_text()
           offline_tests = pathlib.Path("Tests/MoriOfflineCoachTests.swift").read_text()
@@ -397,17 +398,41 @@ jobs:
               "Task edits and widget restarts keep history separate from future attribution": all(t in app for t in (
                   "syncSelectedTaskAfterTaskMutation(previous: previous)", "original.mode != updatedTask.mode",
                   "original.estimatedMinutes != updatedTask.estimatedMinutes", "nextPlan: (isRunning || isPaused) ? next : nil",
-                  "selectedTaskID = restoredTask?.id")) and "idle.taskID = nextPlan.taskID" in widget_snapshot,
+                  "selectedTaskID = taskBoardReady ? restoredTask?.id : nextID")) and "idle.taskID = nextPlan.taskID" in widget_snapshot,
               "Malformed task/history collections preserved and widget completions acknowledged per committed ID":
-                  project.count("- FocusCollectionStorage.swift") == 1 and "FocusCollectionStorage.preserve(damagedTaskSource" in app
-                  and "FocusCollectionStorage.read(FocusTask.self" in app and "FocusCollectionStorage.read(type, from: source)" in record_storage
+                  project.count("- FocusCollectionStorage.swift") == 1 and "FocusRecordStore.taskBoard().save(proposed, preserving: damagedTaskSource)" in app
+                  and "FocusRecordStore.taskBoard().load(FocusTask.self)" in app and "FocusCollectionStorage.read(type, from: source)" in record_storage
                   and "try preserveOriginal(Data(damaged.utf8))" in record_storage and "try FocusRecordStore.live().save(values, preserving: damagedRecordSource)" in app
                   and "if recordWidgetCompletion(completion) { committedIDs.insert(completion.id) }" in app
                   and "acknowledgePendingCompletions(committedIDs)" in app and "guard saveRecords(records + [record]) else { return false }" in app,
               "Atomic local focus history never falls back from an unreadable canonical file": all(x in record_storage for x in (
                   "fileReadNoSuchFile.rawValue", "guard let text = String(data: bytes, encoding: .utf8)", "try protect(temporary)",
                   "Data(contentsOf: temporary) == bytes", "try handle.synchronize()", "Darwin.rename(source, target)",
-                  "defaults.removeObject(forKey: Self.legacyKey)", "records-unreadable-v1")) and "checkAtomicFocusRecords(root: root, defaults: defaults)" in recovery_host,
+                  "defaults.removeObject(forKey: legacyPreferenceKey)", "records-unreadable-v1")) and "checkAtomicFocusRecords(root: root, defaults: defaults)" in recovery_host,
+              "Task board owns verified mutations independently, and failed editor or history swipe remains visible":
+                  all(x in record_storage for x in ("FocusPrivateTasks", 'fileStem: "tasks-v1"', 'damagedStem: "tasks-unreadable-v1"', 'Self.taskLegacyKey'))
+                  and all(x in app for x in ("try FocusRecordStore.taskBoard().save(proposed, preserving: damagedTaskSource)", "tasks = proposed",
+                  "committed = onConfirmDelete()", "if !committed {", "committing = false", "leaving = false", "reset()", "if !taskBoardReady && (stored.taskID != nil || stored.nextPlan?.taskID != nil)"))
+                  and app.index("try FocusRecordStore.taskBoard().save(proposed, preserving: damagedTaskSource)") < app.index("tasks = proposed")
+                  and all(x in tasks for x in ("guard onSave(saved) else", "saveFailed = true", "onDeleteTask(task.id)", "if !storageReady"))
+                  and "checkTaskBoardStorage(root: root, defaults: defaults)" in recovery_host,
+              "Selected task title and explicit idle-only unlink retain the separate normal plan and settled wheel persistence":
+                  all(x in app for x in ("private func unlinkIdleTask()", "guard !isRunning && !isPaused, selectedTask != nil",
+                  "restoreOrdinaryFocusPlan()", "ordinaryFocusMinutes", "ordinaryFocusModeRaw",
+                  "private func commitPendingTimerTaskDuration()", "Task.sleep(for: .milliseconds(320))", "activeSessionTaskTitle",
+                  "selectedTaskID = taskBoardReady ? restoredTask?.id : nextID", "let preserved = stored.nextPlan")),
+              "Historical task groups, localized explicit due date and completion-hour chart use actual recorded seconds":
+                  project.count("- FocusInsightsPolicy.swift") == 1 and "FocusInsightsPolicy.taskSummaries(insightSamples(source))" in app
+                  and "task.dueDate.map" in tasks and "FocusInsightsPolicy.monthlyCompletionBins(insightSamples(records)" in app
+                  and all(x in app for x in ("Double(bin.seconds) / Double(maxSeconds)", "l10n.formatExactDuration(FocusInsightsPolicy.sumSeconds(bins.map", ".accessibilityValue(l10n.formatExactDuration(bin.seconds))"))
+                  and "let id = sample.taskID" in insights_policy and "sample.completedAt >= month.start && sample.completedAt < month.end" in insights_policy
+                  and "checkHistoricalInsightsAndSleep()" in recovery_host,
+              "Health permission outcomes are generation-bound, readiness only current, and overnight comparisons clipped":
+                  all(x in app for x in ("guard generation == refreshGeneration, activeAuthorizationID == requestID", "guard healthPermissionRequestID == requestID",
+                  "liveHealthReadiness", "healthKit.latestSignals?.hasEnoughForReadiness == true", "snapshot: liveHealthReadiness",
+                  "liveHealthReadiness?.level.rawValue", "FocusSleepWindowPolicy.precedingNights", "FocusSleepWindowPolicy.completeDay", "FocusSleepWindowPolicy.sleepHours"))
+                  and "persistReadinessSnapshot" not in app and "SleepIntervalMerger.totalDuration(clipped)" in insights_policy
+                  and "checkHistoricalInsightsAndSleep()" in recovery_host,
               "Foreground and widget completion require a verified exact history or first journal event":
                   all(x in widget_snapshot for x in ("isExactEndedEvent", "snapshot.sessionID == id",
                   "guard defaults.data(forKey: key) == data", "return event", "FocusCompletionWriteOutcome"))
@@ -800,11 +825,11 @@ jobs:
 
       - name: Verify session recovery, Mori material, dock and local privacy using Foundation source on macOS host
         run: |
-          xcrun --sdk macosx swiftc -sdk "$(xcrun --sdk macosx --show-sdk-path)" -parse-as-library FocusWidgetSnapshot.swift FocusCollectionStorage.swift FocusActivitySessionPolicy.swift MoriAppearance.swift MoriConversationStorage.swift FocusChromeGeometry.swift MoriLifeSystem.swift MoriAIService.swift Scripts/FocusSessionRecoveryCheck.swift -o "$RUNNER_TEMP/focus-session-recovery-check"
+          xcrun --sdk macosx swiftc -sdk "$(xcrun --sdk macosx --show-sdk-path)" -parse-as-library FocusWidgetSnapshot.swift FocusCollectionStorage.swift FocusInsightsPolicy.swift FocusActivitySessionPolicy.swift MoriAppearance.swift MoriConversationStorage.swift FocusChromeGeometry.swift MoriLifeSystem.swift MoriAIService.swift Scripts/FocusSessionRecoveryCheck.swift -o "$RUNNER_TEMP/focus-session-recovery-check"
           "$RUNNER_TEMP/focus-session-recovery-check"
 
       - name: Parse UI sources
-        run: xcrun swiftc -parse ContentView.swift FocusTask.swift FocusInteractionMotion.swift LiquidSwipeMotion.swift MoriWaveTransition.swift MoriParticleView.swift MoriAppearance.swift MoriConversationStorage.swift FocusChromeGeometry.swift MoriAIService.swift Tests/FocusInteractionMotionTests.swift Tests/MoriVideoRegressionTests.swift
+        run: xcrun swiftc -parse ContentView.swift FocusTask.swift FocusInsightsPolicy.swift FocusInteractionMotion.swift LiquidSwipeMotion.swift MoriWaveTransition.swift MoriParticleView.swift MoriAppearance.swift MoriConversationStorage.swift FocusChromeGeometry.swift MoriAIService.swift Tests/FocusInteractionMotionTests.swift Tests/MoriVideoRegressionTests.swift
 
       - name: Generate Xcode Project
         run: xcodegen generate

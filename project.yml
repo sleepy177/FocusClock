@@ -33,6 +33,7 @@ targets:
       - ContentView.swift
       - FocusTask.swift
       - FocusCollectionStorage.swift
+      - FocusInsightsPolicy.swift
       - FocusActivityAttributes.swift
       - FocusActivitySessionPolicy.swift
       - FocusLiveActivityCoordinator.swift

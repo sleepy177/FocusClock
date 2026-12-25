@@ -7,8 +7,15 @@
 档案创建时分支 HEAD：`e39747130c82322a7ad95bfae041cdd82bd0a869`
 仓库：`sleepy177/FocusClock`  
 工作分支：`work/mori-life-system`  
-最近已验证设备编译源码 `4118339a8b7099a7de387558edd7bf7f8ae92ab8`
+最近已验证设备编译源码 `37b19314d1149c704139195b65c873225081ec9e`
 稳定分支：`main`（禁止擅自修改、合并或重置）
+
+## 12 月 26 日 00:06 · #797 权限/隐私/照片和小组件真实设备包验收
+
+- source `37b19314d1149c704139195b65c873225081ec9e`，[#797 run 51810693085](https://github.com/sleepy177/FocusClock/actions/runs/51810693085) 两 job 实际success。仅 #796 确证编译器超时的同序31修饰符/回调和设置现有布局拆分纠正，无业务或视觉变更。34份实际Git源码/config与本地完整预检完全一致。Mac Host新测试日志实证：`Host Widget rendering: verified real empty/active snapshots, absent App Group and corrupted store distinctly, no fabricated ready state or change to canonical bytes.`；`Host background photos: actual owned deletion, known absence, refused directory/symlink/traversal, original bytes preserved and retry succeeded.`；`Host Mori online permission: exact current mode, recipient and consent accepted; local selection, withdrawal, changed recipient, unknown provenance and insecure endpoint rejected without network.` 旧完整会话/健康/历史/动效/隐私静态及Host保持，parse/XcodeGen通过；Xcode26.6真 iPhoneOS26.5 SDK ARM64 Release **BUILD SUCCEEDED**。
+- [实际 IPA artifact 17858568456](https://github.com/sleepy177/FocusClock/actions/runs/51810693085/artifacts/17858568456) 已下载外 ZIP 135628506 bytes SHA `35e4b0f983945e916642237b7243dafebf3ac379ad8ce044f1fc70cad89ff82a`，唯一 IPA，双 CRC 通过。IPA 135898905 bytes，SHA `13d785c8b13a542b4475fb84cc31543df8dddfcca5ddd0befa76cab2e7fb9cc2` 与CI完全一致；App和Widget两个实际ARM64无签名/无profile；两个标准PrivacyInfo、Metal、中英BGE及包内DistortionWavesKit和BGE双LICENSE均实测。已保存Library，主Dot已统一通过实际GitHub链接交付用户一次，不重复。
+- 所有用户固定设计保持，无自主模拟器、UI测试、截图、录制、demo 或Worker部署；正常设备真实签名、小组件AppGroup、锁屏系统隐私遮盖、权限拒绝/撤回、设备端照片选择/真实失败恢复/AI网络路径与视觉帧率仍待真机。公开政策URL、运营主体、实际合作方保护/日志/留存/权利流程、正式签名 archive、App Store Connect 和大陆等地区合规仍是独立gate；见 [提审候选](AppStore-Submission-Draft.md)。main仍 `41c4adc73f7888e806444b3792d71ef84c9ee17b`。
+- 主Dot已授权接下来实做独立可选本机后台倒计时结束通知，仅系统公开 UserNotifications 用户明确开关/权限、与同实际计时ID事务同步、重复/暂停/手动结束取消、背景提醒不含私人任务/健康/聊天、不影响已有完成音与固定视觉。Apple [本机通知调度](https://developer.apple.com/documentation/UserNotifications/scheduling-a-notification-locally-from-your-app)、[授权](https://developer.apple.com/documentation/usernotifications/asking-permission-to-use-notifications)、[WidgetKit/LiveActivityIntent进程](https://developer.apple.com/documentation/WidgetKit/Adding-interactivity-to-widgets-and-Live-Activities) 已实核；从未给用户设备擅自实际调度。尚未实现到本构建，不宣传背景必达或唤醒应用。
 
 ## 12 月 25 日 23:58 · #796 实际CI新宿主通过、Swift根视图类型推导失败与最小纠正
 

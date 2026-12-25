@@ -3,6 +3,11 @@
 Date: 2026-12-25  
 Branch: `work/mori-life-system`
 
+## 12 月 26 日 00:06 · #797 实际开发包完成（#796 前端超时已纠正）
+
+- [#797](https://github.com/sleepy177/FocusClock/actions/runs/51810693085) source `37b1931` 两job实际success、34份源blob，Mac Host实际验证 widget availability、照片真实删除和拒删/保留/retry、在线权限矩阵与旧全套。真实Xcode26.6/iPhoneOS26.5 SDK Release；实IPA 135898905 bytes SHA `13d785c8b13a542b4475fb84cc31543df8dddfcca5ddd0befa76cab2e7fb9cc2`，双CRC/ARM64/Metal/双模型/双PrivacyInfo和双LICENSE均通过；主Dot已通过实际GitHub链接交付用户一次，不重复。
+- 设备真实Widget读取失效/缺组降级、锁屏 privacySensitive、明确同意/Late取消、照片暂不可读重试及完整交互仍属物理真机验收，不伪称实际系统显示或签名。无模拟器/demo；全部视觉保持。
+
 ## 12 月 25 日 23:58 · #796 真实Mac Host成功，设备前端类型推导超时
 
 - #796 run 51809586013 的34份实际源、全部静态及新在线权限/Widget真假数据/照片实际删除测试均success，设备compile失败于ContentView.swift:5365:16 的超长根modifier链；无IPA。按真实日志仅分拆同一顺序的原生opaque视图、事件回调和既有新增设置区域，不改视觉/实际流程。完整静态再过；设备重编待真实结果。无模拟器。

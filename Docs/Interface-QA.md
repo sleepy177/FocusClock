@@ -3,6 +3,10 @@
 Date: 2026-12-23  
 Branch: `work/mori-life-system`
 
+## User's exact in-app interaction reference — 2026-12-25 14:34 (Asia/Shanghai)
+
+The owner specifically praised the existing **新建任务** expansion and the real merging/stringing when the two **专注开始后的胶囊** approach. This is stronger evidence than another approximate external mockup. Preserve the original create task `focusNavigationSource("task-create")` / `focusNavigationDestination("task-create")` implementation unchanged. For task/history swipes use the same actual focus controls' native capsule glass material family, `adaptiveCapsuleSurface`, `adaptiveGlassID`, real material container spacing (14pt ordinarily), and stable identities. Let the physical card translation and actual native glass surfaces approach, merge, stretch and reverse; do not substitute a path drawn over the row or a fading fake mask. Keep equal actual heights, correct touch targets, complete/edit/high-red delete and explicit confirmation; no drag-to-delete or loss of accessibility. Existing task-create animation is an explicitly accepted reference, not a target for redesign. No simulator.
+
 ## Latest owner visual correction — 2026-12-25 14:30 (Asia/Shanghai)
 
 The owner rejected current Mori outright and suggested Dot-like simplicity as a fallback. The verified current Dot appearance was a glossy white circular figure with two dark ovals, no accessories. Treat that as a direction, **not** an asset or a trademark/name to reproduce. The new independent Mori uses a soft pearl/porcelain-like sphere and quiet oval eyes; this supersedes the older mandatory black body/white eye palette. No mouth, ears, clutter, photo, mask, analytic disk or old PNG. Core requirement remains unchanged: each visible point belongs to the same stable, real GPU particle population; during tap/movement/thought it deconstructs then physically reassembles.

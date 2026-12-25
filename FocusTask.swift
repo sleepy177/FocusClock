@@ -426,6 +426,8 @@ private struct TaskColorSwatch: View {
 
 private struct TaskEditorSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var textSize
+    @State private var editorViewportWidth: CGFloat = 620
     private enum EditorField: Hashable { case title, category }
     @FocusState private var editorFocus: EditorField?
 
@@ -452,6 +454,21 @@ private struct TaskEditorSheet: View {
     private let colorOptions = ["#0A84FF", "#30B0C7", "#34C759", "#AF52DE", "#FF9500", "#FF375F"]
     private var durationMinutes: Int { min(720, max(1, wheelHours * 60 + wheelMinutes)) }
     private var selectedColor: Color { Color(hex: selectedHex) ?? accentColor }
+    private var compactEditor: Bool {
+        FocusCompactGeometry.compactControls(width: max(0, min(620, editorViewportWidth) - 68),
+            accessibilityText: textSize.isAccessibilitySize, minimum: 220)
+    }
+    private var editorWheelLayout: AnyLayout {
+        compactEditor ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 10))
+    }
+    @ViewBuilder private func editorPicker<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        if compactEditor { content().pickerStyle(.menu) }
+        else { content().pickerStyle(.segmented) }
+    }
+    private func accessibleColorName(for hex: String) -> String {
+        guard let color = ColorSwatchOption.themes.first(where: { $0.hex.uppercased() == hex.uppercased() }) else { return hex }
+        return l10n.swatchName(color.id, fallback: color.name)
+    }
 
     init(
         l10n: L10n,
@@ -484,7 +501,7 @@ private struct TaskEditorSheet: View {
     private var editorSwatches: some View {
         ForEach(colorOptions, id: \.self) { hex in
             TaskColorSwatch(hex: hex, isSelected: selectedHex.uppercased() == hex.uppercased(),
-                accentColor: accentColor, accessibilityLabel: l10n.taskChooseColor) {
+                accentColor: accentColor, accessibilityLabel: accessibleColorName(for: hex)) {
                 selectedHex = hex
             }
         }
@@ -554,34 +571,39 @@ private struct TaskEditorSheet: View {
                         Text(l10n.taskModeDuration)
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.primary)
-                        Picker(l10n.taskTimerMode, selection: $mode) {
-                            ForEach(ClockMode.allCases) { item in
-                                Text(l10n.modeLabel(item)).tag(item)
+                        editorPicker {
+                            Picker(l10n.taskTimerMode, selection: $mode) {
+                                ForEach(ClockMode.allCases) { item in
+                                    Text(l10n.modeLabel(item)).tag(item)
+                                }
                             }
                         }
-                        .pickerStyle(.segmented)
 
-                        HStack {
+                        let durationLayout = compactEditor
+                            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())
+                        durationLayout {
                             Text(mode == .countdown ? l10n.taskPlannedDuration : l10n.taskTargetDuration)
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
-                            Spacer()
+                            if !compactEditor { Spacer() }
                             Text(l10n.formatMinutes(durationMinutes))
                                 .font(.subheadline.weight(.semibold))
                                 .monospacedDigit()
                                 .foregroundStyle(focusReadableAccent(for: selectedColor, colorScheme: colorScheme))
                         }
 
-                        HStack(spacing: 10) {
+                        editorWheelLayout {
 #if canImport(UIKit)
-                            LiveScrollWheel(range: 0...12, unit: l10n.hourUnitShort, selection: $wheelHours, isDragging: $isDraggingWheel) { newHour in
+                            LiveScrollWheel(range: 0...12, unit: l10n.hourUnitShort, accessibilityTitle: l10n.timerHoursLabel,
+                                selection: $wheelHours, isDragging: $isDraggingWheel) { newHour in
                                 if newHour == 12 && wheelMinutes > 0 {
                                     wheelMinutes = 0
                                 } else if newHour == 0 && wheelMinutes == 0 {
                                     wheelMinutes = 1
                                 }
                             }
-                            LiveScrollWheel(range: 0...59, unit: l10n.minuteUnitShort, selection: $wheelMinutes, isDragging: $isDraggingWheel) { newMinute in
+                            LiveScrollWheel(range: 0...59, unit: l10n.minuteUnitShort, accessibilityTitle: l10n.timerMinutesLabel,
+                                selection: $wheelMinutes, isDragging: $isDraggingWheel) { newMinute in
                                 if wheelHours == 12 && newMinute > 0 {
                                     wheelHours = 11
                                 } else if wheelHours == 0 && newMinute == 0 {
@@ -609,21 +631,23 @@ private struct TaskEditorSheet: View {
                             .foregroundStyle(.primary)
                         VStack(alignment: .leading, spacing: 7) {
                             Text(l10n.taskPriority).font(.caption).foregroundStyle(.secondary)
-                            Picker(l10n.taskPriority, selection: $priority) {
-                                ForEach(FocusTaskPriority.allCases) { item in
-                                    Text(l10n.priorityName(item)).tag(item)
+                            editorPicker {
+                                Picker(l10n.taskPriority, selection: $priority) {
+                                    ForEach(FocusTaskPriority.allCases) { item in
+                                        Text(l10n.priorityName(item)).tag(item)
+                                    }
                                 }
                             }
-                            .pickerStyle(.segmented)
                         }
                         VStack(alignment: .leading, spacing: 7) {
                             Text(l10n.cognitiveLoadLabel).font(.caption).foregroundStyle(.secondary)
-                            Picker(l10n.cognitiveLoadLabel, selection: $cognitiveLoad) {
-                                ForEach(CognitiveLoad.allCases) { item in
-                                    Text(l10n.cognitiveLoadName(item)).tag(item)
+                            editorPicker {
+                                Picker(l10n.cognitiveLoadLabel, selection: $cognitiveLoad) {
+                                    ForEach(CognitiveLoad.allCases) { item in
+                                        Text(l10n.cognitiveLoadName(item)).tag(item)
+                                    }
                                 }
                             }
-                            .pickerStyle(.segmented)
                             Text(l10n.taskCognitiveLoadHint)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
@@ -665,6 +689,7 @@ private struct TaskEditorSheet: View {
                 .frame(maxWidth: .infinity)
             }
             .background(Color.clear)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { editorViewportWidth = $0 }
             .scrollDisabled(isDraggingWheel)
             .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)

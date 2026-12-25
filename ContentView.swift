@@ -196,6 +196,17 @@ struct L10n {
     var done: String { t(zh: "完成", en: "Done", ko: "완료", ja: "完了", ru: "Готово") }
     var hourUnitShort: String { t(zh: "时", en: "h", ko: "시", ja: "時", ru: "ч") }
     var minuteUnitShort: String { t(zh: "分", en: "m", ko: "분", ja: "分", ru: "м") }
+    var timerModeTitle: String { t(zh: "计时模式", en: "Timer mode", ko: "타이머 모드", ja: "タイマーモード", ru: "Режим таймера") }
+    var timerHoursLabel: String { t(zh: "小时", en: "Hours", ko: "시간", ja: "時間", ru: "Часы") }
+    var timerMinutesLabel: String { t(zh: "分钟", en: "Minutes", ko: "분", ja: "分", ru: "Минуты") }
+    func appBuildVersion(_ version: String, _ build: String) -> String {
+        t(zh: "版本 \(version) · 构建 \(build)", en: "Version \(version) · Build \(build)",
+          ko: "버전 \(version) · 빌드 \(build)", ja: "バージョン \(version) · ビルド \(build)", ru: "Версия \(version) · Сборка \(build)")
+    }
+    func backgroundPhotoLabel(_ index: Int) -> String {
+        t(zh: "背景照片 \(index)", en: "Background photo \(index)", ko: "배경 사진 \(index)",
+          ja: "背景写真 \(index)", ru: "Фоновое фото \(index)")
+    }
     func formatMinutes(_ minutes: Int) -> String {
         let clamped = max(1, minutes)
         let h = clamped / 60, m = clamped % 60
@@ -513,6 +524,7 @@ private struct DeviceLayoutProfile {
     let dockMaxWidth: CGFloat
     let dialMinSize: CGFloat
     let dialMaxSize: CGFloat
+    var visibleContentWidth: CGFloat { max(0, min(viewportWidth, contentMaxWidth) - 2 * horizontalMargin) }
     static func resolve(width: CGFloat, height: CGFloat, hSize: UserInterfaceSizeClass?) -> DeviceLayoutProfile {
         let grid = FocusVisualGrid.resolve(width: width, regular: hSize == .regular)
         if hSize == .regular && width >= 768 {
@@ -1466,9 +1478,10 @@ private struct ColorSwatchCapsuleRow: View {
                             title: l10n.swatchName(swatch.id, fallback: swatch.name),
                             dotColor: swatch.hex.isEmpty ? (effectiveColorScheme == .dark ? Color.black : Color.white) : (Color(hex: swatch.hex) ?? .white),
                             selected: selected
-                        ).contentShape(Capsule())
+                        ).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                     }
                     .buttonStyle(SpringCapsuleStyle())
+                    .accessibilityAddTraits(selected ? .isSelected : [])
                 }
                 ZStack {
                     swatchCapsuleLabel(
@@ -1476,17 +1489,20 @@ private struct ColorSwatchCapsuleRow: View {
                         dotColor: isCustomSelected ? (Color(hex: selectedHex) ?? customPickerColor) : customPickerColor,
                         selected: isCustomSelected
                     )
+                    .accessibilityHidden(true)
                     ColorPicker(l10n.customColor, selection: $customPickerColor, supportsOpacity: false)
                         .labelsHidden().colorMultiply(.clear)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .contentShape(Capsule())
+                        .frame(minWidth: 44, maxWidth: .infinity, minHeight: 44, maxHeight: .infinity)
+                        .contentShape(Rectangle())
+                        .accessibilityLabel(l10n.customColor)
+                        .accessibilityAddTraits(isCustomSelected ? .isSelected : [])
                         .onChange(of: customPickerColor) { _, newColor in
                             if let hex = newColor.toHex() { selectedHex = hex; onSelectPreset?(); selectionTrigger += 1 }
                         }
                 }
-                .fixedSize().contentShape(Capsule())
+                .fixedSize().frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
             }
-            .padding(.horizontal, 16).padding(.vertical, 6)
+            .padding(.horizontal, 16)
         }
         .compatHapticSelection(selectionTrigger)
     }
@@ -1510,6 +1526,8 @@ private struct MoriAppearanceSettingsCard: View {
     let accentColor: Color
     let colorScheme: ColorScheme
     let isActive: Bool
+    let availableWidth: CGFloat
+    @Environment(\.dynamicTypeSize) private var textSize
 
     private struct Swatch: Identifiable {
         let id: String
@@ -1551,34 +1569,44 @@ private struct MoriAppearanceSettingsCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack {
+        let innerWidth = max(0, availableWidth - 32)
+        let compact = FocusCompactGeometry.compactControls(width: innerWidth,
+            accessibilityText: textSize.isAccessibilitySize, minimum: 210)
+        let headingLayout = compact
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())
+        let previewLayout = compact
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 16))
+        let previewSize = min(84, innerWidth)
+        return VStack(alignment: .leading, spacing: 5) {
+            headingLayout {
                 Text(l10n.moriColorSection).font(.subheadline.weight(.semibold))
-                Spacer()
+                if !compact { Spacer() }
                 Button(l10n.moriRestorePearl) {
                     selectedHex = ""
                     selectionTrigger += 1
                 }
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(focusReadableAccent(for: accentColor, colorScheme: colorScheme))
-                .frame(minHeight: 44)
+                .frame(minWidth: 44, minHeight: 44)
                 .disabled(!appearance.isCustom)
                 .opacity(appearance.isCustom ? 1 : 0.45)
                 .accessibilityIdentifier("mori.appearance.reset")
             }
             .padding(.horizontal, 16)
 
-            HStack(spacing: 16) {
+            previewLayout {
                 // The preview is the same actual Metal renderer, not a
                 // painted color circle or a separate avatar implementation.
                 MoriParticleView(action: .quietIdle, chatPhase: .idle, energyBand: .balanced,
                                  motionIntensity: 0.30, isActive: isActive, isFocusActive: false,
                                  prefersReducedCadence: true, appearance: appearance)
-                    .frame(width: 84, height: 84)
+                    .frame(width: previewSize, height: previewSize)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
                 ColorPicker(l10n.customColor, selection: pickerColor, supportsOpacity: false)
                     .font(.subheadline)
+                    .frame(minWidth: 44, minHeight: 44)
                     .accessibilityIdentifier("mori.appearance.color-picker")
             }
             .padding(.horizontal, 16)
@@ -1680,13 +1708,18 @@ private struct NativeLiquidTabBar: UIViewRepresentable {
 struct LiveScrollWheel: View {
     let range: ClosedRange<Int>
     let unit: String
+    var accessibilityTitle: String? = nil
     @Binding var selection: Int
     @Binding var isDragging: Bool
     let onLiveChange: (Int) -> Void
 
-    private let rowHeight: CGFloat = 38
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var textSize
+    @ScaledMetric(relativeTo: .title3) private var accessibleFontSize: CGFloat = 20
+    private var desiredRowHeight: CGFloat { textSize.isAccessibilitySize ? max(44, accessibleFontSize * 1.45) : 38 }
+    @State private var rowHeight: CGFloat = 38
     @State private var internalSelection: Int = 0
-    @State private var didInitialScroll: Bool = false
+    @State private var wheelGate = FocusWheelInteractionGate()
     @GestureState private var wheelGestureActive: Bool = false
 
     var body: some View {
@@ -1703,7 +1736,10 @@ struct LiveScrollWheel: View {
                         ForEach(Array(range), id: \.self) { value in
                             let isSelected = value == internalSelection
                             Text(String(format: "%02d %@", value, unit))
-                                .font(.system(size: isSelected ? 20 : 17, weight: isSelected ? .semibold : .regular, design: .rounded))
+                                .font(.system(size: textSize.isAccessibilitySize
+                                    ? accessibleFontSize * (isSelected ? 1 : 0.85) : (isSelected ? 20 : 17),
+                                              weight: isSelected ? .semibold : .regular, design: .rounded))
+                                .lineLimit(1).minimumScaleFactor(0.65)
                                 .monospacedDigit()
                                 .foregroundStyle(isSelected ? Color.primary : Color.secondary.opacity(0.72))
                                 .frame(maxWidth: .infinity)
@@ -1712,12 +1748,18 @@ struct LiveScrollWheel: View {
                                 .contentShape(Rectangle())
                                 .onTapGesture {
                                     guard value != internalSelection else { return }
+                                    wheelGate.align(to: value)
                                     internalSelection = value
                                     selection = value
                                     onLiveChange(value)
                                     UISounds.wheelGearTick()
-                                    withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
-                                        proxy.scrollTo(value, anchor: .center)
+                                    // A deliberate tap has already chosen a
+                                    // value; moving the viewport must not
+                                    // write every intermediate row back.
+                                    wheelGate.align(to: selection)
+                                    internalSelection = selection
+                                    withAnimation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.82)) {
+                                        proxy.scrollTo(selection, anchor: .center)
                                     }
                                 }
                         }
@@ -1732,6 +1774,8 @@ struct LiveScrollWheel: View {
                     rowHeight: rowHeight,
                     range: range,
                     selection: $internalSelection,
+                    acceptsGeometry: { wheelGate.allowsGeometry },
+                    onUserScroll: { wheelGate.beginUserScroll() },
                     onLiveChange: { liveVal in
                         if selection != liveVal {
                             selection = liveVal
@@ -1746,12 +1790,14 @@ struct LiveScrollWheel: View {
                             state = true
                         }
                         .onEnded { _ in
-                            withAnimation(.compatSnappy(duration: 0.18)) {
+                            wheelGate.align(to: internalSelection)
+                            withAnimation(reduceMotion ? nil : .compatSnappy(duration: 0.18)) {
                                 proxy.scrollTo(internalSelection, anchor: .center)
                             }
                         }
                 )
                 .onChange(of: wheelGestureActive) { _, active in
+                    if active { wheelGate.beginUserScroll() }
                     isDragging = active
                 }
                 .frame(height: rowHeight * 3)
@@ -1768,23 +1814,58 @@ struct LiveScrollWheel: View {
                     )
                 )
                 .onAppear {
+                    wheelGate.align(to: selection)
                     internalSelection = selection
+                    rowHeight = desiredRowHeight
+                }
+                .onChange(of: desiredRowHeight) { _, height in
+                    // Guard the selected plan BEFORE changing the row
+                    // geometry. The old offset is not a new user choice.
+                    wheelGate.align(to: selection)
+                    internalSelection = selection
+                    rowHeight = height
                 }
                 .onChange(of: selection) { _, newValue in
                     guard newValue != internalSelection else { return }
+                    wheelGate.align(to: newValue)
                     internalSelection = newValue
-                    if didInitialScroll {
-                        withAnimation(.compatSnappy(duration: 0.22)) {
-                            proxy.scrollTo(newValue, anchor: .center)
-                        }
+                    withAnimation(reduceMotion ? nil : .compatSnappy(duration: 0.22)) {
+                        proxy.scrollTo(newValue, anchor: .center)
                     }
                 }
-                .task {
-                    guard !didInitialScroll else { return }
-                    didInitialScroll = true
-                    internalSelection = selection
+                .task(id: rowHeight) {
+                    let requested = selection
+                    wheelGate.align(to: requested)
+                    internalSelection = requested
                     try? await Task.sleep(for: .milliseconds(20))
+                    guard !Task.isCancelled, wheelGate.ownsAlignment(requested) else { return }
+                    proxy.scrollTo(requested, anchor: .center)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(accessibilityTitle ?? unit)
+                .accessibilityValue("\(selection) \(unit)")
+                .accessibilityAdjustableAction { direction in
+                    let step: Int
+                    switch direction {
+                    case .increment: step = 1
+                    case .decrement: step = -1
+                    @unknown default: return
+                    }
+                    let value = FocusCompactGeometry.adjustedWheelValue(selection, step: step, range: range)
+                    guard value != selection else { return }
+                    wheelGate.align(to: value)
+                    internalSelection = value
+                    selection = value
+                    onLiveChange(value)
+                    // One accessible discrete change, not a cascade of
+                    // intermediate values while scrolling animated rows.
+                    wheelGate.align(to: selection)
+                    internalSelection = selection
                     proxy.scrollTo(selection, anchor: .center)
+                }
+                .onDisappear {
+                    wheelGate.align(to: selection)
+                    isDragging = false
                 }
             }
         }
@@ -1797,17 +1878,22 @@ private struct LiveScrollTrackingModifier: ViewModifier {
     let rowHeight: CGFloat
     let range: ClosedRange<Int>
     @Binding var selection: Int
+    let acceptsGeometry: () -> Bool
+    let onUserScroll: () -> Void
     let onLiveChange: (Int) -> Void
 
     func body(content: Content) -> some View {
         if #available(iOS 18.0, macOS 15.0, *) {
             content
+                .onScrollPhaseChange { _, phase in
+                    if phase == .interacting { onUserScroll() }
+                }
                 .onScrollGeometryChange(for: Int.self) { geo in
                     let offsetY = geo.contentOffset.y + geo.contentInsets.top
                     let index = Int(round(offsetY / rowHeight))
                     return max(range.lowerBound, min(range.upperBound, range.lowerBound + index))
                 } action: { oldVal, newVal in
-                    guard newVal != oldVal, newVal != selection else { return }
+                    guard acceptsGeometry(), newVal != oldVal, newVal != selection else { return }
                     selection = newVal
                     onLiveChange(newVal)
                 }
@@ -1816,7 +1902,7 @@ private struct LiveScrollTrackingModifier: ViewModifier {
                 .scrollPosition(id: Binding(
                     get: { Optional(selection) },
                     set: { newValue in
-                        guard let newValue, newValue != selection else { return }
+                        guard acceptsGeometry(), let newValue, newValue != selection else { return }
                         selection = newValue
                         onLiveChange(newValue)
                     }
@@ -1835,13 +1921,23 @@ private struct InlineDurationWheelCard: View {
     let colorScheme: ColorScheme
     let accentColor: Color
     let l10n: L10n
+    let availableWidth: CGFloat
     let onLiveChange: (Int) -> Void
     let onDone: () -> Void
+    @Environment(\.dynamicTypeSize) private var textSize
     var body: some View {
-        VStack(spacing: 12) {
-            HStack {
+        let compact = FocusCompactGeometry.compactControls(width: max(0, availableWidth - 32),
+            accessibilityText: textSize.isAccessibilitySize, minimum: 180)
+        let headerLayout = compact
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 5))
+            : AnyLayout(HStackLayout())
+        let wheelLayout = compact
+            ? AnyLayout(VStackLayout(spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 10))
+        return VStack(spacing: 12) {
+            headerLayout {
                 Text(l10n.adjustDuration).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
-                Spacer()
+                if !compact { Spacer() }
                 Button { onDone() } label: {
                     Text(l10n.done).font(.subheadline.weight(.semibold)).foregroundStyle(focusReadableAccent(for: accentColor, colorScheme: colorScheme))
                         .padding(.horizontal, 18).padding(.vertical, 10)
@@ -1851,12 +1947,14 @@ private struct InlineDurationWheelCard: View {
                 }
                 .buttonStyle(SpringCapsuleStyle())
             }
-            HStack(spacing: 10) {
+            wheelLayout {
 #if canImport(UIKit)
-                LegacyPickerBox(range: 0...12, unit: l10n.hourUnitShort, selection: $hours, isDragging: $isDraggingWheel) { newH in
+                LegacyPickerBox(range: 0...12, unit: l10n.hourUnitShort, accessibilityTitle: l10n.timerHoursLabel,
+                    selection: $hours, isDragging: $isDraggingWheel) { newH in
                     onLiveChange(max(0, newH * 60 + minutes))
                 }
-                LegacyPickerBox(range: 0...59, unit: l10n.minuteUnitShort, selection: $minutes, isDragging: $isDraggingWheel) { newM in
+                LegacyPickerBox(range: 0...59, unit: l10n.minuteUnitShort, accessibilityTitle: l10n.timerMinutesLabel,
+                    selection: $minutes, isDragging: $isDraggingWheel) { newM in
                     onLiveChange(max(0, hours * 60 + newM))
                 }
 #endif
@@ -4441,6 +4539,7 @@ struct ContentView: View {
     @Environment(\.accessibilityReduceMotion) private var accessibilityReduceMotion
     @Environment(\.dynamicTypeSize) private var timerTextSize
     @ScaledMetric(relativeTo: .caption) private var calendarDigitSize: CGFloat = 13
+    @ScaledMetric(relativeTo: .caption2) private var hourlyAccessibleLabelSize: CGFloat = 10
 
     @AppStorage("zilvzhong.v7.glassAppearance") private var glassAppearanceRaw: String = GlassAppearance.osDefault.rawValue
     @AppStorage("zilvzhong.v7.language") private var languageRaw: String = AppLanguage.zhHans.rawValue
@@ -5842,7 +5941,7 @@ struct ContentView: View {
                     createRequested: $taskEditorRequestedFromMori,
                     ownsPage: ownsPage,
                     contentMaxWidth: profile.contentMaxWidth,
-                    rowAvailableWidth: max(0, min(profile.viewportWidth, profile.contentMaxWidth) - 2 * profile.horizontalMargin)
+                    rowAvailableWidth: profile.visibleContentWidth
                 )
             )
         case .readiness:
@@ -5975,12 +6074,23 @@ struct ContentView: View {
     }
 
     @ViewBuilder
-    private var modeSwitcher: some View {
+    private func modeSwitcher(profile: DeviceLayoutProfile) -> some View {
+        let width = min(248, profile.visibleContentWidth)
+        let compact = FocusCompactGeometry.compactControls(width: width,
+            accessibilityText: timerTextSize.isAccessibilitySize, minimum: 220)
         Group {
-            if useLiquidGlass {
+            if compact {
+                Picker(l10n.timerModeTitle, selection: Binding(get: { mode }, set: { switchMode(to: $0) })) {
+                    ForEach(ClockMode.allCases) { item in Text(l10n.modeLabel(item)).tag(item) }
+                }
+                .pickerStyle(.menu)
+                .frame(minWidth: 44, minHeight: 44)
+                .accessibilityIdentifier("timer.mode")
+            } else if useLiquidGlass {
                 Picker("", selection: Binding(get: { mode }, set: { newMode in switchMode(to: newMode) })) {
                     ForEach(ClockMode.allCases) { item in Text(l10n.modeLabel(item)).tag(item) }
-                }.pickerStyle(.segmented).frame(width: 248).id(modeSwitcherID)
+                }.pickerStyle(.segmented).frame(width: width).id(modeSwitcherID)
+                .accessibilityLabel(l10n.timerModeTitle)
             } else {
                 HStack(spacing: 0) {
                     ForEach(ClockMode.allCases) { item in
@@ -5989,7 +6099,8 @@ struct ContentView: View {
                             Text(l10n.modeLabel(item)).font(.system(size: 13, weight: selected ? .semibold : .medium))
                                 .foregroundStyle(selected ? Color.primary : Color.secondary)
                                 .lineLimit(1).minimumScaleFactor(0.8)
-                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 27)
                                 .background {
                                     if selected {
                                         Capsule().fill(effectiveColorScheme == .dark ? Color.white.opacity(0.24) : Color.white)
@@ -5997,12 +6108,17 @@ struct ContentView: View {
                                             .matchedGeometryEffect(id: "frostedModeThumb", in: modePillNamespace)
                                     }
                                 }
-                                .contentShape(Capsule())
+                                .frame(minHeight: 44)
+                                .contentShape(Rectangle())
                         }.buttonStyle(SpringCapsuleStyle(pressedScale: 0.97))
+                        .accessibilityAddTraits(selected ? .isSelected : [])
                     }
                 }
-                .padding(2.5).frame(width: 248, height: 32)
-                .background(Capsule().fill(Color.primary.opacity(effectiveColorScheme == .dark ? 0.18 : 0.10)))
+                .padding(.horizontal, 2.5).frame(width: width, height: 44)
+                .background {
+                    Capsule().fill(Color.primary.opacity(effectiveColorScheme == .dark ? 0.18 : 0.10))
+                        .frame(height: 32)
+                }
                 .id("modeFrosted")
             }
         }
@@ -6038,7 +6154,7 @@ struct ContentView: View {
                 HStack {
                     Spacer()
                 }
-                modeSwitcher.padding(.top, 6)
+                modeSwitcher(profile: profile).padding(.top, 6)
 
                 ringDialSection(profile: profile)
 
@@ -6046,6 +6162,7 @@ struct ContentView: View {
                     InlineDurationWheelCard(
                         hours: $wheelHours, minutes: $wheelMinutes, isDraggingWheel: $isDraggingWheel,
                         useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, accentColor: accentColor, l10n: l10n,
+                        availableWidth: min(profile.timerControlMaxWidth, profile.visibleContentWidth),
                         onLiveChange: { newTotalMins in
                             hasConfiguredInitialDuration = true
                             let clamped = min(720, max(1, newTotalMins))
@@ -6529,7 +6646,7 @@ struct ContentView: View {
 
     private func timelineOverviewView(profile: DeviceLayoutProfile, ownsPage: Bool) -> some View {
         let rangeRecords = filteredStatsRecords
-        let innerWidth = max(0, min(profile.viewportWidth, profile.contentMaxWidth) - 2 * profile.horizontalMargin - 32)
+        let innerWidth = max(0, profile.visibleContentWidth - 32)
         let compact = innerWidth < 240 || timerTextSize.isAccessibilitySize
         return List {
             Section {
@@ -6584,7 +6701,7 @@ struct ContentView: View {
             }
 
             Section {
-                hourlyBarChartCard
+                hourlyBarChartCard(availableWidth: innerWidth)
                     .buttonStyle(.plain)
                     .focusListCell()
             }
@@ -6729,6 +6846,7 @@ struct ContentView: View {
                                                       in: statsDetailNamespace, enabled: !accessibilityReduceMotion)
                 .focusSurfacePulse(accent: accentColor, cornerRadius: AppRadius.card)
                 .accessibilityLabel("\(date.formatted(.dateTime.weekday(.wide).month().day().locale(currentLocale))) · \(l10n.formatShortDuration(total)) · \(l10n.taskSessionCount(dayRecords.count))")
+                .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
         .frame(maxWidth: .infinity)
@@ -6811,6 +6929,7 @@ struct ContentView: View {
                                                       in: statsDetailNamespace, enabled: !accessibilityReduceMotion)
                         .focusSurfacePulse(accent: accentColor, cornerRadius: AppRadius.card)
                         .accessibilityLabel("\(date.formatted(.dateTime.year().month(.wide).day().weekday(.wide).locale(currentLocale))) · \(l10n.taskSessionCount(dayRecords.count)) · \(l10n.formatShortDuration(total))")
+                        .accessibilityAddTraits(isSelected ? .isSelected : [])
                     } else {
                         Color.clear.frame(height: rowHeight)
                     }
@@ -6904,7 +7023,7 @@ struct ContentView: View {
         GeometryReader { geometry in
             let profile = DeviceLayoutProfile.resolve(width: geometry.size.width, height: geometry.size.height,
                                                       hSize: horizontalSizeClass)
-            let headerHeight: CGFloat = 50
+            let headerHeight: CGFloat = timerTextSize.isAccessibilitySize ? 72 : 50
             let feather = FocusScrollEdgeCoverage.feather(viewportHeight: geometry.size.height)
             ZStack {
                 statsDayDetailScreen(date: date, profile: profile)
@@ -6928,31 +7047,8 @@ struct ContentView: View {
                 }
             }
             .overlay(alignment: .top) {
-                ZStack {
-                    Text(date.formatted(.dateTime.month(.abbreviated).day().locale(currentLocale)))
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-                    HStack {
-                        Button { statsDetailRoute = nil } label: {
-                            Image(systemName: "chevron.left")
-                                .font(.system(size: 16, weight: .semibold))
-                                .foregroundStyle(.primary)
-                                .frame(width: 44, height: 44)
-                                .adaptiveCapsuleSurface(useLiquidGlass: useLiquidGlass,
-                                                        colorScheme: effectiveColorScheme, interactive: true)
-                                .contentShape(Circle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(l10n.secondaryBackLabel)
-                        .accessibilityIdentifier("insights.detail.back")
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.horizontal, profile.horizontalMargin)
-                    .frame(maxWidth: profile.contentMaxWidth)
-                    .frame(maxWidth: .infinity)
-                }
-                .frame(height: headerHeight)
+                statsDetailHeader(date: date, profile: profile)
+                    .frame(height: headerHeight)
             }
         }
         .background { pageBackdrop }
@@ -6973,18 +7069,66 @@ struct ContentView: View {
         .tint(accentColor)
     }
 
+    private func statsDetailBackControl() -> some View {
+        Button { statsDetailRoute = nil } label: {
+            Image(systemName: "chevron.left")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(.primary)
+                .frame(width: 44, height: 44)
+                .adaptiveCapsuleSurface(useLiquidGlass: useLiquidGlass,
+                                        colorScheme: effectiveColorScheme, interactive: true)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(l10n.secondaryBackLabel)
+        .accessibilityIdentifier("insights.detail.back")
+    }
+
+    @ViewBuilder private func statsDetailHeader(date: Date, profile: DeviceLayoutProfile) -> some View {
+        let title = Text(date.formatted(.dateTime.month(.abbreviated).day().locale(currentLocale)))
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.primary)
+        if FocusCompactGeometry.compactControls(width: profile.visibleContentWidth,
+            accessibilityText: timerTextSize.isAccessibilitySize, minimum: 220) {
+            HStack(spacing: 8) {
+                statsDetailBackControl()
+                title.lineLimit(timerTextSize.isAccessibilitySize ? 2 : 1)
+                    .minimumScaleFactor(0.75)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.horizontal, profile.horizontalMargin)
+            .frame(maxWidth: profile.contentMaxWidth)
+            .frame(maxWidth: .infinity)
+        } else {
+            ZStack {
+                title.lineLimit(1)
+                HStack {
+                    statsDetailBackControl()
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, profile.horizontalMargin)
+                .frame(maxWidth: profile.contentMaxWidth)
+                .frame(maxWidth: .infinity)
+            }
+        }
+    }
+
     private func statsDayDetailScreen(date: Date, profile: DeviceLayoutProfile) -> some View {
         let dayRecords = records(on: date)
         let total = dayRecords.reduce(0) { FocusInsightsPolicy.addSeconds($0, $1.durationSeconds) }
+        let compact = FocusCompactGeometry.compactControls(width: max(0, profile.visibleContentWidth - 32),
+            accessibilityText: timerTextSize.isAccessibilitySize, minimum: 180)
+        let summaryLayout = compact
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 5)) : AnyLayout(HStackLayout(spacing: 8))
         return List {
             Section {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(date.formatted(.dateTime.year().month(.wide).day().weekday(.wide).locale(currentLocale)))
                         .font(.title3.weight(.bold))
                         .foregroundStyle(.primary)
-                    HStack(spacing: 8) {
+                    summaryLayout {
                         Label(l10n.taskSessionCount(dayRecords.count), systemImage: "timer")
-                        Spacer()
+                        if !compact { Spacer() }
                         Text(l10n.formatShortDuration(total))
                             .font(.subheadline.weight(.semibold).monospacedDigit())
                             .foregroundStyle(focusReadableAccent(for: accentColor, colorScheme: effectiveColorScheme))
@@ -7021,55 +7165,41 @@ struct ContentView: View {
         .scrollBounceBehavior(.always, axes: .vertical)
     }
 
-    private var hourlyBarChartCard: some View {
+    private func hourlyBarChartCard(availableWidth: CGFloat) -> some View {
         let bins = monthlyCompletionBins
         let maxSeconds = max(1, bins.map(\.seconds).max() ?? 1)
         let hasData = bins.contains(where: { $0.seconds > 0 })
+        let compact = FocusCompactGeometry.compactControls(width: availableWidth,
+            accessibilityText: timerTextSize.isAccessibilitySize, minimum: 240)
+        let heading = compact ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(spacing: 8))
+        let labelSize: CGFloat = timerTextSize.isAccessibilitySize ? hourlyAccessibleLabelSize : 10
+        let chartWidth = FocusCompactGeometry.hourlyChartWidth(available: availableWidth,
+            bins: bins.count, labelSize: labelSize, compact: compact)
         return VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 8) {
+            heading {
                 Text(l10n.statsHourlyTitle)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.primary)
-                    .lineLimit(1)
+                    .lineLimit(compact ? nil : 1)
                     .minimumScaleFactor(0.85)
                 Text(statsMonthLabel)
                     .font(.caption.weight(.semibold))
                     .monospacedDigit()
                     .foregroundStyle(focusReadableAccent(for: accentColor, colorScheme: effectiveColorScheme))
                     .lineLimit(1)
-                Spacer(minLength: 4)
+                if !compact { Spacer(minLength: 4) }
             }
 
             if hasData {
-                HStack(alignment: .bottom, spacing: 5) {
-                        ForEach(bins, id: \.hour) { bin in
-                            let ratio = Double(bin.seconds) / Double(maxSeconds)
-                            let isPeak = bin.seconds > 0 && bin.seconds == maxSeconds
-                            VStack(spacing: 6) {
-                                Text(bin.seconds > 0 ? l10n.formatShortDuration(bin.seconds) : "")
-                                    .font(.system(size: 10, weight: .semibold, design: .rounded))
-                                    .monospacedDigit()
-                                    .foregroundStyle(isPeak ? focusReadableAccent(for: accentColor, colorScheme: effectiveColorScheme) : Color.secondary)
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.7)
-                                    .frame(height: 14)
-                                FocusInsightBar(ratio: ratio, direction: .vertical,
-                                                tint: isPeak ? accentColor : accentColor.opacity(0.42))
-                                    .frame(maxWidth: 20).frame(height: 112)
-                                Text(l10n.statsHourLabel(bin.hour))
-                                    .font(.system(size: 10, weight: .medium))
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.70)
-                            }
-                            .frame(maxWidth: .infinity)
-                            .accessibilityElement(children: .ignore)
-                            .accessibilityLabel(l10n.completionHourRange(bin.hour))
-                            .accessibilityValue(l10n.formatExactDuration(bin.seconds))
-                        }
+                if compact {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        hourlyChartColumns(bins: bins, maxSeconds: maxSeconds, labelSize: labelSize)
+                            .frame(width: chartWidth)
                     }
-                    .padding(.vertical, 4)
-                    .padding(.horizontal, 2)
+                } else {
+                    hourlyChartColumns(bins: bins, maxSeconds: maxSeconds, labelSize: labelSize)
+                }
                 HStack {
                     Spacer()
                     Text(l10n.formatExactDuration(FocusInsightsPolicy.sumSeconds(bins.map(\.seconds))))
@@ -7092,6 +7222,38 @@ struct ContentView: View {
         }
         .padding(16)
         .focusContentSurface(colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
+    }
+
+    private func hourlyChartColumns(bins: [FocusCompletionHourBin], maxSeconds: Int, labelSize: CGFloat) -> some View {
+        HStack(alignment: .bottom, spacing: 5) {
+                ForEach(bins, id: \.hour) { bin in
+                    let ratio = Double(bin.seconds) / Double(maxSeconds)
+                    let isPeak = bin.seconds > 0 && bin.seconds == maxSeconds
+                    VStack(spacing: 6) {
+                        Text(bin.seconds > 0 ? l10n.formatShortDuration(bin.seconds) : "")
+                            .font(.system(size: labelSize, weight: .semibold, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(isPeak ? focusReadableAccent(for: accentColor, colorScheme: effectiveColorScheme) : Color.secondary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                            .frame(height: max(14, labelSize * 1.35))
+                        FocusInsightBar(ratio: ratio, direction: .vertical,
+                                        tint: isPeak ? accentColor : accentColor.opacity(0.42))
+                            .frame(maxWidth: 20).frame(height: 112)
+                        Text(l10n.statsHourLabel(bin.hour))
+                            .font(.system(size: labelSize, weight: .medium))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.70)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(l10n.completionHourRange(bin.hour))
+                    .accessibilityValue(l10n.formatExactDuration(bin.seconds))
+                }
+            }
+            .padding(.vertical, 4)
+            .padding(.horizontal, 2)
     }
 
     private var privacyDataDisclosure: some View {
@@ -7124,8 +7286,13 @@ struct ContentView: View {
 
 #if canImport(UIKit)
     @ViewBuilder
-    private var settingsBackgroundPhotoGrid: some View {
-        let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 4)
+    private func settingsBackgroundPhotoGrid(availableWidth: CGFloat) -> some View {
+        let usable = max(0, availableWidth - 32)
+        let count = FocusCompactGeometry.photoColumns(available: usable,
+            accessibilityText: timerTextSize.isAccessibilitySize)
+        let cellWidth = FocusCompactGeometry.photoCellWidth(available: usable, columns: count)
+        let compactSeparate = cellWidth < 88
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: count)
         if !bgGalleryReady {
             HStack {
                 Text(l10n.bgPhotoIndexUnavailable).font(.caption).foregroundStyle(.secondary)
@@ -7138,43 +7305,8 @@ struct ContentView: View {
         }
         LazyVGrid(columns: columns, spacing: 10) {
             ForEach(savedBgImages) { item in
-                let isSelected = activeBgImageID == item.id
-                let isConfirmDelete = confirmDeleteBgID == item.id
-                ZStack(alignment: .topTrailing) {
-                    Button {
-                        confirmDeleteBgID = nil; confirmDeleteBgTask?.cancel()
-                        if bgImageCache[item.id] == nil {
-                            guard let photo = BackgroundGalleryStore.load(item.filename) else {
-                                reportBgPhotoIssue(l10n.bgPhotoReadFailed)
-                                return
-                            }
-                            bgImageCache[item.id] = photo
-                            bgImageIsDark[item.id] = photo.isDarkImage()
-                        }
-                        withAnimation(.easeInOut(duration: 0.22)) { activeBgImageID = item.id }
-                    } label: {
-                        Group {
-                            if let thumb = bgImageCache[item.id] { Image(uiImage: thumb).resizable().scaledToFill() }
-                            else {
-                                Color.primary.opacity(0.08).overlay {
-                                    Image(systemName: "photo").font(.system(size: 14, weight: .medium)).foregroundStyle(.secondary)
-                                }
-                            }
-                        }.frame(height: 56).frame(maxWidth: .infinity)
-                        .clipShape(RoundedRectangle(cornerRadius: AppRadius.inner, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: AppRadius.inner, style: .continuous).strokeBorder(isConfirmDelete ? Color.red : (isSelected ? accentColor : Color.primary.opacity(0.14)), lineWidth: (isSelected || isConfirmDelete) ? 2.5 : 0.75))
-                        .contentShape(RoundedRectangle(cornerRadius: AppRadius.inner, style: .continuous))
-                    }.buttonStyle(SpringCapsuleStyle(shape: RoundedRectangle(cornerRadius: AppRadius.inner, style: .continuous)))
-                    .accessibilityLabel(bgImageCache[item.id] == nil ? l10n.bgPhotoUnavailable : l10n.bgColorSection)
-                    Button { handleBgDeleteTap(item) } label: {
-                        Image(systemName: isConfirmDelete ? "trash.circle.fill" : "xmark.circle.fill").font(.system(size: isConfirmDelete ? 16 : 14))
-                            .symbolRenderingMode(.palette).foregroundStyle(.white, isConfirmDelete ? Color.red : Color.black.opacity(0.55))
-                            .frame(width: 22, height: 22)
-                            .frame(width: 44, height: 44, alignment: .topTrailing)
-                            .contentShape(Rectangle())
-                    }.offset(x: 6, y: -6)
-                    .accessibilityLabel(isConfirmDelete ? l10n.confirmDelete : l10n.delete)
-                }
+                let index = (savedBgImages.firstIndex(where: { $0.id == item.id }) ?? 0) + 1
+                backgroundPhotoCell(item, index: index, separateDelete: compactSeparate)
             }
             if bgGalleryReady && savedBgImages.count < maxSavedBgImages {
                 PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
@@ -7189,6 +7321,70 @@ struct ContentView: View {
             }
         }.padding(.horizontal, 16)
     }
+
+    @ViewBuilder
+    private func backgroundPhotoCell(_ item: SavedBgImageItem, index: Int, separateDelete: Bool) -> some View {
+        if separateDelete {
+            // When even one tile is too narrow for the two disjoint touch
+            // zones, use two actual controls, not an overlapping xmark.
+            VStack(spacing: 4) {
+                backgroundPhotoSelection(item, index: index)
+                backgroundPhotoDelete(item, index: index, separate: true)
+            }
+        } else {
+            ZStack(alignment: .topTrailing) {
+                backgroundPhotoSelection(item, index: index)
+                backgroundPhotoDelete(item, index: index, separate: false)
+            }
+        }
+    }
+
+    private func backgroundPhotoSelection(_ item: SavedBgImageItem, index: Int) -> some View {
+        let isSelected = activeBgImageID == item.id
+        let isConfirmDelete = confirmDeleteBgID == item.id
+        return Button {
+            confirmDeleteBgID = nil; confirmDeleteBgTask?.cancel()
+            if bgImageCache[item.id] == nil {
+                guard let photo = BackgroundGalleryStore.load(item.filename) else {
+                    reportBgPhotoIssue(l10n.bgPhotoReadFailed)
+                    return
+                }
+                bgImageCache[item.id] = photo
+                bgImageIsDark[item.id] = photo.isDarkImage()
+            }
+            withAnimation(accessibilityReduceMotion ? nil : .easeInOut(duration: 0.22)) { activeBgImageID = item.id }
+        } label: {
+            Group {
+                if let thumb = bgImageCache[item.id] { Image(uiImage: thumb).resizable().scaledToFill() }
+                else {
+                    Color.primary.opacity(0.08).overlay {
+                        Image(systemName: "photo").font(.system(size: 14, weight: .medium)).foregroundStyle(.secondary)
+                    }
+                }
+            }.frame(height: 56).frame(maxWidth: .infinity)
+            .clipShape(RoundedRectangle(cornerRadius: AppRadius.inner, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: AppRadius.inner, style: .continuous).strokeBorder(isConfirmDelete ? Color.red : (isSelected ? accentColor : Color.primary.opacity(0.14)), lineWidth: (isSelected || isConfirmDelete) ? 2.5 : 0.75))
+            .contentShape(RoundedRectangle(cornerRadius: AppRadius.inner, style: .continuous))
+        }.buttonStyle(SpringCapsuleStyle(shape: RoundedRectangle(cornerRadius: AppRadius.inner, style: .continuous)))
+        .accessibilityLabel(l10n.backgroundPhotoLabel(index))
+        .accessibilityHint(bgImageCache[item.id] == nil ? l10n.bgPhotoUnavailable : "")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private func backgroundPhotoDelete(_ item: SavedBgImageItem, index: Int, separate: Bool) -> some View {
+        let isConfirmDelete = confirmDeleteBgID == item.id
+        return Button { handleBgDeleteTap(item) } label: {
+            Image(systemName: isConfirmDelete ? "trash.circle.fill" : "xmark.circle.fill").font(.system(size: isConfirmDelete ? 16 : 14))
+                .symbolRenderingMode(.palette)
+                .foregroundStyle(.white, isConfirmDelete ? Color.red : Color.black.opacity(0.55))
+                .frame(width: 22, height: 22)
+                .frame(width: 44, height: 44, alignment: separate ? .center : .topTrailing)
+                .contentShape(Rectangle())
+        }
+        .offset(x: separate ? 0 : 6, y: separate ? 0 : -6)
+        .accessibilityLabel((isConfirmDelete ? l10n.confirmDelete : l10n.delete) + " " + l10n.backgroundPhotoLabel(index))
+    }
+
 #endif
 
     private func setCompletionReminderEnabled(_ enabled: Bool) {
@@ -7301,11 +7497,13 @@ struct ContentView: View {
                     HStack(spacing: 10) {
                         Button { mottoDraft = ""; customMotto = "" } label: {
                             Text(l10n.clear).font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 8)
-                                .background(Capsule().fill(Color.primary.opacity(0.10))).contentShape(Capsule())
+                                .background(Capsule().fill(Color.primary.opacity(0.10)))
+                                .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                         }.buttonStyle(SpringCapsuleStyle())
                         Button { saveMotto() } label: {
                             Text(l10n.save).font(.caption.weight(.semibold)).foregroundStyle(focusContrastForeground(for: accentColor, colorScheme: effectiveColorScheme)).frame(maxWidth: .infinity).padding(.vertical, 8)
-                                .background(Capsule().fill(accentColor)).contentShape(Capsule())
+                                .background(Capsule().fill(accentColor))
+                                .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                         }.buttonStyle(SpringCapsuleStyle())
                     }
                 }.padding(16).focusContentSurface(colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
@@ -7436,10 +7634,12 @@ struct ContentView: View {
                                         .padding(.horizontal, 14).padding(.vertical, 8)
                                         .background(Capsule().fill(selected ? accentColor.opacity(0.22) : Color.primary.opacity(effectiveColorScheme == .dark ? 0.14 : 0.08)))
                                         .overlay(Capsule().strokeBorder(selected ? accentColor : Color.primary.opacity(0.16), lineWidth: selected ? 1.5 : 0.75))
-                                        .contentShape(Capsule())
+                                        .frame(minWidth: 44, minHeight: 44)
+                                        .contentShape(Rectangle())
                                 }.buttonStyle(SpringCapsuleStyle())
+                                .accessibilityAddTraits(selected ? .isSelected : [])
                             }
-                        }.padding(.horizontal, 16).padding(.vertical, 6)
+                        }.padding(.horizontal, 16)
                     }
                 }.padding(.vertical, 14).focusContentSurface(colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
 
@@ -7450,13 +7650,14 @@ struct ContentView: View {
 
                 MoriAppearanceSettingsCard(selectedHex: $moriColorHex, l10n: l10n,
                     accentColor: accentColor, colorScheme: effectiveColorScheme,
-                    isActive: ownsPage && scenePhase == .active && selectedTab == .settings)
+                    isActive: ownsPage && scenePhase == .active && selectedTab == .settings,
+                    availableWidth: profile.visibleContentWidth)
 
                 VStack(alignment: .leading, spacing: 10) {
                     Text(l10n.bgColorSection).font(.subheadline.weight(.semibold)).padding(.horizontal, 16)
                     ColorSwatchCapsuleRow(swatches: ColorSwatchOption.backgrounds, selectedHex: $bgHex, customPickerColor: $customBgColor, accentColor: accentColor, effectiveColorScheme: effectiveColorScheme, l10n: l10n, isSuppressed: hasActiveBgImage, onSelectPreset: { activeBgImageID = ""; bgImageBlur = 0 })
 #if canImport(UIKit)
-                    settingsBackgroundPhotoGrid
+                    settingsBackgroundPhotoGrid(availableWidth: profile.visibleContentWidth)
 #endif
                     if hasActiveBgImage {
                         VStack(spacing: 6) {
@@ -7484,14 +7685,18 @@ struct ContentView: View {
                                             .padding(.horizontal, 12).padding(.vertical, 7)
                                             .background(Capsule().fill(selected ? accentColor.opacity(0.22) : Color.primary.opacity(effectiveColorScheme == .dark ? 0.14 : 0.08)))
                                             .overlay(Capsule().strokeBorder(selected ? accentColor : Color.primary.opacity(0.16), lineWidth: selected ? 1.5 : 0.75))
-                                            .contentShape(Capsule())
+                                            .frame(minWidth: 44, minHeight: 44)
+                                            .contentShape(Rectangle())
                                     }.buttonStyle(SpringCapsuleStyle())
+                                    .accessibilityAddTraits(selected ? .isSelected : [])
                                 }
-                            }.padding(.horizontal, 16).padding(.vertical, 4)
+                            }.padding(.horizontal, 16)
                         }
                     }
                 }.padding(.vertical, 14).focusContentSurface(colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
                 .compatHapticSelection(selectedSoundID)
+
+                settingsBuildInfo
             }
             .padding(.top, 8)
             .padding(.horizontal, profile.horizontalMargin)
@@ -7500,6 +7705,21 @@ struct ContentView: View {
         }
         .focusMainScrollMargins()
         .scrollBounceBehavior(.basedOnSize)
+    }
+
+    @ViewBuilder
+    private var settingsBuildInfo: some View {
+        // Display only actual Info.plist identity, never a hard-coded
+        // release claim. It is useful when the owner reports a device bug.
+        if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
+           let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String,
+           !version.isEmpty, !build.isEmpty {
+            Text(l10n.appBuildVersion(version, build))
+                .font(.caption2.monospacedDigit())
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .accessibilityIdentifier("settings.build.version")
+        }
     }
 
     @ViewBuilder

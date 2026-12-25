@@ -83,6 +83,38 @@ enum FocusCompactGeometry {
         return visibleWidth < 30 + 44 + actions * (44 + 10)
     }
 
+    static func compactControls(width: CGFloat, accessibilityText: Bool, minimum: CGFloat) -> Bool {
+        accessibilityText || !width.isFinite || width < minimum
+    }
+
+    static func photoColumns(available: CGFloat, accessibilityText: Bool) -> Int {
+        guard available.isFinite, available > 0 else { return 1 }
+        // Two disjoint 44pt zones share each real tile. Keep the same
+        // thumbnail and xmark style; reduce columns only when they cannot
+        // fit, instead of letting the delete target take the next tile.
+        let maximum: CGFloat = accessibilityText ? 3 : 4
+        let fit: CGFloat = (available + CGFloat(10)) / CGFloat(98)
+        return Int(max(1, min(maximum, fit)).rounded(.down))
+    }
+
+    static func photoCellWidth(available: CGFloat, columns: Int) -> CGFloat {
+        let count = max(1, columns)
+        return max(0, (available - CGFloat(count - 1) * CGFloat(10)) / CGFloat(count))
+    }
+
+    static func hourlyChartWidth(available: CGFloat, bins: Int, labelSize: CGFloat, compact: Bool) -> CGFloat {
+        guard compact, bins > 0 else { return available }
+        let cell: CGFloat = max(32, labelSize * CGFloat(3.3))
+        let minimum: CGFloat = CGFloat(bins) * cell + CGFloat(bins - 1) * CGFloat(5) + CGFloat(4)
+        return max(available, minimum)
+    }
+
+    static func adjustedWheelValue(_ current: Int, step: Int, range: ClosedRange<Int>) -> Int {
+        let (candidate, overflow) = current.addingReportingOverflow(step)
+        return overflow ? (step > 0 ? range.upperBound : range.lowerBound)
+            : min(range.upperBound, max(range.lowerBound, candidate))
+    }
+
     static func healthColumns(visibleWidth: CGFloat, accessibilityText: Bool) -> Int {
         // Two cards, each at least 114pt wide including its inner margins.
         accessibilityText || visibleWidth < 240 ? 1 : 2
@@ -98,6 +130,24 @@ enum FocusCompactGeometry {
         let width = calendarWidth(available: available, accessibilityText: accessibilityText)
         let remainder: CGFloat = width - CGFloat(7) * cell
         return min(3, max(0, remainder / CGFloat(6)))
+    }
+}
+
+/// Programmatic scroll/layout never owns the chosen duration. Only a real
+/// user drag/scroll grants permission to derive a new selection from offset.
+struct FocusWheelInteractionGate: Equatable {
+    private(set) var allowsGeometry = false
+    private(set) var requestedAlignment: Int?
+    mutating func align(to value: Int) {
+        requestedAlignment = value
+        allowsGeometry = false
+    }
+    mutating func beginUserScroll() {
+        requestedAlignment = nil
+        allowsGeometry = true
+    }
+    func ownsAlignment(_ value: Int) -> Bool {
+        !allowsGeometry && requestedAlignment == value
     }
 }
 

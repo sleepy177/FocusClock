@@ -3,6 +3,22 @@
 Date: 2026-12-25  
 Branch: `work/mori-life-system`
 
+## 12 月 26 日 02:00 · 实际计时轮归属、窄尺寸余项与可追溯开发构建号（待设备CI）
+
+- #800已交付且原普通尺寸视觉保持。继续审出实际缺陷：计时模式固定248pt会越过168pt视口的128pt内容；时长轮初始、程序化scrollTo和用户真实拖动未区分，布局/字号改变时旧offset可能重算错误小时/分钟；全轮缺真正VoiceOver adjustable。现只实际用户拖动/ScrollPhase.interacting许可几何写回，初始、外在选择和clamp、点选目标、AX离散及字号行高重排以 `FocusWheelInteractionGate` 锁定真正选择，过期对齐不得覆盖更新动作；保留真实拖动实时反馈、原正常颜色曲线及轮样、Reduce Motion无额外弹簧。紧凑/AX用实际轮布局堆叠和原生模式菜单，任务编辑三种实际选择器依真正sheet宽度适配、不舍弃任何值；不更改已持久核心计时/任务记录语义。Apple当前 https://developer.apple.com/documentation/swiftui/view/scrolldisabled%28_%3A%29?changes=late_6_5 对外层禁滚明确说不传给嵌套滚动，因此不凭旧经验删现有父滚归属，iOS版本真实效果待验。真正AX adjustable依据 https://developer.apple.com/documentation/swiftui/view/accessibilityadjustableaction%28_%3A%29 。
+
+- 设置颜色/语言/声音胶囊在原视觉外扩到可点击≥44pt，补真实选中语义；任务六色使用相应可辨识本地化名称（不全叫选择颜色）。Mori同一原生Metal预览在极窄/AX时与原生ColorPicker和复位重新排版，不复制renderer、动画/材质/颜色不退回；旧普通型预览84不变。
+
+- 背景图库实旧固定4列：168容器内约96pt每格16.5，常规约321pt四格73pt也不能分离选图和44pt删除区域。保持同一图与×/确认视觉，按每格88pt和10pt间隔选择列数（321pt真实3、宽iPad仍4）；更极端一列不足88时才用真正独立纵向选图/删除。照片仍明确真实确认、索引/缓存/保存失败与仅删除成功政策不动，补可辨识照片序号与AX所选。
+
+- 洞察12实际两小时完成时段图在96pt宽每栏约3.4pt，窄/AX时真横滚保证柱和标签空间，保留12原始分箱秒数、普通图及周/月用户要求；日/周/月选择状态的AX提示、详情真实返回44pt与紧凑标题不重叠，系统共享缩放仍 from clicked date/source。
+
+- #798/#800实包App/Widget均版本1.0/build1，无法区分已装测试包。保留市场版本1.0，真实CI run号 `CURRENT_PROJECT_VERSION` 同时进入两个Info.plist，打包检查实际两端相等和正确run号；设置仅展示实际Bundle读取的版本，便于用户复现真实包。当前一段整数≤9999，未来超限先核[Apple构建号](https://developer.apple.com/documentation/BundleResources/Information-Property-List/CFBundleVersion)与更新映射；[GitHub run number](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts)每新run递增。正式签名/市场版本/ASC不擅自发送。
+
+- 实际源隔离完整非模拟器静态全过（五语言13键、全部旧视觉/隐私/计时、168轨67,536双向采样等），两YAML均解析；现合并一次正常Release，保持有界原/独立Mac宿主并新增真实几何、AX步值及程序化归属合成。不声称已绘制/真机；需从真实设备检查下述新变化和原固定清单。无模拟器、录屏、Worker部署、main。
+
+真实设备合成验收：窄分屏仍能选正/倒计时，调整真实小时/分钟首次目标、快速拖动及点击、系统增大字体、VoiceOver上下滑一步不能偷偷改已选任务时长；Mori预览/复位/颜色Picker、图库三个/四个可用实际目标和删除确认来回、语言/结束声音/主题选中及六色可读；12分箱可读可横滚，日详情返回不重叠，常规视觉和原生动效不退化。用设置真实版本对应IPA，测试件不清空用户资料。
+
 ## 12 月 26 日 01:45 · #800真实设备目标、206新增宿主与5语言包验收通过
 
 - source `8c1074a232ad1b9796e787e7dc20ffa1814c1670`，[#800 run 51822529226](https://github.com/sleepy177/FocusClock/actions/runs/51822529226) 实际两job terminal success；48份Git源码/本地预检和5语言资源blob完全一致。实际完整原恢复/隐私/照片/通知状态 Mac宿主43秒通过，新增独立宿主3秒日志 `Host compact geometry and render cadence: 206 actual Foundation bounds and policy cases; real 44pt rail, independent delete, one-editor compact threshold, 7-day calendar and static Reduce Motion; no graphics runtime invoked.` 全旧视觉静态合约/168 rail及67,536采样、Swift parse/XcodeGen success；Xcode26.6、iPhoneOS26.5 SDK实际 ARM64 Release **BUILD SUCCEEDED**（6分钟，无日志warning）。此前 #799 后续真实 GitHub终态 cancelled，无产物/实际日志404，不称编译通过、不重发。

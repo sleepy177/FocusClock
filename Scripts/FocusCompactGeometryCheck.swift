@@ -6,7 +6,10 @@ import CoreGraphics
 /// No UIKit/Metal or graphics runtime invoked.
 @main
 struct FocusCompactGeometryCheck {
-    static func main() { checkCompactGeometryAndCadence() }
+    static func main() {
+        checkCompactGeometryAndCadence()
+        checkRemainingNativeControls()
+    }
 
     // Keep each new Foundation regression a small independently typed
     // function. Do not repeatedly re-type-check the entire recovery main.
@@ -106,6 +109,64 @@ struct FocusCompactGeometryCheck {
             }
         }
         return samples
+    }
+
+    private static func checkRemainingNativeControls() {
+        var samples = 0
+        let widths: [CGFloat] = [44, 60, 86, 88, 96, 128, 160, 206, 248, 321, 381, 382, 620]
+        for width in widths {
+            for accessible in [false, true] {
+                let compact = FocusCompactGeometry.compactControls(width: width,
+                    accessibilityText: accessible, minimum: 220)
+                precondition(compact == (accessible || width < CGFloat(220)))
+                let columns = FocusCompactGeometry.photoColumns(available: width, accessibilityText: accessible)
+                let maxColumns = accessible ? 3 : 4
+                precondition(columns >= 1 && columns <= maxColumns)
+                let cell = FocusCompactGeometry.photoCellWidth(available: width, columns: columns)
+                precondition(cell >= 44)
+                if columns > 1 { precondition(cell >= CGFloat(88) - CGFloat(0.0001)) }
+                if width >= 382 && !accessible { precondition(columns == 4) }
+                let labelSize: CGFloat = accessible ? 24 : 10
+                let chart = FocusCompactGeometry.hourlyChartWidth(available: width, bins: 12,
+                    labelSize: labelSize, compact: compact)
+                precondition(chart >= width)
+                if compact {
+                    let cellWidth: CGFloat = (chart - CGFloat(59)) / CGFloat(12)
+                    let expectedWidth: CGFloat = max(32, labelSize * CGFloat(3.3))
+                    precondition(cellWidth >= expectedWidth - CGFloat(0.0001))
+                } else { precondition(chart == width) }
+                samples += 1
+            }
+        }
+        precondition(FocusCompactGeometry.compactControls(width: CGFloat.nan,
+            accessibilityText: false, minimum: 220))
+        for number in 0...59 {
+            precondition(FocusCompactGeometry.adjustedWheelValue(number, step: 1, range: 0...59) == min(59, number + 1))
+            precondition(FocusCompactGeometry.adjustedWheelValue(number, step: -1, range: 0...59) == max(0, number - 1))
+            samples += 2
+        }
+        precondition(FocusCompactGeometry.adjustedWheelValue(Int.max, step: 1, range: 0...12) == 12)
+        precondition(FocusCompactGeometry.adjustedWheelValue(Int.min, step: -1, range: 0...12) == 0)
+        var gate = FocusWheelInteractionGate()
+        precondition(!gate.allowsGeometry && !gate.ownsAlignment(25))
+        // Initial layout, tap, external clamped plan, accessible action and
+        // text-size relayout all own a specific target, never stale offsets.
+        for target in [25, 12, 1, 59, 0] {
+            gate.align(to: target)
+            precondition(!gate.allowsGeometry && gate.ownsAlignment(target))
+            precondition(!gate.ownsAlignment(target + 1))
+            gate.beginUserScroll()
+            precondition(gate.allowsGeometry && !gate.ownsAlignment(target))
+            samples += 1
+        }
+        // A queued initial alignment cannot overwrite the actual new user
+        // drag or an explicit newer selection.
+        gate.align(to: 20)
+        gate.beginUserScroll()
+        precondition(!gate.ownsAlignment(20))
+        gate.align(to: 35)
+        precondition(!gate.ownsAlignment(20) && gate.ownsAlignment(35))
+        print("Host native control layout and adjustable wheels: \(samples) compact/AX photo, chart, menu and safe hour-minute adjustment cases; no graphics runtime invoked.")
     }
 
 }

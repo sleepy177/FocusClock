@@ -220,7 +220,35 @@ jobs:
           assert all(key in home_widget + today_widget + widget_intents for key in system_keys)
           print("Five locale system privacy and widget metadata tables verified (source only).")
 
+          mode_surface = app.split("private func modeSwitcher(profile:", 1)[1].split("private var rhythmSuggestionMinutes:", 1)[0]
           interaction_contracts = {
+              "Real native mode, wheel, photo and chart layouts adapt actual measured width with accessible selection": (
+                  "let width = min(248, profile.visibleContentWidth)" in mode_surface
+                  and "FocusCompactGeometry.compactControls(width: width" in mode_surface
+                  and ".pickerStyle(.menu)" in mode_surface and ".pickerStyle(.segmented).frame(width: width)" in mode_surface
+                  and "frame(width: width, height: 44)" in mode_surface and "frame(height: 32)" in mode_surface
+                  and "FocusCompactGeometry.adjustedWheelValue(selection, step: step" in app
+                  and "acceptsGeometry: { wheelGate.allowsGeometry }" in app
+                  and "guard acceptsGeometry(), newVal != oldVal" in app
+                  and "guard acceptsGeometry(), let newValue" in app
+                  and "wheelGate.align(to: selection)" in app and "wheelGate.ownsAlignment(requested)" in app
+                  and "if phase == .interacting { onUserScroll() }" in app
+                  and "struct FocusWheelInteractionGate: Equatable" in chrome_geometry
+                  and ".accessibilityAdjustableAction" in app and "accessibilityTitle: l10n.timerHoursLabel" in app
+                  and "editorViewportWidth" in tasks and "editorPicker {" in tasks and "editorWheelLayout {" in tasks
+                  and "accessibleColorName(for: hex)" in tasks and "backgroundPhotoCell(item, index: index" in app
+                  and "FocusCompactGeometry.photoColumns(available: usable" in app and "compactSeparate = cellWidth < 88" in app
+                  and "backgroundPhotoDelete(item, index: index, separate: true)" in app
+                  and "FocusCompactGeometry.hourlyChartWidth(available: availableWidth" in app
+                  and ".frame(width: chartWidth)" in app and "private func statsDetailHeader" in app
+                  and "previewLayout {" in app and "let previewSize = min(84, innerWidth)" in app
+                  and "Host native control layout and adjustable wheels" in compact_host),
+              "Real install build identity appears in settings and both targets use the same project version": (
+                  'Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion")' in app
+                  and 'Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString")' in app
+                  and 'accessibilityIdentifier("settings.build.version")' in app
+                  and project.count('CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"') == 2
+                  and project.count('CFBundleShortVersionString: "$(MARKETING_VERSION)"') == 2),
               "Measured dial, one native compact composer, real health grid and usable compact charts": (
                   "FocusCompactGeometry.dialDiameter(width: geo.size.width" in app
                   and app.index(".onTapGesture(perform: handleDialTap)") < app.index(".frame(maxWidth: .infinity, maxHeight: .infinity)", app.index(".onTapGesture(perform: handleDialTap)"))
@@ -968,6 +996,10 @@ jobs:
 
       - name: Build Unsigned App
         run: |
+          # A real CI build number must identify both installed binaries.
+          # Keep the current marketing version; formal distribution is a
+          # separate signed archive with its owner-chosen release version.
+          [[ "$GITHUB_RUN_NUMBER" =~ ^[1-9][0-9]{0,3}$ ]] || { echo "Build number exceeds the current one-integer policy; update the version mapping before distributing."; exit 1; }
           xcodebuild \
             -project FocusClock.xcodeproj \
             -scheme FocusClock \
@@ -977,6 +1009,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
+            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
             build
 
       - name: Package IPA
@@ -987,7 +1020,7 @@ jobs:
           test -d Payload/FocusClock.app/BGEEN.mlmodelc
           test -f Payload/FocusClock.app/CoachAssets/manifest.json
           python3 - <<'PY'
-          import pathlib, plistlib, subprocess, json, re
+          import os, pathlib, plistlib, subprocess, json, re
           app = pathlib.Path("Payload/FocusClock.app")
           for bundle, reasons in ((app, {"CA92.1", "1C8F.1"}), (app / "PlugIns/FocusWidget.appex", {"1C8F.1"})):
               path = bundle / "PrivacyInfo.xcprivacy"
@@ -1006,6 +1039,11 @@ jobs:
           def dictionary(path):
               return plistlib.loads(subprocess.check_output(["plutil", "-convert", "xml1", "-o", "-", str(path)]))
           app_info = plistlib.loads((app / "Info.plist").read_bytes())
+          widget_info = plistlib.loads((widget / "Info.plist").read_bytes())
+          expected_build = os.environ["GITHUB_RUN_NUMBER"]
+          assert app_info["CFBundleVersion"] == widget_info["CFBundleVersion"] == expected_build
+          assert app_info["CFBundleShortVersionString"] == widget_info["CFBundleShortVersionString"] == "1.0"
+          print(f"App and Widget real Info.plist version 1.0 / build {expected_build} verified.")
           assert "NSHealthShareUsageDescription" in app_info and "NSHealthUpdateUsageDescription" not in app_info
           for language in ("zh-Hans", "en", "ko", "ja", "ru"):
               subdir = language + ".lproj"
@@ -1020,7 +1058,7 @@ jobs:
           zip -r FocusClock.ipa Payload
           unzip -tq FocusClock.ipa
           python3 -c 'from pathlib import Path; n=Path("FocusClock.ipa").stat().st_size; print(f"IPA: {n:,} bytes ({n/1000000:.2f} MB)"); assert n > 65_000_000, "Offline assets were not fully packaged"; assert n <= 500_000_000, "IPA exceeds the approved 500 MB budget"'
-          printf 'commit=%s\nref=%s\nrun_id=%s\n' "$GITHUB_SHA" "$GITHUB_REF" "$GITHUB_RUN_ID" > Build-Info.txt
+          printf 'commit=%s\nref=%s\nrun_id=%s\nbuild_number=%s\n' "$GITHUB_SHA" "$GITHUB_REF" "$GITHUB_RUN_ID" "$GITHUB_RUN_NUMBER" > Build-Info.txt
           shasum -a 256 FocusClock.ipa > FocusClock.ipa.sha256
           cat Build-Info.txt FocusClock.ipa.sha256
 

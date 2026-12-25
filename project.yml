@@ -24,6 +24,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.9"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
 targets:
   FocusClock:
     type: application
@@ -82,6 +84,8 @@ targets:
       path: FocusClock-Info.plist
       properties:
         CFBundleDisplayName: 知序
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         NSHealthShareUsageDescription: "知序仅在你启用健康访问后，读取睡眠、静息心率、心率变异性（HRV）和活动能量，在设备上了解状态趋势与休息节奏；不会写入健康数据，也不会将这些健康读取结果发送给 AI 服务。"
         NSSupportsLiveActivities: true
         UILaunchScreen: {}
@@ -149,6 +153,8 @@ targets:
       path: FocusWidget-Info.plist
       properties:
         CFBundleDisplayName: 知序小组件
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:

@@ -362,7 +362,7 @@ struct L10n {
     var bgPhotoIssueTitle: String { t(zh: "照片操作暂未完成", en: "Photo action not completed", ko: "사진 작업을 완료하지 못했습니다", ja: "写真の操作が完了していません", ru: "Действие с фотографией не завершено") }
     var bgPhotoReadFailed: String { t(zh: "这张本机照片暂时无法读取，记录仍保留。请再次点按重试。", en: "This local photo is temporarily unreadable. Its entry is kept. Tap it again to retry.", ko: "기기 사진을 일시적으로 읽을 수 없습니다. 항목은 유지됩니다. 다시 누르세요.", ja: "端末内の写真を一時的に読み込めません。項目は保持されています。もう一度タップしてください。", ru: "Локальное фото временно недоступно. Запись сохранена; нажмите снова.") }
     var bgPhotoDeleteFailed: String { t(zh: "尚未确认移除这张本机照片，原条目已保留。你可以再次确认删除。", en: "Removing this local photo was not confirmed. Its entry is kept. You can confirm deletion again.", ko: "사진 삭제를 확인하지 못했습니다. 항목은 유지됩니다. 다시 삭제를 확인할 수 있습니다.", ja: "端末内の写真の削除を確認できませんでした。項目は保持されています。削除を再確認できます。", ru: "Удаление локального фото не подтверждено. Запись сохранена; можно подтвердить удаление снова.") }
-    var bgPhotoSaveFailed: String { t(zh: "尚未确认保存这张照片。请重新选取。已有照片不会被自动删除。", en: "Saving this photo was not confirmed. Select again. Existing photos will not be automatically deleted.", ko: "사진 저장을 확인하지 못했습니다. 다시 선택하세요. 기존 사진은 자동으로 삭제되지 않습니다.", ja: "写真の保存を確認できませんでした。再選択してください。既存の写真は自動削除されません。", ru: "Сохранение фото не подтверждено. Выберите снова. Прежние фото не удаляются автоматически.") }
+    var bgPhotoSaveFailed: String { t(zh: "尚未确认保存这张照片。请重新选取，或试一张较小的照片。已有照片不会被自动删除。", en: "Saving this photo was not confirmed. Select again or try a smaller photo. Existing photos will not be automatically deleted.", ko: "사진 저장을 확인하지 못했습니다. 다시 선택하거나 더 작은 사진을 사용하세요. 기존 사진은 자동으로 삭제되지 않습니다.", ja: "写真の保存を確認できませんでした。再選択するか、より小さな写真をお試しください。既存の写真は自動削除されません。", ru: "Сохранение фото не подтверждено. Выберите снова или попробуйте фото меньшего размера. Прежние фото не удаляются автоматически.") }
     var bgPhotoIndexUnavailable: String { t(zh: "照片记录暂时无法读取，原照片已保留。", en: "Photo entries are temporarily unavailable. Existing photos are kept.", ko: "사진 항목을 일시적으로 읽을 수 없습니다. 기존 사진은 유지됩니다.", ja: "写真の項目を一時的に読み込めません。既存の写真は保持されています。", ru: "Записи фото временно недоступны. Прежние фото сохранены.") }
     var bgPhotoUnavailable: String { t(zh: "照片暂不可读，点按重试", en: "Photo unavailable, tap to retry", ko: "사진을 읽을 수 없음, 다시 누르세요", ja: "写真を読み込めません。タップして再試行", ru: "Фото недоступно, нажмите для повтора") }
     var addPhoto: String { t(zh: "添加", en: "Add", ko: "추가", ja: "追加", ru: "Добавить") }
@@ -810,7 +810,7 @@ struct ColorSwatchOption: Identifiable {
     ]
 }
 
-private let maxSavedBgImages: Int = 8
+private let maxSavedBgImages: Int = FocusBackgroundPhotoBudget.maximumThumbnailCount
 private let fallbackAccentHex: String = "#0A84FF"
 
 // MARK: - Background Storage
@@ -822,31 +822,37 @@ struct SavedBgImageItem: Identifiable, Codable, Equatable {
 
 private enum BackgroundGalleryStore {
     static var docsURL: URL { FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0] }
-    static func fileURL(for filename: String) -> URL? { FocusBackgroundFileStorage.ownedImageURL(filename: filename, directory: docsURL) }
+    static func fileURL(for filename: String) -> URL? {
+        FocusBackgroundFileStorage.ownedImageURL(filename: filename, directory: docsURL)
+    }
 #if canImport(UIKit)
-    static func save(_ image: UIImage) -> SavedBgImageItem? {
-        let maxDim: CGFloat = 1440
-        let size = image.size
-        let scale = min(1.0, maxDim / max(size.width, size.height))
-        let targetSize = CGSize(width: size.width * scale, height: size.height * scale)
-        let renderer = UIGraphicsImageRenderer(size: targetSize)
-        let resized = renderer.image { _ in image.draw(in: CGRect(origin: .zero, size: targetSize)) }
-        guard let data = resized.jpegData(compressionQuality: 0.80) else { return nil }
+    /// Only the already encoded, pixel-bounded derivative reaches permanent
+    /// storage. Never write or mutate an older user-selected background.
+    static func saveJPEG(_ data: Data) -> SavedBgImageItem? {
+        guard !data.isEmpty, data.count <= FocusBackgroundPhotoBudget.maximumEncodedBytes else { return nil }
         let id = UUID().uuidString
         let filename = "zilvzhong_bg_\(id).jpg"
         guard let url = fileURL(for: filename) else { return nil }
-        do { try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]); return SavedBgImageItem(id: id, filename: filename) }
-        catch { return nil }
+        do {
+            try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            return SavedBgImageItem(id: id, filename: filename)
+        } catch { return nil }
     }
-    static func load(_ filename: String) -> UIImage? {
-        guard let url = fileURL(for: filename), let image = UIImage(contentsOfFile: url.path) else { return nil }
-        return image.preparingForDisplay() ?? image
-    }
+
     static func delete(_ filename: String) -> Bool {
         FocusBackgroundFileStorage.removeOwnedImage(filename: filename, directory: docsURL)
     }
 #endif
 }
+
+#if canImport(UIKit)
+private struct ActiveBackgroundPhoto {
+    let id: String
+    let image: UIImage
+    let isDark: Bool
+}
+
+#endif
 
 // MARK: - Color Utils
 
@@ -878,25 +884,6 @@ extension Color {
         return (0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)) < 0.50
     }
 }
-
-#if canImport(UIKit)
-extension UIImage {
-    func isDarkImage(threshold: Double = 0.50) -> Bool {
-        let width = 16, height = 16
-        guard let cgImage = self.cgImage else { return false }
-        var pixelData = [UInt8](repeating: 0, count: width * height * 4)
-        guard let context = CGContext(data: &pixelData, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
-        context.draw(cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
-        func linear(_ c: Double) -> Double { c <= 0.03928 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
-        var total = 0.0
-        for i in stride(from: 0, to: pixelData.count, by: 4) {
-            let r = Double(pixelData[i]) / 255.0, g = Double(pixelData[i+1]) / 255.0, b = Double(pixelData[i+2]) / 255.0
-            total += 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
-        }
-        return (total / Double(width * height)) < threshold
-    }
-}
-#endif
 
 // MARK: - Surface Helpers (Liquid Glass Preserved)
 
@@ -4718,6 +4705,7 @@ struct ContentView: View {
     }
     @State private var confirmDeleteBgTask: Task<Void, Never>?
     @State private var photoLoadTask: Task<Void, Never>?
+    @State private var bgImportToken: UUID?
     @State private var showDurationWheel: Bool = false
     @State private var wheelHours: Int = 0
     @State private var wheelMinutes: Int = 25
@@ -4797,8 +4785,14 @@ struct ContentView: View {
     @State private var moriCloseWatchdog: Task<Void, Never>?
 
 #if canImport(UIKit)
-    @State private var bgImageCache: [String: UIImage] = [:]
-    @State private var bgImageIsDark: [String: Bool] = [:]
+    // The gallery caches only tiny previews; at most one selected full
+    // background is retained. No original PhotosPicker UIImage is cached.
+    @State private var bgThumbnailCache: [String: UIImage] = [:]
+    @State private var activeBackgroundPhoto: ActiveBackgroundPhoto?
+    @State private var bgPhotoLoadGate = FocusBackgroundPhotoLoadGate()
+    @State private var bgSelectionTask: Task<Void, Never>?
+    @State private var bgThumbnailTask: Task<Void, Never>?
+    @State private var bgThumbnailToken: UUID?
 #endif
 
     @Namespace private var modePillNamespace
@@ -4819,7 +4813,7 @@ struct ContentView: View {
     private var useLiquidGlass: Bool { glassAppearance.usesLiquidGlass }
     private var hasActiveBgImage: Bool {
 #if canImport(UIKit)
-        return !activeBgImageID.isEmpty && bgImageCache[activeBgImageID] != nil
+        return !activeBgImageID.isEmpty && activeBackgroundPhoto?.id == activeBgImageID
 #else
         return false
 #endif
@@ -4836,7 +4830,7 @@ struct ContentView: View {
     }
     private var isCustomDarkBackground: Bool {
 #if canImport(UIKit)
-        if hasActiveBgImage, let isDark = bgImageIsDark[activeBgImageID] { return isDark }
+        if hasActiveBgImage, let isDark = activeBackgroundPhoto?.isDark { return isDark }
 #endif
         return !bgHex.isEmpty && Color.isDarkHex(bgHex)
     }
@@ -5670,7 +5664,7 @@ struct ContentView: View {
                 settleInterruptedMoriTransition()
             }
         }
-        .onDisappear { pendingEndSessionID = nil; confirmDeleteBgTask?.cancel(); mottoResetTask?.cancel(); photoLoadTask?.cancel(); timerTaskDurationWork?.cancel(); settleInterruptedMoriTransition(); resetStatsDayPresentation() }
+        .onDisappear { pendingEndSessionID = nil; confirmDeleteBgTask?.cancel(); mottoResetTask?.cancel(); photoLoadTask?.cancel(); cancelBackgroundGalleryWork(); timerTaskDurationWork?.cancel(); settleInterruptedMoriTransition(); resetStatsDayPresentation() }
         .onChange(of: selectedPhotoItem) { _, newItem in handlePhotoSelection(newItem) }
         .onChange(of: healthKit.snapshot) { _, _ in
             if liveHealthReadiness != nil {
@@ -5715,6 +5709,7 @@ struct ContentView: View {
         // not replace that snapshot with a stale idle state.
         if scenePhase == .active {
             loadMoriHistoryIfNeeded()
+            loadBackgroundGalleryIfNeeded()
             handleWidgetCommand()
             syncHomeWidget()
             reconcileLiveActivityAfterRestore()
@@ -6075,47 +6070,148 @@ struct ContentView: View {
 
     private func handlePhotoSelection(_ newItem: PhotosPickerItem?) {
         photoLoadTask?.cancel()
+        photoLoadTask = nil
+        bgImportToken = nil
         guard let newItem else { return }
-        photoLoadTask = Task {
-            // An earlier pick finishing/canceling must not clear a new one.
-            defer { if selectedPhotoItem == newItem { selectedPhotoItem = nil } }
-            let data = try? await newItem.loadTransferable(type: Data.self)
-            guard !Task.isCancelled, selectedPhotoItem == newItem else { return }
-            guard let data else { reportBgPhotoIssue(l10n.bgPhotoSaveFailed); return }
 #if canImport(UIKit)
-            guard let uiImage = UIImage(data: data) else {
-                if selectedPhotoItem == newItem { reportBgPhotoIssue(l10n.bgPhotoSaveFailed) }
+        cancelBackgroundSelection()
+        let generation = UUID()
+        bgImportToken = generation
+        photoLoadTask = Task {
+            // Even selecting the same underlying asset twice gives distinct
+            // operations. An old cancelled operation cannot clear a new one.
+            defer {
+                if bgImportToken == generation {
+                    bgImportToken = nil
+                    photoLoadTask = nil
+                    if selectedPhotoItem == newItem { selectedPhotoItem = nil }
+                }
+            }
+            let imported = try? await newItem.loadTransferable(type: FocusBackgroundPhotoImport.self)
+            guard !Task.isCancelled, bgImportToken == generation, selectedPhotoItem == newItem else { return }
+            guard let imported else { reportBgPhotoIssue(l10n.bgPhotoSaveFailed); return }
+            defer { imported.removeTemporaryCopy() }
+            // One serial non-main native pixel decode/encode. The imported
+            // temporary-file owner stays alive until processing has finished.
+            let prepared = await FocusBackgroundPhotoDecoder.shared.prepareImport(at: imported.url)
+            guard !Task.isCancelled, bgImportToken == generation, selectedPhotoItem == newItem else { return }
+            guard let prepared else { reportBgPhotoIssue(l10n.bgPhotoSaveFailed); return }
+            // The real last choice and available capacity must still match
+            // before writing any persistent derivative. No suspension between
+            // that check, the protected JPEG save and the index transaction.
+            guard bgGalleryReady, savedBgImages.count < maxSavedBgImages else { return }
+            guard let saved = BackgroundGalleryStore.saveJPEG(prepared.jpegData) else {
+                reportBgPhotoIssue(l10n.bgPhotoSaveFailed); return
+            }
+            let proposed = savedBgImages + [saved]
+            guard commitBgGallery(proposed) else {
+                // Only this new derivative may be cleaned up. An exceptional
+                // failed cleanup leaves a retryable entry, not another full image.
+                if !BackgroundGalleryStore.delete(saved.filename) {
+                    savedBgImages.append(saved)
+                    if let thumbnail = prepared.decoded.thumbnail { cacheBackgroundThumbnail(thumbnail, for: saved) }
+                }
+                reportBgPhotoIssue(l10n.bgPhotoSaveFailed)
                 return
             }
-            let isDark = uiImage.isDarkImage()
-            await MainActor.run {
-                // Save only after verifying the selected photo and capacity,
-                // then commit its index without a cancellation suspension.
-                guard !Task.isCancelled, selectedPhotoItem == newItem, bgGalleryReady,
-                      savedBgImages.count < maxSavedBgImages else { return }
-                guard let saved = BackgroundGalleryStore.save(uiImage) else {
-                    reportBgPhotoIssue(l10n.bgPhotoSaveFailed); return
-                }
-                let proposed = savedBgImages + [saved]
-                guard commitBgGallery(proposed) else {
-                    // Only the newly created file may be cleaned up. Never
-                    // delete an older user background to make room here.
-                    if !BackgroundGalleryStore.delete(saved.filename) {
-                        savedBgImages.append(saved)
-                        bgImageCache[saved.id] = uiImage
-                        bgImageIsDark[saved.id] = isDark
-                    }
-                    reportBgPhotoIssue(l10n.bgPhotoSaveFailed)
-                    return
-                }
-                bgImageCache[saved.id] = uiImage
-                bgImageIsDark[saved.id] = isDark
-                activeBgImageID = saved.id
-                hapticSuccessTrigger += 1
-            }
+            cancelBackgroundSelection()
+            installActiveBackground(prepared.decoded, for: saved, animated: false)
+            hapticSuccessTrigger += 1
+        }
 #endif
+    }
+
+    private func cancelBackgroundGalleryWork() {
+#if canImport(UIKit)
+        cancelBackgroundImport()
+        cancelBackgroundSelection()
+        bgThumbnailTask?.cancel()
+        bgThumbnailTask = nil
+        bgThumbnailToken = nil
+#endif
+    }
+
+#if canImport(UIKit)
+    private func cancelBackgroundSelection() {
+        bgSelectionTask?.cancel()
+        bgSelectionTask = nil
+        bgPhotoLoadGate.cancelSelection()
+    }
+
+    private func cancelBackgroundImport() {
+        photoLoadTask?.cancel()
+        photoLoadTask = nil
+        bgImportToken = nil
+        selectedPhotoItem = nil
+    }
+
+    private func clearBackgroundSelectionForColor() {
+        cancelBackgroundImport()
+        cancelBackgroundSelection()
+        activeBackgroundPhoto = nil
+        activeBgImageID = ""
+        bgImageBlur = 0
+    }
+
+    private func currentBackgroundFilename(id: String) -> String? {
+        savedBgImages.first(where: { $0.id == id })?.filename
+    }
+
+    private func cacheBackgroundThumbnail(_ thumbnail: CGImage, for item: SavedBgImageItem) {
+        guard bgPhotoLoadGate.canAcceptThumbnail(id: item.id, filename: item.filename,
+                                                 currentFilename: currentBackgroundFilename(id: item.id)) else { return }
+        // Preserve all legacy index entries, even if older builds exceeded
+        // today's limit. Only their transient thumbnail cache has a budget.
+        if bgThumbnailCache[item.id] == nil && bgThumbnailCache.count >= FocusBackgroundPhotoBudget.maximumThumbnailCount {
+            let evict = savedBgImages.first(where: {
+                $0.id != activeBgImageID && $0.id != item.id && bgThumbnailCache[$0.id] != nil
+            })?.id ?? bgThumbnailCache.keys.first(where: { $0 != activeBgImageID && $0 != item.id })
+            if let evict { bgThumbnailCache.removeValue(forKey: evict) }
+        }
+        guard bgThumbnailCache[item.id] != nil || bgThumbnailCache.count < FocusBackgroundPhotoBudget.maximumThumbnailCount else { return }
+        bgThumbnailCache[item.id] = UIImage(cgImage: thumbnail)
+    }
+
+    private func installActiveBackground(_ decoded: FocusBackgroundDecodedPhoto, for item: SavedBgImageItem,
+                                         animated: Bool) {
+        if let thumbnail = decoded.thumbnail { cacheBackgroundThumbnail(thumbnail, for: item) }
+        withAnimation(animated && !accessibilityReduceMotion ? .easeInOut(duration: 0.22) : nil) {
+            activeBackgroundPhoto = ActiveBackgroundPhoto(id: item.id,
+                image: UIImage(cgImage: decoded.active), isDark: decoded.isDark)
+            activeBgImageID = item.id
         }
     }
+
+    private func selectBackgroundPhoto(_ item: SavedBgImageItem, initiatedByUser: Bool = true) {
+        if initiatedByUser {
+            // The most recent deliberate selection wins over an unfinished
+            // picker import or selection. Keep the old visible photo until
+            // the new bounded image is actually ready.
+            cancelBackgroundImport()
+        }
+        cancelBackgroundSelection()
+        if activeBgImageID == item.id && activeBackgroundPhoto?.id == item.id { return }
+        guard bgPhotoLoadGate.canAcceptThumbnail(id: item.id, filename: item.filename,
+                                                 currentFilename: currentBackgroundFilename(id: item.id)),
+              let url = BackgroundGalleryStore.fileURL(for: item.filename),
+              let request = bgPhotoLoadGate.beginSelection(id: item.id, filename: item.filename) else {
+            if initiatedByUser { reportBgPhotoIssue(l10n.bgPhotoReadFailed) }
+            return
+        }
+        bgSelectionTask = Task {
+            let decoded = await FocusBackgroundPhotoDecoder.shared.selectedPhoto(at: url)
+            guard !Task.isCancelled, bgPhotoLoadGate.canAcceptSelection(request,
+                currentFilename: currentBackgroundFilename(id: item.id)) else { return }
+            bgSelectionTask = nil
+            bgPhotoLoadGate.cancelSelection()
+            guard let decoded else {
+                if initiatedByUser { reportBgPhotoIssue(l10n.bgPhotoReadFailed) }
+                return
+            }
+            installActiveBackground(decoded, for: item, animated: initiatedByUser)
+        }
+    }
+#endif
 
     private func reportBgPhotoIssue(_ message: String) {
         bgPhotoIssueMessage = message
@@ -6125,9 +6221,9 @@ struct ContentView: View {
     private var backgroundLayer: some View {
         ZStack {
 #if canImport(UIKit)
-            if let img = bgImageCache[activeBgImageID], !activeBgImageID.isEmpty {
+            if let photo = activeBackgroundPhoto, photo.id == activeBgImageID, !activeBgImageID.isEmpty {
                 GeometryReader { geo in
-                    Image(uiImage: img).resizable().scaledToFill()
+                    Image(uiImage: photo.image).resizable().scaledToFill()
                         .frame(width: geo.size.width, height: geo.size.height)
                         .blur(radius: bgImageBlur).scaleEffect(bgImageBlur > 0 ? 1.06 : 1.0).clipped()
                 }
@@ -7462,18 +7558,10 @@ struct ContentView: View {
         let isConfirmDelete = confirmDeleteBgID == item.id
         return Button {
             confirmDeleteBgID = nil; confirmDeleteBgTask?.cancel()
-            if bgImageCache[item.id] == nil {
-                guard let photo = BackgroundGalleryStore.load(item.filename) else {
-                    reportBgPhotoIssue(l10n.bgPhotoReadFailed)
-                    return
-                }
-                bgImageCache[item.id] = photo
-                bgImageIsDark[item.id] = photo.isDarkImage()
-            }
-            withAnimation(accessibilityReduceMotion ? nil : .easeInOut(duration: 0.22)) { activeBgImageID = item.id }
+            selectBackgroundPhoto(item)
         } label: {
             Group {
-                if let thumb = bgImageCache[item.id] { Image(uiImage: thumb).resizable().scaledToFill() }
+                if let thumb = bgThumbnailCache[item.id] { Image(uiImage: thumb).resizable().scaledToFill() }
                 else {
                     Color.primary.opacity(0.08).overlay {
                         Image(systemName: "photo").font(.system(size: 14, weight: .medium)).foregroundStyle(.secondary)
@@ -7485,7 +7573,7 @@ struct ContentView: View {
             .contentShape(RoundedRectangle(cornerRadius: AppRadius.inner, style: .continuous))
         }.buttonStyle(SpringCapsuleStyle(shape: RoundedRectangle(cornerRadius: AppRadius.inner, style: .continuous)))
         .accessibilityLabel(l10n.backgroundPhotoLabel(index))
-        .accessibilityHint(bgImageCache[item.id] == nil ? l10n.bgPhotoUnavailable : "")
+        .accessibilityHint(bgThumbnailCache[item.id] == nil ? l10n.bgPhotoUnavailable : "")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
@@ -7773,7 +7861,7 @@ struct ContentView: View {
 
                 VStack(alignment: .leading, spacing: 10) {
                     Text(l10n.bgColorSection).font(.subheadline.weight(.semibold)).padding(.horizontal, 16)
-                    ColorSwatchCapsuleRow(swatches: ColorSwatchOption.backgrounds, selectedHex: $bgHex, customPickerColor: $customBgColor, accentColor: accentColor, effectiveColorScheme: effectiveColorScheme, l10n: l10n, isSuppressed: hasActiveBgImage, onSelectPreset: { activeBgImageID = ""; bgImageBlur = 0 })
+                    ColorSwatchCapsuleRow(swatches: ColorSwatchOption.backgrounds, selectedHex: $bgHex, customPickerColor: $customBgColor, accentColor: accentColor, effectiveColorScheme: effectiveColorScheme, l10n: l10n, isSuppressed: hasActiveBgImage, onSelectPreset: { clearBackgroundSelectionForColor() })
 #if canImport(UIKit)
                     settingsBackgroundPhotoGrid(availableWidth: profile.visibleContentWidth)
 #endif
@@ -7895,17 +7983,23 @@ struct ContentView: View {
             reportBgPhotoIssue(l10n.bgPhotoDeleteFailed)
             return
         }
+        // Physical deletion/known absence is authoritative even if writing
+        // the index fails. A retryable entry must never let a late decode
+        // resurrect the deleted private image in the current process.
+        let wasSelecting = bgPhotoLoadGate.selection?.id == item.id
+        bgPhotoLoadGate.markFileRemoved(id: item.id)
+        if wasSelecting {
+            bgSelectionTask?.cancel()
+            bgSelectionTask = nil
+        }
+        bgThumbnailCache.removeValue(forKey: item.id)
+        if activeBackgroundPhoto?.id == item.id { activeBackgroundPhoto = nil }
+
         let proposed = savedBgImages.filter { $0.id != item.id }
         guard commitBgGallery(proposed) else {
-            // The file is already absent, but the index is not confirmed.
-            // Keep a retryable entry, no longer display the removed image.
-            bgImageCache.removeValue(forKey: item.id)
-            bgImageIsDark.removeValue(forKey: item.id)
             reportBgPhotoIssue(l10n.bgPhotoDeleteFailed)
             return
         }
-        bgImageCache.removeValue(forKey: item.id)
-        bgImageIsDark.removeValue(forKey: item.id)
         if activeBgImageID == item.id { activeBgImageID = ""; bgImageBlur = 0 }
 #endif
     }
@@ -8691,6 +8785,9 @@ struct ContentView: View {
     private func loadDataIfNeeded() {
         guard !didLoadData else { return }
         didLoadData = true
+#if canImport(UIKit)
+        FocusBackgroundPhotoImport.cleanupAbandonedCopies()
+#endif
         // Unavailable glass is a runtime fallback, never a stored choice.
         // Retain explicit material selections across OS upgrades.
         mottoDraft = customMotto
@@ -8736,36 +8833,57 @@ struct ContentView: View {
 
     private func loadBackgroundGalleryIfNeeded() {
 #if canImport(UIKit)
-        guard !bgGalleryReady else { return }
-        let raw = UserDefaults.standard.object(forKey: "zilvzhong.v7.savedBgImagesJSON")
-        guard raw == nil || raw is String,
-              let data = ((raw as? String) ?? "[]").data(using: .utf8),
-              let decoded = try? JSONDecoder().decode([SavedBgImageItem].self, from: data),
-              Set(decoded.map(\.id)).count == decoded.count else { return }
-        // Establish the index before the asynchronous image load. A locked,
-        // missing, or temporarily undecodable file is not permission to
-        // silently remove its only local reference.
-        savedBgImages = decoded
-        bgGalleryReady = true
-        guard !decoded.isEmpty else { return }
-        Task {
-            let result = await Task.detached(priority: .utility) { () -> ([String: UIImage], [String: Bool]) in
-                var loadedImages: [String: UIImage] = [:]
-                var loadedDarkFlags: [String: Bool] = [:]
-                for item in decoded {
-                    if let img = BackgroundGalleryStore.load(item.filename) {
-                        loadedImages[item.id] = img
-                        loadedDarkFlags[item.id] = img.isDarkImage()
-                    }
+        if !bgGalleryReady {
+            let raw = UserDefaults.standard.object(forKey: "zilvzhong.v7.savedBgImagesJSON")
+            guard raw == nil || raw is String,
+                  let data = ((raw as? String) ?? "[]").data(using: .utf8),
+                  let decoded = try? JSONDecoder().decode([SavedBgImageItem].self, from: data),
+                  Set(decoded.map(\.id)).count == decoded.count else { return }
+            // Establish the durable index first. Neither an image read error
+            // nor a temporarily inaccessible file silently removes its entry.
+            savedBgImages = decoded
+            bgGalleryReady = true
+        }
+        // Prioritize the actual selected background, not every original file.
+        // No persistence/index changes occur during this render-only decode.
+        if !activeBgImageID.isEmpty, activeBackgroundPhoto?.id != activeBgImageID,
+           bgPhotoLoadGate.selection == nil,
+           let item = savedBgImages.first(where: { $0.id == activeBgImageID }),
+           bgPhotoLoadGate.canAcceptThumbnail(id: item.id, filename: item.filename, currentFilename: item.filename) {
+            selectBackgroundPhoto(item, initiatedByUser: false)
+        }
+        guard bgThumbnailTask == nil else { return }
+        var previewItems = Array(savedBgImages.prefix(FocusBackgroundPhotoBudget.maximumThumbnailCount))
+        if let active = savedBgImages.first(where: { $0.id == activeBgImageID }),
+           !previewItems.contains(where: { $0.id == active.id }) {
+            if previewItems.count == FocusBackgroundPhotoBudget.maximumThumbnailCount { previewItems.removeLast() }
+            previewItems.append(active)
+        }
+        let missing = previewItems.filter {
+            bgThumbnailCache[$0.id] == nil &&
+            bgPhotoLoadGate.canAcceptThumbnail(id: $0.id, filename: $0.filename, currentFilename: $0.filename)
+        }
+        guard !missing.isEmpty else { return }
+        let generation = UUID()
+        bgThumbnailToken = generation
+        bgThumbnailTask = Task {
+            defer {
+                if bgThumbnailToken == generation {
+                    bgThumbnailToken = nil
+                    bgThumbnailTask = nil
                 }
-                return (loadedImages, loadedDarkFlags)
-            }.value
-            // Do not resurrect an item removed while loading, or replace
-            // new items added since the actual index was loaded.
-            for item in savedBgImages {
-                if let image = result.0[item.id], bgImageCache[item.id] == nil {
-                    bgImageCache[item.id] = image
-                    bgImageIsDark[item.id] = result.1[item.id]
+            }
+            for item in missing {
+                guard !Task.isCancelled, bgThumbnailToken == generation else { return }
+                guard bgPhotoLoadGate.canAcceptThumbnail(id: item.id, filename: item.filename,
+                                                         currentFilename: currentBackgroundFilename(id: item.id)),
+                      let url = BackgroundGalleryStore.fileURL(for: item.filename) else { continue }
+                let thumbnail = await FocusBackgroundPhotoDecoder.shared.thumbnail(at: url)
+                guard !Task.isCancelled, bgThumbnailToken == generation else { return }
+                if let thumbnail, bgThumbnailCache[item.id] == nil {
+                    // This checks the exact current file and the physical-delete
+                    // tombstone again, including retryable index write failures.
+                    cacheBackgroundThumbnail(thumbnail.image, for: item)
                 }
             }
         }

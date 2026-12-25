@@ -180,6 +180,10 @@ jobs:
           record_storage = pathlib.Path("FocusCollectionStorage.swift").read_text()
           insights_policy = pathlib.Path("FocusInsightsPolicy.swift").read_text()
           background_storage = pathlib.Path("FocusBackgroundFileStorage.swift").read_text()
+          background_codec = pathlib.Path("FocusBackgroundImageCodec.swift").read_text()
+          background_host = pathlib.Path("Scripts/FocusBackgroundPhotoCheck.swift").read_text()
+          photo_import = app[app.index("private func handlePhotoSelection("):app.index("private func cancelBackgroundGalleryWork()")]
+          photo_delete = app[app.index("private func deleteBgImage("):app.index("private func commitBgGallery(")]
           completion_reminder_policy = pathlib.Path("FocusCompletionReminderPolicy.swift").read_text()
           completion_notifications = pathlib.Path("FocusCompletionNotifications.swift").read_text()
           app_entry = pathlib.Path("FocusClockApp.swift").read_text()
@@ -445,11 +449,45 @@ jobs:
                   ("ownedImageURL", "values.isRegularFile == true", "values.isSymbolicLink != true", "manager.removeItem(at: url)",
                   "CocoaError.Code.fileNoSuchFile.rawValue", "CocoaError.Code.fileReadNoSuchFile.rawValue"))
                   and all(x in app for x in ("guard bgGalleryReady, BackgroundGalleryStore.delete(item.filename)", "guard commitBgGallery(proposed)",
-                  "savedBgImages = decoded", "guard raw == nil || raw is String", "guard !Task.isCancelled, selectedPhotoItem == newItem, bgGalleryReady",
-                  "defer { if selectedPhotoItem == newItem { selectedPhotoItem = nil } }", "bgPhotoReadFailed", "bgPhotoDeleteFailed"))
+                  "savedBgImages = decoded", "guard raw == nil || raw is String",
+                  "if bgImportToken == generation", "if selectedPhotoItem == newItem { selectedPhotoItem = nil }", "bgPhotoReadFailed", "bgPhotoDeleteFailed"))
                   and "savedBgImages = validItems" not in app and "savedBgImages.removeFirst()" not in app
-                  and app.index("guard !Task.isCancelled, selectedPhotoItem == newItem, bgGalleryReady") < app.index("guard let saved = BackgroundGalleryStore.save(uiImage)")
+                  and photo_import.count("guard !Task.isCancelled, bgImportToken == generation, selectedPhotoItem == newItem else { return }") >= 2
+                  and photo_import.rindex("guard !Task.isCancelled, bgImportToken == generation, selectedPhotoItem == newItem else { return }") < photo_import.index("guard bgGalleryReady, savedBgImages.count < maxSavedBgImages") < photo_import.index("guard let saved = BackgroundGalleryStore.saveJPEG(prepared.jpegData)") < photo_import.index("guard commitBgGallery(proposed)")
                   and "checkBackgroundPhotoRemoval(root: root)" in recovery_host,
+              "Native background image processing bounds actual pixels and does not retain original picked photo":
+                  project.count("- FocusBackgroundImageCodec.swift") == 1
+                  and all(x in background_storage for x in ("maximumActivePixels = 2_880", "maximumThumbnailPixels = 320",
+                      "maximumThumbnailCount = 8", "maximumSourceBytes", "maximumSourcePixelCount / height",
+                      "min(max(width, height), limit)"))
+                  and all(x in background_codec for x in ("CGImageSourceCreateWithURL", "CGImageSourceGetPrimaryImageIndex",
+                      "kCGImageSourceShouldCache as String: false", "CGImageSourceCreateThumbnailAtIndex",
+                      "kCGImageSourceCreateThumbnailWithTransform as String: true", "kCGImageSourceThumbnailMaxPixelSize",
+                      "boundedEightBit", "CGImageDestinationAddImage", "actor FocusBackgroundPhotoDecoder",
+                      "FileRepresentation<FocusBackgroundPhotoImport>", "DataRepresentation<FocusBackgroundPhotoImport>",
+                      "FileProtectionType.completeUntilFirstUserAuthentication", "cleanupAbandonedCopies"))
+                  and all(x in app for x in ("@State private var bgThumbnailCache", "@State private var activeBackgroundPhoto: ActiveBackgroundPhoto?",
+                      "loadTransferable(type: FocusBackgroundPhotoImport.self)", "FocusBackgroundPhotoDecoder.shared.prepareImport(at: imported.url)",
+                      "defer { imported.removeTemporaryCopy() }", "BackgroundGalleryStore.saveJPEG(prepared.jpegData)",
+                      "activeBackgroundPhoto = ActiveBackgroundPhoto", "image: UIImage(cgImage: decoded.active)",
+                      "FocusBackgroundPhotoDecoder.shared.thumbnail(at: url)", "FocusBackgroundPhotoDecoder.shared.selectedPhoto(at: url)",
+                      "bgThumbnailCache.count < FocusBackgroundPhotoBudget.maximumThumbnailCount"))
+                  and "bgImageCache" not in app and "BackgroundGalleryStore.save(uiImage)" not in app
+                  and "UIImage(data: data)" not in photo_import
+                  and all(x in background_host for x in ("large image is truly bounded", "ImageIO applies portrait EXIF orientation",
+                      "gallery never retains full-resolution pixels", "old saved file is not automatically overwritten",
+                      "new derivative does not copy original GPS metadata", "temporary transfer cleanup does not delete source")),
+              "Physically removed background photos cannot be resurrected by stale selected or gallery callback":
+                  all(x in background_storage for x in ("FocusBackgroundPhotoLoadGate", "let generation: UUID",
+                      "selection == request && canAcceptThumbnail", "!removedIDs.contains(id) && currentFilename == filename",
+                      "removedIDs.insert(id)"))
+                  and photo_delete.index("guard bgGalleryReady, BackgroundGalleryStore.delete(item.filename)") < photo_delete.index("bgPhotoLoadGate.markFileRemoved(id: item.id)") < photo_delete.index("bgThumbnailCache.removeValue(forKey: item.id)") < photo_delete.index("guard commitBgGallery(proposed)")
+                  and all(x in app for x in ("bgPhotoLoadGate.canAcceptSelection(request", "bgPhotoLoadGate.canAcceptThumbnail(id: item.id",
+                      "cacheBackgroundThumbnail(thumbnail.image, for: item)", "if activeBackgroundPhoto?.id == item.id { activeBackgroundPhoto = nil }",
+                      "bgSelectionTask?.cancel()", "cancelBackgroundSelection()", "bgThumbnailToken == generation"))
+                  and all(x in background_host for x in ("deleted photo cannot return as active despite retained index",
+                      "deleted photo cannot return in gallery despite retained index", "failed physical deletion does not falsely tombstone",
+                      "superseded selected-photo read ignored", "removed index rejects stale thumbnail")),
               "Completion reminders are explicit opt-in, only prompt after the user confirms, and do not change timer availability":
                   all(x in app for x in ("@AppStorage(FocusCompletionReminderPolicy.enabledKey) private var completionReminderEnabled = false",
                   "showCompletionReminderIntro = true", "Button(l10n.completionReminderContinue) { confirmCompletionReminderPermission() }",
@@ -1076,6 +1114,12 @@ jobs:
           xcrun --sdk macosx swiftc -sdk "$(xcrun --sdk macosx --show-sdk-path)" -parse-as-library FocusWidgetSnapshot.swift FocusActivitySessionPolicy.swift FocusCompletionReminderPolicy.swift Scripts/FocusProjectionTerminalCheck.swift -o "$RUNNER_TEMP/focus-projection-terminal-check"
           "$RUNNER_TEMP/focus-projection-terminal-check"
 
+      - name: Verify bounded actual background ImageIO and deletion-generation policy on macOS host
+        timeout-minutes: 3
+        run: |
+          xcrun --sdk macosx swiftc -sdk "$(xcrun --sdk macosx --show-sdk-path)" -parse-as-library -framework CoreGraphics -framework ImageIO -framework CoreTransferable FocusBackgroundFileStorage.swift FocusBackgroundImageCodec.swift Scripts/FocusBackgroundPhotoCheck.swift -o "$RUNNER_TEMP/focus-background-photo-check"
+          "$RUNNER_TEMP/focus-background-photo-check"
+
       - name: Verify actual bilingual offline Core ML and private history on native macOS CPU
         timeout-minutes: 6
         run: |
@@ -1104,7 +1148,7 @@ jobs:
           "$HOST/Contents/MacOS/MoriOfflineHost"
 
       - name: Parse UI sources
-        run: xcrun swiftc -parse ContentView.swift FocusClockApp.swift FocusCompletionReminderPolicy.swift FocusCompletionNotifications.swift FocusWidgetIntents.swift FocusTask.swift FocusInsightsPolicy.swift FocusBackgroundFileStorage.swift FocusInteractionMotion.swift LiquidSwipeMotion.swift MoriWaveTransition.swift MoriParticleView.swift MoriAppearance.swift MoriConversationStorage.swift MoriOfflineCoach.swift FocusChromeGeometry.swift MoriAIService.swift Tests/FocusInteractionMotionTests.swift Tests/MoriVideoRegressionTests.swift
+        run: xcrun swiftc -parse ContentView.swift FocusClockApp.swift FocusCompletionReminderPolicy.swift FocusCompletionNotifications.swift FocusWidgetIntents.swift FocusTask.swift FocusInsightsPolicy.swift FocusBackgroundFileStorage.swift FocusBackgroundImageCodec.swift FocusInteractionMotion.swift LiquidSwipeMotion.swift MoriWaveTransition.swift MoriParticleView.swift MoriAppearance.swift MoriConversationStorage.swift MoriOfflineCoach.swift FocusChromeGeometry.swift MoriAIService.swift Tests/FocusInteractionMotionTests.swift Tests/MoriVideoRegressionTests.swift
 
       - name: Generate Xcode Project
         run: xcodegen generate

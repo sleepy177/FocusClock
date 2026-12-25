@@ -37,6 +37,7 @@ targets:
       - FocusCollectionStorage.swift
       - FocusInsightsPolicy.swift
       - FocusBackgroundFileStorage.swift
+      - FocusBackgroundImageCodec.swift
       - FocusCompletionReminderPolicy.swift
       - FocusCompletionNotifications.swift
       - FocusActivityAttributes.swift

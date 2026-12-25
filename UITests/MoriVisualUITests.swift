@@ -31,7 +31,17 @@ final class MoriVisualUITests: XCTestCase {
     }
     @MainActor
     private func reviewControl(_ id: String, in app: XCUIApplication, timeout: TimeInterval = 12) -> XCUIElement {
-        let control = app.descendants(matching: .any).matching(identifier: id).firstMatch
+        // The native UITabBar exposes buttons, and the editor exposes TextFields.
+        // Narrow those heavy AX searches on slow hosted simulators, instead of
+        // walking every descendent of the entire app for each predicate poll.
+        let control: XCUIElement
+        if id.hasPrefix("dock.") {
+            control = app.buttons.matching(identifier: id).firstMatch
+        } else if id == "task.editor.title" || id == "task.editor.category" {
+            control = app.textFields.matching(identifier: id).firstMatch
+        } else {
+            control = app.descendants(matching: .any).matching(identifier: id).firstMatch
+        }
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND hittable == true"), object: control)
         XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: timeout), .completed, "Missing live control: \(id)")
         return control
@@ -52,7 +62,10 @@ final class MoriVisualUITests: XCTestCase {
         func element(_ id: String) -> XCUIElement {
             app.descendants(matching: .any).matching(identifier: id).firstMatch
         }
-        waitForControl("dock.4").tap()
+        // Observe the real initial page before asking the Dock to navigate.
+        // The first Intel-runner launch has taken over 80 seconds in CI.
+        _ = waitForControl("timer.primary", timeout: 30)
+        waitForControl("dock.4", timeout: 30).tap()
         let orb = waitForControl("mori.insights.orb")
         settledFrame("10-insights-and-idle-mori")
         orb.tap()
@@ -217,7 +230,7 @@ final class MoriVisualUITests: XCTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 8), "Task title must accept real keyboard input.")
         title.typeText("Motion QA")
         let titleWritten = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value CONTAINS %@", "Motion QA"), object: title)
-        let titleResult = XCTWaiter.wait(for: [titleWritten], timeout: 5)
+        let titleResult = XCTWaiter.wait(for: [titleWritten], timeout: 25)
         keepFrame("task-title-real-input-before-assertion")
         XCTAssertEqual(titleResult, .completed, "Typed title must appear in its actual field.")
         XCTAssertTrue((title.value as? String)?.contains("Motion QA") == true)
@@ -226,18 +239,22 @@ final class MoriVisualUITests: XCTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 8))
         category.typeText("Reading")
         let categoryWritten = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value CONTAINS %@", "Reading"), object: category)
-        let categoryResult = XCTWaiter.wait(for: [categoryWritten], timeout: 5)
+        let categoryResult = XCTWaiter.wait(for: [categoryWritten], timeout: 25)
         keepFrame("task-category-real-input-before-assertion")
         XCTAssertEqual(categoryResult, .completed)
         XCTAssertTrue((category.value as? String)?.contains("Reading") == true)
         keepFrame("task-category-focus")
         XCTAssertTrue((title.value as? String)?.contains("Motion QA") == true)
-        element("task.editor.save").tap()
-        XCTAssertTrue(newTask.waitForExistence(timeout: 10))
-        element("dock.5").tap()
+        reviewControl("task.editor.save", in: app, timeout: 25).tap()
+        XCTAssertTrue(newTask.waitForExistence(timeout: 20))
+        let savedRow = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@ AND label CONTAINS %@",
+                        "swipe.card.task_", "Motion QA", "Reading")).firstMatch
+        XCTAssertTrue(savedRow.waitForExistence(timeout: 25), "Both typed values must persist in the actual newly saved task.")
+        reviewControl("dock.5", in: app, timeout: 25).tap()
         XCTAssertTrue(element("settings.motto").waitForExistence(timeout: 10))
         sleep(1)
-        element("dock.4").tap()
+        reviewControl("dock.4", in: app, timeout: 25).tap()
         let orb = element("mori.insights.orb")
         XCTAssertTrue(orb.waitForExistence(timeout: 12))
         let week = app.buttons["周"]

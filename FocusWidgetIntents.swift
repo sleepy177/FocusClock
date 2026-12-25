@@ -69,22 +69,27 @@ struct EndFocusWidgetIntent: LiveActivityIntent {
 @MainActor
 private enum FocusWidgetIntentController {
     static func start() async {
-        guard FocusWidgetSharedStore.storageDefaults != nil else { return }
-        var snapshot = FocusWidgetSharedStore.load()
+        guard let observed = FocusWidgetSharedStore.readForMutation() else {
+            WidgetCenter.shared.reloadAllTimelines()
+            return
+        }
+        var snapshot = observed.snapshot
         let now = Date()
         let expiredCountdown = snapshot.hasExpiredCountdown(at: now)
         if expiredCountdown {
             // Reconcile a naturally expired countdown before allowing a restart.
             // Otherwise the widget could overwrite the finished session snapshot
             // before the app has a chance to persist its completion record.
-            await finish(expectedSnapshot: snapshot)
+            await finish(expected: observed)
             return
         }
         guard !snapshot.isRunning && !snapshot.isPaused else { return }
 
         snapshot.start(at: now)
-
-        FocusWidgetSharedStore.save(snapshot)
+        guard FocusWidgetSharedStore.commit(snapshot, basedOn: observed) else {
+            WidgetCenter.shared.reloadAllTimelines()
+            return
+        }
         FocusWidgetSharedStore.postCommand("sync")
         WidgetCenter.shared.reloadAllTimelines()
         if let id = snapshot.sessionID {
@@ -102,8 +107,11 @@ private enum FocusWidgetIntentController {
     }
 
     static func toggle(expectedID: String, expectedPhase: String, currentFallback: Bool) async {
-        guard FocusWidgetSharedStore.storageDefaults != nil else { return }
-        var snapshot = FocusWidgetSharedStore.load()
+        guard let observed = FocusWidgetSharedStore.readForMutation() else {
+            WidgetCenter.shared.reloadAllTimelines()
+            return
+        }
+        var snapshot = observed.snapshot
         guard accepts(snapshot, expectedID: expectedID, expectedPhase: expectedPhase,
                       currentFallback: currentFallback) else { return }
         let now = Date()
@@ -112,7 +120,7 @@ private enum FocusWidgetIntentController {
         // pause/resume after zero. Settle the durable natural completion here
         // even if the app is not foregrounded, rather than leaving 00:00 stuck.
         if snapshot.hasExpiredCountdown(at: now) {
-            await finish(expectedSnapshot: snapshot)
+            await finish(expected: observed)
             return
         }
         // Legacy snapshots can predate the immutable logical identity.
@@ -123,7 +131,10 @@ private enum FocusWidgetIntentController {
             WidgetCenter.shared.reloadAllTimelines()
             return
         }
-        FocusWidgetSharedStore.save(snapshot)
+        guard FocusWidgetSharedStore.commit(snapshot, basedOn: observed) else {
+            WidgetCenter.shared.reloadAllTimelines()
+            return
+        }
         FocusWidgetSharedStore.postCommand("sync")
         WidgetCenter.shared.reloadAllTimelines()
         if let id = snapshot.sessionID {
@@ -132,21 +143,21 @@ private enum FocusWidgetIntentController {
     }
 
     static func finishFromWidget(expectedID: String, currentFallback: Bool) async {
-        guard FocusWidgetSharedStore.storageDefaults != nil else { return }
-        let snapshot = FocusWidgetSharedStore.load()
-        guard accepts(snapshot, expectedID: expectedID,
+        guard let observed = FocusWidgetSharedStore.readForMutation() else {
+            WidgetCenter.shared.reloadAllTimelines()
+            return
+        }
+        guard accepts(observed.snapshot, expectedID: expectedID,
                       currentFallback: currentFallback) else { return }
-        await finish(expectedSnapshot: snapshot)
+        await finish(expected: observed)
     }
 
-    private static func finish(expectedSnapshot: FocusWidgetSnapshot) async {
-        guard FocusWidgetSharedStore.storageDefaults != nil else { return }
-        var snapshot = FocusWidgetSharedStore.load()
+    private static func finish(expected: FocusWidgetMutationRead) async {
+        guard let observed = FocusWidgetSharedStore.readForMutation() else { return }
+        var snapshot = observed.snapshot
         // A call that yields before entering this function may no longer own
-        // the timer. Verify the precise snapshot before writing its journal.
-        guard snapshot.sessionID == expectedSnapshot.sessionID,
-              snapshot.updatedAt == expectedSnapshot.updatedAt,
-              snapshot.isRunning || snapshot.isPaused else {
+        // the timer. Verify precise bytes and effective logical owner first.
+        guard observed.matches(expected), snapshot.isRunning || snapshot.isPaused else {
             WidgetCenter.shared.reloadAllTimelines()
             return
         }
@@ -155,7 +166,13 @@ private enum FocusWidgetIntentController {
         // between queue and idle writes is recoverable by that exact ID.
         if snapshot.sessionID == nil {
             snapshot.sessionID = UUID()
-            FocusWidgetSharedStore.save(snapshot)
+            guard FocusWidgetSharedStore.commit(snapshot, basedOn: observed),
+                  let normalized = FocusWidgetSharedStore.readForMutation(),
+                  normalized.snapshot.sessionID == snapshot.sessionID else {
+                WidgetCenter.shared.reloadAllTimelines()
+                return
+            }
+            snapshot = normalized.snapshot
         }
         let completedNaturally = snapshot.finish(at: Date())
         // The exact first end must be recoverable before resetting the
@@ -168,7 +185,12 @@ private enum FocusWidgetIntentController {
             return
         }
         snapshot = committed.snapshot
-        guard FocusWidgetSharedStore.save(snapshot.idleAfterOneTimeFocus()) else {
+        // The journal changes the effective read to idle even if the same
+        // raw bytes remain active. Re-observe that terminal owner before
+        // publishing the future plan, not an unrelated newer start.
+        guard let idleBase = FocusWidgetSharedStore.readForMutation(),
+              idleBase.knownIdle, idleBase.snapshot.sessionID == committed.id,
+              FocusWidgetSharedStore.commit(snapshot.idleAfterOneTimeFocus(), basedOn: idleBase) else {
             // The exact journal still owns the completion. A later
             // foreground or widget read can safely reconstruct idle.
             FocusWidgetSharedStore.postCommand("sync")

@@ -67,6 +67,28 @@ struct FocusWidgetSnapshot: Codable {
         }
     }
 
+    /// Mutation paths require an intelligible clock. A malformed stored
+    /// value is not the same as an absent, newly installed timer.
+    var hasUsableClock: Bool {
+        guard modeRaw == "countdown" || modeRaw == "stopwatch",
+              !(isRunning && isPaused), totalSeconds >= 0, frozenSeconds >= 0 else { return false }
+        if isRunning && modeRaw == "countdown" { return endDate != nil }
+        if isRunning && modeRaw == "stopwatch" { return startDate != nil }
+        return true
+    }
+
+    func matchesActiveOwner(_ id: UUID?, paused: Bool) -> Bool {
+        guard let id, sessionID == id else { return false }
+        return paused ? isPaused && !isRunning : isRunning && !isPaused
+    }
+
+    func matchesActiveClock(id: UUID?, running: Bool, paused: Bool, mode: String,
+                            total: Int, end: Date?, start: Date?, frozen: Int) -> Bool {
+        guard let id, (isRunning || isPaused), sessionID == id, isRunning == running, isPaused == paused,
+              modeRaw == mode, max(1, totalSeconds) == max(1, total), endDate == end, startDate == start else { return false }
+        return !isPaused || frozenSeconds == frozen
+    }
+
     func hasExpiredCountdown(at now: Date) -> Bool {
         isRunning && modeRaw == "countdown" && (endDate.map { $0 <= now } ?? false)
     }
@@ -367,6 +389,36 @@ enum FocusCompletionWriteOutcome: Equatable {
     }
 }
 
+/// An actual storage observation, not a rendered fallback. The original
+/// bytes and effective logical owner guard a later foreground/intent write.
+/// This compare-and-verify is serialized by our app-process MainActor; it is
+/// not a claim that UserDefaults offers a cross-process transactional CAS.
+struct FocusWidgetMutationRead {
+    let snapshot: FocusWidgetSnapshot
+    fileprivate let originalData: Data?
+    var wasStored: Bool { originalData != nil }
+
+    func matches(_ other: Self) -> Bool {
+        originalData == other.originalData &&
+        snapshot.sessionID == other.snapshot.sessionID &&
+        snapshot.isRunning == other.snapshot.isRunning &&
+        snapshot.isPaused == other.snapshot.isPaused &&
+        snapshot.sessionCompletedAt == other.snapshot.sessionCompletedAt &&
+        snapshot.restagedAfterCompletion == other.snapshot.restagedAfterCompletion &&
+        snapshot.updatedAt == other.snapshot.updatedAt
+    }
+
+    var knownIdle: Bool { wasStored && !snapshot.isRunning && !snapshot.isPaused }
+    func mayRetireActivity(_ id: UUID) -> Bool {
+        guard wasStored else { return false }
+        if snapshot.isRunning || snapshot.isPaused {
+            guard let owner = snapshot.sessionID else { return false }
+            return owner != id
+        }
+        return true
+    }
+}
+
 enum FocusWidgetSharedStore {
     static let suiteName = "group.com.focusclock.user.app"
     // UserDefaults(suiteName:) can produce an object even when sideloaded
@@ -533,7 +585,25 @@ enum FocusWidgetSharedStore {
 
     @discardableResult
     static func save(_ snapshot: FocusWidgetSnapshot) -> Bool {
-        guard let defaults = storageDefaults,
+        save(snapshot, in: storageDefaults)
+    }
+
+    @discardableResult
+    static func save(_ snapshot: FocusWidgetSnapshot, in defaults: UserDefaults?) -> Bool {
+        guard let observed = readForMutation(in: defaults) else { return false }
+        return commit(snapshot, basedOn: observed, in: defaults)
+    }
+
+    @discardableResult
+    static func commit(_ snapshot: FocusWidgetSnapshot, basedOn expected: FocusWidgetMutationRead) -> Bool {
+        commit(snapshot, basedOn: expected, in: storageDefaults)
+    }
+
+    @discardableResult
+    static func commit(_ snapshot: FocusWidgetSnapshot, basedOn expected: FocusWidgetMutationRead,
+                       in defaults: UserDefaults?) -> Bool {
+        guard let defaults, snapshot.hasUsableClock,
+              let latest = readForMutation(in: defaults), latest.matches(expected),
               let data = try? JSONEncoder().encode(snapshot) else { return false }
         defaults.set(data, forKey: snapshotKey)
         return defaults.data(forKey: snapshotKey) == data
@@ -558,22 +628,33 @@ enum FocusWidgetSharedStore {
         return event.isExactEndedEvent ? event : nil
     }
 
-    static func load() -> FocusWidgetSnapshot {
-        guard let defaults = storageDefaults,
-              let data = defaults.data(forKey: snapshotKey),
-              let snapshot = try? JSONDecoder().decode(FocusWidgetSnapshot.self, from: data) else {
-            return .idle
+    static func readForMutation() -> FocusWidgetMutationRead? {
+        readForMutation(in: storageDefaults)
+    }
+
+    static func readForMutation(in defaults: UserDefaults?) -> FocusWidgetMutationRead? {
+        guard let defaults else { return nil }
+        guard let object = defaults.object(forKey: snapshotKey) else {
+            return FocusWidgetMutationRead(snapshot: .idle, originalData: nil)
         }
-        // A missing idle write must not make an already ended timer appear
-        // active, including when a widget reads before the app is opened.
-        // Read the independent event by exact identity; never consume it
-        // from a rendering extension or overwrite a different session.
+        guard let data = object as? Data,
+              let snapshot = try? JSONDecoder().decode(FocusWidgetSnapshot.self, from: data),
+              snapshot.hasUsableClock else { return nil }
+        // A journaled terminal ID wins over a stale raw active snapshot.
+        // Keep the raw bytes in the observation so a delayed operation
+        // cannot overwrite a newer owner or changed phase.
         if snapshot.isRunning || snapshot.isPaused || (snapshot.sessionCompletedAt != nil && snapshot.restagedAfterCompletion != true),
            let id = snapshot.sessionID,
            let event = pendingCompletion(for: id, in: defaults),
            let recovered = snapshot.recoveringQueuedFinish(event) {
-            return recovered
+            return FocusWidgetMutationRead(snapshot: recovered, originalData: data)
         }
-        return snapshot
+        return FocusWidgetMutationRead(snapshot: snapshot, originalData: data)
+    }
+
+    static func load() -> FocusWidgetSnapshot {
+        // Renderers may display an idle placeholder. Mutation and Activity
+        // ownership code must use the optional actual storage observation.
+        readForMutation()?.snapshot ?? .idle
     }
 }

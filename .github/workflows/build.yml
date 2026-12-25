@@ -157,6 +157,8 @@ jobs:
           swift = pathlib.Path("MoriParticleView.swift").read_text()
           metal = pathlib.Path("MoriParticles.metal").read_text()
           app = pathlib.Path("ContentView.swift").read_text()
+          foreground_start = app[app.index("private func startSession()"):app.index("private func togglePauseResume()")]
+          foreground_toggle = app[app.index("private func togglePauseResume()"):app.index("private func finishSession(completedNaturally:")]
           tasks = pathlib.Path("FocusTask.swift").read_text()
           widget_intents = pathlib.Path("FocusWidgetIntents.swift").read_text()
           widget_snapshot = pathlib.Path("FocusWidgetSnapshot.swift").read_text()
@@ -418,7 +420,7 @@ jobs:
                   all(x in widget_snapshot for x in ("legacyPendingCompletion(command:", "restagedAfterCompletion != true",
                   "sessionCompletedAt != nil", "guard modeRaw == \"countdown\", frozenSeconds == 0", "identityIfMissing"))
                   and all(x in app for x in ("peekCommand()", "latest.legacyPendingCompletion(command: command.action",
-                  "let restaged = authoritative.snapshot.idleAfterOneTimeFocus()", "guard FocusWidgetSharedStore.save(restaged)", "hasUnsettledLegacyFinish"))
+                  "let restaged = authoritative.snapshot.idleAfterOneTimeFocus()", "FocusWidgetSharedStore.commit(restaged, basedOn: idleBase)", "hasUnsettledLegacyFinish"))
                   and "oldRestaged.legacyPendingCompletion(command: \"finishCompleted\") == nil" in recovery_host,
               "Independent legacy hint is settled before queued different IDs or command acknowledgement":
                   app.index("guard settleExactLegacyFinish() else { return }", app.index("private func handleWidgetCommand")) <
@@ -437,11 +439,33 @@ jobs:
               "red delete action and native SF Symbols": "destructive ? Color(red: 1, green: 0.12, blue: 0.19)" in app and all('icon: "' + name + '"' in app for name in ("trash.fill","pencil","checkmark")),
               "task edit swipe action": "onEdit: {" in tasks,
               "analytic spring uses explicit Float math": "let omega: Float = sqrt(Float(170.0))" in swift,
-              "widget timer intent uses shared snapshot": "FocusWidgetSharedStore.save(snapshot)" in widget_intents,
+              "widget timer intent uses verified shared observation": widget_intents.count("guard FocusWidgetSharedStore.commit(snapshot, basedOn: observed)") >= 3
+                  and "FocusWidgetSharedStore.readForMutation()" in widget_intents and "observed.matches(expected)" in widget_intents,
+              "Start and pause resume persist exact owner before visible or behavior changes":
+                  foreground_start.index("guard FocusWidgetSharedStore.commit(proposed, basedOn: observed)") <
+                  foreground_start.index("activeSessionIdentity = proposed.sessionID") <
+                  foreground_start.index("applyMoriEvent(.focusStarted)")
+                  and foreground_start.index("guard FocusWidgetSharedStore.commit(proposed, basedOn: observed)") < foreground_start.index("withAnimation(")
+                  and foreground_toggle.index("FocusWidgetSharedStore.commit(proposed, basedOn: observed)") <
+                  foreground_toggle.index("applyMoriEvent(expectedPaused ? .focusResumed : .focusPaused)") <
+                  foreground_toggle.index("withAnimation(")
+                  and "observed.snapshot.matchesActiveOwner(owner, paused: expectedPaused)" in foreground_toggle
+                  and "isRunning == expectedRunning, isPaused == expectedPaused" in foreground_toggle,
+              "Unreadable timers and missing advisory hints cannot overwrite another current owner":
+                  all(t in widget_snapshot for t in ("func readForMutation(in defaults: UserDefaults?)", "snapshot.hasUsableClock",
+                  "latest.matches(expected)", "originalData == other.originalData", "snapshot.sessionCompletedAt == other.snapshot.sessionCompletedAt",
+                  "guard let object = defaults.object(forKey: snapshotKey)", "defaults.data(forKey: snapshotKey) == data"))
+                  and all(t in app for t in ("reconcileStoredTimerIfNeeded()", "stored.matchesActiveClock(id: proposed.sessionID",
+                  "guard let ending, stored.sessionID == ending.id", "FocusWidgetSharedStore.commit(recovered, basedOn: observed)",
+                  "if observed.snapshot.isRunning || observed.snapshot.isPaused"))
+                  and "checkVerifiedTimerTransitions(at: now, defaults: defaults)" in recovery_host,
+              "Missing or corrupt storage cannot retire a valid Live Activity":
+                  "observed.wasStored" in activity_coordinator and activity_coordinator.count("mayRetireActivity(sessionID) == true") == 2
+                  and "readForMutation()?.knownIdle == true" in activity_coordinator and "FocusWidgetSharedStore.load()" not in activity_coordinator,
               "App and widget publish through the one logical ActivityKit coordinator": all(t in app for t in ("FocusLiveActivityCoordinator.refresh(sessionID: id", "FocusLiveActivityCoordinator.finish(sessionID: event.id", "FocusLiveActivityCoordinator.clearOrphansIfIdle()", "snapshot.sessionID = UUID()")) and "FocusLiveActivityManager" not in app and all(t in widget_intents for t in ("FocusLiveActivityCoordinator.refresh(sessionID: id", "FocusLiveActivityCoordinator.finish(sessionID: committed.id")) and "FocusWidgetActivityBridge" not in widget_intents and project.count("- FocusActivitySessionPolicy.swift") == 2 and project.count("- FocusLiveActivityCoordinator.swift") == 2,
               "Cached signed widget controls are bound to their rendered session and phase": "func acceptsWidgetCommand" in activity_policy and "guard hasSharedContainer" in activity_policy and "expectedPhase == (snapshot.isPaused" in activity_policy and "if currentFallback { return true }" in activity_policy and "FocusActivitySessionPolicy.acceptsWidgetCommand" in widget_intents and "ToggleFocusWidgetIntent(snapshot: snapshot)" in home_widget and "ToggleFocusWidgetIntent(snapshot: snapshot)" in today_widget and "EndFocusWidgetIntent(snapshot: snapshot)" in home_widget and "EndFocusWidgetIntent(snapshot: snapshot)" in today_widget and "ToggleFocusWidgetIntent(currentFallback: true)" in home_widget and "EndFocusWidgetIntent(currentFallback: true)" in home_widget,
-              "ActivityKit writes are serialized across await and use current persistent session ownership": all(t in activity_policy for t in ("FocusActivitySerialQueue", "await predecessor.value", "await operation()", "snapshot.sessionID == sessionID", "UUID(uuidString: attributeID) == sessionID", "func partition")) and all(t in activity_coordinator for t in ("private static let queue = FocusActivitySerialQueue()", "queue.enqueue", "FocusWidgetSharedStore.load()", "guard current(sessionID) != nil", "let latest = current(sessionID)", "FocusActivitySessionPolicy.partition", "FocusActivityAttributes(sessionID: sessionID.uuidString)", "FocusActivitySessionPolicy.matches", "guard current(sessionID) == nil", "clearIdleActivities(preserve:")) and "Activity<FocusActivityAttributes>.activities.first" not in activity_coordinator and "UUID().uuidString" not in activity_coordinator,
-              "Live Activity finish is published only after idle timer write": "if syncHomeWidget() {" in app and "pendingIdlePublication = event" in app and app.index("if syncHomeWidget() {", app.index("private func finishSession")) < app.index("publishFinishedActivity(event)", app.index("private func finishSession")) and widget_intents.index("guard let committed = FocusWidgetSharedStore.enqueuePendingCompletion(") < widget_intents.index("FocusWidgetSharedStore.save(snapshot.idleAfterOneTimeFocus())") < widget_intents.index("FocusLiveActivityCoordinator.finish(sessionID: committed.id"),
+              "ActivityKit writes are serialized across await and use current persistent session ownership": all(t in activity_policy for t in ("FocusActivitySerialQueue", "await predecessor.value", "await operation()", "snapshot.sessionID == sessionID", "UUID(uuidString: attributeID) == sessionID", "func partition")) and all(t in activity_coordinator for t in ("private static let queue = FocusActivitySerialQueue()", "queue.enqueue", "FocusWidgetSharedStore.readForMutation()", "current(sessionID) != nil", "let latest = current(sessionID)", "FocusActivitySessionPolicy.partition", "FocusActivityAttributes(sessionID: sessionID.uuidString)", "FocusActivitySessionPolicy.matches", "mayRetireActivity(sessionID) == true", "clearIdleActivities(preserve:")) and "Activity<FocusActivityAttributes>.activities.first" not in activity_coordinator and "UUID().uuidString" not in activity_coordinator,
+              "Live Activity finish is published only after verified idle timer write": "if syncHomeWidget(ending: event) {" in app and "pendingIdlePublication = event" in app and app.index("if syncHomeWidget(ending: event) {", app.index("private func finishSession")) < app.index("publishFinishedActivity(event)", app.index("private func finishSession")) and widget_intents.index("guard let committed = FocusWidgetSharedStore.enqueuePendingCompletion(") < widget_intents.index("FocusWidgetSharedStore.commit(snapshot.idleAfterOneTimeFocus(), basedOn: idleBase)") < widget_intents.index("FocusLiveActivityCoordinator.finish(sessionID: committed.id"),
               "widget completion events use independent persistent keys": "pendingCompletionKeyPrefix" in widget_snapshot and "loadPendingCompletions()" in app,
               "widget completion queue is acknowledged after persistence": "acknowledgePendingCompletions(" in app,
               "widget completion replay uses a stable record ID": "id: completion.id" in app,
@@ -738,7 +762,7 @@ jobs:
           assert "guard let end, now < end else { return nil }" in widget_snapshot
           assert "return now...end" in widget_snapshot
           expired_start = re.search(r"if expiredCountdown\s*\{([^}]*)\}", widget_intents, re.S)
-          if not expired_start or "await finish(expectedSnapshot: snapshot)" not in expired_start.group(1):
+          if not expired_start or "await finish(expected: observed)" not in expired_start.group(1):
               raise SystemExit("An expired widget countdown must finish and sync before it can restart.")
           for name, source in (("Home", home_widget), ("Today", today_widget)):
               expired_button = re.search(r"if countdownExpired\s*\{([^}]*)\}", source, re.S)

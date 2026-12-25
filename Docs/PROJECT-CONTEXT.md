@@ -10,6 +10,18 @@
 最近已验证设备编译源码 `28e4ab2972770efc6af0f624b481d90b72810f41`
 稳定分支：`main`（禁止擅自修改、合并或重置）
 
+## 12 月 25 日 22:49 · 开始/暂停/继续真实存储所有权合并（源码，正常设备CI待核）
+
+- #793正常设备/真实验包已由主Dot交付。此次有明确源码问题：先前App开始/暂停/继续先更新本地时钟、Mori行为和UI，再忽略snapshot save；Widget也在写入失败时发布sync/Activity；无同步hint时持有旧按钮/空闲UI可能覆盖不同shared owner。新 `FocusWidgetMutationRead` 区分清洁初始missing、实际有效snapshot和损坏/无法读取，保存以同一观察到的原始bytes+实际恢复后的owner/phase/终止时间比较后写入并核回读；App与LiveActivityIntent同MainActor串行，此非跨进程通用事务CAS、更非断电保证。实际App start/pause/resume只有已验证保存后才应用原来spring、haptic、Mori及Activity，旧phase/ID按钮不再第二次翻转状态；正常外观不变。即便hint丢失，前台周期读到真实不同owner/phase/绝对时间也可恢复UI。普通主题/任务/历史同步不得覆盖当前另一活跃时钟，合法结束才可发布下一idle；空闲保留最近结束ID，未完成的idle发布不被普通同步抢写。存储无法读时保留原始字节/明确Retry提示，不让Activity把渲染fallback的idle伪作已经结束的证据。
+- Widget从实际观察验证后才开始/暂停/继续、重新观察journal后的terminal owner再发布idle；无成功保存不发送虚假sync/Activity。ActivityKit同一串行协调保留：无实际可用存储不会清除现有Island/锁屏，真实新ID可退休旧owner。既有所有终止/零短轮/休息、不同ID legacy、原子私有记录、未来计划、HealthKit/隐私不改。免费签名AppGroup仍受真实entitlement限制，未宣称能绕开；真实异步跨进程、强杀/断电/用户设备未实测。
+- 实际32份源/配置与Python预检脚本本地运行通过（包括所有用户确认Mori/44刻线双眼、吸入、完整弧光、通知、流光、R角、持握、主Dock直切、原Native任务/日周月合同）。首次预检仅旧字符串合同仍找旧参数名，已修为确切新观察调用，不减少断言；复跑全成功。新增实际Mac Foundation故障回归：清洁missing、不可用写、四focus/break倒计时/正计时start-pause-resume循环、旧start/phase拒绝、原bytes不变但终止journal使旧观察无效、损坏/非法时钟原字节保留、legacy缺ID归一、真实Activity已知idle/owner保护，待真实Mac host及iPhoneOS normal Release。主分支/Worker/视觉源无改，不模拟器，不主动demo。
+
+## 12 月 25 日 · 中国大陆 storefront 新增合规阻断（仅事实与待选方案，不是产品变更）
+
+- 主Dot 12/25 实际核 [Apple 中国大陆合规信息](https://developer.apple.com/help/app-store-connect/manage-compliance-information/view-china-mainland-compliance-information/)：大陆 storefront 所有App须分别申报AI生成/合成与安全评估。提供聊天功能须提供获批LLM或算法备案名称/号；第三方技术授权/使用协议须明确备案技术所有方、我方实际开发主体为获授权使用方；如适用安全评估另需实际截图/报告。普通App Review通过不等于大陆可提供。已在大陆提供的既有App 2027-01-31前验证并非未上架新App的豁免。 [Apple App及合规信息](https://developer.apple.com/help/app-store-connect/reference/app-information/app-and-compliance-information/) ICP等如适用另核。
+- [网信办2026-11-20通报](https://www.cac.gov.cn/2026-11/20/c_1796918603542950.htm) 明确直接API调用已备案模型的应用/功能由地方网信办登记、公开所用模型名称和备案/上线编号。当前开发分支实际Worker源码 `worker/src/index.ts` 请求模型硬编码 `deepseek-flash`；[DeepSeek官方首个API调用](https://api-docs.deepseek.com/zh-cn/quick_start/your_first_api_call/) 12/25显示该别名发布模型升级 V4.1-Flash-1214（旧v4别名亦路由）。[DeepSeek模型算法公示](https://cdn.deepseek.com/policies/zh-CN/model-algorithm-disclosure.html) 存在DeepSeekChat备案，但不能据此断言覆盖实际V4.1-Flash-1214及我方应用；[开放平台条款](https://cdn.deepseek.com/policies/zh-CN/deepseek-open-platform-terms-of-service.html) 为公开条款参考，不构成Apple所要求明确开发主体的第三方授权文件。线上生产实际部署/配置/模型别名最终路由、对应备案、授权主体文件、地方登记、评估和ICP适用性均未确认；API key/能正常调用不等于合规授权。不访问私密配置/密钥、不部署Worker、不联络第三方、不提交或代用户声明“否”。
+- 用户未决定中国大陆首发。可逆准备方案A：如用户选择大陆，独立真正不提供生成式AI/聊天的纯本机专注/任务/洞察候选，并实际核该候选功能与官方申报范围，不能仅“默认关闭在线”或把本机生成被误称无AI；不删当前功能、不立即实施。方案B：其他已获准地区先行，按实际可用AI/隐私合规与签名准备，大陆待上述证据及用户选择。用户决定storefront、真实研发主体及正式提交/付款前仅准备资料，不擅自限制地域或发布。该项非视觉/功能修复，不因此单独构建。
+
 ## 12 月 25 日 22:36 · #793 真实正常设备CI、完整终止边界验包
 
 - source `28e4ab2972770efc6af0f624b481d90b72810f41`，[#793 run 51799493334](https://github.com/sleepy177/FocusClock/actions/runs/51799493334) 实际两个job均success，Xcode26.6 iPhoneOS Release **BUILD SUCCEEDED**；32份实际Git blob与本地预检完全一致，Swift parse及XcodeGen过。Mac真实新增日志：8个0/短/休息结束无历史或今日增量、8双写结果、不同ID legacy/queued独立、旧数组first-end/corrupt-key、新owner保护，全部先前35s/70s首事件、原子备份/旧偏好/删除/阻塞写、12计划、8计时/8Activity/4串行、6336潮汐/32停靠、2340持握/2002软光/9直切、1212整球/44唯一代表/5324刻线/隐私隔离通过。无UI/模拟器/演示。

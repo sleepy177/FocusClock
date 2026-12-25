@@ -38,7 +38,8 @@ enum FocusLiveActivityCoordinator {
     }
 
     private static func current(_ sessionID: UUID) -> FocusWidgetSnapshot? {
-        let snapshot = FocusWidgetSharedStore.load()
+        guard let observed = FocusWidgetSharedStore.readForMutation(), observed.wasStored else { return nil }
+        let snapshot = observed.snapshot
         return FocusActivitySessionPolicy.owns(snapshot, sessionID: sessionID) ? snapshot : nil
     }
 
@@ -102,12 +103,12 @@ enum FocusLiveActivityCoordinator {
                                  showCompleted: Bool) async {
         // If the shared snapshot still says this very ID is live, a stale
         // requested end is not authoritative. A different new ID is safe.
-        guard current(sessionID) == nil else { return }
+        guard FocusWidgetSharedStore.readForMutation()?.mayRetireActivity(sessionID) == true else { return }
         let finalContent = ActivityContent(state: state, staleDate: nil)
         let dismissal: ActivityUIDismissalPolicy = showCompleted
             ? .after(Date().addingTimeInterval(4)) : .immediate
         for activity in mutableActivities() where FocusActivitySessionPolicy.matches(activity.attributes.sessionID, sessionID: sessionID) {
-            guard current(sessionID) == nil else { return }
+            guard FocusWidgetSharedStore.readForMutation()?.mayRetireActivity(sessionID) == true else { return }
             await activity.end(finalContent, dismissalPolicy: dismissal)
         }
         // A legacy mismatched Activity may remain after reboot/upgrade.
@@ -119,8 +120,9 @@ enum FocusLiveActivityCoordinator {
     private static func clearIdleActivities(preserve: UUID?) async {
         for activity in mutableActivities() {
             if let preserve, FocusActivitySessionPolicy.matches(activity.attributes.sessionID, sessionID: preserve) { continue }
-            let latest = FocusWidgetSharedStore.load()
-            guard !latest.isRunning, !latest.isPaused else { return }
+            // Unreadable/missing storage is not proof that every Activity
+            // is idle. Do not end a real island/lock-screen clock on fallback.
+            guard FocusWidgetSharedStore.readForMutation()?.knownIdle == true else { return }
             // A naturally-ended Activity may still be on screen under its
             // dismissal policy. Do not shorten that legitimate final display.
             if activity.content.state.isCompleted { continue }

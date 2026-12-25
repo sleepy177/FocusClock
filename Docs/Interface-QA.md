@@ -3,6 +3,10 @@
 Date: 2026-12-25  
 Branch: `work/mori-life-system`
 
+## 12 月 25 日 22:49 · 实际开始暂停继续事务，不改用户视觉
+
+- 真实保存观察先于App UI/原弹簧/反馈/Mori/Activity，避免先改状态后失败；Widget同样确认写入、精确同ID/phase，前台无需命令hint也核实际owner/绝对日期。普通同步不覆盖另一活跃计时、未确认idle保留终止事件；损坏/缺失储存不可清理真实Live Activity。新增真正故障宿主回归待实际正常Mac/device CI，原有32份源码与实际Python preflight全过。无视觉、Mori眼睛/44刻线、Sweeping、吸入、停靠或其它已认可动效修改，禁模拟器/demo。真机签名/共享/断电仍待验证。
+
 ## 12 月 25 日 22:36 · #793 完整终止边界真实验证
 
 - [#793](https://github.com/sleepy177/FocusClock/actions/runs/51799493334) source `28e4ab2` 两job成功，真实Mac新增8无历史终止+8写入结果/legacy独立ID/旧first-end/损坏key/新owner保护均过，原有全部视觉及原子历史/健康/隐私Host/静态仍过。Xcode26.6实际iPhoneOS Release；唯一IPA 135765426字节 SHA 4ba3a062101a5f5983dcb71eba40ebe74fa1e51b511a046b4dbee8a3644e8f47，双CRC/ARM64/标准双manifest/Metal双模型实核，主Dot已一次性交付。

@@ -12,6 +12,12 @@
 
 - #792 新的专注历史App私有保护文件路径、真实同目录原子替换及临时写同步、原始损坏字节先备份，旧偏好迁移后权威文件优先；真实Mac Host实际损坏/迁移/删除/不可写全部通过。维持专注历史原有系统备份政策（不同于专门备份排除的Mori对话），仅本App保留可选readiness数据，不加入共享Widget journal。#793真实Mac新增8无记录短轮/休息终止、8双写结果、不同ID legacy与queue、损坏key与新owner策略过，实际设备文件保护/开始暂停/终止/断电测试未做，不能宣称完整持久性保证。
 
+## 12 月 25 日 · 中国大陆 storefront 新增合规阻断（仅事实与待选方案，不是产品变更）
+
+- 主Dot 12/25 实际核 [Apple 中国大陆合规信息](https://developer.apple.com/help/app-store-connect/manage-compliance-information/view-china-mainland-compliance-information/)：大陆 storefront 所有App须分别申报AI生成/合成与安全评估。提供聊天功能须提供获批LLM或算法备案名称/号；第三方技术授权/使用协议须明确备案技术所有方、我方实际开发主体为获授权使用方；如适用安全评估另需实际截图/报告。普通App Review通过不等于大陆可提供。已在大陆提供的既有App 2027-01-31前验证并非未上架新App的豁免。 [Apple App及合规信息](https://developer.apple.com/help/app-store-connect/reference/app-information/app-and-compliance-information/) ICP等如适用另核。
+- [网信办2026-11-20通报](https://www.cac.gov.cn/2026-11/20/c_1796918603542950.htm) 明确直接API调用已备案模型的应用/功能由地方网信办登记、公开所用模型名称和备案/上线编号。当前开发分支实际Worker源码 `worker/src/index.ts` 请求模型硬编码 `deepseek-flash`；[DeepSeek官方首个API调用](https://api-docs.deepseek.com/zh-cn/quick_start/your_first_api_call/) 12/25显示该别名发布模型升级 V4.1-Flash-1214（旧v4别名亦路由）。[DeepSeek模型算法公示](https://cdn.deepseek.com/policies/zh-CN/model-algorithm-disclosure.html) 存在DeepSeekChat备案，但不能据此断言覆盖实际V4.1-Flash-1214及我方应用；[开放平台条款](https://cdn.deepseek.com/policies/zh-CN/deepseek-open-platform-terms-of-service.html) 为公开条款参考，不构成Apple所要求明确开发主体的第三方授权文件。线上生产实际部署/配置/模型别名最终路由、对应备案、授权主体文件、地方登记、评估和ICP适用性均未确认；API key/能正常调用不等于合规授权。不访问私密配置/密钥、不部署Worker、不联络第三方、不提交或代用户声明“否”。
+- 用户未决定中国大陆首发。可逆准备方案A：如用户选择大陆，独立真正不提供生成式AI/聊天的纯本机专注/任务/洞察候选，并实际核该候选功能与官方申报范围，不能仅“默认关闭在线”或把本机生成被误称无AI；不删当前功能、不立即实施。方案B：其他已获准地区先行，按实际可用AI/隐私合规与签名准备，大陆待上述证据及用户选择。用户决定storefront、真实研发主体及正式提交/付款前仅准备资料，不擅自限制地域或发布。该项非视觉/功能修复，不因此单独构建。
+
 ## 提审还必须完成
 
 - [ ] Apple Developer 账户、真实团队 ID、App 与扩展的 distribution provisioning/signing、App Group、HealthKit/Live Activities 能力、真实设备签名验证。当前 unsigned IPA 不是可上传 App Store 的签名档案，免费签名不能保证 App Group 跨进程。

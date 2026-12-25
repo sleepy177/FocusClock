@@ -189,8 +189,8 @@ struct L10n {
     var resume: String { t(zh: "继续", en: "Resume", ko: "계속", ja: "再開", ru: "Продолжить") }
     var end: String { t(zh: "结束", en: "End", ko: "종료", ja: "終了", ru: "Завершить") }
     var confirmEnd: String { t(zh: "确认结束", en: "Confirm", ko: "종료 확인", ja: "終了を確認", ru: "Точно?") }
-    var recordStorageWarning: String { t(zh: "暂时无法保存专注记录", en: "Focus records temporarily unavailable", ko: "집중 기록 저장이 일시적으로 불가능합니다", ja: "集中記録を一時的に保存できません", ru: "Записи фокуса временно недоступны") }
-    var recordStorageMessage: String { t(zh: "原有记录不会被覆盖。存储恢复后知序会重试；如果本次结束还未保存，请先保留应用并重试。", en: "Existing records will not be overwritten. Zhixu will retry when storage is available. If this session has not been saved yet, keep the app open and retry.", ko: "기존 기록은 덮어쓰지 않습니다. 저장소를 다시 사용할 수 있으면 재시도합니다. 이번 기록을 아직 저장하지 못했다면 앱을 열어 둔 채 다시 시도하세요.", ja: "既存の記録は上書きされません。保存領域が回復したら再試行します。今回の記録が未保存の場合はアプリを開いたまま再試行してください。", ru: "Существующие записи не будут перезаписаны. Приложение повторит попытку, когда хранилище станет доступно. Если сеанс ещё не сохранён, оставьте приложение открытым и повторите попытку.") }
+    var recordStorageWarning: String { t(zh: "专注状态暂时无法保存", en: "Focus data temporarily unavailable", ko: "집중 데이터를 일시적으로 저장할 수 없습니다", ja: "集中データを一時的に保存できません", ru: "Данные фокуса временно недоступны") }
+    var recordStorageMessage: String { t(zh: "原有记录不会被覆盖。开始、暂停或继续只有保存成功后才生效；存储恢复后可再次操作。若本次结束还未保存，请先保留应用并重试。", en: "Existing records will not be overwritten. Start, pause or resume takes effect only after saving succeeds; retry when storage is available. If this session's end is not yet saved, keep the app open and retry.", ko: "기존 기록은 덮어쓰지 않습니다. 시작, 일시 정지 또는 재개는 저장이 성공한 뒤에만 반영됩니다. 저장소가 복구되면 다시 시도하세요. 종료 기록을 저장하지 못했다면 앱을 열어 둔 채 재시도하세요.", ja: "既存の記録は上書きされません。開始・一時停止・再開は保存に成功してから反映されます。保存領域が回復したら再試行してください。終了記録が未保存の場合はアプリを開いたまま再試行してください。", ru: "Существующие записи не будут перезаписаны. Запуск, пауза и возобновление вступают в силу только после сохранения. Повторите попытку, когда хранилище станет доступно. Если завершение сеанса ещё не сохранено, оставьте приложение открытым и повторите попытку.") }
     var recordStorageRetry: String { t(zh: "重试", en: "Retry", ko: "다시 시도", ja: "再試行", ru: "Повторить") }
     var adjustDuration: String { t(zh: "调节倒计时时长", en: "Adjust Duration", ko: "시간 조절", ja: "時間を調整", ru: "Длительность") }
     var done: String { t(zh: "完成", en: "Done", ko: "완료", ja: "完了", ru: "Готово") }
@@ -6966,12 +6966,16 @@ struct ContentView: View {
         if let event = pendingIdlePublication {
             // A widget may have already started a distinct session while
             // the previous idle write was unavailable. Its new identity wins.
-            let latest = FocusWidgetSharedStore.load()
+            guard let observed = FocusWidgetSharedStore.readForMutation() else {
+                reportRecordStorageIssue()
+                return
+            }
+            let latest = observed.snapshot
             if latest.supersedesCompletion(event) {
                 pendingIdlePublication = nil
                 restoreTimerFromWidgetSnapshotIfNeeded(force: true, allowInactive: true)
                 reconcileLiveActivityAfterRestore()
-            } else if syncHomeWidget() {
+            } else if syncHomeWidget(ending: event) {
                 pendingIdlePublication = nil
                 if !event.requiresHistoryRecord || records.contains(where: { $0.id == event.id }) {
                     FocusWidgetSharedStore.acknowledgePendingCompletions([event.id])
@@ -7022,7 +7026,10 @@ struct ContentView: View {
             return
         }
 
-        guard let command = FocusWidgetSharedStore.peekCommand() else { return }
+        guard let command = FocusWidgetSharedStore.peekCommand() else {
+            reconcileStoredTimerIfNeeded()
+            return
+        }
         switch command.action {
         case "sync":
             _ = FocusWidgetSharedStore.consumeCommand(command)
@@ -7038,7 +7045,11 @@ struct ContentView: View {
                 return
             }
             _ = FocusWidgetSharedStore.consumeCommand(command)
-            let latest = FocusWidgetSharedStore.load()
+            guard let observed = FocusWidgetSharedStore.readForMutation() else {
+                reportRecordStorageIssue()
+                return
+            }
+            let latest = observed.snapshot
             if latest.isRunning || latest.isPaused {
                 restoreTimerFromWidgetSnapshotIfNeeded(force: true)
                 syncTimerWithClock()
@@ -7056,11 +7067,15 @@ struct ContentView: View {
     /// before any idle plan replacement. Other IDs remain queued.
     private func settleExactLegacyFinish() -> Bool {
         guard let command = FocusWidgetSharedStore.peekCommand() else { return true }
-        let latest = FocusWidgetSharedStore.load()
+        guard let observed = FocusWidgetSharedStore.readForMutation() else {
+            reportRecordStorageIssue()
+            return false
+        }
+        let latest = observed.snapshot
         guard let exact = latest.legacyPendingCompletion(command: command.action, identityIfMissing: UUID()) else {
             return true
         }
-        if latest.sessionID == nil && !FocusWidgetSharedStore.save(exact.snapshot) {
+        if latest.sessionID == nil && !FocusWidgetSharedStore.commit(exact.snapshot, basedOn: observed) {
             reportRecordStorageIssue()
             return false
         }
@@ -7074,7 +7089,9 @@ struct ContentView: View {
             return false
         }
         let restaged = authoritative.snapshot.idleAfterOneTimeFocus()
-        guard FocusWidgetSharedStore.save(restaged) else {
+        guard let idleBase = FocusWidgetSharedStore.readForMutation(),
+              idleBase.knownIdle, idleBase.snapshot.sessionID == authoritative.id,
+              FocusWidgetSharedStore.commit(restaged, basedOn: idleBase) else {
             reportRecordStorageIssue()
             return false
         }
@@ -7132,16 +7149,23 @@ struct ContentView: View {
 
     private func restoreTimerFromWidgetSnapshotIfNeeded(force: Bool = false, allowInactive: Bool = false) {
         guard force || (!isRunning && !isPaused) else { return }
-        var snapshot = FocusWidgetSharedStore.load()
+        guard let observed = FocusWidgetSharedStore.readForMutation() else {
+            reportRecordStorageIssue()
+            return
+        }
+        var snapshot = observed.snapshot
         var recoveredRecordedFinish = false
         if let session = snapshot.sessionID,
            let committed = records.first(where: { $0.id == session }),
            let recovered = snapshot.recoveringRecordedFinish(recordID: committed.id,
                     completedAt: committed.completedAt, todaySeconds: todayTotalSeconds, at: Date()) {
             // Restore the exact committed identity, not an elapsed estimate.
+            guard FocusWidgetSharedStore.commit(recovered, basedOn: observed) else {
+                reportRecordStorageIssue()
+                return
+            }
             snapshot = recovered
             recoveredRecordedFinish = true
-            FocusWidgetSharedStore.save(snapshot)
             FocusLiveActivityCoordinator.clearOrphansIfIdle()
         }
         let active = snapshot.isRunning || snapshot.isPaused
@@ -7151,13 +7175,16 @@ struct ContentView: View {
         let restoredTask = tasks.first { $0.id == nextID && !$0.isCompleted }
         guard active || allowInactive || recoveredRecordedFinish || restoredTask != nil ||
               (snapshot.restoreAfterFocusSeconds != nil && snapshot.sessionCompletedAt == nil) else { return }
-        selectedTaskID = restoredTask?.id
         if (snapshot.isRunning || snapshot.isPaused), snapshot.sessionID == nil {
             // Legacy timer: persist its logical identity before publishing
             // an Activity. The Activity must never have an invented ID.
             snapshot.sessionID = UUID()
-            FocusWidgetSharedStore.save(snapshot)
+            guard FocusWidgetSharedStore.commit(snapshot, basedOn: observed) else {
+                reportRecordStorageIssue()
+                return
+            }
         }
+        selectedTaskID = restoredTask?.id
         pendingEndSessionID = nil
         if active || snapshot.sessionCompletedAt != nil { hasStartedSessionBefore = true }
         activeSessionIdentity = snapshot.sessionID
@@ -7205,12 +7232,16 @@ struct ContentView: View {
         }
     }
 
-    private func makeWidgetSnapshot(at now: Date) -> FocusWidgetSnapshot {
+    private func currentNextFocusPlan() -> FocusNextPlan {
         let selection = selectedTask
-        let next = FocusNextPlan(taskID: selection?.id, title: selection?.title ?? l10n.focus,
-                                 colorHex: selection?.colorHex ?? themeHex,
-                                 modeRaw: (selection?.mode ?? mode).rawValue,
-                                 totalSeconds: min(720, max(1, selection?.estimatedMinutes ?? focusMinutes)) * 60)
+        return FocusNextPlan(taskID: selection?.id, title: selection?.title ?? l10n.focus,
+                             colorHex: selection?.colorHex ?? themeHex,
+                             modeRaw: (selection?.mode ?? mode).rawValue,
+                             totalSeconds: min(720, max(1, selection?.estimatedMinutes ?? focusMinutes)) * 60)
+    }
+
+    private func makeWidgetSnapshot(at now: Date) -> FocusWidgetSnapshot {
+        let next = currentNextFocusPlan()
         return FocusWidgetSnapshot(
             modeRaw: mode.rawValue,
             title: currentSessionTitle,
@@ -7256,10 +7287,74 @@ struct ContentView: View {
                                                                       identityIfMissing: UUID()) != nil
     }
 
+    /// Read-only reconciliation when a persisted start/pause/end succeeded
+    /// but its advisory command was lost before the foreground saw it.
+    private func reconcileStoredTimerIfNeeded() {
+        guard blockedLocalCompletion == nil, pendingIdlePublication == nil else { return }
+        guard let observed = FocusWidgetSharedStore.readForMutation() else {
+            reportRecordStorageIssue()
+            return
+        }
+        guard observed.wasStored else { return }
+        let stored = observed.snapshot
+        if stored.isRunning || stored.isPaused {
+            let historyOwnsEnd = stored.sessionID.map { id in records.contains(where: { $0.id == id }) } == true
+            guard historyOwnsEnd || !stored.matchesActiveClock(id: activeSessionIdentity, running: isRunning, paused: isPaused,
+                     mode: mode.rawValue, total: totalSessionSeconds, end: targetEndDate,
+                     start: sessionStartDate, frozen: mode == .countdown ? remainingSeconds : elapsedSeconds) else { return }
+            restoreTimerFromWidgetSnapshotIfNeeded(force: true)
+            reconcileLiveActivityAfterRestore()
+        } else if (isRunning || isPaused), stored.sessionCompletedAt != nil {
+            restoreTimerFromWidgetSnapshotIfNeeded(force: true, allowInactive: true)
+            reconcileLiveActivityAfterRestore()
+        }
+    }
+
     @discardableResult
-    private func syncHomeWidget() -> Bool {
+    private func syncHomeWidget(ending: FocusWidgetPendingCompletion? = nil) -> Bool {
         guard blockedLocalCompletion == nil, !hasUnsettledLegacyFinish else { return false }
-        guard FocusWidgetSharedStore.save(makeWidgetSnapshot(at: Date())) else { return false }
+        if let pending = pendingIdlePublication, pending.id != ending?.id { return false }
+        guard let observed = FocusWidgetSharedStore.readForMutation() else {
+            reportRecordStorageIssue()
+            return false
+        }
+        let stored = observed.snapshot
+        var proposed = makeWidgetSnapshot(at: Date())
+        if proposed.isRunning || proposed.isPaused {
+            // Ordinary task/theme/history changes can refresh metadata, but
+            // not replace a different or differently paused real clock.
+            guard stored.matchesActiveClock(id: proposed.sessionID, running: proposed.isRunning,
+                      paused: proposed.isPaused, mode: proposed.modeRaw, total: proposed.totalSeconds,
+                      end: proposed.endDate, start: proposed.startDate, frozen: proposed.frozenSeconds) else {
+                reconcileStoredTimerIfNeeded()
+                return false
+            }
+        } else if stored.isRunning || stored.isPaused {
+            // The foreground may intentionally replace a committed exact
+            // end, but ordinary idle UI cannot overwrite a live widget.
+            guard let ending, stored.sessionID == ending.id else {
+                reconcileStoredTimerIfNeeded()
+                return false
+            }
+        }
+        if let ending {
+            guard !stored.supersedesCompletion(ending) else {
+                reconcileStoredTimerIfNeeded()
+                return false
+            }
+            proposed.sessionID = ending.id
+            proposed.sessionCompletedAt = ending.snapshot.sessionCompletedAt
+            proposed.restagedAfterCompletion = true
+        } else if !proposed.isRunning && !proposed.isPaused, stored.restagedAfterCompletion == true {
+            // Keep the terminal identity until the next actual Start.
+            proposed.sessionID = stored.sessionID
+            proposed.sessionCompletedAt = stored.sessionCompletedAt
+            proposed.restagedAfterCompletion = true
+        }
+        guard FocusWidgetSharedStore.commit(proposed, basedOn: observed) else {
+            reportRecordStorageIssue()
+            return false
+        }
         WidgetCenter.shared.reloadAllTimelines()
         return true
     }
@@ -7294,30 +7389,62 @@ struct ContentView: View {
     private func startSession() {
         handleWidgetCommand()
         guard !isRunning, !isPaused, pendingIdlePublication == nil, !hasUnsettledLegacyFinish else { return }
-        activeSessionIdentity = UUID()
+        guard let observed = FocusWidgetSharedStore.readForMutation() else {
+            reportRecordStorageIssue()
+            return
+        }
+        // A widget can start successfully even if its sync hint is lost.
+        // Reflect its current owner instead of creating a second timer.
+        if observed.snapshot.isRunning || observed.snapshot.isPaused {
+            restoreTimerFromWidgetSnapshotIfNeeded(force: true)
+            reconcileLiveActivityAfterRestore()
+            return
+        }
+        let now = Date()
+        let taskForSession = isBreakMode ? nil : selectedTask
+        var proposed = makeWidgetSnapshot(at: now)
+        proposed.taskID = taskForSession?.id
+        proposed.title = taskForSession?.title ?? (isBreakMode ? l10n.rest : l10n.focus)
+        proposed.colorHex = taskForSession?.colorHex ?? themeHex
+        proposed.nextPlan = currentNextFocusPlan()
+        if mode == .countdown {
+            let mins = min(720, max(1, totalSessionSeconds >= 60 ? totalSessionSeconds / 60 : focusMinutes))
+            proposed.totalSeconds = mins * 60
+            proposed.restoreAfterFocusSeconds = !isBreakMode && proposed.totalSeconds != focusMinutes * 60
+                ? max(60, focusMinutes * 60) : nil
+        }
+        proposed.start(at: now)
+        proposed.isFocusSession = !isBreakMode
+        // Actual state becomes visible only from a verified stored snapshot.
+        // The user's animation, haptic and Mori behavior stay the same on success.
+        guard FocusWidgetSharedStore.commit(proposed, basedOn: observed) else {
+            reportRecordStorageIssue()
+            reconcileStoredTimerIfNeeded()
+            return
+        }
+        activeSessionIdentity = proposed.sessionID
         hasStartedSessionBefore = true
         pendingEndSessionID = nil
         showDurationWheel = false; isDraggingWheel = false
-        let now = Date()
-        let taskForSession = isBreakMode ? nil : selectedTask
-        activeSessionTaskID = taskForSession?.id
-        activeSessionTaskTitle = taskForSession?.title ?? (isBreakMode ? l10n.rest : l10n.focus)
-        activeSessionColorHex = taskForSession?.colorHex ?? themeHex
+        activeSessionTaskID = proposed.taskID
+        activeSessionTaskTitle = proposed.title
+        activeSessionColorHex = proposed.colorHex
         if !isBreakMode { applyMoriEvent(.focusStarted) }
         if mode == .countdown {
-            let mins = min(720, max(1, totalSessionSeconds >= 60 ? totalSessionSeconds / 60 : focusMinutes))
-            totalSessionSeconds = mins * 60
-            remainingSeconds = totalSessionSeconds
+            totalSessionSeconds = proposed.totalSeconds
+            remainingSeconds = proposed.frozenSeconds
+            let mins = proposed.totalSeconds / 60
             wheelHours = mins / 60; wheelMinutes = mins % 60
-            targetEndDate = now.addingTimeInterval(TimeInterval(totalSessionSeconds))
+            targetEndDate = proposed.endDate
             sessionStartDate = nil; accumulatedElapsedSeconds = 0
         } else {
             elapsedSeconds = 0; accumulatedElapsedSeconds = 0
-            sessionStartDate = now; targetEndDate = nil
+            sessionStartDate = proposed.startDate; targetEndDate = nil
         }
+        if focusRecordsReady { recordWarningPresented = false }
         hapticMediumTrigger += 1
         withAnimation(.spring(response: 0.44, dampingFraction: 0.76)) { isRunning = true; isPaused = false }
-        syncHomeWidget()
+        WidgetCenter.shared.reloadAllTimelines()
         reconcileLiveActivityAfterRestore()
     }
 
@@ -7327,29 +7454,61 @@ struct ContentView: View {
             return
         }
         let owner = activeSessionIdentity
+        let expectedPaused = isPaused
+        let expectedRunning = isRunning
         handleWidgetCommand()
-        guard owner == activeSessionIdentity, isRunning || isPaused else { return }
-        pendingEndSessionID = nil
-        hapticMediumTrigger += 1
+        // If the rendered action became stale while a widget changed state,
+        // reconcile rather than toggling the opposite phase a second time.
+        guard owner == activeSessionIdentity, isRunning == expectedRunning, isPaused == expectedPaused,
+              isRunning || isPaused else { return }
+        guard let observed = FocusWidgetSharedStore.readForMutation(), observed.wasStored else {
+            reportRecordStorageIssue()
+            return
+        }
+        guard observed.snapshot.matchesActiveOwner(owner, paused: expectedPaused) else {
+            reconcileStoredTimerIfNeeded()
+            if !observed.snapshot.isRunning && !observed.snapshot.isPaused && observed.snapshot.sessionCompletedAt == nil {
+                reportRecordStorageIssue()
+            }
+            return
+        }
         let now = Date()
-        if isRunning, mode == .countdown, let end = targetEndDate, end <= now {
-            remainingSeconds = 0
+        if observed.snapshot.hasExpiredCountdown(at: now) {
+            restoreTimerFromWidgetSnapshotIfNeeded(force: true)
             finishSession(completedNaturally: true)
             return
         }
-        applyMoriEvent(isPaused ? .focusResumed : .focusPaused)
-        withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
-            if isPaused {
-                if mode == .countdown { targetEndDate = now.addingTimeInterval(TimeInterval(max(0, remainingSeconds))) }
-                else { sessionStartDate = now.addingTimeInterval(-TimeInterval(accumulatedElapsedSeconds)) }
-                isPaused = false; isRunning = true
-            } else {
-                if mode == .countdown, let end = targetEndDate { remainingSeconds = max(0, Int(ceil(end.timeIntervalSince(now)))); targetEndDate = nil }
-                else if mode == .stopwatch, let start = sessionStartDate { accumulatedElapsedSeconds = max(0, Int(now.timeIntervalSince(start))); elapsedSeconds = accumulatedElapsedSeconds; sessionStartDate = nil }
-                isPaused = true; isRunning = false
-            }
+        var proposed = observed.snapshot
+        proposed.nextPlan = currentNextFocusPlan()
+        proposed.todayFocusSeconds = sharedTodayBaseline(at: now)
+        proposed.updatedAt = now
+        guard proposed.toggle(at: now),
+              FocusWidgetSharedStore.commit(proposed, basedOn: observed) else {
+            reportRecordStorageIssue()
+            reconcileStoredTimerIfNeeded()
+            return
         }
-        syncHomeWidget()
+        pendingEndSessionID = nil
+        if focusRecordsReady { recordWarningPresented = false }
+        activeSessionTaskID = proposed.taskID
+        activeSessionTaskTitle = proposed.title
+        activeSessionColorHex = proposed.colorHex
+        totalSessionSeconds = max(1, proposed.totalSeconds)
+        hapticMediumTrigger += 1
+        applyMoriEvent(expectedPaused ? .focusResumed : .focusPaused)
+        withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
+            targetEndDate = proposed.endDate
+            sessionStartDate = proposed.startDate
+            if proposed.modeRaw == "countdown" {
+                remainingSeconds = proposed.remainingSeconds(at: now)
+                accumulatedElapsedSeconds = 0
+            } else {
+                elapsedSeconds = proposed.elapsedSeconds(at: now)
+                accumulatedElapsedSeconds = elapsedSeconds
+            }
+            isPaused = proposed.isPaused; isRunning = proposed.isRunning
+        }
+        WidgetCenter.shared.reloadAllTimelines()
         reconcileLiveActivityAfterRestore()
     }
 
@@ -7417,8 +7576,7 @@ struct ContentView: View {
 
         // A distinct newer widget session is authoritative. This exact
         // completion still belongs to history, but must not reset its clock.
-        let latest = FocusWidgetSharedStore.load()
-        if latest.supersedesCompletion(event) {
+        if let latest = FocusWidgetSharedStore.readForMutation()?.snapshot, latest.supersedesCompletion(event) {
             restoreTimerFromWidgetSnapshotIfNeeded(force: true, allowInactive: true)
             if journal != nil && (saved || !event.requiresHistoryRecord) {
                 FocusWidgetSharedStore.acknowledgePendingCompletions([event.id])
@@ -7455,7 +7613,7 @@ struct ContentView: View {
         }
         // Do not acknowledge a recoverable journal, or publish an Activity
         // finish, until the actual idle snapshot has been accepted.
-        if syncHomeWidget() {
+        if syncHomeWidget(ending: event) {
             if journal != nil && (saved || !event.requiresHistoryRecord) {
                 FocusWidgetSharedStore.acknowledgePendingCompletions([event.id])
             }

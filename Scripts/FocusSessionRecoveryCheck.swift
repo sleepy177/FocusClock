@@ -234,6 +234,120 @@ struct FocusSessionRecoveryCheck {
         print("Host terminal ordering: 8 zero/short/break ends with no history or today increments, eight durable outcomes, unrelated legacy/queued IDs, original legacy first-end and corrupt-key guard, newer-owner protection.")
     }
 
+    static func checkVerifiedTimerTransitions(at now: Date, defaults: UserDefaults) throws {
+        let key = FocusWidgetSharedStore.snapshotKey
+        defaults.removeObject(forKey: key)
+        precondition(FocusWidgetSharedStore.readForMutation(in: nil) == nil)
+        let clean = FocusWidgetSharedStore.readForMutation(in: defaults)!
+        precondition(!clean.wasStored && !clean.knownIdle && !clean.mayRetireActivity(UUID()))
+        var first = clean.snapshot
+        first.start(at: now)
+        precondition(!FocusWidgetSharedStore.commit(first, basedOn: clean, in: nil))
+        precondition(defaults.object(forKey: key) == nil)
+        precondition(FocusWidgetSharedStore.commit(first, basedOn: clean, in: defaults))
+        let active = FocusWidgetSharedStore.readForMutation(in: defaults)!
+        precondition(active.wasStored && active.snapshot.matchesActiveOwner(first.sessionID, paused: false))
+        precondition(!active.mayRetireActivity(first.sessionID!) && active.mayRetireActivity(UUID()))
+        // Missing a sync hint is not a license to replace this real owner.
+        var staleStart = clean.snapshot
+        staleStart.start(at: now.addingTimeInterval(1))
+        precondition(!FocusWidgetSharedStore.commit(staleStart, basedOn: clean, in: defaults))
+        precondition(FocusWidgetSharedStore.readForMutation(in: defaults)?.snapshot.sessionID == first.sessionID)
+
+        var cases = 0
+        var observation = active
+        for mode in ["countdown", "stopwatch"] {
+            for isFocus in [false, true] {
+                // Set up a known idle terminal state with verified storage.
+                var idle = observation.snapshot
+                if idle.isRunning || idle.isPaused { _ = idle.finish(at: now.addingTimeInterval(120)) }
+                idle = idle.idleAfterOneTimeFocus()
+                idle.modeRaw = mode
+                idle.totalSeconds = 180
+                idle.updatedAt = now
+                precondition(FocusWidgetSharedStore.commit(idle, basedOn: observation, in: defaults))
+                let parked = FocusWidgetSharedStore.readForMutation(in: defaults)!
+                precondition(parked.knownIdle)
+                var run = parked.snapshot
+                run.start(at: now)
+                run.isFocusSession = isFocus
+                let id = run.sessionID!
+                precondition(FocusWidgetSharedStore.commit(run, basedOn: parked, in: defaults))
+                let running = FocusWidgetSharedStore.readForMutation(in: defaults)!
+                precondition(running.snapshot.matchesActiveOwner(id, paused: false))
+                var paused = running.snapshot
+                precondition(paused.toggle(at: now.addingTimeInterval(20)))
+                precondition(FocusWidgetSharedStore.commit(paused, basedOn: running, in: defaults))
+                let pauseRead = FocusWidgetSharedStore.readForMutation(in: defaults)!
+                precondition(pauseRead.snapshot.matchesActiveOwner(id, paused: true))
+                precondition(!pauseRead.snapshot.matchesActiveOwner(id, paused: false))
+                precondition(!FocusWidgetSharedStore.commit(run, basedOn: running, in: defaults))
+                precondition(pauseRead.snapshot.matchesActiveClock(id: id, running: false, paused: true,
+                    mode: mode, total: paused.totalSeconds, end: nil, start: nil, frozen: paused.frozenSeconds))
+                precondition(!pauseRead.snapshot.matchesActiveClock(id: id, running: false, paused: true,
+                    mode: mode, total: paused.totalSeconds, end: nil, start: nil, frozen: paused.frozenSeconds + 1))
+                var resumed = pauseRead.snapshot
+                precondition(resumed.toggle(at: now.addingTimeInterval(40)))
+                precondition(FocusWidgetSharedStore.commit(resumed, basedOn: pauseRead, in: defaults))
+                observation = FocusWidgetSharedStore.readForMutation(in: defaults)!
+                precondition(observation.snapshot.matchesActiveOwner(id, paused: false))
+                precondition(observation.snapshot.isFocusSession == isFocus)
+                precondition(observation.snapshot.matchesActiveClock(id: id, running: true, paused: false,
+                    mode: mode, total: resumed.totalSeconds, end: resumed.endDate, start: resumed.startDate,
+                    frozen: resumed.frozenSeconds + 4))
+                cases += 1
+            }
+        }
+        precondition(cases == 4)
+
+        // The raw data can remain unchanged while a terminal journal alters
+        // logical ownership. A previously read pause/resume cannot win.
+        var done = observation.snapshot
+        let endedNaturally = done.finish(at: now.addingTimeInterval(90))
+        let event = FocusWidgetPendingCompletion(snapshot: done, completedNaturally: endedNaturally)
+        let beforeRaw = defaults.data(forKey: key)
+        precondition(FocusWidgetSharedStore.enqueuePendingCompletion(event, in: defaults)?.id == event.id)
+        let endedRead = FocusWidgetSharedStore.readForMutation(in: defaults)!
+        precondition(defaults.data(forKey: key) == beforeRaw && endedRead.knownIdle)
+        precondition(endedRead.mayRetireActivity(event.id))
+        precondition(!endedRead.matches(observation))
+        var staleToggle = observation.snapshot
+        if staleToggle.toggle(at: now.addingTimeInterval(50)) {
+            precondition(!FocusWidgetSharedStore.commit(staleToggle, basedOn: observation, in: defaults))
+        }
+        precondition(FocusWidgetSharedStore.commit(done.idleAfterOneTimeFocus(), basedOn: endedRead, in: defaults))
+        precondition(FocusWidgetSharedStore.acknowledgePendingCompletions([event.id], in: defaults))
+
+        // A corrupt snapshot is not a clean idle timer and is never
+        // overwritten by a default start/save/activity retirement.
+        let corrupt = Data([0xff, 0xfe, 0x00])
+        defaults.set(corrupt, forKey: key)
+        precondition(FocusWidgetSharedStore.readForMutation(in: defaults) == nil)
+        precondition(!FocusWidgetSharedStore.save(.idle, in: defaults))
+        precondition(defaults.data(forKey: key) == corrupt)
+        var impossible = FocusWidgetSnapshot.idle
+        impossible.isRunning = true
+        impossible.endDate = nil
+        let bad = try JSONEncoder().encode(impossible)
+        defaults.set(bad, forKey: key)
+        precondition(FocusWidgetSharedStore.readForMutation(in: defaults) == nil)
+        precondition(!FocusWidgetSharedStore.save(.idle, in: defaults))
+        precondition(defaults.data(forKey: key) == bad)
+
+        var legacy = FocusWidgetSnapshot.idle
+        legacy.start(at: now)
+        legacy.sessionID = nil
+        let legacyBytes = try JSONEncoder().encode(legacy)
+        defaults.set(legacyBytes, forKey: key)
+        let old = FocusWidgetSharedStore.readForMutation(in: defaults)!
+        precondition(old.snapshot.isRunning && !old.mayRetireActivity(UUID()))
+        legacy.sessionID = UUID()
+        precondition(FocusWidgetSharedStore.commit(legacy, basedOn: old, in: defaults))
+        precondition(FocusWidgetSharedStore.readForMutation(in: defaults)?.snapshot.sessionID == legacy.sessionID)
+        defaults.removeObject(forKey: key)
+        print("Host verified timer transitions: clean/missing and failed stores, four focus/break countdown/stopwatch start-pause-resume cycles, stale start/phase rejection, same-raw terminal journal, corrupt/impossible snapshot retention and legacy owner normalization.")
+    }
+
     static func checkAtomicFocusRecords(root: URL, defaults: UserDefaults) throws {
         struct Item: Codable, Identifiable, Equatable { let id: Int }
         let key = FocusRecordStore.legacyKey
@@ -503,6 +617,7 @@ struct FocusSessionRecoveryCheck {
             try checkIndependentPlans(at: now, defaults: defaults)
             try checkCompletionJournal(at: now, defaults: defaults)
             try checkNoHistoryEndsAndLegacyOrdering(at: now, defaults: defaults)
+            try checkVerifiedTimerTransitions(at: now, defaults: defaults)
             try checkAtomicFocusRecords(root: root, defaults: defaults)
             checkCardSupport()
             let legacy = #"[{"role":"user","content":"legacy synthetic"},{"role":"assistant","content":"local synthetic","localOnly":true}]"#

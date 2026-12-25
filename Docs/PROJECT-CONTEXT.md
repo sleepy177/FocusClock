@@ -10,6 +10,14 @@
 核对时分支 HEAD：`df8d6dda400b74c58783c372c4e8a6261f4a3643`  
 稳定分支：`main`（禁止擅自修改、合并或重置）
 
+## 09:47 真实任务确认通过、圆润拉丝与首屏回归 — 2026-12-25 北京时间
+
+- #735 source `ff24822864f3dec0e34614bf99b888e3ac4098ff` run `51696432071` Release实成功。IPA artifact `17813845722` outer SHA `3fdb1da10fd6467faabcf5fefea6b1279f52f91e5c00d9a16d08b5ec8b88299c` 实下载核验两ZIP，**135426903 bytes SHA256 6d439465c2e992df957dddca2b048a1b3da1daa95e649ccf94bdb99b308ee350**。Unit artifact `17814162955` SHA `699fa70fb200be8f6fad3a003ec18fbcb48edc6e853cd6eed6cd2565bc28477e` 实验ZIP并解析Zstandard XCTest原记录 **137 tests, 0 failures**，真实多尺寸融合切线新测试pass (0.010s)。 
+- 独立真实 Swipe artifact `17816815279` SHA `5ab9e50522e9d6b842a27b86d10b04aca2b8154312494381b68d5e48bfc1576b` 实下载校验，**testTaskSwipeRevealsActionsAndRequiresConfirmation实际pass 104.538s**，实际重启240s允许窗口不再导致旧90s超时。独立 Rhythm job step 已success、artifact上传中；Online尚待执行，不能冒称对话通过。 
+- 实际静帧 artifact `17815180315` SHA `9fa728cc782e827c96beaa6568e4212ea7bdd9f6f91c32c18a9e16c4d7317f5a` 实下载，results.json中双主题7 route **14/14 captured**。light artifact `17814009101` SHA `94a0cd5df20449877cefaf44d4f28fd528625c93c5d8637e4c960df4c2276d6c` 5/6 pass、首Mori dock.4失败（实际runner初次启动81.69s才开始AX查询、第一次查询耗时11.24s，12s预算只能一次，不能断定真实Dock坏）。dark `17815741736` SHA `5313c06b061acc4636d7e336c86cf8dfe1e60c47555530d3daf7cf3e6572672a` **6/6 pass**含真正keyboard draft后关闭、返回原球和退出键盘。三份artifact实际ZIP验证、打开全部62张原生图；独立dark-tasks-mid.png原图颈口曲线现在圆滑且收颈真实连续，圆角比#729折线自然，满展开实际图中性卡几乎与背景相融仍需略增加分离。静态fixture不是实际手感，真实Swipe单独通过；不假称真机。
+- Local artifact `17815243288` SHA `7bbd8485ee242240c95d4121864f3e4d7d45cdf4b91e5bbe27529c598778f7fa` 实下载校验。实际XCTest仍failure :222 typed value predicate，但从原XCResult Data提取真实帧：**输入框显示清楚 Motion QA，软件键盘可见，蓝色焦点正确**，说明不是实际键盘输入失败；日志查询耗时3–5s，5s value predicate只执行一次，不能直接忽略或跳过旧assert。源 `f0999eb` 对已证实Native Button/TextField采用精确类型AX搜索，首Mori先等真实timer再等真实Dock，AX value等待25s保留原严格值断言，另加真实保存后row标识及title/category两个实际值都匹配的断言，继续检查后续导航，不使用模拟数据/跳过测试。 
+- `576ef6c` 针对真实全展开图：仅在原生独立中性玻璃lobes下加入与融合 contour 一致的0.055/0.035轻微填色和0.75pt quiet edge，非命中/非AX，不遮文字、不改动形状、同一真实glass，移除旧动作专有重复描边，保留fallback与红色删除。尚待同源真实验收。双预检增强要求值+真实保存，使用最终源20文件实际两gate均通过46 uniform/YAML通过。最新 source `e6f4eddeef1b6a6fbd99842e0e8217f04c1af7cb` #738 run `51704196580` queued。下一轮先查#735完整独立在线、Rhythm原记录与#738实际 build/units/UI/全展开原图。保持1/1目标，不重复发#729、不录像、不合并main（实际仍41c4adc...），Work5h100%、week39%、仅Dot支持send。
+ 
 ## 08:46 真正独立回归故障定位与自然拉丝修整 — 2026-12-25 北京时间
 
 - #729完整job `159755448038` 已结束，原始日志实查：local test failure `MoriVisualUITests.swift:221` 实际点新建任务、编辑器出现、键盘输入 Motion QA 后 title.value未包含文字；不是旧的 task.new not-hittable。Online test `:431` 真实先打开洞察/Mori，但 composer存在却不hittable，未真正发送网络请求，不能推断DeepSeek故障。独立 Swipe test 在模拟器重启 `bootstatus` 90s wrapper exit124，确切原始日志 Waiting on Data Migration/System App，不是删除确认业务断言。Dark visual首个dock.4命中失败仍待单独定位。

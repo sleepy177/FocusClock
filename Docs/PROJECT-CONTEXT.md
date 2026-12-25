@@ -10,6 +10,13 @@
 本次真机构建源码 `ee9ea8feb2d4dc4c4c8d8c06251066d2a68c04ab`
 稳定分支：`main`（禁止擅自修改、合并或重置）
 
+## 12 月 25 日 12:45 · 原生 Mori 输入框与真机编译交接
+
+- 用户在原 FocusClock 窗口最新明确要求：**停止一切模拟器测试、UI 测试、模拟器截图与录屏**，只做源码/静态审查、iPhone OS Release 编译、IPA 完整性校验，交付时只给 IPA 及 GitHub IPA 链接。旧 QA 记录仅作历史证据，禁止重新启动。用户拒绝 #745 自绘通知效果，#749 改回 SwiftUI List + swipeActions + 系统确认框；不将系统公开 API 说成完全等同通知中心专用动画。
+- 原窗口已完成，当前不在工作、不支持 send；5h Work 11%、week 25%，Dot 继续同一开发分支，不冒称 Astra。main 仍是 `41c4adc73f7888e806444b3792d71ef84c9ee17b`。#749 `ee9ea8f` run `51724692798` 实际 prepare_models+build success；本轮检查实际仅一份 artifact 17824522656 (outer SHA a8a113a43edfb452d32dd435a9e337cb636f30a690dc3ed780df9545b261ddd8)，原窗口已实核验及交付，不重复送包。
+- 此前 #741 在线实际 composer 出现但 native AX frame 仅20高，activation {-1,-1}；并非已发生网络失败。针对实证根因，`4bf4ae2` 改为原生 UIKit UITextView，直接承载真正的原生 AX identity 与整块 44pt 或更高可编辑区域，1–3行自然高度、超出内部滚动、原生选择/键盘与 send return、IME marked text 期间不覆盖输入、draft Binding、关闭/健康/发送主动释放 first responder；保留原玻璃、单色输入描边、权限同意、现有粒子与手势。placeholder 为唯一非交互/非 AX 的文案，不是可编辑贴层。参照 [Apple UIViewRepresentable](https://developer.apple.com/documentation/SwiftUI/UIViewRepresentable/) 与 [UITextViewDelegate](https://developer.apple.com/documentation/uikit/uitextviewdelegate/textview(_:shouldchangetextin:replacementtext:))。尚未真机验证，不把编译说成输入和联网成功。
+- `5950145` 仅保留以后用户授权时的原生 TextView 类型定位和真实44pt断言；不安排或运行模拟器。最终 `dd33a6af4dcc43bfcc87e2e3f7701dce8910a3ec` 新增原生编辑器静态契约，#752 run `51726649839` 正在进行，只运行 device Release 编译及静态校验，单一 IPA。下轮查真实编译日志、IPA 和签名/ZIP验证；如失败先修编译，不重新启用模拟器。继续检查快速 Dock 中间残影、Mori 全屏粒子回收纵长形状、用户真机反馈与可靠性；不擅改 main。
+
 ## 12 月 25 日 · 原生左滑与交付规则（覆盖下方历史计划）
 
 - 用户明确停止模拟器测试。不要再启动模拟器、截图、录屏或派发旧版测试流程。#743、#744、#745 的旧测试均已取消。只在开发分支做源码检查、iPhone OS Release 编译、IPA 完整性校验。保留用户自行签名的方式。

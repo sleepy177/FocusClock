@@ -3,6 +3,13 @@
 Date: 2026-12-23  
 Branch: `work/mori-life-system`
 
+## User reference — 2026-12-25 14:27 (Asia/Shanghai): parallax scrolling
+
+- [枯白啃设计：用上视差滚动，UI 立马精致](https://v.douyin.com/F_UFHVGFBhA/), resolves to [Douyin video](https://www.douyin.com/video/7721143172130147647). The public page returned no readable video/text; the transcript connector has exhausted its free allowance. Do not claim the exact example or video has been inspected. The user-provided title identifies the intended parallax principle.
+- Independently verified Apple’s [Create custom visual effects with SwiftUI](https://developer.apple.com/videos/play/wwdc2024/10151/) (3:15–3:26 illustrates an image traveling at a different rate inside its stationary clipping shape) and [scrollTransition](https://developer.apple.com/documentation/swiftui/view/scrolltransition(_:axis:transition:)) / [VisualEffect](https://developer.apple.com/documentation/swiftui/visualeffect). Native scroll-driven visual effects can change presentation without changing layout.
+- Candidate for 知序: the subtle depth of an existing decorative/photo background on long insights scrolling, or within a future genuinely useful visual-card illustration. Use the actual scroll position, bounded offset rather than time-loop animation; a slower background than content; unchanged text and card geometry; no new ornamental images just to manufacture parallax. If a user-selected photo is moved, its existing crop must retain coverage at both limits. Respect Reduce Motion and background appearance preferences. Keep the Mori orb and date source geometries accurate, avoid moving data charts, labels, buttons, swipe hit areas or keyboard chrome. Do not add a parallax layer that hides content or conflicts with the progressive frost. No simulator testing or screen recording per current user instruction.
+- Implement only after reviewing the active development branch's scrolling/backdrop ownership and current device Release. The effect should remain subordinate to the existing information hierarchy. The reference is a design inspiration, not a requirement to recreate protected media or every motion in the author’s example.
+
 ## Visual reset — 2026-12-25 00:18 (Asia/Shanghai)
 
 The user rejected delivered #644 on actual device and reiterated learning Claude and Gemini's aesthetic judgment. #644's successful compiler/121 unit tests were not proof of acceptable visual design. Do not send incremental IPA merely because it compiled. Do not add decoration to disguise visual defects, or remove required interactions.

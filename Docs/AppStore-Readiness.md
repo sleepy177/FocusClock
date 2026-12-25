@@ -2,11 +2,11 @@
 
 这是一份提审前检查表，不代表已签名、已在 App Store Connect 创建记录或已提交审核。当前开发分支继续使用用户认可的 unsigned iPhoneOS Release IPA；正式上传由用户后续明确授权，main 不动。
 
-## 已具备（以实际源码 / #776 的构建证据为准）
+## 已具备（以实际源码 / #781 的构建证据为准）
 
 - Xcode 26.6 / iOS 26 SDK 的设备 Release 构建，iOS 最低 17.0；App 与 Widget 的 ARM64 可执行文件、原生 Metal 和两个离线模型均已打包查验。
 - App 的正式 bundle ID 在 `project.yml` 为 `com.focusclock.user.app`，Widget 为同前缀的 `.widget`。已有 App Group、HealthKit、Live Activities 配置；两 target 均含正确命名的 `PrivacyInfo.xcprivacy`，分别声明所用 UserDefaults reason。App manifest 还申报 Other User Content。真实签名和设备权限不由这些源码声明单独证明。
-- 默认离线可用；在线模式、健康数据各自独立授权。Worker 代码没有主动记录请求正文；使用 Cloudflare IP 限流并转发到 DeepSeek。不能仅凭本地代码推断云平台或上游保留策略，也不承诺绝对零收集。
+- 默认离线可用；在线模式、健康数据各自独立授权。Mori 外观颜色为本机偏好，实际 #781 二进制包含新偏好 key，沿用主 App 已申报的自身设置 UserDefaults reason，不加入聊天/健康数据处理。Worker 代码没有主动记录请求正文；使用 Cloudflare IP 限流并转发到 DeepSeek。不能仅凭本地代码推断云平台或上游保留策略，也不承诺绝对零收集。
 
 ## 提审还必须完成
 

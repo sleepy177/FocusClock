@@ -2,15 +2,15 @@
 
 这是一份提审前检查表，不代表已签名、已在 App Store Connect 创建记录或已提交审核。当前开发分支继续使用用户认可的 unsigned iPhoneOS Release IPA；正式上传由用户后续明确授权，main 不动。
 
-## 已具备（以实际源码 / #793 的构建证据为准）
+## 已具备（以实际源码 / #794 的构建证据为准）
 
 - Xcode 26.6 / iOS 26 SDK 的设备 Release 构建，iOS 最低 17.0；App 与 Widget 的 ARM64 可执行文件、原生 Metal 和两个离线模型均已打包查验。
 - App 的正式 bundle ID 在 `project.yml` 为 `com.focusclock.user.app`，Widget 为同前缀的 `.widget`。已有 App Group、HealthKit、Live Activities 配置；两 target 均含正确命名的 `PrivacyInfo.xcprivacy`，分别声明所用 UserDefaults reason。App manifest 还申报 Other User Content。真实签名和设备权限不由这些源码声明单独证明。
 - 默认离线可用；在线模式、健康数据各自独立授权。Mori 外观颜色为本机偏好，实际 #791 二进制包含新偏好 key，沿用主 App 已申报的自身设置 UserDefaults reason，不加入聊天/健康数据处理。Worker 代码没有主动记录请求正文；使用 Cloudflare IP 限流并转发到 DeepSeek。不能仅凭本地代码推断云平台或上游保留策略，也不承诺绝对零收集。
 
-- #791 新增独立本机task/history逐行损坏与重复ID恢复、原字符串备份后才保存，以及widget入队完成仅经应用历史回读成功后ack；真实宿主12未来计划/历史归属重启和两集合恢复已过，不能据此宣称数据断电级持久。正式设备应验证迁移/损坏恢复、部份历史保留，并查实际本App本地完成写失败及现代widget journal失败处理；目前正式签名及提交均未进行。最新#793完整验包135765426字节，主App及Widget ARM64未签名、两份PrivacyInfo及双模型/Metal均实际核验。
+- #791 新增独立本机task/history逐行损坏与重复ID恢复、原字符串备份后才保存，以及widget入队完成仅经应用历史回读成功后ack；真实宿主12未来计划/历史归属重启和两集合恢复已过，不能据此宣称数据断电级持久。正式设备应验证迁移/损坏恢复、部份历史保留，并查实际本App本地完成写失败及现代widget journal失败处理；目前正式签名及提交均未进行。最新#794完整验包135789813字节，主App及Widget ARM64未签名、两份PrivacyInfo及双模型/Metal均实际核验。
 
-- #792 新的专注历史App私有保护文件路径、真实同目录原子替换及临时写同步、原始损坏字节先备份，旧偏好迁移后权威文件优先；真实Mac Host实际损坏/迁移/删除/不可写全部通过。维持专注历史原有系统备份政策（不同于专门备份排除的Mori对话），仅本App保留可选readiness数据，不加入共享Widget journal。#793真实Mac新增8无记录短轮/休息终止、8双写结果、不同ID legacy与queue、损坏key与新owner策略过，实际设备文件保护/开始暂停/终止/断电测试未做，不能宣称完整持久性保证。
+- #792 新的专注历史App私有保护文件路径、真实同目录原子替换及临时写同步、原始损坏字节先备份，旧偏好迁移后权威文件优先；真实Mac Host实际损坏/迁移/删除/不可写全部通过。维持专注历史原有系统备份政策（不同于专门备份排除的Mori对话），仅本App保留可选readiness数据，不加入共享Widget journal。#793真实Mac新增8无记录短轮/休息终止、8双写结果、不同ID legacy与queue、损坏key与新owner策略过，#794实际Mac新增4组开始暂停继续、缺/失败/损坏存储、旧owner/phase及同raw终止回归并正常iPhoneOS Release通过；实际设备文件保护/开始暂停/终止/断电测试未做，不能宣称完整持久性保证。
 
 ## 12 月 25 日 · 中国大陆 storefront 新增合规阻断（仅事实与待选方案，不是产品变更）
 

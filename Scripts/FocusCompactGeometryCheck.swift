@@ -9,6 +9,7 @@ struct FocusCompactGeometryCheck {
     static func main() {
         checkCompactGeometryAndCadence()
         checkRemainingNativeControls()
+        checkIdleWheelPublication()
     }
 
     // Keep each new Foundation regression a small independently typed
@@ -169,4 +170,50 @@ struct FocusCompactGeometryCheck {
         print("Host native control layout and adjustable wheels: \(samples) compact/AX photo, chart, menu and safe hour-minute adjustment cases; no graphics runtime invoked.")
     }
 
+
+
+    private static func checkIdleWheelPublication() {
+        var checks = 0
+        func check(_ condition: @autoclosure () -> Bool, _ detail: String) {
+            precondition(condition(), detail)
+            checks += 1
+        }
+        var gate = FocusIdleWheelPublicationGate()
+        check(gate.pending == nil, "no pending ordinary edit at launch")
+        let one = gate.stage(minutes: 10)
+        check(one.minutes == 10 && gate.stage(minutes: 10) == one, "identical pending minute coalesced")
+        check(gate.disposition(for: one, currentMinutes: 10, dragging: true, foreground: true, explicitBoundary: false) == .wait, "moving wheel never publishes")
+        check(gate.disposition(for: one, currentMinutes: 10, dragging: false, foreground: false, explicitBoundary: false) == .wait, "inactive delayed work does not publish")
+        check(gate.disposition(for: one, currentMinutes: 10, dragging: false, foreground: true, explicitBoundary: false) == .publish, "real settled current plan")
+        check(gate.disposition(for: one, currentMinutes: 10, dragging: true, foreground: false, explicitBoundary: true) == .publish, "explicit exit/background can settle its last actual choice")
+        let two = gate.stage(minutes: 18)
+        check(two != one && gate.pending == two, "newer minute replaces queued choice")
+        check(gate.disposition(for: one, currentMinutes: 18, dragging: false, foreground: true, explicitBoundary: true) == .superseded, "stale callback never publishes")
+        gate.discard(one)
+        check(gate.pending == two, "stale callback cannot discard newer choice")
+        check(!gate.confirm(one, committedSeconds: 600, verified: true) && gate.pending == two, "stale success can't clear new ticket")
+        check(gate.disposition(for: two, currentMinutes: nil, dragging: false, foreground: true, explicitBoundary: true) == .superseded, "nonordinary or active Widget owner supersedes idle ticket")
+        check(gate.disposition(for: two, currentMinutes: 19, dragging: false, foreground: true, explicitBoundary: true) == .superseded, "more recent actual plan wins")
+        check(!gate.confirm(two, committedSeconds: 1080, verified: false) && gate.pending == two, "failed shared write retains exact latest plan")
+        check(!gate.confirm(two, committedSeconds: 1079, verified: true) && gate.pending == two, "wrong committed seconds cannot acknowledge")
+        check(!gate.confirm(two, committedSeconds: nil, verified: true) && gate.pending == two, "different committed clock cannot acknowledge")
+        check(gate.confirm(two, committedSeconds: 1080, verified: true), "only exact verified idle plan acknowledges")
+        check(gate.pending == nil, "successful publish clears queued work")
+        let later = gate.stage(minutes: 18)
+        check(later != two, "same value in a later generation isn't a stale callback")
+        gate.cancel()
+        check(gate.pending == nil && gate.disposition(for: later, currentMinutes: 18, dragging: false, foreground: true, explicitBoundary: true) == .superseded, "actual Start or explicit switch cancels idle work")
+        let boundedLow = gate.stage(minutes: Int.min)
+        check(boundedLow.minutes == 1, "bounds protect invalid minute")
+        let boundedHigh = gate.stage(minutes: Int.max)
+        check(boundedHigh.minutes == 720, "upper bound")
+        gate.discard(boundedHigh)
+        check(gate.pending == nil, "current superseded choice can be removed")
+        for hours in [false, true] {
+            for minutes in [false, true] {
+                check(FocusIdleWheelPublicationGate.anyWheelDragging(hours: hours, minutes: minutes) == (hours || minutes), "both wheels jointly own settling")
+            }
+        }
+        print("Host idle wheel publication: \(checks) real pure coalescing, exact commit acknowledgment, stale generation, explicit boundary, both-wheel activity and failure cases. No actual WidgetKit or notification calls.")
+    }
 }

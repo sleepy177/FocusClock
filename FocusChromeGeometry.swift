@@ -280,3 +280,48 @@ enum MoriThinkingRingReference {
                 0.060 + 0.014 * breath, 0.80 + 0.10 * breath)
     }
 }
+
+
+/// Coalesce only an ordinary idle wheel draft. The app retains immediate
+/// local digits; this ticket never establishes a shared active timer owner.
+/// The actual caller must still validate and commit the widget snapshot.
+struct FocusIdleWheelPublicationGate: Equatable {
+    struct Ticket: Equatable {
+        let sequence: UInt64
+        let minutes: Int
+    }
+    enum Disposition: Equatable { case superseded, wait, publish }
+    private var sequence: UInt64 = 0
+    private(set) var pending: Ticket?
+
+    @discardableResult
+    mutating func stage(minutes: Int) -> Ticket {
+        let bounded = min(720, max(1, minutes))
+        if let pending, pending.minutes == bounded { return pending }
+        sequence &+= 1
+        let next = Ticket(sequence: sequence, minutes: bounded)
+        pending = next
+        return next
+    }
+
+    func disposition(for ticket: Ticket, currentMinutes: Int?, dragging: Bool,
+                     foreground: Bool, explicitBoundary: Bool) -> Disposition {
+        guard pending == ticket, currentMinutes == ticket.minutes else { return .superseded }
+        return explicitBoundary || (foreground && !dragging) ? .publish : .wait
+    }
+
+    @discardableResult
+    mutating func confirm(_ ticket: Ticket, committedSeconds: Int?, verified: Bool) -> Bool {
+        guard verified, pending == ticket, committedSeconds == ticket.minutes * 60 else { return false }
+        pending = nil
+        return true
+    }
+
+    mutating func discard(_ ticket: Ticket) {
+        if pending == ticket { pending = nil }
+    }
+
+    mutating func cancel() { pending = nil }
+
+    static func anyWheelDragging(hours: Bool, minutes: Bool) -> Bool { hours || minutes }
+}

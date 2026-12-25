@@ -189,6 +189,13 @@ jobs:
           chat_bubble = app[app.index("private struct MoriChatBubble"):app.index("/// Each real card keeps", app.index("private struct MoriChatBubble"))]
           native_swipe = app[app.index("struct NativeSwipeRow"):app.index("// MARK: - Readiness", app.index("struct NativeSwipeRow"))]
           health_tile = app[app.index("private func healthMetricTile"):app.index("private func localized(zh:", app.index("private func healthMetricTile"))]
+          wheel_card = app[app.index("private struct InlineDurationWheelCard"):app.index("// MARK: - Frosted Dock")]
+          timer_tab = app[app.index("private func timerTabView"):app.index("private func ringDialSection")]
+          wheel_live_change = timer_tab[timer_tab.index("onLiveChange: { newTotalMins"):timer_tab.index("onDone: {")]
+          ordinary_wheel = app[app.index("private var currentOrdinaryWheelMinutes"):app.index("private func scheduleTimerTaskDurationCommit")]
+          widget_publish = app[app.index("private func syncHomeWidget"):app.index("private func switchMode(to newMode")]
+          localized_health_reasons = app[app.index("func healthReadinessReason(_ reasons"):app.index("func readinessManualReason")]
+
 
           background_storage = pathlib.Path("FocusBackgroundFileStorage.swift").read_text()
           background_codec = pathlib.Path("FocusBackgroundImageCodec.swift").read_text()
@@ -706,6 +713,29 @@ jobs:
                   and ".accessibilityValue(appRedactionReasons.contains(.privacy) ? " + '""' + " : task.title)" in app
                   and all(x in app for x in ("Text(rec.title)", "Text(taskName)", "Text(l10n.formatShortDuration(rec.durationSeconds))", "Text(effectiveReason)", ".privacySensitive(effectiveLevel != nil)", "Text(statusSubtitle + \" · \" + activeSessionTaskTitle)"))
                   and ".redacted(reason:" not in app and ".redacted(reason:" not in tasks,
+              "Ordinary wheel changes only update local live digits and coalesce the verified newest idle plan":
+                  "rememberOrdinaryFocusPlan()" in wheel_live_change
+                  and "stageOrdinaryWheelPublication(minutes: clamped)" in wheel_live_change
+                  and "syncHomeWidget()" not in wheel_live_change
+                  and all(x in ordinary_wheel for x in ("!isRunning, !isPaused, !isBreakMode, mode == .countdown", "totalSessionSeconds == focusMinutes * 60", "remainingSeconds == totalSessionSeconds", "Task.sleep(for: .milliseconds(320))", "ordinaryWheelPublication.pending == ticket", "explicitBoundary: explicitBoundary", "let committed = syncHomeWidget()", "ordinaryWheelPublication.confirm(ticket, committedSeconds: snapshot.totalSeconds, verified: true)", "snapshot.nextPlan == nil", "snapshot.frozenSeconds == snapshot.totalSeconds"))
+                  and widget_publish.index("guard FocusWidgetSharedStore.commit(proposed, basedOn: observed)") < widget_publish.index("acknowledgeOrdinaryWheelPublication(proposed)") < widget_publish.index("WidgetCenter.shared.reloadAllTimelines()")
+                  and foreground_start.index("guard FocusWidgetSharedStore.commit(proposed, basedOn: observed)") < foreground_start.index("cancelOrdinaryWheelPublication()") < foreground_start.index("activeSessionIdentity = proposed.sessionID")
+                  and app.count("flushOrdinaryWheelPublication(explicitBoundary: true)") >= 5
+                  and "scheduleOrdinaryWheelPublication()" in app
+                  and all(x in wheel_card for x in ("isDragging: $hourWheelDragging", "isDragging: $minuteWheelDragging", "FocusIdleWheelPublicationGate.anyWheelDragging(hours: hourWheelDragging, minutes: minuteWheelDragging)", ".onChange(of: anyWheelDragging)"))
+                  and ".transition(accessibilityReduceMotion ? .identity : .asymmetric" in timer_tab
+                  and "withAnimation(accessibilityReduceMotion ? nil : .spring" in timer_tab
+                  and all(x in chrome_geometry for x in ("struct FocusIdleWheelPublicationGate", "currentMinutes == ticket.minutes", "pending == ticket", "verified, pending == ticket", "committedSeconds == ticket.minutes * 60", "hours || minutes"))
+                  and all(x in compact_host for x in ("Host idle wheel publication", "stale callback cannot discard newer choice", "failed shared write retains exact latest plan", "actual Start or explicit switch cancels idle work")),
+              "Current health reasons are structured and dynamically translated without a new read or changing score":
+                  "enum FocusHealthReadinessReason: Equatable" in insights_policy
+                  and all(x in insights_policy for x in ("FocusHealthReadinessReasonPolicy", "percent < -10", "delta > 5", "ratio < 0.8", "load > 1.4"))
+                  and "return snapshot?.reason" not in app
+                  and all(x in app for x in ("guard let reading = currentReading, reading.snapshot != nil", "return reading.signals.reasonParts", "healthReasons: healthKitEnabled ? healthKit.currentReadinessReasons : nil", "guard snapshot != nil, let healthReasons else", "return l10n.healthReadinessReason(healthReasons)", "if let m = manualLevel { return l10n.readinessManualReason(m) }", "computedScore < 45 ? .low : (computedScore > 72 ? .high : .moderate)"))
+                  and all(x in localized_health_reasons for x in ("case .sleepBelow", "case .sleepNearUsual", "case .restingAbove", "case .variabilityBelow", "case .activityAbove", "case .nearBaseline", "Sleep was", "수면이 평소보다", "睡眠が普段より", "Сон на"))
+                  and localized_health_reasons.count("return t(zh:") == 6
+                  and app.count("healthKit.refresh()") == 4
+                  and "Host structured health reasons" in health_scope_host and "exact original sleep threshold/truncation" in health_scope_host,
               "All eight HealthKit reads share one dated scope, stale readings never become today's data":
                   health_service.count("(store: hkStore, scope: scope)") == 8
                   and health_queries.count("scope: FocusHealthReadScope") == 8

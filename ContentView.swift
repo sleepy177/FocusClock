@@ -531,6 +531,28 @@ struct L10n {
     var readinessUseOriginal: String { t(zh: "按原计划", en: "Use Original", ko: "원래대로", ja: "元の計画", ru: "Как обычно") }
     var readinessAuto: String { t(zh: "自动", en: "Auto", ko: "자동", ja: "自動", ru: "Авто") }
     var readinessNoData: String { t(zh: "数据不足，按你平时节奏来", en: "Not enough data, use your usual pace", ko: "데이터 부족, 평소대로", ja: "データ不足、いつものペースで", ru: "Мало данных, обычный темп") }
+    func healthReadinessReason(_ reasons: [FocusHealthReadinessReason]) -> String {
+        // Translate the current structured reasons whenever the in-app
+        // language changes; never trigger another HealthKit read for this.
+        let phrases = reasons.map { reason -> String in
+            switch reason {
+            case .sleepBelow(let percent):
+                return t(zh: "睡眠比平时少 \(percent)%", en: "Sleep was \(percent)% below usual", ko: "수면이 평소보다 \(percent)% 적음", ja: "睡眠が普段より \(percent)% 少ない", ru: "Сон на \(percent)% короче обычного")
+            case .sleepNearUsual:
+                return t(zh: "睡眠接近平时", en: "Sleep was close to usual", ko: "수면이 평소와 비슷함", ja: "睡眠は普段に近い", ru: "Сон близок к обычному")
+            case .restingAbove(let bpm):
+                return t(zh: "静息心率比平时高 \(bpm) bpm", en: "Resting heart rate \(bpm) bpm above usual", ko: "안정 시 심박수가 평소보다 \(bpm) bpm 높음", ja: "安静時心拍数が普段より \(bpm) bpm 高い", ru: "Пульс в покое на \(bpm) уд/мин выше обычного")
+            case .variabilityBelow:
+                return t(zh: "HRV 低于平时", en: "HRV below usual", ko: "HRV가 평소보다 낮음", ja: "HRVが普段より低い", ru: "HRV ниже обычного")
+            case .activityAbove:
+                return t(zh: "昨天活动量偏高", en: "Yesterday's activity was higher than usual", ko: "어제 활동량이 평소보다 많음", ja: "昨日の活動量が普段より多い", ru: "Вчера активность была выше обычной")
+            case .nearBaseline:
+                return t(zh: "数据接近你平时基线", en: "Readings are close to your usual baseline", ko: "데이터가 평소 기준선과 비슷함", ja: "普段の基準値に近い", ru: "Показатели близки к вашему обычному уровню")
+            }
+        }
+        let separator = lang == .zhHans ? "，" : (lang == .ja ? "、" : ", ")
+        return phrases.isEmpty ? readinessNoData : phrases.joined(separator: separator)
+    }
     func readinessManualReason(_ level: ReadinessLevel) -> String {
         switch level {
         case .low: return t(zh: "你手动标记为偏低", en: "You marked low", ko: "낮음으로 표시", ja: "低めとマーク", ru: "Отмечено низкое")
@@ -704,6 +726,11 @@ struct ReadinessSignals: Codable, Equatable {
     // the user's own baseline; a single metric must never drive a strong label.
     var hasEnoughForReadiness: Bool {
         [sleepRatio, rhrDelta, hrvRatio, yesterdayLoad].compactMap { $0 }.count >= 2
+    }
+
+    var reasonParts: [FocusHealthReadinessReason] {
+        FocusHealthReadinessReasonPolicy.reasons(sleepRatio: sleepRatio, rhrDelta: rhrDelta,
+            hrvRatio: hrvRatio, yesterdayLoad: yesterdayLoad)
     }
 }
 
@@ -2003,6 +2030,11 @@ private struct InlineDurationWheelCard: View {
     let onLiveChange: (Int) -> Void
     let onDone: () -> Void
     @Environment(\.dynamicTypeSize) private var textSize
+    @State private var hourWheelDragging = false
+    @State private var minuteWheelDragging = false
+    private var anyWheelDragging: Bool {
+        FocusIdleWheelPublicationGate.anyWheelDragging(hours: hourWheelDragging, minutes: minuteWheelDragging)
+    }
     var body: some View {
         let compact = FocusCompactGeometry.compactControls(width: max(0, availableWidth - 32),
             accessibilityText: textSize.isAccessibilitySize, minimum: 180)
@@ -2028,11 +2060,11 @@ private struct InlineDurationWheelCard: View {
             wheelLayout {
 #if canImport(UIKit)
                 LegacyPickerBox(range: 0...12, unit: l10n.hourUnitShort, accessibilityTitle: l10n.timerHoursLabel,
-                    selection: $hours, isDragging: $isDraggingWheel) { newH in
+                    selection: $hours, isDragging: $hourWheelDragging) { newH in
                     onLiveChange(max(0, newH * 60 + minutes))
                 }
                 LegacyPickerBox(range: 0...59, unit: l10n.minuteUnitShort, accessibilityTitle: l10n.timerMinutesLabel,
-                    selection: $minutes, isDragging: $isDraggingWheel) { newM in
+                    selection: $minutes, isDragging: $minuteWheelDragging) { newM in
                     onLiveChange(max(0, hours * 60 + newM))
                 }
 #endif
@@ -2040,6 +2072,12 @@ private struct InlineDurationWheelCard: View {
         }
         .padding(16)
         .focusContentSurface(colorScheme: colorScheme, cornerRadius: AppRadius.card)
+        .onChange(of: anyWheelDragging) { _, dragging in isDraggingWheel = dragging }
+        .onDisappear {
+            hourWheelDragging = false
+            minuteWheelDragging = false
+            isDraggingWheel = false
+        }
     }
 }
 
@@ -2089,7 +2127,9 @@ enum ReadinessEngine {
     static func evaluate(_ s: ReadinessSignals) -> ReadinessSnapshot {
         let computedScore = score(s)
         let level: ReadinessLevel = computedScore < 45 ? .low : (computedScore > 72 ? .high : .moderate)
-        let reasonText = reason(s)
+        // Keep the compatibility field for the old value model, but the
+        // actual UI uses the current structured reasons in its chosen language.
+        let reasonText = L10n(lang: .zhHans).healthReadinessReason(s.reasonParts)
         switch level {
         case .low:
             return ReadinessSnapshot(level: .low, reason: reasonText, recommendedFocusMinutes: 8, recommendedBreakMinutes: 5, suggestedStartAction: "先做 8 分钟，只完成第一小步", generatedAt: Date(), source: "healthkit")
@@ -2120,17 +2160,6 @@ enum ReadinessEngine {
         }
         guard totalWeight > 0 else { return 60 }
         return max(0, min(100, 60.0 + delta / totalWeight))
-    }
-    private static func reason(_ s: ReadinessSignals) -> String {
-        var parts: [String] = []
-        if let r = s.sleepRatio {
-            let pct = Int((r - 1.0) * 100)
-            parts.append(pct < -10 ? "睡眠比平时少 \(abs(pct))%" : "睡眠接近平时")
-        }
-        if let d = s.rhrDelta, d > 5 { parts.append("静息心率比平时高 \(Int(d)) bpm") }
-        if let h = s.hrvRatio, h < 0.8 { parts.append("HRV 低于平时") }
-        if let l = s.yesterdayLoad, l > 1.4 { parts.append("昨天活动量偏高") }
-        return parts.isEmpty ? "数据接近你平时基线" : parts.joined(separator: "，")
     }
     static func recommendMinutes(for load: CognitiveLoad, level: ReadinessLevel) -> Int {
         switch (load, level) {
@@ -2172,6 +2201,10 @@ final class HealthKitService: ObservableObject {
     }
     var snapshot: ReadinessSnapshot? { currentReading?.snapshot }
     var latestSignals: ReadinessSignals? { currentReading?.signals }
+    var currentReadinessReasons: [FocusHealthReadinessReason]? {
+        guard let reading = currentReading, reading.snapshot != nil else { return nil }
+        return reading.signals.reasonParts
+    }
     var needsCurrentReading: Bool {
         hasRequestedAuthorization && (expiredReading || (reading != nil && currentReading == nil))
     }
@@ -4507,6 +4540,7 @@ private struct MoriCardWarp: AnimatableModifier {
 
 private struct ReadinessCard: View {
     let snapshot: ReadinessSnapshot?
+    let healthReasons: [FocusHealthReadinessReason]?
     let manualLevel: ReadinessLevel?
     let useLiquidGlass: Bool
     let colorScheme: ColorScheme
@@ -4637,7 +4671,8 @@ private struct ReadinessCard: View {
     private var effectiveLevel: ReadinessLevel? { manualLevel ?? snapshot?.level }
     private var effectiveReason: String {
         if let m = manualLevel { return l10n.readinessManualReason(m) }
-        return snapshot?.reason ?? l10n.readinessNoData
+        guard snapshot != nil, let healthReasons else { return l10n.readinessNoData }
+        return l10n.healthReadinessReason(healthReasons)
     }
     private var effectiveSuggestion: String? {
         if let m = manualLevel { return l10n.readinessSuggestion(for: m) }
@@ -4703,6 +4738,8 @@ struct ContentView: View {
     @State private var pendingTimerTaskID: UUID?
     @State private var pendingTimerTaskMinutes: Int?
     @State private var timerTaskDurationWork: Task<Void, Never>?
+    @State private var ordinaryWheelPublication = FocusIdleWheelPublicationGate()
+    @State private var ordinaryWheelPublicationWork: Task<Void, Never>?
     @AppStorage("focusclock.timer.ordinaryMinutes.v1") private var ordinaryFocusMinutes = 0
     @AppStorage("focusclock.timer.ordinaryMode.v1") private var ordinaryFocusModeRaw = ""
     @State private var focusRecordsReady = false
@@ -5694,7 +5731,13 @@ struct ContentView: View {
             if scenePhase == .active { syncHomeWidget() }
         }
         .onChange(of: isDraggingWheel) { _, active in
-            if !active { scheduleTimerTaskDurationCommit() }
+            if active {
+                ordinaryWheelPublicationWork?.cancel()
+                ordinaryWheelPublicationWork = nil
+            } else {
+                scheduleTimerTaskDurationCommit()
+                scheduleOrdinaryWheelPublication()
+            }
         }
         .onChange(of: moriConversation) { _, _ in
             if moriHistoryReady { _ = persistMoriHistory() }
@@ -5704,6 +5747,7 @@ struct ContentView: View {
         pendingEndSessionID = nil
         confirmDeleteBgID = nil; confirmDeleteBgTask?.cancel()
         _ = commitPendingTimerTaskDuration()
+        _ = flushOrdinaryWheelPublication(explicitBoundary: true)
         showDurationWheel = false; isDraggingWheel = false
         timelinePath.removeAll()
         resetStatsDayPresentation()
@@ -5718,6 +5762,7 @@ struct ContentView: View {
         if newPhase == .background {
             completionNotificationManager.noteBackground()
             _ = commitPendingTimerTaskDuration()
+            _ = flushOrdinaryWheelPublication(explicitBoundary: true)
             settleInterruptedMoriTransition()
             FocusCompletionNotificationCoordinator.reconcile()
         }
@@ -5762,7 +5807,15 @@ struct ContentView: View {
                 settleInterruptedMoriTransition()
             }
         }
-        .onDisappear { pendingEndSessionID = nil; confirmDeleteBgTask?.cancel(); mottoResetTask?.cancel(); photoLoadTask?.cancel(); cancelBackgroundGalleryWork(); timerTaskDurationWork?.cancel(); settleInterruptedMoriTransition(); resetStatsDayPresentation() }
+        .onDisappear {
+            pendingEndSessionID = nil
+            confirmDeleteBgTask?.cancel(); mottoResetTask?.cancel(); photoLoadTask?.cancel()
+            cancelBackgroundGalleryWork(); timerTaskDurationWork?.cancel()
+            _ = flushOrdinaryWheelPublication(explicitBoundary: true)
+            ordinaryWheelPublicationWork?.cancel()
+            ordinaryWheelPublicationWork = nil
+            settleInterruptedMoriTransition(); resetStatsDayPresentation()
+        }
         .onChange(of: selectedPhotoItem) { _, newItem in handlePhotoSelection(newItem) }
         .onChange(of: healthKit.snapshot) { _, current in
             // The current reading affects the live presentation only.
@@ -6488,20 +6541,26 @@ struct ContentView: View {
                                 pendingTimerTaskMinutes = clamped
                                 scheduleTimerTaskDurationCommit()
                             } else {
+                                // Keep local digits and the ordinary choice
+                                // immediate; publish only the coalesced plan.
                                 rememberOrdinaryFocusPlan()
-                                syncHomeWidget()
+                                stageOrdinaryWheelPublication(minutes: clamped)
                             }
                         },
                         onDone: {
                             guard commitPendingTimerTaskDuration() else { return }
                             hasConfiguredInitialDuration = true
                             isDraggingWheel = false
-                            syncHomeWidget()
-                            withAnimation(.spring(response: 0.42, dampingFraction: 0.82)) { showDurationWheel = false }
+                            if ordinaryWheelPublication.pending != nil {
+                                _ = flushOrdinaryWheelPublication(explicitBoundary: true)
+                            } else {
+                                syncHomeWidget()
+                            }
+                            withAnimation(accessibilityReduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.82)) { showDurationWheel = false }
                         }
                     )
                     .frame(maxWidth: profile.timerControlMaxWidth)
-                    .transition(.asymmetric(insertion: .scale(scale: 0.90, anchor: .center).combined(with: .opacity), removal: .scale(scale: 0.92, anchor: .center).combined(with: .opacity)))
+                    .transition(accessibilityReduceMotion ? .identity : .asymmetric(insertion: .scale(scale: 0.90, anchor: .center).combined(with: .opacity), removal: .scale(scale: 0.92, anchor: .center).combined(with: .opacity)))
                 }
 
                 actionButtons.frame(maxWidth: profile.timerControlMaxWidth)
@@ -6604,7 +6663,10 @@ struct ContentView: View {
         guard canAdjustDial else { return }
         let baseMins = max(1, totalSessionSeconds / 60)
         wheelHours = baseMins / 60; wheelMinutes = baseMins % 60
-        if showDurationWheel && !commitPendingTimerTaskDuration() { return }
+        if showDurationWheel {
+            guard commitPendingTimerTaskDuration() else { return }
+            _ = flushOrdinaryWheelPublication(explicitBoundary: true)
+        }
         withAnimation(accessibilityReduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.82)) {
             showDurationWheel.toggle()
         }
@@ -6789,6 +6851,7 @@ struct ContentView: View {
 
                 ReadinessCard(
                     snapshot: liveHealthReadiness,
+                    healthReasons: healthKitEnabled ? healthKit.currentReadinessReasons : nil,
                     manualLevel: manualReadiness,
                     useLiquidGlass: useLiquidGlass,
                     colorScheme: effectiveColorScheme,
@@ -8577,6 +8640,7 @@ struct ContentView: View {
             reportRecordStorageIssue()
             return false
         }
+        acknowledgeOrdinaryWheelPublication(proposed)
         WidgetCenter.shared.reloadAllTimelines()
         FocusCompletionNotificationCoordinator.reconcile()
         return true
@@ -8592,7 +8656,10 @@ struct ContentView: View {
             proposed[taskIndex].mode = newMode
             guard commitTasks(proposed) else { return }
         }
-        withAnimation(.compatSnappy(duration: 0.28)) {
+        // An explicitly different mode supersedes the unlinked wheel
+        // publish ticket. Keep the user's ordinary duration preference.
+        cancelOrdinaryWheelPublication()
+        withAnimation(accessibilityReduceMotion ? nil : .compatSnappy(duration: 0.28)) {
             mode = newMode; showDurationWheel = false; isDraggingWheel = false
             pendingEndSessionID = nil
             targetEndDate = nil; sessionStartDate = nil; accumulatedElapsedSeconds = 0
@@ -8652,6 +8719,9 @@ struct ContentView: View {
             reconcileStoredTimerIfNeeded()
             return
         }
+        // Start committed the newest actual local choice atomically, so
+        // no delayed idle wheel publication may follow this active owner.
+        cancelOrdinaryWheelPublication()
         activeSessionIdentity = proposed.sessionID
         hasStartedSessionBefore = true
         pendingEndSessionID = nil
@@ -9042,6 +9112,7 @@ struct ContentView: View {
             loadRecordHistoryIfNeeded()
             handleWidgetCommand()
         }
+        _ = flushOrdinaryWheelPublication(explicitBoundary: true)
     }
 
     @discardableResult
@@ -9180,6 +9251,88 @@ struct ContentView: View {
         return true
     }
 
+    /// Only the ordinary, still-idle exact wheel choice is eligible for
+    /// later publication. A task, temporary suggestion, mode or active
+    /// Widget owner can supersede the ticket without losing the local plan.
+    private var currentOrdinaryWheelMinutes: Int? {
+        guard (1...720).contains(focusMinutes), selectedTaskID == nil, activeSessionTaskID == nil,
+              !isRunning, !isPaused, !isBreakMode, mode == .countdown,
+              totalSessionSeconds == focusMinutes * 60, remainingSeconds == totalSessionSeconds
+        else { return nil }
+        return focusMinutes
+    }
+
+    private func stageOrdinaryWheelPublication(minutes: Int) {
+        guard currentOrdinaryWheelMinutes == minutes else { return }
+        ordinaryWheelPublication.stage(minutes: minutes)
+        scheduleOrdinaryWheelPublication()
+    }
+
+    private func scheduleOrdinaryWheelPublication() {
+        ordinaryWheelPublicationWork?.cancel()
+        ordinaryWheelPublicationWork = nil
+        guard !isDraggingWheel, scenePhase == .active,
+              let ticket = ordinaryWheelPublication.pending else { return }
+        ordinaryWheelPublicationWork = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(320))
+            guard !Task.isCancelled, ordinaryWheelPublication.pending == ticket else { return }
+            _ = flushOrdinaryWheelPublication(explicitBoundary: false, ticket: ticket)
+        }
+    }
+
+    @discardableResult
+    private func flushOrdinaryWheelPublication(explicitBoundary: Bool,
+                                               ticket supplied: FocusIdleWheelPublicationGate.Ticket? = nil) -> Bool {
+        guard let ticket = supplied ?? ordinaryWheelPublication.pending else { return true }
+        switch ordinaryWheelPublication.disposition(for: ticket, currentMinutes: currentOrdinaryWheelMinutes,
+                dragging: isDraggingWheel, foreground: scenePhase == .active,
+                explicitBoundary: explicitBoundary) {
+        case .superseded:
+            // A delayed callback must not discard a newer selection.
+            if ordinaryWheelPublication.pending == ticket {
+                ordinaryWheelPublication.discard(ticket)
+                ordinaryWheelPublicationWork?.cancel(); ordinaryWheelPublicationWork = nil
+            }
+            return false
+        case .wait:
+            return false
+        case .publish:
+            ordinaryWheelPublicationWork?.cancel(); ordinaryWheelPublicationWork = nil
+            // Reuses the real shared-store observed-owner guard, readback,
+            // Widget reload and reminder reconciliation, only once settled.
+            let committed = syncHomeWidget()
+            if ordinaryWheelPublication.pending == ticket {
+                if currentOrdinaryWheelMinutes != ticket.minutes {
+                    ordinaryWheelPublication.discard(ticket)
+                } else if committed {
+                    // An unreadable board can require preserving an older
+                    // linked shared plan. That was not this ticket.
+                    reportRecordStorageIssue()
+                }
+                return false
+            }
+            return committed
+        }
+    }
+
+    private func acknowledgeOrdinaryWheelPublication(_ snapshot: FocusWidgetSnapshot) {
+        guard let ticket = ordinaryWheelPublication.pending,
+              !snapshot.isRunning, !snapshot.isPaused, snapshot.taskID == nil,
+              snapshot.modeRaw == "countdown", snapshot.isFocusSession == true,
+              snapshot.nextPlan == nil, snapshot.restoreAfterFocusSeconds == nil,
+              snapshot.frozenSeconds == snapshot.totalSeconds else { return }
+        // Only the actual exact verified idle write may consume the ticket.
+        if ordinaryWheelPublication.confirm(ticket, committedSeconds: snapshot.totalSeconds, verified: true) {
+            ordinaryWheelPublicationWork?.cancel()
+            ordinaryWheelPublicationWork = nil
+        }
+    }
+
+    private func cancelOrdinaryWheelPublication() {
+        ordinaryWheelPublicationWork?.cancel(); ordinaryWheelPublicationWork = nil
+        ordinaryWheelPublication.cancel()
+    }
+
     private func scheduleTimerTaskDurationCommit() {
         timerTaskDurationWork?.cancel()
         guard pendingTimerTaskID != nil else { return }
@@ -9234,7 +9387,7 @@ struct ContentView: View {
         // A failed pending duration remains an identifiable draft for the
         // old task; it does not prevent ordinary focus or alter history.
         _ = commitPendingTimerTaskDuration()
-        withAnimation(.spring(response: 0.34, dampingFraction: 0.8)) {
+        withAnimation(accessibilityReduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.8)) {
             selectedTaskID = nil
             showDurationWheel = false; isDraggingWheel = false
             restoreOrdinaryFocusPlan()

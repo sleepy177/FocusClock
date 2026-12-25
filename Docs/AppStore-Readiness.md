@@ -67,6 +67,8 @@
 
 - #809真实两job success、iPhoneOS Release232s、全部旧Mac合成/真实双CPU通过；实包136188333 bytes、1.0/build809 ARM64未签、双privacy/15表135/Metal/双模型许可均过，App实际公开SwiftUI privacySensitive/RedactionReasons/EquatableView链接符号存在，#808为0。实际系统红acted环境/VoiceOver、长对话/输入/首行/帧率和系统截图保护未物理核，不声称此能力或签名/上架已完成。
 
+- 普通时长轮候选仅实际末次定稿/真实生命周期发布当前共享闲置计划，active Start真实原子及owner守卫不变，实际Widget timeline reload不是每个移动输入值，[Apple Keeping a widget up to date](https://developer.apple.com/documentation/widgetkit/keeping-a-widget-up-to-date/) 官方建议限制不必要刷新。健康当前理由候选五语言结构化即时展示、没有额外采样或持久化推断。源和合成Host/设备编译需实证；签名Widget/AppGroup/后台/用户名自评/五语真机切换和真实材料仍待。#809已确认实际交付。
+
 ## 提审还必须完成
 
 - [ ] #797仅前台音效与实际绝对时钟；可选系统本机通知已在真实 #798 新Host/设备CI验证编译与本机纯策略；实际系统交付未验证。默认关，仅用户实际确认/系统许可后安排真实倒计时结束单次提示。无网络、任务/健康/聊天或推送注册，声音跟原开关和系统许可，真实交付需签名设备核权限、后台/锁屏、暂停/恢复/手动结束、跨Widget/App及系统免打扰/延迟，不能宣称必达或后台唤醒。

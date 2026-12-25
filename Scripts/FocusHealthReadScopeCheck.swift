@@ -102,6 +102,7 @@ struct FocusHealthReadScopeCheck {
         check(!scope.isCurrent(at: Date(timeIntervalSinceReferenceDate: .infinity), calendar: china), "invalid current date rejected")
         print("Host coherent health read: \(checks) synthetic real Foundation date/calendar/window tests (midnight, zones, wall-clock rollback, DST 23/25h, leap/year boundary, half-open baseline). No HealthKit or personal data.")
         try! checkHealthMemoryIsolation()
+        checkHealthReasonStructure()
     }
 
 
@@ -210,5 +211,39 @@ struct FocusHealthReadScopeCheck {
         reduced.reduceMotion = true
         check(MoriBehaviorEngine.makeFrame(user: user, individual: highView, context: reduced).action == .quietIdle, "Reduce Motion intact")
         print("Host health-derived memory isolation: \(checks) synthetic real policy, encoding, actual Mori engine, legacy preservation and late-observation checks. No personal data or HealthKit.")
+    }
+
+
+    private static func checkHealthReasonStructure() {
+        var checks = 0
+        func check(_ condition: @autoclosure () -> Bool, _ detail: String) {
+            precondition(condition(), detail)
+            checks += 1
+        }
+        func reasons(_ sleep: Double? = nil, _ resting: Double? = nil,
+                     _ variability: Double? = nil, _ activity: Double? = nil) -> [FocusHealthReadinessReason] {
+            FocusHealthReadinessReasonPolicy.reasons(sleepRatio: sleep, rhrDelta: resting,
+                hrvRatio: variability, yesterdayLoad: activity)
+        }
+        check(reasons() == [.nearBaseline], "existing quiet fallback reason")
+        check(reasons(0.75) == [.sleepBelow(percent: 25)], "true sleep difference")
+        check(reasons(1.0) == [.sleepNearUsual], "normal sleep")
+        check(reasons(1.2) == [.sleepNearUsual], "existing higher sleep reason policy")
+        check(reasons(nil, 5.0) == [.nearBaseline], "resting heart rate threshold unchanged")
+        check(reasons(nil, 6.9) == [.restingAbove(bpm: 6)], "resting difference retains existing truncation")
+        check(reasons(nil, -3) == [.nearBaseline], "lower resting rate not described as a penalty")
+        check(reasons(nil, nil, 0.8) == [.nearBaseline], "HRV threshold unchanged")
+        check(reasons(nil, nil, 0.79) == [.variabilityBelow], "lower HRV reason")
+        check(reasons(nil, nil, nil, 1.4) == [.nearBaseline], "activity threshold unchanged")
+        check(reasons(nil, nil, nil, 1.41) == [.activityAbove], "high previous activity")
+        check(reasons(0.75, 7.4, 0.71, 1.5) == [.sleepBelow(percent: 25), .restingAbove(bpm: 7), .variabilityBelow, .activityAbove], "reason order and actual values")
+        check(reasons(Double.nan, Double.infinity, -Double.infinity, -1) == [.nearBaseline], "invalid measurements no unsafe integer conversion")
+        check(reasons(Double(Int.max), Double(Int.max), -1, Double.nan) == [.nearBaseline], "too-large and negative invalid values ignored")
+        for ratio in [0.0, 0.1, 0.75, 0.87, 0.89, 0.90, 0.91, 1.0, 1.2] {
+            let percent = Int((ratio - 1.0) * 100)
+            let old: FocusHealthReadinessReason = percent < -10 ? .sleepBelow(percent: abs(percent)) : .sleepNearUsual
+            check(reasons(ratio) == [old], "exact original sleep threshold/truncation")
+        }
+        print("Host structured health reasons: \(checks) synthetic original-threshold, numeric-value, order and invalid-value checks. No personal data or HealthKit.")
     }
 }

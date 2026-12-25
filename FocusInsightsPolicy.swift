@@ -259,3 +259,39 @@ enum FocusHealthMemoryPolicy {
         !observation.healthInfluenced && !currentHealthInfluence
     }
 }
+
+
+/// Value-only qualitative reasons for the existing readiness calculation.
+/// These are translated at presentation time, not taken from an old cached
+/// language string and not persisted or sent to any service.
+enum FocusHealthReadinessReason: Equatable {
+    case sleepBelow(percent: Int)
+    case sleepNearUsual
+    case restingAbove(bpm: Int)
+    case variabilityBelow
+    case activityAbove
+    case nearBaseline
+}
+
+enum FocusHealthReadinessReasonPolicy {
+    static func reasons(sleepRatio: Double?, rhrDelta: Double?, hrvRatio: Double?,
+                        yesterdayLoad: Double?) -> [FocusHealthReadinessReason] {
+        var reasons: [FocusHealthReadinessReason] = []
+        // Preserve the original display thresholds and truncation for all
+        // sane readings. Reject invalid scalars before converting to Int.
+        if let ratio = FocusSleepWindowPolicy.nonnegative(sleepRatio) {
+            let percent = Int((ratio - 1.0) * 100)
+            reasons.append(percent < -10 ? .sleepBelow(percent: abs(percent)) : .sleepNearUsual)
+        }
+        if let delta = FocusSleepWindowPolicy.positive(rhrDelta), delta > 5 {
+            reasons.append(.restingAbove(bpm: Int(delta)))
+        }
+        if let ratio = FocusSleepWindowPolicy.nonnegative(hrvRatio), ratio < 0.8 {
+            reasons.append(.variabilityBelow)
+        }
+        if let load = FocusSleepWindowPolicy.nonnegative(yesterdayLoad), load > 1.4 {
+            reasons.append(.activityAbove)
+        }
+        return reasons.isEmpty ? [.nearBaseline] : reasons
+    }
+}

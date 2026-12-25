@@ -3,6 +3,13 @@
 Date: 2026-12-25  
 Branch: `work/mori-life-system`
 
+## 12 月 25 日 23:47 · 真实隐私设置、Mori同意、Widget降级和本机照片修复
+
+- 切到本机/换服务/撤回时在线任务取消且旧请求ID失效；实际 root 在提交、开始网络调用、收到回复写入前都验证当前模式+规范接收方+明确同意。初始选择联网不等于同意，不自动发，设备端无网络 fallback。设置始终可展开实际“隐私与数据”并保持撤回/清除操作，HealthKit用途和撤权指引可查，公开政策链接仍待真实发布，不能伪造。真实网络不调用、不读用户数据。
+- 两个 Widget 的实际 timeline 传递从真实共享观察得到的可用状态。首次合法空记录仍启动；缺AppGroup标明App/可能的灵动岛和本App进程控制；损坏/不可读无假Ready/按钮，App中重试。个人任务标题/实际时间及进度原生 privacySensitive 在系统隐私条件下可遮盖；正常显示与原玻璃不变。系统设置与签名真实能力必须物理验收。
+- 背景图库实际文件删除/确实不存在才移除UI；异常/暂不可读索引保留（重试后恢复），未知路径、目录、symlink拒删。只在当前系统picker选择有效、没取消且有容量才创建；不自动擦原先照片；失败有反馈，不把真实存储失败标为成功。保留正常照片网格/动效和用户数据。无模拟器截图/录制。 
+- 真机步骤、review notes、隐私/商品页资料候选见 [AppStore-Submission-Draft.md](AppStore-Submission-Draft.md)，正式公开链接、生产日志/保留及签名不是单次构建通过的证据。保留所有此前固定视觉。本地静态通过，实际Mac Host与iPhoneOS Release待验证。
+
 ## 12 月 25 日 23:33 · #795 实际设备目标及新跨页Host回归通过
 
 - [#795](https://github.com/sleepy177/FocusClock/actions/runs/51806091555) source `4118339` 两 job success，真实 Mac Foundation 实测任务独立迁移/故障原字节/重试、已删改名/未关联历史、精确短秒数月图、过夜重叠裁切/部分日/非法指标均 success，其余 #794 保存/计时/视觉/隐私静态及 Host 合同保持。Xcode26.6/iPhoneOS26.5 SDK 实际 Release success，IPA两层CRC、ARM64 App/Widget、Metal/双模型/双标准隐私文件通过。IPA 135859795 bytes SHA `cd62ec4c3b9c6462a5853e00182faa0b0f17a94324064ed36f45a49e8bd559d7`。主Dot已一次统一交付用户，不重复。

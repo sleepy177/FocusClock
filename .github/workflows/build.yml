@@ -168,11 +168,13 @@ jobs:
           mori_appearance = pathlib.Path("MoriAppearance.swift").read_text()
           home_widget = pathlib.Path("FocusHomeWidget.swift").read_text()
           today_widget = pathlib.Path("FocusTodayWidget.swift").read_text()
+          island_widget = pathlib.Path("FocusLiveActivityWidget.swift").read_text()
           behavior = pathlib.Path("MoriLifeSystem.swift").read_text()
           ai_service = pathlib.Path("MoriAIService.swift").read_text()
           mori_storage = pathlib.Path("MoriConversationStorage.swift").read_text()
           record_storage = pathlib.Path("FocusCollectionStorage.swift").read_text()
           insights_policy = pathlib.Path("FocusInsightsPolicy.swift").read_text()
+          background_storage = pathlib.Path("FocusBackgroundFileStorage.swift").read_text()
           recovery_host = pathlib.Path("Scripts/FocusSessionRecoveryCheck.swift").read_text()
           chrome_geometry = pathlib.Path("FocusChromeGeometry.swift").read_text()
           offline_tests = pathlib.Path("Tests/MoriOfflineCoachTests.swift").read_text()
@@ -280,7 +282,7 @@ jobs:
               "Mori explicit new recipient consent never assumes prior authorization or sends other history": all(x in app for x in (
                   "@AppStorage(\"focusclock.mori.ai.chatConsentEndpoint.v2\")", "UserDefaults.standard.removeObject(forKey: \"focusclock.mori.ai.chatConsentEndpoint.v1\")",
                   "verifiedOnlineEndpoint == action.endpoint", "consentedAIEndpoint = action.endpoint", "pendingAIAction = .send(message, endpoint)",
-                  "latest.recipientEndpoint == endpoint && moriAIConsentedEndpoint == endpoint", "activeChatRecipient == endpoint && moriAIConsentedEndpoint == endpoint",
+                  "latest.localOnly || onlineMoriRequestPermitted(for: latest.recipientEndpoint)", "activeChatRecipient == endpoint && onlineMoriRequestPermitted(for: endpoint)",
                   "moriAIConsentDialogMessage(endpoint: pendingAIAction?.endpoint ?? aiEndpoint)", "知序无法验证其后端、保存期限或后续分享",
                   "默认 Worker 使用来源 IP 限制请求频率", "private func revokeMoriAIConsent()", "activeChatRequestID = nil"))
                   and app.count("@AppStorage(\"focusclock.mori.ai.chatConsentEndpoint.v2\")") == 1 and "consentedAIEndpoint: $moriAIConsentedEndpoint" in app
@@ -289,6 +291,34 @@ jobs:
                       "latest.recipientEndpoint == recipient", "!$0.localOnly && $0.recipientEndpoint == recipient",
                       "WireMessage(role: latest.role, content: latest.content)", "recipientEndpoint: url.absoluteString"))
                   and "XCTAssertFalse(json.contains(\"legacy\"))" in offline_tests and "XCTAssertFalse(json.contains(\"other recipient\"))" in offline_tests,
+              "Mori root online mode and consent are enforced before submission, before await and before late reply; settings remain accessible":
+                  all(x in app for x in ("onlineMoriRequestPermitted(for: latest.recipientEndpoint)", ".onChange(of: moriOfflineMode)",
+                  ".onChange(of: resolvedMoriAIEndpoint)", ".onChange(of: moriAIConsentedEndpoint)", "cancelIncompatibleOnlineMoriRequest()",
+                  "invalidateActiveOnlineMoriRequest()", 'settings.privacy.data', "Text(l10n.privacyLocalRecords)",
+                  "Text(l10n.healthPermissionIntroMessage)", "Text(l10n.privacyHealthControl)"))
+                  and app.count("activeChatRecipient == endpoint && onlineMoriRequestPermitted(for: endpoint)") == 2
+                  and all(x in ai_service for x in ("func permitsOnlineRequest", "guard !localMode, let recipient = messageRecipient", "recipient == actual && consentedEndpoint == actual"))
+                  and "Host Mori online permission:" in recovery_host,
+              "Widget rendering distinguishes unavailable group, unreadable and legitimate first idle store":
+                  all(x in widget_snapshot for x in ("enum FocusWidgetRenderAvailability", "case noSharedContainer", "case unreadable",
+                  "func readForRender()", "guard let observation else", "availability: .ready", "availability: .unreadable"))
+                  and all("FocusWidgetSharedStore.readForRender()" in s and "availability == .unreadable" in s
+                  and "FocusWidgetUnreadableData(snapshot: snapshot)" in s and "FocusWidgetFallbackControls(snapshot: snapshot)" in s for s in (home_widget, today_widget))
+                  and "checkWidgetRenderAvailability(at: now, defaults: defaults)" in recovery_host,
+              "Background photo removal is verified, corrupt or unavailable index never abandoned and cancelled pick cannot write an orphan before its guard":
+                  project.count("- FocusBackgroundFileStorage.swift") == 1 and all(x in background_storage for x in
+                  ("ownedImageURL", "values.isRegularFile == true", "values.isSymbolicLink != true", "manager.removeItem(at: url)",
+                  "CocoaError.Code.fileNoSuchFile.rawValue", "CocoaError.Code.fileReadNoSuchFile.rawValue"))
+                  and all(x in app for x in ("guard bgGalleryReady, BackgroundGalleryStore.delete(item.filename)", "guard commitBgGallery(proposed)",
+                  "savedBgImages = decoded", "guard raw == nil || raw is String", "guard !Task.isCancelled, selectedPhotoItem == newItem, bgGalleryReady",
+                  "defer { if selectedPhotoItem == newItem { selectedPhotoItem = nil } }", "bgPhotoReadFailed", "bgPhotoDeleteFailed"))
+                  and "savedBgImages = validItems" not in app and "savedBgImages.removeFirst()" not in app
+                  and app.index("guard !Task.isCancelled, selectedPhotoItem == newItem, bgGalleryReady") < app.index("guard let saved = BackgroundGalleryStore.save(uiImage)")
+                  and "checkBackgroundPhotoRemoval(root: root)" in recovery_host,
+              "System privacy settings can redact widget user titles and personal timer values without replacing normal surfaces":
+                  home_widget.count(".privacySensitive()") >= 3 and today_widget.count(".privacySensitive()") >= 1
+                  and island_widget.count(".privacySensitive()") >= 5 and island_widget.count("Text(state.title)") == 2
+                  and "Text(snapshot.title)" in home_widget,
               "Consent wording matches checked Worker source facts, not unverified production telemetry": all(x in worker_source for x in (
                   'request.headers.get("CF-Connecting-IP")', "env.CHAT_LIMITER.limit({ key: ip })", "https://api.deepseek.com/chat/completions",
                   'console.error("DeepSeek upstream returned HTTP", upstream.status)')) and "simple = { limit = 10, period = 60 }" in worker_config,
@@ -342,7 +372,7 @@ jobs:
               "Closing during preparation rolls back only the pending bubble and blocks late dispatch": all(x in app for x in (
                   "if closing { cancelPendingSuction(preservePresentation: true) }", "conversation.last?.id == pending.id",
                   "pendingDelivery?.id == outgoing.id", "guard showMoriSpace, moriSpaceContentVisible, moriTransitionDirection != .closing",
-                  "latest.localOnly || (latest.recipientEndpoint == endpoint && moriAIConsentedEndpoint == endpoint)")),
+                  "latest.localOnly || onlineMoriRequestPermitted(for: latest.recipientEndpoint)")),
               "Mori travelling chrome hands off to native editable controls with passive glass and real health hit target": all(x in app for x in ("private struct MoriLiveChromeReveal: ViewModifier", "private var liveChrome: Bool", ".modifier(MoriLiveChromeReveal(settled: liveChrome", ".frame(minHeight: 44)", "Glass is the background, never an interactive host covering")) and all(x in visual_tests for x in ("local-reopened-mori-before-hit-assertions", "healthButton.frame.width, 43.5", "healthButton.frame.height, 43.5", "Actual online composer must be hittable after the particle reveal.")),
               "three-line chat draft": all(t in app for t in ("let minHeight = max(44, ceil(font.lineHeight + verticalInsets))", "ceil(3 * font.lineHeight + verticalInsets)", "min(maxHeight, max(minHeight, ceil(natural)))", "view.isScrollEnabled = true")),
               "Mori editable region is one actual UIKit text view with native focus and IME handling": all(x in app for x in ("private struct MoriNativeComposer: UIViewRepresentable", 'view.accessibilityIdentifier = "mori.composer"', "view.isAccessibilityElement = true", "view.markedTextRange == nil && view.text != text", "textView.markedTextRange == nil", "view.resignFirstResponder()", "3 * font.lineHeight", "MoriNativeComposer(")) and app.count('"mori.composer"') == 1 and "app.textViews.matching(identifier: id)" in visual_tests and "Native editable surface itself must own the full touch target." in visual_tests,
@@ -825,11 +855,11 @@ jobs:
 
       - name: Verify session recovery, Mori material, dock and local privacy using Foundation source on macOS host
         run: |
-          xcrun --sdk macosx swiftc -sdk "$(xcrun --sdk macosx --show-sdk-path)" -parse-as-library FocusWidgetSnapshot.swift FocusCollectionStorage.swift FocusInsightsPolicy.swift FocusActivitySessionPolicy.swift MoriAppearance.swift MoriConversationStorage.swift FocusChromeGeometry.swift MoriLifeSystem.swift MoriAIService.swift Scripts/FocusSessionRecoveryCheck.swift -o "$RUNNER_TEMP/focus-session-recovery-check"
+          xcrun --sdk macosx swiftc -sdk "$(xcrun --sdk macosx --show-sdk-path)" -parse-as-library FocusWidgetSnapshot.swift FocusCollectionStorage.swift FocusInsightsPolicy.swift FocusBackgroundFileStorage.swift FocusActivitySessionPolicy.swift MoriAppearance.swift MoriConversationStorage.swift FocusChromeGeometry.swift MoriLifeSystem.swift MoriAIService.swift Scripts/FocusSessionRecoveryCheck.swift -o "$RUNNER_TEMP/focus-session-recovery-check"
           "$RUNNER_TEMP/focus-session-recovery-check"
 
       - name: Parse UI sources
-        run: xcrun swiftc -parse ContentView.swift FocusTask.swift FocusInsightsPolicy.swift FocusInteractionMotion.swift LiquidSwipeMotion.swift MoriWaveTransition.swift MoriParticleView.swift MoriAppearance.swift MoriConversationStorage.swift FocusChromeGeometry.swift MoriAIService.swift Tests/FocusInteractionMotionTests.swift Tests/MoriVideoRegressionTests.swift
+        run: xcrun swiftc -parse ContentView.swift FocusTask.swift FocusInsightsPolicy.swift FocusBackgroundFileStorage.swift FocusInteractionMotion.swift LiquidSwipeMotion.swift MoriWaveTransition.swift MoriParticleView.swift MoriAppearance.swift MoriConversationStorage.swift FocusChromeGeometry.swift MoriAIService.swift Tests/FocusInteractionMotionTests.swift Tests/MoriVideoRegressionTests.swift
 
       - name: Generate Xcode Project
         run: xcodegen generate

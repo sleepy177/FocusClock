@@ -419,6 +419,38 @@ struct FocusWidgetMutationRead {
     }
 }
 
+enum FocusWidgetRenderAvailability: Equatable {
+    case ready
+    case noSharedContainer
+    case unreadable
+}
+
+/// A missing first snapshot is a legitimate idle observation. A corrupt
+/// or inaccessible snapshot has no reliable clock or action target.
+struct FocusWidgetRenderSnapshot {
+    let snapshot: FocusWidgetSnapshot
+    let availability: FocusWidgetRenderAvailability
+
+    static func placeholder(language: String = Locale.preferredLanguages.first ?? "en") -> Self {
+        resolve(sharedContainerAvailable: true, observation:
+            FocusWidgetMutationRead(snapshot: .idle, originalData: nil), language: language)
+    }
+
+    static func resolve(sharedContainerAvailable: Bool, observation: FocusWidgetMutationRead?,
+                        language: String = Locale.preferredLanguages.first ?? "en") -> Self {
+        let systemCode = String(language.lowercased().prefix(2))
+        let fallbackLanguage = ["zh", "en", "ko", "ja", "ru"].contains(systemCode)
+            ? (systemCode == "zh" ? "zh-Hans" : systemCode) : "en"
+        var fallback = FocusWidgetSnapshot.idle
+        fallback.languageRaw = fallbackLanguage
+        guard sharedContainerAvailable else { return Self(snapshot: fallback, availability: .noSharedContainer) }
+        guard let observation else { return Self(snapshot: fallback, availability: .unreadable) }
+        var snapshot = observation.snapshot
+        if snapshot.languageRaw == nil { snapshot.languageRaw = fallbackLanguage }
+        return Self(snapshot: snapshot, availability: .ready)
+    }
+}
+
 enum FocusWidgetSharedStore {
     static let suiteName = "group.com.focusclock.user.app"
     // UserDefaults(suiteName:) can produce an object even when sideloaded
@@ -650,6 +682,12 @@ enum FocusWidgetSharedStore {
             return FocusWidgetMutationRead(snapshot: recovered, originalData: data)
         }
         return FocusWidgetMutationRead(snapshot: snapshot, originalData: data)
+    }
+
+    static func readForRender() -> FocusWidgetRenderSnapshot {
+        let shared = isSharedContainerAvailable
+        let observation = shared ? readForMutation(in: UserDefaults(suiteName: suiteName)) : nil
+        return FocusWidgetRenderSnapshot.resolve(sharedContainerAvailable: shared, observation: observation)
     }
 
     static func load() -> FocusWidgetSnapshot {

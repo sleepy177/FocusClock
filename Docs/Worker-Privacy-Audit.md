@@ -20,3 +20,8 @@
 ## Apple 提审相应前提
 
 按 [Apple Review Guidelines 5.1](https://developer.apple.com/app-store/review/guidelines/) 和 [Generative AI HIG](https://developer.apple.com/design/human-interface-guidelines/generative-ai) 在实际在线发送前披露第三方接收方和取得明确同意。Apple [File Protection](https://developer.apple.com/documentation/foundation/fileprotectiontype/completeuntilfirstuserauthentication) 和 [Backup exclusion](https://developer.apple.com/documentation/foundation/urlresourcekey/isexcludedfrombackupkey) 提供上述原生机制；不声称历史备份能被自动擦除。AppStore Connect 的公开隐私 URL、数据披露（包括实际是否保留 IP/连接数据、具体目的/关联方式）、支持和服务方权利请求流程应如实核对；仅源码无日志不是生产或审核通过证据。当前 unsigned IPA 不可直接提审。
+
+## 12 月 25 日 23:47 · 当前客户端在线撤回/切换与实际说明更新（设备 CI 待验）
+
+- 初始偏好实际是在线模式选项（不是默认本机），但规范服务同意必需，无授权不发送。设备端建议独立可选、无自动网络fallback。当前根提交/发送/收到异步结果写入前都必须符合实际模式、当前规范接收方及同意；设置换接收方须再次同意，切本机/撤回/换不同服务取消旧不兼容在线任务并令其ID失效。不能回收服务已收到内容。
+- 设置恒有可展开真实隐私说明，用户可查看当前实际接收方处理、不确定留存、Health用途和停止、历史保护与备份限制；既有撤销与本地清除保持。它不是已发布公开隐私政策，Apple 5.1.1 实际链接及合作方留存/保护/权利请求机制是正式 gate。实际资料候选见 [AppStore-Submission-Draft.md](AppStore-Submission-Draft.md)。无网络测试/用户真实对话/密钥/Worker部署。

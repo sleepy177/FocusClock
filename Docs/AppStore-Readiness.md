@@ -2,13 +2,13 @@
 
 这是一份提审前检查表，不代表已签名、已在 App Store Connect 创建记录或已提交审核。当前开发分支继续使用用户认可的 unsigned iPhoneOS Release IPA；正式上传由用户后续明确授权，main 不动。
 
-## 已具备（以实际源码 / #794 的构建证据为准）
+## 已具备（以实际源码 / #795 的构建证据为准）
 
 - Xcode 26.6 / iOS 26 SDK 的设备 Release 构建，iOS 最低 17.0；App 与 Widget 的 ARM64 可执行文件、原生 Metal 和两个离线模型均已打包查验。
 - App 的正式 bundle ID 在 `project.yml` 为 `com.focusclock.user.app`，Widget 为同前缀的 `.widget`。已有 App Group、HealthKit、Live Activities 配置；两 target 均含正确命名的 `PrivacyInfo.xcprivacy`，分别声明所用 UserDefaults reason。App manifest 还申报 Other User Content。真实签名和设备权限不由这些源码声明单独证明。
-- 默认离线可用；在线模式、健康数据各自独立授权。Mori 外观颜色为本机偏好，实际 #791 二进制包含新偏好 key，沿用主 App 已申报的自身设置 UserDefaults reason，不加入聊天/健康数据处理。Worker 代码没有主动记录请求正文；使用 Cloudflare IP 限流并转发到 DeepSeek。不能仅凭本地代码推断云平台或上游保留策略，也不承诺绝对零收集。
+- 本机模式独立可用；首次偏好实际在线模式选项，绝非已授权或自动上传。首次发送须明确同意实际接收方、健康权限仍完全独立。Mori 外观颜色为本机偏好，实际 #791 二进制包含新偏好 key，沿用主 App 已申报的自身设置 UserDefaults reason，不加入聊天/健康数据处理。Worker 代码没有主动记录请求正文；使用 Cloudflare IP 限流并转发到 DeepSeek。不能仅凭本地代码推断云平台或上游保留策略，也不承诺绝对零收集。
 
-- #791 新增独立本机task/history逐行损坏与重复ID恢复、原字符串备份后才保存，以及widget入队完成仅经应用历史回读成功后ack；真实宿主12未来计划/历史归属重启和两集合恢复已过，不能据此宣称数据断电级持久。正式设备应验证迁移/损坏恢复、部份历史保留，并查实际本App本地完成写失败及现代widget journal失败处理；目前正式签名及提交均未进行。最新#794完整验包135789813字节，主App及Widget ARM64未签名、两份PrivacyInfo及双模型/Metal均实际核验。
+- #791 新增独立本机task/history逐行损坏与重复ID恢复、原字符串备份后才保存，以及widget入队完成仅经应用历史回读成功后ack；真实宿主12未来计划/历史归属重启和两集合恢复已过，不能据此宣称数据断电级持久。正式设备应验证迁移/损坏恢复、部份历史保留，并查实际本App本地完成写失败及现代widget journal失败处理；目前正式签名及提交均未进行。最新已核#795完整验包135859795字节，主App及Widget ARM64未签名、两份PrivacyInfo及双模型/Metal与实际包内两份第三方许可证均核。
 
 - #792 新的专注历史App私有保护文件路径、真实同目录原子替换及临时写同步、原始损坏字节先备份，旧偏好迁移后权威文件优先；真实Mac Host实际损坏/迁移/删除/不可写全部通过。维持专注历史原有系统备份政策（不同于专门备份排除的Mori对话），仅本App保留可选readiness数据，不加入共享Widget journal。#793真实Mac新增8无记录短轮/休息终止、8双写结果、不同ID legacy与queue、损坏key与新owner策略过，#794实际Mac新增4组开始暂停继续、缺/失败/损坏存储、旧owner/phase及同raw终止回归并正常iPhoneOS Release通过；实际设备文件保护/开始暂停/终止/断电测试未做，不能宣称完整持久性保证。
 
@@ -17,6 +17,14 @@
 - 主Dot 12/25 实际核 [Apple 中国大陆合规信息](https://developer.apple.com/help/app-store-connect/manage-compliance-information/view-china-mainland-compliance-information/)：大陆 storefront 所有App须分别申报AI生成/合成与安全评估。提供聊天功能须提供获批LLM或算法备案名称/号；第三方技术授权/使用协议须明确备案技术所有方、我方实际开发主体为获授权使用方；如适用安全评估另需实际截图/报告。普通App Review通过不等于大陆可提供。已在大陆提供的既有App 2027-01-31前验证并非未上架新App的豁免。 [Apple App及合规信息](https://developer.apple.com/help/app-store-connect/reference/app-information/app-and-compliance-information/) ICP等如适用另核。
 - [网信办2026-11-20通报](https://www.cac.gov.cn/2026-11/20/c_1796918603542950.htm) 明确直接API调用已备案模型的应用/功能由地方网信办登记、公开所用模型名称和备案/上线编号。当前开发分支实际Worker源码 `worker/src/index.ts` 请求模型硬编码 `deepseek-flash`；[DeepSeek官方首个API调用](https://api-docs.deepseek.com/zh-cn/quick_start/your_first_api_call/) 12/25显示该别名发布模型升级 V4.1-Flash-1214（旧v4别名亦路由）。[DeepSeek模型算法公示](https://cdn.deepseek.com/policies/zh-CN/model-algorithm-disclosure.html) 存在DeepSeekChat备案，但不能据此断言覆盖实际V4.1-Flash-1214及我方应用；[开放平台条款](https://cdn.deepseek.com/policies/zh-CN/deepseek-open-platform-terms-of-service.html) 为公开条款参考，不构成Apple所要求明确开发主体的第三方授权文件。线上生产实际部署/配置/模型别名最终路由、对应备案、授权主体文件、地方登记、评估和ICP适用性均未确认；API key/能正常调用不等于合规授权。不访问私密配置/密钥、不部署Worker、不联络第三方、不提交或代用户声明“否”。
 - 用户未决定中国大陆首发。可逆准备方案A：如用户选择大陆，独立真正不提供生成式AI/聊天的纯本机专注/任务/洞察候选，并实际核该候选功能与官方申报范围，不能仅“默认关闭在线”或把本机生成被误称无AI；不删当前功能、不立即实施。方案B：其他已获准地区先行，按实际可用AI/隐私合规与签名准备，大陆待上述证据及用户选择。用户决定storefront、真实研发主体及正式提交/付款前仅准备资料，不擅自限制地域或发布。该项非视觉/功能修复，不因此单独构建。
+
+## 12 月 25 日 23:47 · 真实提审材料和源码差距核查
+
+- 新增 [App Store 提审材料候选](AppStore-Submission-Draft.md)，有中英文名称/副标题/关键词/描述候选、review notes、隐私数据类型与实际用途/待证事实、政策正文候选、合成数据真机检查表。真实商品名占用/SKU/主体及联系/支持/隐私 URL、价格与地区、年龄级别、加密出口及区域问卷一律待实际查证，不冒称已完成。
+- **App内可查：** 当前新增设置原生“隐私与数据”说明当前各真实数据处理和授权撤回/本地清除；实际首次在线选项不意味着授权，提交、发送、接收回调必须满足同一当前模式+接收方+同意。Apple [5.1.1](https://developer.apple.com/app-store/review/guidelines/) 必须实际发布政策且 App 内与 ASC 可访问同一真实链接，并有服务方实际保护/数据留存/权利请求流程；目前说明并非最终法律政策，正式公开链接仍为硬阻断。无服务方未知承诺。
+- **真实设备隐私/可用性：** 补 `.privacySensitive()` 到真实任务名/个人时间/进度；两Widget严格区别首次空快照、缺AppGroup、真实损坏/不可读；签名及系统实际锁屏遮盖/Widgets/Activity待物理设备核。依据 [Apple WidgetKit策略](https://developer.apple.com/documentation/widgetkit/developing-a-widgetkit-strategy)、[Live Activity HIG](https://developer.apple.com/design/human-interface-guidelines/live-activities) 12/25实际核。健康/照片仅选用后本机：健康当前不足不使用缓存，照片明确删除实际失败不消失，保留不可读索引、不读用户真实数据，照片picker取消不事先写。真实Mac Host新增验证待CI。
+- **正式数据标签：** [Apple App Privacy Details](https://developer.apple.com/app-store/app-privacy-details/) 按实际服务处理、请求之后能访问的数据与IP的真实用途判断。当前 App manifest Other User Content/Not Linked/Not Tracking/UserDefaults理由与Widget manifest确实存在；生产身份关联/日志、保留、提供者实际策略、医疗信息自由文本等仍需调查实际流程，不能把当前manifest当已证明全部披露。源码无主动健康/专注/任务/照片上送及广告/分析SDK；线上自由文本不保证无用户敏感信息。默认WorkerIP限流，不推断实际存储或追踪。
+- 正式提交依旧不在本轮授权范围。无模拟器、截图、自动demo、Worker部署或main改动。
 
 ## 提审还必须完成
 

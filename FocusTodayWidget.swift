@@ -6,7 +6,7 @@ struct FocusTodayWidget: Widget {
 
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: Self.kind, provider: FocusTodayTimelineProvider()) { entry in
-            FocusTodayWidgetView(snapshot: entry.snapshot, date: entry.date)
+            FocusTodayWidgetView(snapshot: entry.snapshot, date: entry.date, availability: entry.availability)
         }
         .configurationDisplayName("今日专注时长")
         .description("查看今天累计的专注时间，包含当前正在进行的专注。")
@@ -17,20 +17,24 @@ struct FocusTodayWidget: Widget {
 private struct FocusTodayEntry: TimelineEntry {
     let date: Date
     let snapshot: FocusWidgetSnapshot
+    let availability: FocusWidgetRenderAvailability
 }
 
 private struct FocusTodayTimelineProvider: TimelineProvider {
     func placeholder(in context: Context) -> FocusTodayEntry {
-        FocusTodayEntry(date: Date(), snapshot: .idle)
+        let sample = FocusWidgetRenderSnapshot.placeholder()
+        return FocusTodayEntry(date: Date(), snapshot: sample.snapshot, availability: sample.availability)
     }
 
     func getSnapshot(in context: Context, completion: @escaping (FocusTodayEntry) -> Void) {
-        completion(FocusTodayEntry(date: Date(), snapshot: FocusWidgetSharedStore.load()))
+        let render = context.isPreview ? FocusWidgetRenderSnapshot.placeholder() : FocusWidgetSharedStore.readForRender()
+        completion(FocusTodayEntry(date: Date(), snapshot: render.snapshot, availability: render.availability))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<FocusTodayEntry>) -> Void) {
         let now = Date()
-        let snapshot = FocusWidgetSharedStore.load()
+        let render = FocusWidgetSharedStore.readForRender()
+        let snapshot = render.snapshot
         var dates: Set<Date> = [now]
         if snapshot.isRunning, snapshot.modeRaw == "countdown", let end = snapshot.endDate, end > now {
             dates.insert(end)
@@ -40,7 +44,7 @@ private struct FocusTodayTimelineProvider: TimelineProvider {
         if let midnight = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: now)) {
             dates.insert(midnight)
         }
-        let entries = dates.sorted().map { FocusTodayEntry(date: $0, snapshot: snapshot) }
+        let entries = dates.sorted().map { FocusTodayEntry(date: $0, snapshot: snapshot, availability: render.availability) }
         completion(Timeline(entries: entries, policy: .after(now.addingTimeInterval(15 * 60))))
     }
 }
@@ -50,14 +54,17 @@ private struct FocusTodayWidgetView: View {
     @Environment(\.colorScheme) private var colorScheme
     let snapshot: FocusWidgetSnapshot
     let date: Date
+    let availability: FocusWidgetRenderAvailability
 
     private var tint: Color { Color(hex: snapshot.colorHex) ?? .blue }
     var body: some View {
         let now = date
         let clock = snapshot.todayClock(at: now)
         Group {
-            if !FocusWidgetSharedStore.isSharedContainerAvailable {
-                FocusWidgetFallbackControls()
+            if !FocusWidgetSharedStore.isSharedContainerAvailable || availability == .noSharedContainer {
+                FocusWidgetFallbackControls(snapshot: snapshot)
+            } else if availability == .unreadable {
+                FocusWidgetUnreadableData(snapshot: snapshot)
             } else if family != .systemSmall {
                 HStack(alignment: .center, spacing: 14) {
                     valueBlock(clock: clock)
@@ -149,6 +156,7 @@ private struct FocusTodayWidgetView: View {
     private func valueBlock(clock: FocusTodayClock) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             clockText(clock)
+                .privacySensitive()
                 .font(.system(size: family == .systemSmall ? 29 : 36, weight: .bold, design: .rounded))
                 .minimumScaleFactor(0.62)
                 .lineLimit(1)

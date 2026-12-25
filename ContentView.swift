@@ -263,6 +263,12 @@ struct L10n {
     var moriRestorePearl: String { t(zh: "恢复默认", en: "Restore default", ko: "기본값 복원", ja: "既定に戻す", ru: "По умолчанию") }
     var moriSlateColor: String { t(zh: "雾灰", en: "Slate", ko: "슬레이트", ja: "スレート", ru: "Серый") }
     var bgColorSection: String { t(zh: "背景颜色与图片", en: "Background", ko: "배경 및 이미지", ja: "背景と画像", ru: "Фон и фото") }
+    var bgPhotoIssueTitle: String { t(zh: "照片操作暂未完成", en: "Photo action not completed", ko: "사진 작업을 완료하지 못했습니다", ja: "写真の操作が完了していません", ru: "Действие с фотографией не завершено") }
+    var bgPhotoReadFailed: String { t(zh: "这张本机照片暂时无法读取，记录仍保留。请再次点按重试。", en: "This local photo is temporarily unreadable. Its entry is kept. Tap it again to retry.", ko: "기기 사진을 일시적으로 읽을 수 없습니다. 항목은 유지됩니다. 다시 누르세요.", ja: "端末内の写真を一時的に読み込めません。項目は保持されています。もう一度タップしてください。", ru: "Локальное фото временно недоступно. Запись сохранена; нажмите снова.") }
+    var bgPhotoDeleteFailed: String { t(zh: "尚未确认移除这张本机照片，原条目已保留。你可以再次确认删除。", en: "Removing this local photo was not confirmed. Its entry is kept. You can confirm deletion again.", ko: "사진 삭제를 확인하지 못했습니다. 항목은 유지됩니다. 다시 삭제를 확인할 수 있습니다.", ja: "端末内の写真の削除を確認できませんでした。項目は保持されています。削除を再確認できます。", ru: "Удаление локального фото не подтверждено. Запись сохранена; можно подтвердить удаление снова.") }
+    var bgPhotoSaveFailed: String { t(zh: "尚未确认保存这张照片。请重新选取。已有照片不会被自动删除。", en: "Saving this photo was not confirmed. Select again. Existing photos will not be automatically deleted.", ko: "사진 저장을 확인하지 못했습니다. 다시 선택하세요. 기존 사진은 자동으로 삭제되지 않습니다.", ja: "写真の保存を確認できませんでした。再選択してください。既存の写真は自動削除されません。", ru: "Сохранение фото не подтверждено. Выберите снова. Прежние фото не удаляются автоматически.") }
+    var bgPhotoIndexUnavailable: String { t(zh: "照片记录暂时无法读取，原照片已保留。", en: "Photo entries are temporarily unavailable. Existing photos are kept.", ko: "사진 항목을 일시적으로 읽을 수 없습니다. 기존 사진은 유지됩니다.", ja: "写真の項目を一時的に読み込めません。既存の写真は保持されています。", ru: "Записи фото временно недоступны. Прежние фото сохранены.") }
+    var bgPhotoUnavailable: String { t(zh: "照片暂不可读，点按重试", en: "Photo unavailable, tap to retry", ko: "사진을 읽을 수 없음, 다시 누르세요", ja: "写真を読み込めません。タップして再試行", ru: "Фото недоступно, нажмите для повтора") }
     var addPhoto: String { t(zh: "添加", en: "Add", ko: "추가", ja: "追加", ru: "Добавить") }
     var bgBlur: String { t(zh: "背景模糊", en: "Blur", ko: "배경 흐림", ja: "ぼかし", ru: "Размытие") }
     var languageSection: String { t(zh: "语言", en: "Language", ko: "언어", ja: "言語", ru: "Язык") }
@@ -323,6 +329,21 @@ struct L10n {
         let choice = t(zh: "你可以拒绝，继续使用设备端建议，也可在设置撤销。清除本机记录不等于删除已发送内容。", en: "You can decline and use on-device suggestions, or revoke in Settings. Clearing local history does not erase sent content from a service.", ko: "거부하고 기기 내 제안을 이용하거나 설정에서 철회할 수 있습니다. 로컬 삭제는 서버 데이터를 지우지 않습니다.", ja: "拒否して端末内提案を使い続けたり、設定から取り消せます。端末の履歴削除は送信済みの内容を削除するものではありません。", ru: "Можно отказаться и использовать локальные советы или отозвать согласие в настройках. Локальная очистка не удаляет отправленные данные.")
         return [recipient, endpoint, body, transport, choice].joined(separator: "\n\n")
     }
+    var privacyDataTitle: String { t(zh: "隐私与数据", en: "Privacy & data", ko: "개인 정보 및 데이터", ja: "プライバシーとデータ", ru: "Конфиденциальность и данные") }
+    var privacyLocalRecords: String { t(
+        zh: "专注记录、任务和设置保存在本机。任务标题与计时可经系统小组件和实时活动显示；敏感内容遵循你的系统隐私设置。Mori 不会自动将这些记录发送给联网服务。本机专注和任务记录保留系统备份机制；你可以逐条删除任务与专注记录。",
+        en: "Focus records, tasks and settings stay on this device. Task titles and timers may appear in system widgets and Live Activities; sensitive content follows your system privacy settings. Mori does not automatically send these records to online services. Focus and task records retain system backup behavior, and you can delete individual tasks and sessions.",
+        ko: "집중 기록, 작업 및 설정은 기기 내에 저장됩니다. 작업 제목과 타이머는 시스템 위젯 및 실시간 현황에 나타날 수 있으며 민감한 내용은 시스템 개인 정보 설정을 따릅니다. Mori는 이러한 기록을 온라인에 자동 전송하지 않습니다. 집중과 작업 기록은 시스템 백업 정책을 유지하며 개별 항목을 삭제할 수 있습니다.",
+        ja: "集中記録、タスク、設定は端末内に保存されます。タスク名やタイマーはシステムのウィジェットとライブアクティビティに表示される場合があり、機密情報はシステムのプライバシー設定に従います。Moriはこれらの記録をオンラインサービスへ自動送信しません。集中とタスクの記録はシステムのバックアップ方式を維持し、個別に削除できます。",
+        ru: "Записи фокуса, задачи и настройки хранятся на устройстве. Названия задач и таймеры могут отображаться в системных виджетах и Live Activities; чувствительные сведения следуют системным настройкам приватности. Mori не отправляет эти записи в сетевые сервисы автоматически. Записи фокуса и задач используют системное резервное копирование; отдельные задачи и сеансы можно удалить."
+    ) }
+    var privacyHealthControl: String { t(
+        zh: "你可以在 Mori 健康卡片停止知序读取，也可在 Apple 健康的应用访问设置撤销系统权限。知序不删除 Apple 健康中的原始记录；不授权不影响专注、任务和记录。",
+        en: "Stop Zhixu from reading Health in Mori's health cards, or revoke system access in Apple Health's app access settings. Zhixu does not delete original Apple Health records. Declining does not block focus, tasks or records.",
+        ko: "Mori의 건강 카드에서 데이터 읽기를 중지하거나 Apple 건강의 앱 접근 설정에서 시스템 권한을 철회할 수 있습니다. Zhixu는 Apple 건강의 원본 기록을 삭제하지 않습니다. 권한이 없어도 집중, 작업 및 기록을 이용할 수 있습니다.",
+        ja: "Moriの健康カードで読み取りを停止するか、Apple ヘルスのアプリのアクセス設定で権限を取り消せます。知序はApple ヘルスの元の記録を削除しません。許可しなくても集中、タスク、記録を利用できます。",
+        ru: "Остановить чтение можно в карточках здоровья Mori или отозвать системный доступ в настройках приложений Apple Health. Zhixu не удаляет исходные записи Apple Health. Отказ не мешает фокусу, задачам и записям."
+    ) }
     var moriInvalidEndpoint: String { t(zh: "请先填写有效的 HTTPS 服务地址。", en: "Enter a valid HTTPS service URL first.", ko: "유효한 HTTPS 서비스 주소를 입력하세요.", ja: "有効な HTTPS サービスURLを入力してください。", ru: "Сначала введите действительный HTTPS-адрес сервиса.") }
     var moriHistoryTitle: String { t(zh: "本机对话记录", en: "Local conversation history", ko: "기기 내 대화 기록", ja: "端末内の会話履歴", ru: "Локальная история") }
     var moriHistoryHint: String { t(zh: "本机记录使用系统文件保护，新记录设置为不进入系统备份。已发送到服务的内容或之前存在的备份不会随本机清除而删除。", en: "Local history uses system file protection; new records are marked to be excluded from system backups. Clearing this device does not erase sent content or earlier backups.", ko: "기기 내 기록은 시스템 파일 보호를 사용하며 새 기록은 시스템 백업에서 제외됩니다. 이미 전송된 내용이나 이전 백업은 삭제되지 않습니다.", ja: "端末内履歴はシステムのファイル保護を使用し、新規記録はバックアップ対象外に設定します。送信済み内容や古いバックアップは端末の削除では消えません。", ru: "Локальная история использует системную защиту файлов; новые записи исключаются из резервных копий. Очистка устройства не удаляет отправленные данные и прежние копии.") }
@@ -684,7 +705,7 @@ struct SavedBgImageItem: Identifiable, Codable, Equatable {
 
 private enum BackgroundGalleryStore {
     static var docsURL: URL { FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0] }
-    static func fileURL(for filename: String) -> URL { docsURL.appendingPathComponent(filename) }
+    static func fileURL(for filename: String) -> URL? { FocusBackgroundFileStorage.ownedImageURL(filename: filename, directory: docsURL) }
 #if canImport(UIKit)
     static func save(_ image: UIImage) -> SavedBgImageItem? {
         let maxDim: CGFloat = 1440
@@ -696,16 +717,17 @@ private enum BackgroundGalleryStore {
         guard let data = resized.jpegData(compressionQuality: 0.80) else { return nil }
         let id = UUID().uuidString
         let filename = "zilvzhong_bg_\(id).jpg"
-        do { try data.write(to: fileURL(for: filename), options: .atomic); return SavedBgImageItem(id: id, filename: filename) }
+        guard let url = fileURL(for: filename) else { return nil }
+        do { try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]); return SavedBgImageItem(id: id, filename: filename) }
         catch { return nil }
     }
     static func load(_ filename: String) -> UIImage? {
-        let url = fileURL(for: filename)
-        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
-        guard let image = UIImage(contentsOfFile: url.path) else { return nil }
+        guard let url = fileURL(for: filename), let image = UIImage(contentsOfFile: url.path) else { return nil }
         return image.preparingForDisplay() ?? image
     }
-    static func delete(_ filename: String) { try? FileManager.default.removeItem(at: fileURL(for: filename)) }
+    static func delete(_ filename: String) -> Bool {
+        FocusBackgroundFileStorage.removeOwnedImage(filename: filename, directory: docsURL)
+    }
 #endif
 }
 
@@ -4429,6 +4451,9 @@ struct ContentView: View {
     @State private var statsDetailRoute: StatsDetailRoute?
     private var timelineDetailActive: Bool { statsDetailRoute != nil || !timelinePath.isEmpty }
     @State private var confirmDeleteBgID: String? = nil
+    @State private var bgGalleryReady = false
+    @State private var showBgPhotoIssue = false
+    @State private var bgPhotoIssueMessage = ""
     @State private var mottoDraft: String = ""
     @State private var mottoJustSaved: Bool = false
     @State private var mottoResetTask: Task<Void, Never>?
@@ -4823,19 +4848,35 @@ struct ContentView: View {
         }
     }
 
+    private func onlineMoriRequestPermitted(for recipient: String?) -> Bool {
+        MoriAIService.permitsOnlineRequest(localMode: moriOfflineMode,
+            messageRecipient: recipient, configuredEndpoint: resolvedMoriAIEndpoint,
+            consentedEndpoint: moriAIConsentedEndpoint)
+    }
+
+    private func invalidateActiveOnlineMoriRequest() {
+        guard activeChatRecipient != nil else { return }
+        // Invalidate first: a request finishing just as a setting changes
+        // must not append to a different recipient's or local conversation.
+        let task = activeChatTask
+        activeChatRequestID = nil
+        activeChatTask = nil
+        activeChatRecipient = nil
+        moriChatPhase = moriChatPhase == .thinking ? .cancelled : .idle
+        task?.cancel()
+    }
+
+    private func cancelIncompatibleOnlineMoriRequest() {
+        guard let recipient = activeChatRecipient, !onlineMoriRequestPermitted(for: recipient) else { return }
+        invalidateActiveOnlineMoriRequest()
+    }
+
     private func revokeMoriAIConsent() {
         moriAIConsentedEndpoint = ""
         UserDefaults.standard.removeObject(forKey: "focusclock.mori.ai.chatConsentEndpoint.v1")
-        // Revocation stops future online sends and invalidates any pending
-        // online result; an on-device suggestion is unaffected.
-        if activeChatRecipient != nil {
-            let task = activeChatTask
-            activeChatRequestID = nil
-            activeChatTask = nil
-            activeChatRecipient = nil
-            moriChatPhase = moriChatPhase == .thinking ? .cancelled : .idle
-            task?.cancel()
-        }
+        // A prior service may already have received the request; only
+        // future sending and the local in-flight result can be stopped.
+        invalidateActiveOnlineMoriRequest()
     }
 
     private func clearConfirmedMoriHistory() {
@@ -4873,7 +4914,7 @@ struct ContentView: View {
         let endpoint = resolvedMoriAIEndpoint
         guard showMoriSpace, moriSpaceContentVisible, moriTransitionDirection != .closing,
               moriHistoryReady, moriChatPhase != .thinking, let latest = moriConversation.last, latest.role == "user",
-              latest.localOnly || (latest.recipientEndpoint == endpoint && moriAIConsentedEndpoint == endpoint) else { return false }
+              latest.localOnly || onlineMoriRequestPermitted(for: latest.recipientEndpoint) else { return false }
         // Do not accept/upload an outgoing message while its local record
         // could overwrite inaccessible history or fail to be committed.
         guard persistMoriHistory() else { return false }
@@ -4895,11 +4936,8 @@ struct ContentView: View {
         activeChatTask = Task { @MainActor in
             do {
                 guard !Task.isCancelled, activeChatRequestID == requestID else { return }
-                guard isLocal || (activeChatRecipient == endpoint && moriAIConsentedEndpoint == endpoint && resolvedMoriAIEndpoint == endpoint) else {
-                    moriChatPhase = .cancelled
-                    activeChatRequestID = nil
-                    activeChatTask = nil
-                    activeChatRecipient = nil
+                guard isLocal || (activeChatRecipient == endpoint && onlineMoriRequestPermitted(for: endpoint)) else {
+                    invalidateActiveOnlineMoriRequest()
                     return
                 }
                 let response: String
@@ -4910,7 +4948,11 @@ struct ContentView: View {
                 } else {
                     response = try await MoriAIService.reply(endpoint: endpoint, messages: requestMessages)
                 }
-                guard activeChatRequestID == requestID else { return }
+                guard !Task.isCancelled, activeChatRequestID == requestID else { return }
+                guard isLocal || (activeChatRecipient == endpoint && onlineMoriRequestPermitted(for: endpoint)) else {
+                    invalidateActiveOnlineMoriRequest()
+                    return
+                }
                 moriConversation.append(MoriChatMessage(role: "assistant", content: response,
                     localOnly: isLocal, recipientEndpoint: isLocal ? nil : endpoint))
                 _ = persistMoriHistory()
@@ -5268,6 +5310,7 @@ struct ContentView: View {
             if newPhase == .active {
             loadDataIfNeeded()
             loadTaskBoardIfNeeded()
+            loadBackgroundGalleryIfNeeded()
             loadMoriHistoryIfNeeded()
             handleWidgetCommand()
             syncTimerWithClock()
@@ -5277,6 +5320,20 @@ struct ContentView: View {
                 Task { await healthKit.refresh() }
             }
             }
+            }
+            .onChange(of: moriOfflineMode) { _, _ in
+                cancelIncompatibleOnlineMoriRequest()
+            }
+            .onChange(of: resolvedMoriAIEndpoint) { _, endpoint in
+                // A changed recipient requires new explicit permission
+                // before a new send. Editing an invalid URL never sends.
+                if !moriAIConsentedEndpoint.isEmpty && moriAIConsentedEndpoint != endpoint {
+                    revokeMoriAIConsent()
+                }
+                cancelIncompatibleOnlineMoriRequest()
+            }
+            .onChange(of: moriAIConsentedEndpoint) { _, _ in
+                cancelIncompatibleOnlineMoriRequest()
             }
             .onChange(of: accessibilityReduceMotion) { _, reduced in
                 if reduced {
@@ -5457,6 +5514,11 @@ struct ContentView: View {
             Button(l10n.cancel, role: .cancel) {}
         } message: {
             Text(l10n.moriHistoryClearMessage)
+        }
+        .alert(l10n.bgPhotoIssueTitle, isPresented: $showBgPhotoIssue) {
+            Button(l10n.cancel, role: .cancel) {}
+        } message: {
+            Text(bgPhotoIssueMessage)
         }
         .alert(l10n.recordStorageWarning, isPresented: $showRecordStorageWarning) {
             Button(l10n.recordStorageRetry) { retryRecordPersistence() }
@@ -5669,23 +5731,49 @@ struct ContentView: View {
         photoLoadTask?.cancel()
         guard let newItem else { return }
         photoLoadTask = Task {
-            defer { selectedPhotoItem = nil }
-            guard let data = try? await newItem.loadTransferable(type: Data.self), !Task.isCancelled else { return }
+            // An earlier pick finishing/canceling must not clear a new one.
+            defer { if selectedPhotoItem == newItem { selectedPhotoItem = nil } }
+            let data = try? await newItem.loadTransferable(type: Data.self)
+            guard !Task.isCancelled, selectedPhotoItem == newItem else { return }
+            guard let data else { reportBgPhotoIssue(l10n.bgPhotoSaveFailed); return }
 #if canImport(UIKit)
-            guard let uiImage = UIImage(data: data), let saved = BackgroundGalleryStore.save(uiImage) else { return }
+            guard let uiImage = UIImage(data: data) else {
+                if selectedPhotoItem == newItem { reportBgPhotoIssue(l10n.bgPhotoSaveFailed) }
+                return
+            }
             let isDark = uiImage.isDarkImage()
             await MainActor.run {
-                guard !Task.isCancelled else { return }
-                if savedBgImages.count >= maxSavedBgImages {
-                    let removed = savedBgImages.removeFirst()
-                    bgImageCache.removeValue(forKey: removed.id); bgImageIsDark.removeValue(forKey: removed.id)
-                    BackgroundGalleryStore.delete(removed.filename)
+                // Save only after verifying the selected photo and capacity,
+                // then commit its index without a cancellation suspension.
+                guard !Task.isCancelled, selectedPhotoItem == newItem, bgGalleryReady,
+                      savedBgImages.count < maxSavedBgImages else { return }
+                guard let saved = BackgroundGalleryStore.save(uiImage) else {
+                    reportBgPhotoIssue(l10n.bgPhotoSaveFailed); return
                 }
-                savedBgImages.append(saved); bgImageCache[saved.id] = uiImage; bgImageIsDark[saved.id] = isDark
-                activeBgImageID = saved.id; saveBgGallery(); hapticSuccessTrigger += 1
+                let proposed = savedBgImages + [saved]
+                guard commitBgGallery(proposed) else {
+                    // Only the newly created file may be cleaned up. Never
+                    // delete an older user background to make room here.
+                    if !BackgroundGalleryStore.delete(saved.filename) {
+                        savedBgImages.append(saved)
+                        bgImageCache[saved.id] = uiImage
+                        bgImageIsDark[saved.id] = isDark
+                    }
+                    reportBgPhotoIssue(l10n.bgPhotoSaveFailed)
+                    return
+                }
+                bgImageCache[saved.id] = uiImage
+                bgImageIsDark[saved.id] = isDark
+                activeBgImageID = saved.id
+                hapticSuccessTrigger += 1
             }
 #endif
         }
+    }
+
+    private func reportBgPhotoIssue(_ message: String) {
+        bgPhotoIssueMessage = message
+        showBgPhotoIssue = true
     }
 
     private var backgroundLayer: some View {
@@ -6887,6 +6975,8 @@ struct ContentView: View {
                             Button(l10n.moriAIConsentRevoke, action: revokeMoriAIConsent)
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(focusReadableAccent(for: .red, colorScheme: effectiveColorScheme))
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
                             .buttonStyle(.plain)
                         }
                     }
@@ -6894,6 +6984,31 @@ struct ContentView: View {
                         .font(.caption2)
                         .foregroundStyle(.tertiary)
                         .fixedSize(horizontal: false, vertical: true)
+                    DisclosureGroup {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text(l10n.privacyLocalRecords)
+                            Text(l10n.moriOfflineHint)
+                            if let recipient = try? MoriAIService.normalizedChatURL(endpoint: resolvedMoriAIEndpoint) {
+                                Text(l10n.moriAIConsentDialogMessage(endpoint: recipient.absoluteString))
+                            } else {
+                                Text(l10n.moriInvalidEndpoint)
+                            }
+                            Text(l10n.moriHistoryHint)
+                            Text(l10n.healthPermissionIntroMessage)
+                            Text(l10n.privacyHealthControl)
+                        }
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 8)
+                    } label: {
+                        Text(l10n.privacyDataTitle)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
+                            .frame(minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityIdentifier("settings.privacy.data")
                     Divider()
                     Text(l10n.moriHistoryTitle).font(.subheadline.weight(.semibold))
                     Text(l10n.moriHistoryHint)
@@ -6985,6 +7100,16 @@ struct ContentView: View {
                     ColorSwatchCapsuleRow(swatches: ColorSwatchOption.backgrounds, selectedHex: $bgHex, customPickerColor: $customBgColor, accentColor: accentColor, effectiveColorScheme: effectiveColorScheme, l10n: l10n, isSuppressed: hasActiveBgImage, onSelectPreset: { activeBgImageID = ""; bgImageBlur = 0 })
 #if canImport(UIKit)
                     let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 4)
+                    if !bgGalleryReady {
+                        HStack {
+                            Text(l10n.bgPhotoIndexUnavailable).font(.caption).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 4)
+                            Button(l10n.recordStorageRetry, action: loadBackgroundGalleryIfNeeded)
+                                .font(.caption.weight(.semibold)).frame(minWidth: 44, minHeight: 44)
+                                .buttonStyle(.plain)
+                        }.padding(.horizontal, 16)
+                    }
                     LazyVGrid(columns: columns, spacing: 10) {
                         ForEach(savedBgImages) { item in
                             let isSelected = activeBgImageID == item.id
@@ -6992,24 +7117,40 @@ struct ContentView: View {
                             ZStack(alignment: .topTrailing) {
                                 Button {
                                     confirmDeleteBgID = nil; confirmDeleteBgTask?.cancel()
+                                    if bgImageCache[item.id] == nil {
+                                        guard let photo = BackgroundGalleryStore.load(item.filename) else {
+                                            reportBgPhotoIssue(l10n.bgPhotoReadFailed)
+                                            return
+                                        }
+                                        bgImageCache[item.id] = photo
+                                        bgImageIsDark[item.id] = photo.isDarkImage()
+                                    }
                                     withAnimation(.easeInOut(duration: 0.22)) { activeBgImageID = item.id }
                                 } label: {
                                     Group {
                                         if let thumb = bgImageCache[item.id] { Image(uiImage: thumb).resizable().scaledToFill() }
-                                        else { Color.primary.opacity(0.08) }
+                                        else {
+                                            Color.primary.opacity(0.08).overlay {
+                                                Image(systemName: "photo").font(.system(size: 14, weight: .medium)).foregroundStyle(.secondary)
+                                            }
+                                        }
                                     }.frame(height: 56).frame(maxWidth: .infinity)
                                     .clipShape(RoundedRectangle(cornerRadius: AppRadius.inner, style: .continuous))
                                     .overlay(RoundedRectangle(cornerRadius: AppRadius.inner, style: .continuous).strokeBorder(isConfirmDelete ? Color.red : (isSelected ? accentColor : Color.primary.opacity(0.14)), lineWidth: (isSelected || isConfirmDelete) ? 2.5 : 0.75))
                                     .contentShape(RoundedRectangle(cornerRadius: AppRadius.inner, style: .continuous))
                                 }.buttonStyle(SpringCapsuleStyle(shape: RoundedRectangle(cornerRadius: AppRadius.inner, style: .continuous)))
+                                .accessibilityLabel(bgImageCache[item.id] == nil ? l10n.bgPhotoUnavailable : l10n.bgColorSection)
                                 Button { handleBgDeleteTap(item) } label: {
                                     Image(systemName: isConfirmDelete ? "trash.circle.fill" : "xmark.circle.fill").font(.system(size: isConfirmDelete ? 16 : 14))
                                         .symbolRenderingMode(.palette).foregroundStyle(.white, isConfirmDelete ? Color.red : Color.black.opacity(0.55))
-                                        .frame(width: 22, height: 22).contentShape(Circle())
+                                        .frame(width: 22, height: 22)
+                                        .frame(width: 44, height: 44, alignment: .topTrailing)
+                                        .contentShape(Rectangle())
                                 }.offset(x: 6, y: -6)
+                                .accessibilityLabel(isConfirmDelete ? l10n.confirmDelete : l10n.delete)
                             }
                         }
-                        if savedBgImages.count < maxSavedBgImages {
+                        if bgGalleryReady && savedBgImages.count < maxSavedBgImages {
                             PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
                                 VStack(spacing: 3) {
                                     Image(systemName: "plus").font(.system(size: 14, weight: .semibold))
@@ -7110,16 +7251,35 @@ struct ContentView: View {
 
     private func deleteBgImage(_ item: SavedBgImageItem) {
 #if canImport(UIKit)
-        bgImageCache.removeValue(forKey: item.id); bgImageIsDark.removeValue(forKey: item.id)
-        BackgroundGalleryStore.delete(item.filename)
-#endif
-        savedBgImages.removeAll { $0.id == item.id }
+        guard bgGalleryReady, BackgroundGalleryStore.delete(item.filename) else {
+            // A failed removal must keep the thumbnail/index and let the
+            // user make a real second attempt rather than abandon a file.
+            reportBgPhotoIssue(l10n.bgPhotoDeleteFailed)
+            return
+        }
+        let proposed = savedBgImages.filter { $0.id != item.id }
+        guard commitBgGallery(proposed) else {
+            // The file is already absent, but the index is not confirmed.
+            // Keep a retryable entry, no longer display the removed image.
+            bgImageCache.removeValue(forKey: item.id)
+            bgImageIsDark.removeValue(forKey: item.id)
+            reportBgPhotoIssue(l10n.bgPhotoDeleteFailed)
+            return
+        }
+        bgImageCache.removeValue(forKey: item.id)
+        bgImageIsDark.removeValue(forKey: item.id)
         if activeBgImageID == item.id { activeBgImageID = ""; bgImageBlur = 0 }
-        saveBgGallery()
+#endif
     }
 
-    private func saveBgGallery() {
-        if let data = try? JSONEncoder().encode(savedBgImages), let json = String(data: data, encoding: .utf8) { savedBgImagesJSON = json }
+    @discardableResult
+    private func commitBgGallery(_ proposed: [SavedBgImageItem]) -> Bool {
+        guard bgGalleryReady, let data = try? JSONEncoder().encode(proposed),
+              let json = String(data: data, encoding: .utf8) else { return false }
+        savedBgImagesJSON = json
+        guard UserDefaults.standard.string(forKey: "zilvzhong.v7.savedBgImagesJSON") == json else { return false }
+        savedBgImages = proposed
+        return true
     }
 
     private func handleWidgetCommand() {
@@ -7916,25 +8076,43 @@ struct ContentView: View {
             }
         }
 #if canImport(UIKit)
-        if let data = savedBgImagesJSON.data(using: .utf8), let decoded = try? JSONDecoder().decode([SavedBgImageItem].self, from: data), !decoded.isEmpty {
-            let originalCount = decoded.count
-            Task {
-                let result = await Task.detached(priority: .utility) { () -> ([SavedBgImageItem], [String: UIImage], [String: Bool]) in
-                    var validItems: [SavedBgImageItem] = []
-                    var loadedImages: [String: UIImage] = [:]
-                    var loadedDarkFlags: [String: Bool] = [:]
-                    for item in decoded {
-                        if let img = BackgroundGalleryStore.load(item.filename) {
-                            validItems.append(item); loadedImages[item.id] = img; loadedDarkFlags[item.id] = img.isDarkImage()
-                        }
+        loadBackgroundGalleryIfNeeded()
+#endif
+    }
+
+    private func loadBackgroundGalleryIfNeeded() {
+#if canImport(UIKit)
+        guard !bgGalleryReady else { return }
+        let raw = UserDefaults.standard.object(forKey: "zilvzhong.v7.savedBgImagesJSON")
+        guard raw == nil || raw is String,
+              let data = ((raw as? String) ?? "[]").data(using: .utf8),
+              let decoded = try? JSONDecoder().decode([SavedBgImageItem].self, from: data),
+              Set(decoded.map(\.id)).count == decoded.count else { return }
+        // Establish the index before the asynchronous image load. A locked,
+        // missing, or temporarily undecodable file is not permission to
+        // silently remove its only local reference.
+        savedBgImages = decoded
+        bgGalleryReady = true
+        guard !decoded.isEmpty else { return }
+        Task {
+            let result = await Task.detached(priority: .utility) { () -> ([String: UIImage], [String: Bool]) in
+                var loadedImages: [String: UIImage] = [:]
+                var loadedDarkFlags: [String: Bool] = [:]
+                for item in decoded {
+                    if let img = BackgroundGalleryStore.load(item.filename) {
+                        loadedImages[item.id] = img
+                        loadedDarkFlags[item.id] = img.isDarkImage()
                     }
-                    return (validItems, loadedImages, loadedDarkFlags)
-                }.value
-                let (validItems, loadedImages, loadedDarkFlags) = result
-                let pruned = validItems.count != originalCount
-                savedBgImages = validItems; bgImageCache = loadedImages; bgImageIsDark = loadedDarkFlags
-                if !activeBgImageID.isEmpty && loadedImages[activeBgImageID] == nil { activeBgImageID = ""; bgImageBlur = 0 }
-                if pruned { saveBgGallery() }
+                }
+                return (loadedImages, loadedDarkFlags)
+            }.value
+            // Do not resurrect an item removed while loading, or replace
+            // new items added since the actual index was loaded.
+            for item in savedBgImages {
+                if let image = result.0[item.id], bgImageCache[item.id] == nil {
+                    bgImageCache[item.id] = image
+                    bgImageIsDark[item.id] = result.1[item.id]
+                }
             }
         }
 #endif

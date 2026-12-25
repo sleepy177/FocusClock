@@ -6,7 +6,7 @@ struct FocusHomeWidget: Widget {
 
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: Self.kind, provider: FocusStartTimelineProvider()) { entry in
-            FocusStartWidgetView(snapshot: entry.snapshot, date: entry.date)
+            FocusStartWidgetView(snapshot: entry.snapshot, date: entry.date, availability: entry.availability)
         }
         .configurationDisplayName("开始计时")
         .description("无需打开 App，直接从桌面开始或暂停专注。")
@@ -17,24 +17,28 @@ struct FocusHomeWidget: Widget {
 private struct FocusStartEntry: TimelineEntry {
     let date: Date
     let snapshot: FocusWidgetSnapshot
+    let availability: FocusWidgetRenderAvailability
 }
 
 private struct FocusStartTimelineProvider: TimelineProvider {
     func placeholder(in context: Context) -> FocusStartEntry {
-        FocusStartEntry(date: Date(), snapshot: .idle)
+        let sample = FocusWidgetRenderSnapshot.placeholder()
+        return FocusStartEntry(date: Date(), snapshot: sample.snapshot, availability: sample.availability)
     }
 
     func getSnapshot(in context: Context, completion: @escaping (FocusStartEntry) -> Void) {
-        completion(FocusStartEntry(date: Date(), snapshot: FocusWidgetSharedStore.load()))
+        let render = context.isPreview ? FocusWidgetRenderSnapshot.placeholder() : FocusWidgetSharedStore.readForRender()
+        completion(FocusStartEntry(date: Date(), snapshot: render.snapshot, availability: render.availability))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<FocusStartEntry>) -> Void) {
         let now = Date()
-        let snapshot = FocusWidgetSharedStore.load()
-        var entries = [FocusStartEntry(date: now, snapshot: snapshot)]
+        let render = FocusWidgetSharedStore.readForRender()
+        let snapshot = render.snapshot
+        var entries = [FocusStartEntry(date: now, snapshot: snapshot, availability: render.availability)]
         if snapshot.isRunning, snapshot.modeRaw == "countdown",
            let end = snapshot.endDate, end > now {
-            entries.append(FocusStartEntry(date: end, snapshot: snapshot))
+            entries.append(FocusStartEntry(date: end, snapshot: snapshot, availability: render.availability))
         }
         completion(Timeline(entries: entries, policy: .after(now.addingTimeInterval(15 * 60))))
     }
@@ -45,6 +49,7 @@ private struct FocusStartWidgetView: View {
     @Environment(\.colorScheme) private var colorScheme
     let snapshot: FocusWidgetSnapshot
     let date: Date
+    let availability: FocusWidgetRenderAvailability
 
     private var tint: Color { Color(hex: snapshot.colorHex) ?? .blue }
     private var active: Bool { snapshot.isRunning || snapshot.isPaused }
@@ -60,8 +65,10 @@ private struct FocusStartWidgetView: View {
 
     var body: some View {
         Group {
-            if !FocusWidgetSharedStore.isSharedContainerAvailable {
-                FocusWidgetFallbackControls()
+            if !FocusWidgetSharedStore.isSharedContainerAvailable || availability == .noSharedContainer {
+                FocusWidgetFallbackControls(snapshot: snapshot)
+            } else if availability == .unreadable {
+                FocusWidgetUnreadableData(snapshot: snapshot)
             } else if family != .systemSmall {
                 mediumLayout
             } else {
@@ -86,6 +93,7 @@ private struct FocusStartWidgetView: View {
                 .foregroundStyle(active ? focusReadableAccent(for: tint, colorScheme: colorScheme) : .secondary)
             Spacer(minLength: 8)
             timer
+                .privacySensitive()
                 .font(.system(size: 31, weight: .bold, design: .rounded))
                 .minimumScaleFactor(0.65)
                 .lineLimit(1)
@@ -102,10 +110,12 @@ private struct FocusStartWidgetView: View {
                     .font(.caption.weight(.medium))
                     .foregroundStyle(active ? focusReadableAccent(for: tint, colorScheme: colorScheme) : .secondary)
                 timer
+                    .privacySensitive()
                     .font(.system(size: 34, weight: .bold, design: .rounded))
                     .minimumScaleFactor(0.65)
                     .lineLimit(1)
                 Text(snapshot.title)
+                    .privacySensitive()
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -200,13 +210,13 @@ private extension Color {
 /// a permitted Live Activity. A normally signed widget stays fully live.
 struct FocusWidgetFallbackControls: View {
     @Environment(\.colorScheme) private var colorScheme
-    private let snapshot = FocusWidgetSnapshot.idle
+    let snapshot: FocusWidgetSnapshot
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(snapshot.localized("共享数据不可用", "Shared data unavailable", "공유 데이터 사용 불가", "共有データを利用できません", "Общие данные недоступны"))
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.primary)
-            Text(snapshot.localized("在 App 或灵动岛查看计时", "View timer in the app or Dynamic Island", "앱 또는 다이내믹 아일랜드에서 확인", "アプリまたはDynamic Islandで確認", "Таймер в приложении или Dynamic Island"))
+            Text(snapshot.localized("在 App 查看计时；系统允许时可用灵动岛", "View the timer in the app, or in Dynamic Island if available.", "앱에서 확인하거나 가능한 경우 Dynamic Island를 이용하세요.", "アプリで確認。利用可能な場合はDynamic Islandでも表示できます。", "Проверяйте таймер в приложении или Dynamic Island, если он доступен."))
                 .font(.caption2)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -241,5 +251,29 @@ struct FocusWidgetFallbackControls: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+}
+
+/// The user's real store is not readable. Do not offer a fake idle clock
+/// or start/pause buttons that cannot accept an exact owner.
+struct FocusWidgetUnreadableData: View {
+    let snapshot: FocusWidgetSnapshot
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Image(systemName: "clock.badge.exclamationmark")
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            Text(snapshot.localized("计时数据暂不可用", "Timer data unavailable", "타이머 데이터 사용 불가", "タイマー情報を利用できません", "Данные таймера недоступны"))
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.primary)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(snapshot.localized("打开知序后重试", "Open Zhixu and try again.", "Zhixu를 열고 다시 시도하세요.", "知序を開いて再試行してください。", "Откройте Zhixu и повторите попытку."))
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 }

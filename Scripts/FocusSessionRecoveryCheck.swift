@@ -348,6 +348,76 @@ struct FocusSessionRecoveryCheck {
         print("Host verified timer transitions: clean/missing and failed stores, four focus/break countdown/stopwatch start-pause-resume cycles, stale start/phase rejection, same-raw terminal journal, corrupt/impossible snapshot retention and legacy owner normalization.")
     }
 
+    static func checkWidgetRenderAvailability(at now: Date, defaults: UserDefaults) throws {
+        let key = FocusWidgetSharedStore.snapshotKey
+        defaults.removeObject(forKey: key)
+        let fresh = FocusWidgetSharedStore.readForMutation(in: defaults)!
+        let idle = FocusWidgetRenderSnapshot.resolve(sharedContainerAvailable: true, observation: fresh, language: "en-US")
+        precondition(!fresh.wasStored && idle.availability == .ready && !idle.snapshot.isRunning)
+        precondition(idle.snapshot.languageRaw == "en")
+        let absentGroup = FocusWidgetRenderSnapshot.resolve(sharedContainerAvailable: false,
+            observation: fresh, language: "ja-JP")
+        precondition(absentGroup.availability == .noSharedContainer && absentGroup.snapshot.languageRaw == "ja")
+        let corrupted = Data("malformed-clock".utf8)
+        defaults.set(corrupted, forKey: key)
+        let unreadable = FocusWidgetRenderSnapshot.resolve(sharedContainerAvailable: true,
+            observation: FocusWidgetSharedStore.readForMutation(in: defaults), language: "ko-KR")
+        precondition(unreadable.availability == .unreadable && unreadable.snapshot.languageRaw == "ko")
+        precondition(defaults.data(forKey: key) == corrupted)
+        defaults.removeObject(forKey: key)
+        let clean = FocusWidgetSharedStore.readForMutation(in: defaults)!
+        var running = clean.snapshot
+        running.languageRaw = "ru"
+        running.title = "synthetic task"
+        running.start(at: now)
+        precondition(FocusWidgetSharedStore.commit(running, basedOn: clean, in: defaults))
+        let valid = FocusWidgetRenderSnapshot.resolve(sharedContainerAvailable: true,
+            observation: FocusWidgetSharedStore.readForMutation(in: defaults), language: "en")
+        precondition(valid.availability == .ready && valid.snapshot.sessionID == running.sessionID)
+        precondition(valid.snapshot.title == "synthetic task" && valid.snapshot.languageRaw == "ru")
+        defaults.removeObject(forKey: key)
+        print("Host Widget rendering: verified real empty/active snapshots, absent App Group and corrupted store distinctly, no fabricated ready state or change to canonical bytes.")
+    }
+
+    static func checkBackgroundPhotoRemoval(root: URL) throws {
+        let manager = FileManager.default
+        let directory = root.appendingPathComponent("background-photo-tests", isDirectory: true)
+        try manager.createDirectory(at: directory, withIntermediateDirectories: true)
+        func name() -> String { "zilvzhong_bg_\(UUID().uuidString).jpg" }
+        let photo = name()
+        let url = FocusBackgroundFileStorage.ownedImageURL(filename: photo, directory: directory)!
+        let content = Data("synthetic photo bytes".utf8)
+        try content.write(to: url)
+        precondition(FocusBackgroundFileStorage.removeOwnedImage(filename: photo, directory: directory))
+        precondition(!manager.fileExists(atPath: url.path))
+        precondition(FocusBackgroundFileStorage.removeOwnedImage(filename: photo, directory: directory))
+
+        // A non-image object is a refusal, not a successfully removed photo.
+        let blocked = name()
+        let blockedURL = FocusBackgroundFileStorage.ownedImageURL(filename: blocked, directory: directory)!
+        try manager.createDirectory(at: blockedURL, withIntermediateDirectories: false)
+        let sentinel = blockedURL.appendingPathComponent("do-not-delete")
+        try content.write(to: sentinel)
+        precondition(!FocusBackgroundFileStorage.removeOwnedImage(filename: blocked, directory: directory))
+        let preserved = try Data(contentsOf: sentinel)
+        precondition(preserved == content)
+        try manager.removeItem(at: blockedURL)
+        try content.write(to: blockedURL)
+        precondition(FocusBackgroundFileStorage.removeOwnedImage(filename: blocked, directory: directory))
+
+        let target = directory.appendingPathComponent("non-gallery-user-data")
+        try content.write(to: target)
+        let linked = name()
+        let linkURL = FocusBackgroundFileStorage.ownedImageURL(filename: linked, directory: directory)!
+        try manager.createSymbolicLink(at: linkURL, withDestinationURL: target)
+        precondition(!FocusBackgroundFileStorage.removeOwnedImage(filename: linked, directory: directory))
+        let targetData = try Data(contentsOf: target)
+        precondition(targetData == content)
+        precondition(!FocusBackgroundFileStorage.removeOwnedImage(filename: "../" + photo, directory: directory))
+        precondition(!FocusBackgroundFileStorage.removeOwnedImage(filename: "non-gallery-user-data", directory: directory))
+        print("Host background photos: actual owned deletion, known absence, refused directory/symlink/traversal, original bytes preserved and retry succeeded.")
+    }
+
     static func checkAtomicFocusRecords(root: URL, defaults: UserDefaults) throws {
         struct Item: Codable, Identifiable, Equatable { let id: Int }
         let key = FocusRecordStore.legacyKey
@@ -725,8 +795,10 @@ struct FocusSessionRecoveryCheck {
             try checkCompletionJournal(at: now, defaults: defaults)
             try checkNoHistoryEndsAndLegacyOrdering(at: now, defaults: defaults)
             try checkVerifiedTimerTransitions(at: now, defaults: defaults)
+            try checkWidgetRenderAvailability(at: now, defaults: defaults)
             try checkAtomicFocusRecords(root: root, defaults: defaults)
             try checkTaskBoardStorage(root: root, defaults: defaults)
+            try checkBackgroundPhotoRemoval(root: root)
             checkHistoricalInsightsAndSleep()
             checkCardSupport()
             let legacy = #"[{"role":"user","content":"legacy synthetic"},{"role":"assistant","content":"local synthetic","localOnly":true}]"#
@@ -801,6 +873,24 @@ struct FocusSessionRecoveryCheck {
             precondition(sent.allSatisfy { Set($0.keys) == Set(["role", "content"]) })
             do { _ = try MoriAIService.makeRequestBody(messages: [latest], recipientEndpoint: other); preconditionFailure("wrong recipient forwarded") } catch {}
             do { _ = try MoriAIService.makeRequestBody(messages: [MoriChatMessage(role: "user", content: "local synthetic", localOnly: true)], recipientEndpoint: recipient); preconditionFailure("local item forwarded") } catch {}
+            // Exact live mode and consent are required before sending or
+            // accepting a response. These are the actual service predicates,
+            // checked with synthetic text and no URLSession request.
+            precondition(MoriAIService.permitsOnlineRequest(localMode: false, messageRecipient: recipient,
+                configuredEndpoint: recipient, consentedEndpoint: recipient))
+            precondition(!MoriAIService.permitsOnlineRequest(localMode: true, messageRecipient: recipient,
+                configuredEndpoint: recipient, consentedEndpoint: recipient))
+            precondition(!MoriAIService.permitsOnlineRequest(localMode: false, messageRecipient: recipient,
+                configuredEndpoint: recipient, consentedEndpoint: ""))
+            precondition(!MoriAIService.permitsOnlineRequest(localMode: false, messageRecipient: recipient,
+                configuredEndpoint: other, consentedEndpoint: recipient))
+            precondition(!MoriAIService.permitsOnlineRequest(localMode: false, messageRecipient: recipient,
+                configuredEndpoint: other, consentedEndpoint: other))
+            precondition(!MoriAIService.permitsOnlineRequest(localMode: false, messageRecipient: nil,
+                configuredEndpoint: recipient, consentedEndpoint: recipient))
+            precondition(!MoriAIService.permitsOnlineRequest(localMode: false, messageRecipient: recipient,
+                configuredEndpoint: "http://example.invalid/chat", consentedEndpoint: recipient))
+            print("Host Mori online permission: exact current mode, recipient and consent accepted; local selection, withdrawal, changed recipient, unknown provenance and insecure endpoint rejected without network.")
             print("Host Mori local history passed: empty, legacy migration, stable IDs, authoritative reload/clear, orphan cleanup, malformed/corrupt/blocked retention, isolated recipient-only wire.")
             
             // Actual pure source policies used by the physical composer and

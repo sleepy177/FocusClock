@@ -43,6 +43,7 @@ struct FocusLiveActivityWidget: Widget {
                     VStack(alignment: .leading, spacing: 9) {
                         HStack(alignment: .center, spacing: 8) {
                             Text(state.title)
+                                .privacySensitive()
                                 .font(.headline.weight(.semibold))
                                 .foregroundStyle(.primary)
                                 .lineLimit(1)
@@ -54,6 +55,7 @@ struct FocusLiveActivityWidget: Widget {
                         }
                         if state.modeRaw == "countdown", state.totalSeconds > 0 {
                             FocusIslandProgressBar(state: state, tint: tint)
+                                .privacySensitive()
                         }
                     }
                     .padding(.horizontal, 8)
@@ -155,6 +157,7 @@ private struct FocusLockScreenView: View {
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(state.title)
+                                .privacySensitive()
                         .font(.headline.weight(.semibold))
                         .foregroundStyle(.primary)
                         .lineLimit(1)
@@ -182,6 +185,7 @@ private struct FocusLockScreenView: View {
 
             if state.modeRaw == "countdown", state.totalSeconds > 0 {
                 FocusIslandProgressBar(state: state, tint: tint)
+                                .privacySensitive()
                     .frame(height: 5)
             }
         }
@@ -248,6 +252,7 @@ private struct FocusIslandTimerText: View {
                 Text(formatClock(state.frozenSeconds))
             }
         }
+        .privacySensitive()
         .font(font)
         .monospacedDigit()
         .multilineTextAlignment(.trailing)

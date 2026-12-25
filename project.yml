@@ -34,6 +34,7 @@ targets:
       - FocusTask.swift
       - FocusCollectionStorage.swift
       - FocusInsightsPolicy.swift
+      - FocusBackgroundFileStorage.swift
       - FocusActivityAttributes.swift
       - FocusActivitySessionPolicy.swift
       - FocusLiveActivityCoordinator.swift

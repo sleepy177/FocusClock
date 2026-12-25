@@ -10,6 +10,15 @@
 最近已验证设备编译源码 `4118339a8b7099a7de387558edd7bf7f8ae92ab8`
 稳定分支：`main`（禁止擅自修改、合并或重置）
 
+## 12 月 25 日 23:47 · 提审实证修复与真实材料候选（未签名，设备编译待验）
+
+- 从 #795 真实完整设备 Release/Host 验包继续，独立核实际 App / Widget / HealthKit / Mori / 存储/Worker 源码。更正此前“默认离线”不准确的描述：首次无偏好 `moriOfflineMode=false`，只是选择联网界面，首次发送前必须确认当前规范 HTTPS 接收方，无同意绝不发；本机可独立使用且不自动回退网络。保持所有已有用户选择。根级真实提交前、异步发送前、返回写入前均再次检查当前模式、当前接收方与已明确同意；切换不兼容服务、模式/撤回令旧在线请求身份失效并取消，禁止晚到结果落进之后的对话，不承诺服务端已接收内容被撤销。保留前轮隔离上下文、真实取消和草稿、当地删除/保护、无在线健康数据。
+- 在现有设置隐私/同意/清除区增加原生可展开“隐私与数据”，任何时候可查设备端记录/系统显示、HealthKit完整读取目的与停止/系统撤权、本机模型特点、当前实际标准 HTTPS 接收方及处理不确定性、清除及旧备份限制；撤回实际热区44。它是当前真实事实说明，不假冒公开政策 URL 或最终政策。Apple [5.1.1](https://developer.apple.com/app-store/review/guidelines/) 仍需实际公开政策及 App 内链接、合作方的真实等效保护/留存/删除证据，正式公开 URL 和主体均待用户后续决定/核实。
+- 两个真实Widget provider 不再以 mutation read 失败后 `.idle` 画出假 Ready：新的读渲染政策区别合法首次空存储、真实已读快照、缺共享容器（既有明确App进程控制降级，计时在App/系统允许时灵动岛查看）、已损坏/不可读快照（无假数值或按钮，引导进入App重试）。无容器时仅系统语言提示，不声称免费签名同步已修；未改计时事务。真实锁屏、灵动岛、主屏组件的个人任务名/时间/进度标记原生 `.privacySensitive()`，尊重系统选择（正常可见场景不改变原玻璃/时钟/交互）。依据 Apple [WidgetKit策略](https://developer.apple.com/documentation/widgetkit/developing-a-widgetkit-strategy) 和 [Live Activities HIG](https://developer.apple.com/design/human-interface-guidelines/live-activities) 的真实隐私机制。物理锁屏的实际隐私遮盖行为仍待真机。
+- 背景照片删除只在实际成功或确知不存在才改索引/UI；文件保护/暂不可读、非普通文件、symlink、未知名等保留索引而提示重试，避免悄悄留下丢失控制的用户图片。索引损坏不自动丢弃，真实读取后只异步填充仍存在项，用户删除不会被晚到加载重生；选图先核当前选择/取消/容量再同步写保存与索引，快速变更不写孤立JPEG，已有照片不自动清除来腾位置。仅刚新建未能确认索引的文件可尝试清理；失败保留可见重试，不承诺断电绝无孤立文件。系统PhotosPicker、正常照片材质保持，删除/失败有实际热区与人文反馈。新增真实纯Foundation合成文件删除/拒绝目录、链接、越界、保留字节及重试回归（不访问真实照片）。
+- 新增 [AppStore-Submission-Draft.md](AppStore-Submission-Draft.md) 的中文/英文元数据、review notes、Apple标签/实际数据映射与隐私政策正文候选、合成数据物理真机验收表、正式签名/公共链接/生产/DSA/大陆选择/年龄分级/素材等独立 gate；结合 [AppStore-Readiness.md](AppStore-Readiness.md) 与 [Worker-Privacy-Audit.md](Worker-Privacy-Audit.md)，生产保留、合作方保护与模型备案未知全部单独列；不提交/不发布/不付款/不替用户选择地区。#795 已验真实双模型和两个第三方许可证资源。无入口、锁屏/小组件正常视觉、Mori/玻璃/日周月等固定视觉重做。
+- 34份实际源/配置和所有既有视觉、51Float/44刻线及新约束本地源码预检待Git blob比对。新增宿主真实测试仅合成数据、无模拟器；正式 iPhoneOS Release 待CI。 
+
 ## 12 月 25 日 23:33 · #795 任务/洞察/健康跨页可靠性实际设备验收
 
 - source `4118339a8b7099a7de387558edd7bf7f8ae92ab8`，[#795 run 51806091555](https://github.com/sleepy177/FocusClock/actions/runs/51806091555) 两个 job 实际 success；33 份 Git 源及配置 blob 与本地预检全一致。真实 Mac Host 新日志明确通过：`Host task board: independent legacy/canonical records, damaged backup, completion/deletion, failed edit preserved exact prior bytes and retry.` 以及 `Host historical insights and health windows: deleted/renamed and unassigned task history, exact short-second month bins, overlapping midnight sleep stages clipped to comparable windows, partial-day and invalid-metric rejection.` 原先精确计时开始/暂停/继续/完成、历史、隐私、Mori、玻璃等全套源/Host 检查均通过；源码 parse 与 XcodeGen success；Xcode 26.6、真 iPhoneOS 26.5 SDK、ARM64 Release **BUILD SUCCEEDED**。

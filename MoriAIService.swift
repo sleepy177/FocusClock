@@ -130,6 +130,16 @@ enum MoriAIService {
         return !trimmed.isEmpty && trimmed.utf16.count <= maximumMessageUnits
     }
 
+    /// The actual current mode and canonical recipient must agree with the
+    /// specific recorded message and explicit consent, not merely with a
+    /// previously approved service or a cached view value.
+    static func permitsOnlineRequest(localMode: Bool, messageRecipient: String?,
+                                     configuredEndpoint: String, consentedEndpoint: String) -> Bool {
+        guard !localMode, let recipient = messageRecipient,
+              let actual = try? normalizedChatURL(endpoint: configuredEndpoint).absoluteString else { return false }
+        return recipient == actual && consentedEndpoint == actual
+    }
+
     static func makeRequestBody(messages: [MoriChatMessage], recipientEndpoint: String) throws -> Data {
         let recipient = try normalizedChatURL(endpoint: recipientEndpoint).absoluteString
         guard let latest = messages.last, latest.role == "user", !latest.localOnly,

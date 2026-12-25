@@ -2,12 +2,12 @@ name: "Owner requested FocusClock latest Mori radial thought walkthrough (one ti
 on:
   push:
     branches: ['work/mori-life-system']
-    paths: ['.github/workflows/owner-demo-787-20261225.yml']
+    paths: ['.github/workflows/owner-demo-787-20261225-correction.yml']
 permissions:
   contents: read
 jobs:
   prepare_models:
-    if: github.event.head_commit.message == 'One requested completed FocusClock 787 live Mori walkthrough 20261225-2053' && github.run_attempt == 1
+    if: github.event.head_commit.message == 'One requested FocusClock 787 real walkthrough driver compile correction 20261225-2053' && github.run_attempt == 1
     runs-on: ubuntu-latest
     timeout-minutes: 35
     outputs:
@@ -54,7 +54,7 @@ jobs:
       contents: read
       actions: write
     needs: prepare_models
-    if: github.event.head_commit.message == 'One requested completed FocusClock 787 live Mori walkthrough 20261225-2053' && github.run_attempt == 1
+    if: github.event.head_commit.message == 'One requested FocusClock 787 real walkthrough driver compile correction 20261225-2053' && github.run_attempt == 1
     runs-on: macos-26
     timeout-minutes: 45
     steps:

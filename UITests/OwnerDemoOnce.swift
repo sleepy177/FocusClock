@@ -45,13 +45,13 @@ final class OwnerDemoOnce: XCTestCase {
         func tapMeasuredButton(_ id: String, keyboard: XCUIElement? = nil) -> Bool {
             let button = app.buttons[id].firstMatch
             if ready(button,1.2) {
-                note("actual AX " + id + " frame=" + NSStringFromCGRect(button.frame))
+                note("actual AX " + id + " frame=" + String(describing: button.frame))
                 button.tap()
                 return true
             }
             guard button.exists else { note("AX absent: " + id); return false }
             let f = button.frame.intersection(app.frame)
-            note("actual measured " + id + " frame=" + NSStringFromCGRect(f))
+            note("actual measured " + id + " frame=" + String(describing: f))
             guard !f.isNull, f.width >= 38, f.height >= 38 else { return false }
             if let keyboard, keyboard.exists, keyboard.frame.contains(CGPoint(x:f.midX,y:f.midY)) {
                 note("button frame covered by actual keyboard: " + id)
@@ -101,7 +101,7 @@ final class OwnerDemoOnce: XCTestCase {
                             if onboarding.exists && onboarding.isHittable { onboarding.tap(); break }
                         }
                         field.typeText("Could you help me make a gentle ten-minute focus plan, with a short pause and a simple way to resume?")
-                        note("real native editor typed a benign offline question; frame=" + NSStringFromCGRect(field.frame))
+                        note("real native editor typed a benign offline question; frame=" + String(describing: field.frame))
                         sleep(1)
                         if tapMeasuredButton("mori.keyboard.dismiss", keyboard:kb) {
                             Thread.sleep(forTimeInterval:0.9)

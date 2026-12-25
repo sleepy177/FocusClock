@@ -184,6 +184,7 @@ jobs:
               "widget intents execute in the app process": all(f"struct {name}: LiveActivityIntent" in widget_intents for name in ("StartFocusWidgetIntent", "ToggleFocusWidgetIntent", "EndFocusWidgetIntent")),
               "widget does not fake unavailable shared state": "containerURL(forSecurityApplicationGroupIdentifier:" in widget_snapshot and "FocusWidgetFallbackControls" in home_widget and "FocusWidgetFallbackControls" in today_widget,
               "health is restored on entry and replies scroll to their beginning": 'proxy.scrollTo("mori-health-top", anchor: .top)' in app and "proxy.scrollTo(last.id, anchor: .top)" in app,
+              "Mori recapture rounds the same field only during travel without clipping full displacement": all(x in metal for x in ("float2 squareSite = clamp(field / 1.12", "float2 discSite = squareSite * sqrt", "float2 roundedField = anchor + discSwirl * discRadius / physical", "if (bloom > 0.0 && bloom < 0.92)", "smoothstep(0.44, 0.92, bloom)", "projected = mix(orbPosition, travellingField, bloom)")),
               "full-screen bloom has an actual fully dispersed interval": "smoothstep(0.015, 0.34, localProgress)" in metal and "smoothstep(0.68, 0.99, localProgress)" in metal,
               "assistant Markdown regression": "testAssistantMarkdownPreservesChineseAndReadableBullets" in video_tests and "MoriMarkdownDisplay.formatted" in app,
 
@@ -244,6 +245,32 @@ jobs:
           for contract, passed in interaction_contracts.items():
               if not passed:
                   raise SystemExit(f"Missing required interaction contract: {contract}")
+          # Non-simulator numerical oracle of the square-to-disc field
+          # envelope in physical coordinates. It checks the geometry, not
+          # GPU rendering, visual timing, touch or real-device acceptance.
+          import math
+          for aspect in (0.44, 0.56, 0.75, 1.0, 1.33, 1.8):
+              for bloom in (0.20, 0.44, 0.68, 0.92, 1.0):
+                  f = min(1.0, max(0.0, (bloom - 0.44) / 0.48))
+                  mix = f * f * (3 - 2 * f)
+                  xx = yy = 0.0
+                  for n in range(4096):
+                      sx = ((n + 0.5) * 0.754877666 % 1) * 2 - 1
+                      sy = ((n + 0.5) * 0.569840296 % 1) * 2 - 1
+                      radius = 0.88 * max(aspect, 1.0)
+                      dx = sx * math.sqrt(1 - 0.5 * sy * sy) * radius
+                      dy = sy * math.sqrt(1 - 0.5 * sx * sx) * radius
+                      angle = bloom * (0.18 + 0.10 * math.sin(n * 0.6180339))
+                      x = (math.cos(angle)*dx - math.sin(angle)*dy) * (1-mix) + sx*1.12*aspect*mix
+                      y = (math.sin(angle)*dx + math.cos(angle)*dy) * (1-mix) + sy*1.12*mix
+                      xx += x*x
+                      yy += y*y
+                  ratio = math.sqrt(xx / yy)
+                  if bloom <= 0.44 and abs(ratio - 1.0) > 0.04:
+                      raise SystemExit(f"Mori recapture reference is not round: {aspect}, {bloom}, {ratio}")
+                  if bloom >= 0.92 and abs(ratio - aspect) > 0.04:
+                      raise SystemExit(f"Mori full-field reference does not retain viewport proportions: {aspect}, {bloom}, {ratio}")
+          print("Mori recapture field geometry: 30 aspect/bloom combinations checked (non-rendering).")
           if ".onLongPressGesture" in tasks:
               raise SystemExit("Task editor must not return to long-press interaction.")
 

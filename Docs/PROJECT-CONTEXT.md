@@ -10,6 +10,12 @@
 最近已验证设备编译源码 `dd90a38da93e44c312cbeddb923597c3fe587a17`
 稳定分支：`main`（禁止擅自修改、合并或重置）
 
+## 12 月 25 日 21:30后 · 用户请求的唯一实录，临时驱动纠正与源码写入交接
+
+- 第一次用户请求的临时演示 [run 51791121821](https://github.com/sleepy177/FocusClock/actions/runs/51791121821) 的真实失败日志仅有 `UITests/OwnerDemoOnce.swift` 48/54/104 行 Xcode26.6 `NSStringFromCGRect` 改名编译错误（输出调试日志）；真实录制步骤未开始、无MP4、无artifact，不能声称产生演示。
+- 单次授权范围内仅把三个临时日志调用替换成 `String(describing: frame)` 后纠正一次：[固定实录 run 51792539738](https://github.com/sleepy177/FocusClock/actions/runs/51792539738)，不可变源码检查点 `dc0092d5c5ebc4a8fb44ea5ce995d72f7a5d2fb3`。Git真实对比 #787 `dd90a38d` 只有3份文档和两份专用临时文件，App功能源码不变；普通IPA对应工作流没有构建标记并已结束，不重发已交付#787。双模型job实际成功，Mac job目前排队；已核两次actions/checkout@v4默认push事件固定commit，workflow无移动HEAD查询或取消并发配置，该commit仍是分支祖先；主Dot确认可提前清理，以免独立6.3额度等待。本次文档提交立即原子移除专用workflow与driver，后续这次实录只监看、验片，恢复全面禁止主动模拟器/UI测试/截图/录像。若失败不再次续录或改真实产品，只如实报告。
+- 21:29原独立6.3 Work正常额度已恢复，由主Dot单线交接：原窗口当前只读审查，确认本次清理后的Git HEAD再由6.3继续后续产品源码。请勿再次运行此临时任务。录制最终是否完成/实际画面与帧数由主Dot及接续者写回；当前不宣称实录完成。正式设备构建、完整粒子引擎/当前真实思考环、真实光学/隐私逻辑均不受本次临时驱动影响。
+
 ## 12 月 25 日 21:17 · #787正常设备CI真实成功，用户20:53单次新演示
 
 - [#787 run 51790099329](https://github.com/sleepy177/FocusClock/actions/runs/51790099329) source dd90a38da93e44c312cbeddb923597c3fe587a17，真实两job成功。#785/#786确切Mac宿主日志 CGSize.zero/CGSize与CGPoint的Equatable overlay没有引入；最终显式CoreGraphics及实际标量比较，不改几何/粒子/光效、不取消回归断言。Concentric Rectangle官方Shape不必假定InsettableShape：用同一真实shape上的装饰stroke和其形状内限，玻璃/输入与实际热区不裁；#787已确证SwiftUI/Metal和设备正常Release成功。

@@ -10,6 +10,12 @@
 最近已验证设备编译源码 `ddb421b05dbab7e2d531d89940ef3c0feba9f6e3`
 稳定分支：`main`（禁止擅自修改、合并或重置）
 
+## 12 月 25 日 19:00 · 用户认可现有演示并纠正竖向边缘胶囊
+
+- 用户实际查看 #776 148.433秒片段，反馈“完美，但是那个横条不是这样横你知道吗，是竖着”。最新贴边停靠方向是竖向细胶囊、长边与左右屏幕边缘平行；之前60×18横向外观明确被替代，底部输入栏不变。保留≥44pt实际点击区域、边缘安全区/系统返回手势、原可逆长按拖动和回位、草稿/键盘、停靠与预览纵向 Neural Expressive 光；以实际用户认可的现有视觉为基础最小修复。已写 AGENTS 和 Interface-QA，不当作新设计重做，也不夸大未演示的功能。
+- #780 [run 51774045155](https://github.com/sleepy177/FocusClock/actions/runs/51774045155) 实际源码 1452a38d36aecadb33cc4cbe107b63325c6d574a，正常设备 Release 已启动；实际源级检查和宿主机步骤完成后已进 Build Unsigned App，竖条反馈不在此源码中，正常完成不重触发。
+- 最后一段 Mori 短续录 [run 51772448429](https://github.com/sleepy177/FocusClock/actions/runs/51772448429) 18:59 实际 failure：model job success；macOS build job cancelled 无任何执行步骤，无日志（404），无录像 artifact。不能确定取消根因，不能说真实用户发消息失败。首次148.433秒演示已交付、临时工作流和驱动已从活动开发分支删除，绝不第三次录制或自动demo。
+
 ## 12 月 25 日 · ActivityKit 真实 session 身份和串行发布（核心可靠性）
 
 - 实际源缺陷：旧 App Live Activity Manager 创建 Attributes 时另造 UUID；App 和 Widget 各自使用任意第一个系统 Activity、独立异步更新/结束。快速 A 结束、B 开始或暂停/恢复时，旧 end/update 可能误作用在 B 或覆盖新状态。现在 App 与 LiveActivityIntent 使用同一 MainActor 串行异步协调器，Apple 官方 [WidgetKit Interactivity](https://developer.apple.com/documentation/WidgetKit/Adding-interactivity-to-widgets-and-Live-Activities) 确认 LiveActivityIntent 在 App 进程。持久化逻辑 session UUID 为唯一真实身份；旧无 ID 先落盘，旧不匹配 Activity 与重复项只在当前 ID 仍有效时清理。每次 await 后再查已提交的当前快照，结束只作用准确旧 ID，空闲清理重新确认无活跃会话，保留真正自然完成四秒显示。App 先提交真实快照再发布开始/暂停/结束；Widget 先持久化完成事件及 idle，再发布 exact ID，保留 #776 恢复逻辑与用户功能。

@@ -198,6 +198,37 @@ jobs:
           rail = app.split("struct NativeSwipeRow<RowContent: View>: View {", 1)[1].split("// iOS 17 predates", 1)[0]
           travel = swipe_motion.split("struct NotificationTravel {", 1)[1].split("struct LiquidSwipeGeometry", 1)[0]
           interaction_contracts = {
+              "Measured dial, one native compact composer, real health grid and usable compact charts": (
+                  "FocusCompactGeometry.dialDiameter(width: geo.size.width" in app
+                  and app.index(".onTapGesture(perform: handleDialTap)") < app.index(".frame(maxWidth: .infinity, maxHeight: .infinity)", app.index(".onTapGesture(perform: handleDialTap)"))
+                  and "FocusCompactGeometry.composerStacks(visibleWidth: composerVisualWidth" in app
+                  and "let composerLayout = stacked" in app and "composerLayout {" in app
+                  and app.count("MoriNativeComposer(") == 1
+                  and "FocusCompactGeometry.healthColumns(visibleWidth: composerVisualWidth" in app
+                  and "ForEach(rowStarts, id:" in app and "delay: Double(index) * 0.10" in app
+                  and "let summaryLayout = stacked" in tasks and "LazyVGrid(columns: [GridItem(.adaptive(minimum: 44)" in tasks
+                  and "private func statsWeekList(compact: Bool)" in app and "FocusCompactGeometry.calendarWidth" in app
+                  and "grid.frame(width: calendarWidth)" in app and "private var adaptiveReadinessActions" in app),
+              "Narrow rail preserves full-height real delete and all other actions through a native menu only when impossible": (
+                  "NotificationTravel.resolvedCount(width: size.width" in rail and "usesCompactActions" in rail
+                  and "overflowMenu: true" in rail and "Menu {" in rail and "Button { close(); onComplete() }" in rail
+                  and "Button { close(); onEdit() }" in rail and "var minimumVisibleCard: CGFloat" in travel),
+              "Metal immutable resources and nonblocking draw gate, Reduce Motion is static and event driven": (
+                  "let view = MTKView(frame: .zero, device: Coordinator.renderDevice)" in swift
+                  and "if isActive { context.coordinator.configure(view: view) }" in swift
+                  and "Self.cachedResources[key]" in swift and "private static func makeResources(" in swift
+                  and swift.count("device.makeBuffer(bytes: values") == 1
+                  and "rendererActive, let queue, let resources" in swift
+                  and swift.index("permit.wait(timeout: .now())") < swift.index("view.currentDrawable")
+                  and "defer { if !submitted { permit.signal() } }" in swift
+                  and "command.addCompletedHandler { _ in permit.signal() }" in swift
+                  and "view.enableSetNeedsDisplay = budget.eventDriven" in swift
+                  and "if budget.eventDriven { view.setNeedsDisplay() }" in swift and "scheduleStaticRetry(view)" in swift
+                  and "float t = reduceMotion ? 0.0 : u.time" in metal
+                  and "float chatProgress = reduceMotion ? 1.0" in metal
+                  and "float blinkWave = reduceMotion ? 0.0" in metal and "float actionKick = reduceMotion ? 0.0" in metal
+                  and "MoriRenderCadence.resolve(active:" in swift
+                  and "Host compact geometry and render cadence" in recovery_host),
               "vendor wave front and live mask are wired": "DistortionWave(" in wave and "ShaderLibrary.default.waveLens(" in wave and "MoriWaveMask(" in app,
               "Only the active mounted Dock page owns anchors, renderer, and task commands": "func owns(_ tab: Tab)" in chrome_geometry and "focusDockLayerOwner" in interaction and "captureTransitionSource: ownsPage" in app and "guard ownsPage && createRequested" in tasks and "testOnlyActiveDockPageOwnsSharedCommandsAndRenderer" in interaction_tests,
               "Mori reveals a sampled optical surface but never slices the live native controls": "MoriComponentReveal" in wave and "MoriPortalOptics: AnimatableModifier" in wave and "ShaderLibrary.default.moriPortalLens(" in wave and app.count(".mask(MoriWaveMask(progress: moriRevealProgress, source: moriSourceFrame))") == 1 and app.count(".modifier(MoriPortalOptics(progress:") == 2 and "SwiftUI::Layer layer" in metal,
@@ -644,14 +675,18 @@ jobs:
           # Scalar reference for the live NotificationTravel path. Exercise
           # partial and reversed drags as well as the resting layout.
           samples = 0
-          for width in (240, 260, 288, 320, 343, 375, 430, 600):
+          layouts = 0
+          for width in (128, 144, 160, 162, 180, 200, 240, 260, 288, 320, 343, 375, 430, 600):
               for height in (64, 72, 92, 120):
-                  for count in (1, 2, 3):
-                      available = (width - min(100, width * 0.27)) / count
+                  for requested in (1, 2, 3):
+                      count = 2 if requested == 3 and width < 162 else requested
+                      minimum = min(100, width * 0.27, max(0, width - count * 50))
+                      available = (width - minimum) / count
+                      layouts += 1
                       gap = min(14, max(6, available - 44))
                       step = min(available, min(88, max(68, height * 1.06)) + gap)
                       assert step - gap >= 44 - 1e-6, (width, height, count)
-                      assert step * count <= width - min(100, width * 0.27) + 1e-6
+                      assert step * count <= width - minimum + 1e-6
                       if width >= 288:
                           assert gap == 14
                       button = step - gap
@@ -692,7 +727,7 @@ jobs:
                               assert (frames[0][1] - previous) * direction >= -1e-6
                               previous = frames[0][1]
                               samples += 1
-          print(f"Notification glass: 96 layouts and {samples} bidirectional drag samples checked (non-rendering).")
+          print(f"Notification glass: {layouts} layouts and {samples} bidirectional drag samples checked (non-rendering).")
           # Pure state/order reference checks; no app, WidgetKit runtime or
           # simulator is launched. A queued completion only settles its own
           # ID, and an active tick cannot write when the scene is inactive.
@@ -892,7 +927,7 @@ jobs:
 
       - name: Verify session recovery, Mori material, dock and local privacy using Foundation source on macOS host
         run: |
-          xcrun --sdk macosx swiftc -sdk "$(xcrun --sdk macosx --show-sdk-path)" -parse-as-library FocusWidgetSnapshot.swift FocusCollectionStorage.swift FocusInsightsPolicy.swift FocusBackgroundFileStorage.swift FocusCompletionReminderPolicy.swift FocusActivitySessionPolicy.swift MoriAppearance.swift MoriConversationStorage.swift FocusChromeGeometry.swift MoriLifeSystem.swift MoriAIService.swift Scripts/FocusSessionRecoveryCheck.swift -o "$RUNNER_TEMP/focus-session-recovery-check"
+          xcrun --sdk macosx swiftc -sdk "$(xcrun --sdk macosx --show-sdk-path)" -parse-as-library FocusWidgetSnapshot.swift FocusCollectionStorage.swift FocusInsightsPolicy.swift FocusBackgroundFileStorage.swift FocusCompletionReminderPolicy.swift FocusActivitySessionPolicy.swift MoriAppearance.swift MoriConversationStorage.swift FocusChromeGeometry.swift LiquidSwipeMotion.swift MoriLifeSystem.swift MoriAIService.swift Scripts/FocusSessionRecoveryCheck.swift -o "$RUNNER_TEMP/focus-session-recovery-check"
           "$RUNNER_TEMP/focus-session-recovery-check"
 
       - name: Parse UI sources

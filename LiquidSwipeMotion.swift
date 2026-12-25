@@ -53,6 +53,17 @@ struct NotificationTravel {
     let height: CGFloat
     let count: Int
 
+    // Three parked 44pt controls plus spacing cannot physically occupy
+    // a tiny split-view row. Keep delete separate; the other two actions
+    // share a visible native Menu only at this impossible width.
+    static func resolvedCount(width: CGFloat, requested: Int) -> Int {
+        requested == 3 && width > 0 && width < 162 ? 2 : requested
+    }
+
+    var minimumVisibleCard: CGFloat {
+        min(min(100, width * 0.27), max(0, width - CGFloat(max(1,count)) * 50))
+    }
+
     // Constant optical radius across short and multi-line notifications.
     // Even in split view the shortest edge retains a straight middle.
     var corner: CGFloat { width <= 1 ? 20 : min(22, height * 0.31, buttonWidth * 0.40) }
@@ -60,12 +71,12 @@ struct NotificationTravel {
         // Preserve the proven 14-point spacing on ordinary widths; narrow
         // split views reserve at least 44 points for a parked action when
         // room permits rather than squashing an icon into a sliver.
-        let available = (width - min(100, width * 0.27)) / CGFloat(max(1, count))
+        let available = (width - minimumVisibleCard) / CGFloat(max(1, count))
         return min(FocusLiquidGlassFusion.spacing, max(6, available - 44))
     }
     var step: CGFloat {
         // Reserve a tappable piece of the original card in the resting state.
-        let available = (width - min(100, width * 0.27)) / CGFloat(count)
+        let available = (width - minimumVisibleCard) / CGFloat(count)
         return min(available, min(88, max(68, height * 1.06)) + gap)
     }
     var buttonWidth: CGFloat { max(0, step - gap) }

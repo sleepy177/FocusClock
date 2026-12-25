@@ -92,7 +92,10 @@ vertex VertexOut moriParticleVertex(
     constant Uniforms &u [[buffer(1)]]
 ) {
     Particle p = particles[instanceID];
-    float t = u.time;
+    bool reduceMotion = u.reducedMotion > 0.5;
+    // In accessibility mode evaluate a stable, expressive endpoint rather
+    // than a random frozen blink or a continuously changing idle orbit.
+    float t = reduceMotion ? 0.0 : u.time;
     float3 base = p.position.xyz;
     float phase = p.seed.x;
     bool isEye = p.position.w > 0.5;
@@ -111,7 +114,7 @@ vertex VertexOut moriParticleVertex(
     float active = u.energy == 2.0 ? 1.0 : 0.0;
     float chatAge = max(0.0, u.chatElapsed);
     float actionAge = max(0.0, u.actionElapsed);
-    float chatProgress = clamp(moriDampedSpring(chatAge), 0.0, 1.0);
+    float chatProgress = reduceMotion ? 1.0 : clamp(moriDampedSpring(chatAge), 0.0, 1.0);
     // Local thinking/behavior keeps its same physical particle response.
     // For navigation the owner now wants the intact pearl orb to fly past
     // the viewer. Never turn the full-screen travelling renderer into a cloud.
@@ -142,7 +145,7 @@ vertex VertexOut moriParticleVertex(
     float packedFlow = particleMode;
     // Cancellation eases the orb back into a quiet, compact pose.
     float cancelled = u.chat == 4.0 ? 1.0 : 0.0;
-    float actionKick = exp(-4.8 * actionAge) * sin(actionAge * 13.0);
+    float actionKick = reduceMotion ? 0.0 : exp(-4.8 * actionAge) * sin(actionAge * 13.0);
 
     float3 pos = base;
     // Soft-body deformation: low-frequency breathing, lateral sway and a
@@ -209,7 +212,7 @@ vertex VertexOut moriParticleVertex(
         // Expression rig inspired by the open-source GrokBot eye painter:
         // preserve two individually-shaped eyes, but morph their geometry
         // continuously for gaze, blink, curiosity, thinking and response.
-        float blinkWave = max(
+        float blinkWave = reduceMotion ? 0.0 : max(
             pow(max(0.0, sin(t * 0.78 + 1.35)), 28.0),
             blinkingAction * pow(max(0.0, sin(t * 2.4)), 18.0)
         );

@@ -231,6 +231,7 @@ struct L10n {
     var delete: String { t(zh: "删除", en: "Delete", ko: "삭제", ja: "削除", ru: "Удалить") }
     var swipeClear: String { t(zh: "删除", en: "Delete", ko: "삭제", ja: "削除", ru: "Удалить") }
     var taskEditAction: String { t(zh: "编辑", en: "Edit", ko: "편집", ja: "編集", ru: "Изменить") }
+    var swipeOtherActions: String { t(zh: "更多任务操作", en: "More task actions", ko: "추가 작업 메뉴", ja: "タスクの他の操作", ru: "Другие действия с задачей") }
     var taskReopenAction: String { t(zh: "恢复", en: "Reopen", ko: "다시 열기", ja: "再開", ru: "Возобновить") }
     var confirmDelete: String { t(zh: "确认删除", en: "Confirm", ko: "삭제 확인", ja: "削除確認", ru: "Удалить?") }
     var emptyToday: String { t(zh: "今天还没有完成的专注记录", en: "No completed sessions today", ko: "오늘 완료된 집중 기록이 없습니다", ja: "今日の完了記録はまだありません", ru: "Сегодня ещё нет записей") }
@@ -505,6 +506,7 @@ struct L10n {
 // MARK: - Device Layout
 
 private struct DeviceLayoutProfile {
+    let viewportWidth: CGFloat
     let horizontalMargin: CGFloat
     let timerControlMaxWidth: CGFloat
     let contentMaxWidth: CGFloat
@@ -514,12 +516,12 @@ private struct DeviceLayoutProfile {
     static func resolve(width: CGFloat, height: CGFloat, hSize: UserInterfaceSizeClass?) -> DeviceLayoutProfile {
         let grid = FocusVisualGrid.resolve(width: width, regular: hSize == .regular)
         if hSize == .regular && width >= 768 {
-            return DeviceLayoutProfile(horizontalMargin: grid.horizontalMargin, timerControlMaxWidth: 420, contentMaxWidth: grid.contentMaxWidth, dockMaxWidth: 460, dialMinSize: 250, dialMaxSize: 340)
+            return DeviceLayoutProfile(viewportWidth: width, horizontalMargin: grid.horizontalMargin, timerControlMaxWidth: 420, contentMaxWidth: grid.contentMaxWidth, dockMaxWidth: 460, dialMinSize: 250, dialMaxSize: 340)
         }
         if width >= 540 {
-            return DeviceLayoutProfile(horizontalMargin: grid.horizontalMargin, timerControlMaxWidth: 380, contentMaxWidth: grid.contentMaxWidth, dockMaxWidth: 420, dialMinSize: 210, dialMaxSize: min(300, max(210, height * 0.42)))
+            return DeviceLayoutProfile(viewportWidth: width, horizontalMargin: grid.horizontalMargin, timerControlMaxWidth: 380, contentMaxWidth: grid.contentMaxWidth, dockMaxWidth: 420, dialMinSize: 210, dialMaxSize: min(300, max(210, height * 0.42)))
         }
-        return DeviceLayoutProfile(horizontalMargin: grid.horizontalMargin, timerControlMaxWidth: 360, contentMaxWidth: grid.contentMaxWidth, dockMaxWidth: 400, dialMinSize: 200, dialMaxSize: 316)
+        return DeviceLayoutProfile(viewportWidth: width, horizontalMargin: grid.horizontalMargin, timerControlMaxWidth: 360, contentMaxWidth: grid.contentMaxWidth, dockMaxWidth: 400, dialMinSize: 200, dialMaxSize: 316)
     }
 }
 
@@ -924,14 +926,15 @@ extension View {
 }
 
 struct SpringCapsuleStyle<S: InsettableShape>: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let shape: S
     let pressedScale: CGFloat
     init(shape: S = Capsule(), pressedScale: CGFloat = 0.96) { self.shape = shape; self.pressedScale = pressedScale }
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .contentShape(shape)
-            .scaleEffect(configuration.isPressed ? pressedScale : 1.0)
-            .animation(.spring(response: 0.22, dampingFraction: 0.74), value: configuration.isPressed)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? pressedScale : 1.0)
+            .animation(reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.74), value: configuration.isPressed)
     }
 }
 
@@ -947,17 +950,19 @@ private func formatClock(_ totalSeconds: Int) -> String {
 // MARK: - StandBy Clock (Directional numericText restored)
 
 private struct StandByClockDigits: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let text: String
     let countsDown: Bool
     let isDraggingWheel: Bool
+    var compact = false
     var body: some View {
         Text(text)
             .font(.system(size: text.count > 5 ? 44 : 60, weight: .bold, design: .rounded))
             .monospacedDigit()
             .foregroundStyle(.primary)
             .contentTransition(.numericText(countsDown: countsDown))
-            .animation(isDraggingWheel ? .spring(response: 0.26, dampingFraction: 0.86) : .spring(response: 0.48, dampingFraction: 0.82), value: text)
-            .lineLimit(1).minimumScaleFactor(0.68).allowsTightening(true)
+            .animation(reduceMotion ? nil : (isDraggingWheel ? .spring(response: 0.26, dampingFraction: 0.86) : .spring(response: 0.48, dampingFraction: 0.82)), value: text)
+            .lineLimit(1).minimumScaleFactor(compact ? 0.42 : 0.68).allowsTightening(true)
     }
 }
 
@@ -1080,10 +1085,12 @@ struct NativeSwipeRow<RowContent: View>: View {
     @State private var committing = false
     @State private var deletionToken: UUID?
 
+    private var requestedActionCount: Int { 1 + (onEdit == nil ? 0 : 1) + (onComplete == nil ? 0 : 1) }
     private var layout: NotificationTravel {
         NotificationTravel(width: max(1, size.width), height: max(64, size.height),
-                           count: 1 + (onEdit == nil ? 0 : 1) + (onComplete == nil ? 0 : 1))
+                           count: NotificationTravel.resolvedCount(width: size.width, requested: requestedActionCount))
     }
+    private var usesCompactActions: Bool { layout.count < requestedActionCount }
 
     private func currentReveal() -> CGFloat {
         settling?.value(at: CACurrentMediaTime()) ?? distance
@@ -1194,7 +1201,8 @@ struct NativeSwipeRow<RowContent: View>: View {
 
     @ViewBuilder
     private func control(_ slot: NotificationTravel.Slot, icon: String, title: String,
-                         identifier: String, destructive: Bool = false, action: @escaping () -> Void) -> some View {
+                         identifier: String, destructive: Bool = false, overflowMenu: Bool = false,
+                         action: @escaping () -> Void) -> some View {
         let wide = destructive && confirming && slot.width >= min(176, layout.width)
         let enabled = slot.symbol > 0.99 && startDistance == nil && !committing &&
             openRow.wrappedValue == rowKey && (!confirming || destructive) &&
@@ -1212,6 +1220,25 @@ struct NativeSwipeRow<RowContent: View>: View {
                     .accessibilityLabel(l10n.cancel)
                     .accessibilityIdentifier("swipe.cancel.\(rowKey)")
                 }
+                if overflowMenu {
+                    Menu {
+                        if let onComplete {
+                            Button { close(); onComplete() } label: { Label(completeTitle, systemImage: "checkmark") }
+                        }
+                        if let onEdit {
+                            Button { close(); onEdit() } label: { Label(l10n.taskEditAction, systemImage: "pencil") }
+                        }
+                    } label: {
+                        Image(systemName: icon)
+                            .font(.system(size: 19, weight: .semibold))
+                            .foregroundStyle(.primary)
+                            .opacity(slot.symbol)
+                            .frame(maxWidth: .infinity, minHeight: layout.height, maxHeight: layout.height)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel(title)
+                    .accessibilityIdentifier("swipe.\(identifier).\(rowKey)")
+                } else {
                 Button(action: action) {
                     HStack(spacing: 6) {
                         Image(systemName: icon)
@@ -1232,6 +1259,7 @@ struct NativeSwipeRow<RowContent: View>: View {
                 }
                 .accessibilityLabel(destructive && confirming ? l10n.confirmDelete : title)
                 .accessibilityIdentifier("swipe.\(identifier).\(rowKey)")
+                }
             }
             .buttonStyle(SpringCapsuleStyle(shape: rowShape, pressedScale: reduceMotion ? 1 : 0.97))
             .frame(width: slot.width, height: layout.height)
@@ -1261,18 +1289,23 @@ struct NativeSwipeRow<RowContent: View>: View {
         ZStack(alignment: .trailing) {
             // Stable per-action glass identities. Only fully covered controls
             // leave the tree, so they cannot distort the closed card.
-            if let onComplete {
-                control(layout.slot(layout.count - 1, at: x), icon: "checkmark",
-                        title: completeTitle, identifier: "complete") {
-                    close()
-                    onComplete()
+            if usesCompactActions {
+                control(layout.slot(1, at: x), icon: "ellipsis", title: l10n.swipeOtherActions,
+                        identifier: "more", overflowMenu: true) {}
+            } else {
+                if let onComplete {
+                    control(layout.slot(layout.count - 1, at: x), icon: "checkmark",
+                            title: completeTitle, identifier: "complete") {
+                        close()
+                        onComplete()
+                    }
                 }
-            }
-            if let onEdit {
-                control(layout.slot(1, at: x), icon: "pencil",
-                        title: l10n.taskEditAction, identifier: "edit") {
-                    close()
-                    onEdit()
+                if let onEdit {
+                    control(layout.slot(1, at: x), icon: "pencil",
+                            title: l10n.taskEditAction, identifier: "edit") {
+                        close()
+                        onEdit()
+                    }
                 }
             }
             control(layout.slot(0, at: x), icon: "trash.fill", title: l10n.swipeClear,
@@ -2832,6 +2865,8 @@ private struct MoriDetailSpaceView: View {
     @State private var moriHeaderHeight: CGFloat = 136
     @State private var measuredComposerHeight: CGFloat = 104
     @Environment(\.horizontalSizeClass) private var moriHorizontalSizeClass
+    @Environment(\.dynamicTypeSize) private var moriTextSize
+    @ScaledMetric(relativeTo: .title3) private var moriMetricValueSize: CGFloat = 19
     private var moriGrid: FocusVisualGrid {
         FocusVisualGrid.resolve(width: composerDockViewport.width, regular: moriHorizontalSizeClass == .regular)
     }
@@ -3582,7 +3617,14 @@ private struct MoriDetailSpaceView: View {
     }
 
     private var composerContents: some View {
-        VStack(spacing: 7) {
+        let stacked = FocusCompactGeometry.composerStacks(visibleWidth: composerVisualWidth,
+            keyboardFocused: displayedChrome.keyboardFocused)
+        // AnyLayout moves the SAME native UITextView, never a second editor or
+        // a conditional root that would lose first-responder/marked IME text.
+        let composerLayout = stacked
+            ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 10))
+        return VStack(spacing: 7) {
             if displayedChrome.expanded && (!historyReady || historyIssue) {
                 HStack(spacing: 8) {
                     Text(historyReady ? l10n.moriHistorySaveFailed : l10n.moriHistoryUnavailable)
@@ -3637,7 +3679,7 @@ private struct MoriDetailSpaceView: View {
                     .accessibilityLabel(localized(zh: "消息过长，请缩短后发送", en: "Message too long; shorten it before sending", ko: "메시지가 너무 깁니다", ja: "メッセージが長すぎます", ru: "Сообщение слишком длинное"))
                     .opacity(composerHandoffInFlight ? 0 : 1)
             }
-            HStack(alignment: .center, spacing: 10) {
+            composerLayout {
                 MoriNativeComposer(
                     text: $draftMessage,
                     focused: $chatInputFocused,
@@ -3663,6 +3705,7 @@ private struct MoriDetailSpaceView: View {
                     }
                 }
 
+                HStack(spacing: 10) {
                 if displayedChrome.keyboardFocused {
                     Button(action: dismissComposerKeyboard) {
                         Image(systemName: "keyboard.chevron.compact.down")
@@ -3709,6 +3752,8 @@ private struct MoriDetailSpaceView: View {
                     .accessibilityLabel(l10n.moriSendLabel)
                     .accessibilityIdentifier("mori.send")
                 }
+                }
+                .fixedSize(horizontal: true, vertical: false)
             }
             // Real foreground controls wait for the glass to return, rather
             // than appearing in a second place while the material is in flight.
@@ -3754,37 +3799,37 @@ private struct MoriDetailSpaceView: View {
             )
         }
 
+        let cards: [MoriHealthMetric] = [
+            MoriHealthMetric(id: "active-energy", title: localized(zh: "活动能量", en: "Activity energy", ko: "활동 에너지", ja: "活動エネルギー", ru: "Энергия активности"),
+                value: healthAccessRequested ? value("active-energy", fallback: "— kcal") : "••••",
+                detail: healthAccessRequested ? detail("active-energy") : localized(zh: "昨日活动", en: "Yesterday", ko: "어제", ja: "昨日", ru: "Вчера")),
+            MoriHealthMetric(id: "resting-heart-rate", title: localized(zh: "心率", en: "Heart", ko: "심박수", ja: "心拍", ru: "Пульс"),
+                value: healthAccessRequested ? value("resting-heart-rate", fallback: "— bpm") : "••••",
+                detail: healthAccessRequested ? detail("resting-heart-rate") : localized(zh: "静息心率", en: "Resting heart rate", ko: "안정 시 심박수", ja: "安静時心拍数", ru: "Пульс в покое")),
+            MoriHealthMetric(id: "sleep", title: localized(zh: "睡眠时长", en: "Sleep time", ko: "수면 시간", ja: "睡眠時間", ru: "Сон"),
+                value: healthAccessRequested ? value("sleep", fallback: "— h") : "••••",
+                detail: healthAccessRequested ? detail("sleep") : localized(zh: "昨夜睡眠", en: "Last night", ko: "지난밤", ja: "昨夜", ru: "Прошлая ночь")),
+            MoriHealthMetric(id: "hrv", title: "HRV",
+                value: healthAccessRequested ? value("hrv", fallback: "— ms") : "••••",
+                detail: healthAccessRequested ? detail("hrv") : localized(zh: "心率变异性", en: "Heart rate variability", ko: "심박 변이도", ja: "心拍変動", ru: "Вариабельность пульса"))
+        ]
+        let columns = FocusCompactGeometry.healthColumns(visibleWidth: composerVisualWidth,
+            accessibilityText: moriTextSize.isAccessibilitySize)
+        let rowStarts = Array(stride(from: 0, to: cards.count, by: columns))
+
         return VStack(spacing: 10) {
-            // The four real cards remain measurable even when the
-            // bottom row is beyond the keyboard-safe viewport.
+            // A non-lazy Grid measures all real cards, including those below
+            // the keyboard viewport; narrow/large-text rows get full width.
             Grid(horizontalSpacing: 12, verticalSpacing: 12) {
-                GridRow {
-                healthMetricTile(
-                    title: localized(zh: "活动能量", en: "Activity energy", ko: "활동 에너지", ja: "活動エネルギー", ru: "Энергия активности"),
-                    value: healthAccessRequested ? value("active-energy", fallback: "— kcal") : "••••",
-                    detail: healthAccessRequested ? detail("active-energy") : localized(zh: "昨日活动", en: "Yesterday", ko: "어제", ja: "昨日", ru: "Вчера")
-                )
-                .modifier(MoriCardSuctionEffect(absorbing: isAbsorbingHealthCards, target: suctionCenter, delay: 0.00))
-                healthMetricTile(
-                    title: localized(zh: "心率", en: "Heart", ko: "심박수", ja: "心拍", ru: "Пульс"),
-                    value: healthAccessRequested ? value("resting-heart-rate", fallback: "— bpm") : "••••",
-                    detail: healthAccessRequested ? detail("resting-heart-rate") : localized(zh: "静息心率", en: "Resting heart rate", ko: "안정 시 심박수", ja: "安静時心拍数", ru: "Пульс в покое")
-                )
-                .modifier(MoriCardSuctionEffect(absorbing: isAbsorbingHealthCards, target: suctionCenter, delay: 0.10))
-                }
-                GridRow {
-                healthMetricTile(
-                    title: localized(zh: "睡眠时长", en: "Sleep time", ko: "수면 시간", ja: "睡眠時間", ru: "Сон"),
-                    value: healthAccessRequested ? value("sleep", fallback: "— h") : "••••",
-                    detail: healthAccessRequested ? detail("sleep") : localized(zh: "昨夜睡眠", en: "Last night", ko: "지난밤", ja: "昨夜", ru: "Прошлая ночь")
-                )
-                .modifier(MoriCardSuctionEffect(absorbing: isAbsorbingHealthCards, target: suctionCenter, delay: 0.20))
-                healthMetricTile(
-                    title: "HRV",
-                    value: healthAccessRequested ? value("hrv", fallback: "— ms") : "••••",
-                    detail: healthAccessRequested ? detail("hrv") : localized(zh: "心率变异性", en: "Heart rate variability", ko: "심박 변이도", ja: "心拍変動", ru: "Вариабельность пульса")
-                )
-                .modifier(MoriCardSuctionEffect(absorbing: isAbsorbingHealthCards, target: suctionCenter, delay: 0.30))
+                ForEach(rowStarts, id: \.self) { start in
+                    GridRow {
+                        ForEach(start..<min(start + columns, cards.count), id: \.self) { index in
+                            let metric = cards[index]
+                            healthMetricTile(title: metric.title, value: metric.value, detail: metric.detail)
+                                .modifier(MoriCardSuctionEffect(absorbing: isAbsorbingHealthCards,
+                                    target: suctionCenter, delay: Double(index) * 0.10))
+                        }
+                    }
                 }
             }
             .zIndex(1)
@@ -3950,16 +3995,18 @@ private struct MoriDetailSpaceView: View {
 
     @ViewBuilder
     private func healthMetricTile(title: String, value: String, detail: String) -> some View {
+        let expandedText = FocusCompactGeometry.healthColumns(visibleWidth: composerVisualWidth,
+            accessibilityText: moriTextSize.isAccessibilitySize) == 1
         let tile = VStack(alignment: .leading, spacing: 6) {
             Text(title)
                 .font(.caption.weight(.medium))
                 .foregroundStyle(.secondary)
-                .lineLimit(1)
+                .lineLimit(expandedText ? nil : 1)
             Text(value)
-                .font(.system(size: 19, weight: .bold, design: .rounded))
+                .font(.system(size: moriMetricValueSize, weight: .bold, design: .rounded))
                 .monospacedDigit()
                 .contentTransition(.numericText())
-                .animation(.snappy(duration: 0.38), value: value)
+                .animation(reduceMotion ? nil : .snappy(duration: 0.38), value: value)
                 .foregroundStyle(.primary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
@@ -3968,7 +4015,7 @@ private struct MoriDetailSpaceView: View {
             Text(detail)
                 .font(.caption2)
                 .foregroundStyle(.secondary)
-                .lineLimit(2)
+                .lineLimit(expandedText ? nil : 2)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, minHeight: 66, alignment: .leading)
@@ -4239,6 +4286,7 @@ private struct ReadinessCard: View {
     let onUseOriginal: () -> Void
     let onManualSelect: (ReadinessLevel?) -> Void
     @State private var showManualPicker: Bool = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 15) {
@@ -4258,67 +4306,95 @@ private struct ReadinessCard: View {
                 Text(sug).font(.subheadline.weight(.medium)).foregroundStyle(.primary)
             }
 
-            HStack(spacing: 8) {
-                if let mins = effectiveRecommendedMinutes {
-                    Button { onApplySuggestion(mins) } label: {
-                        Text(l10n.readinessApplySuggestion).font(.caption.weight(.semibold)).foregroundStyle(focusContrastForeground(for: accentColor, colorScheme: colorScheme))
-                            .padding(.horizontal, 13).padding(.vertical, 9)
-                            .background(Capsule().fill(accentColor))
-                            .frame(minWidth: 44, minHeight: 44)
-                            .contentShape(Rectangle())
-                    }.buttonStyle(SpringCapsuleStyle())
-                }
-                Button { onUseOriginal() } label: {
-                    Text(l10n.readinessUseOriginal).font(.caption.weight(.semibold)).foregroundStyle(.primary)
-                        .padding(.horizontal, 13).padding(.vertical, 9)
-                        .background(Capsule().fill(Color.primary.opacity(0.10)))
-                        .frame(minWidth: 44, minHeight: 44)
-                            .contentShape(Rectangle())
-                }.buttonStyle(SpringCapsuleStyle())
-                Spacer(minLength: 0)
-                Button { withAnimation(.spring(response: 0.30, dampingFraction: 0.80)) { showManualPicker.toggle() } } label: {
-                    Image(systemName: "slider.horizontal.3").font(.system(size: 14, weight: .semibold)).foregroundStyle(.secondary)
-                        .frame(width: 36, height: 36)
-                        .background(Circle().fill(Color.primary.opacity(0.10)))
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
-                }.buttonStyle(SpringCapsuleStyle(shape: Circle()))
-                .accessibilityLabel(l10n.readinessCardTitle)
-            }
+            adaptiveReadinessActions
             if showManualPicker {
-                HStack(spacing: 8) {
-                    ForEach([ReadinessLevel.low, .moderate, .high], id: \.self) { level in
-                        let selected = manualLevel == level
-                        Button {
-                            onManualSelect(level)
-                            withAnimation(.spring(response: 0.25, dampingFraction: 0.82)) { showManualPicker = false }
-                        } label: {
-                            Text(l10n.readinessLevelLabel(level)).font(.caption.weight(.semibold))
-                                .foregroundStyle(selected ? .white : .primary)
-                                .padding(.horizontal, 10).padding(.vertical, 7)
-                                .background(Capsule().fill(selected ? accentColor : Color.primary.opacity(0.10)))
-                                .frame(minWidth: 44, minHeight: 44)
-                            .contentShape(Rectangle())
-                        }.buttonStyle(SpringCapsuleStyle())
-                    }
-                    if manualLevel != nil {
-                        Button {
-                            onManualSelect(nil)
-                            withAnimation(.spring(response: 0.25, dampingFraction: 0.82)) { showManualPicker = false }
-                        } label: {
-                            Text(l10n.readinessAuto).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                                .padding(.horizontal, 10).padding(.vertical, 7)
-                                .background(Capsule().fill(Color.primary.opacity(0.08)))
-                                .frame(minWidth: 44, minHeight: 44)
-                            .contentShape(Rectangle())
-                        }.buttonStyle(SpringCapsuleStyle())
-                    }
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { manualChoices }
+                    VStack(alignment: .leading, spacing: 4) { manualChoices }
                 }
-                .transition(.opacity.combined(with: .scale(scale: 0.95, anchor: .top)))
+                .transition(reduceMotion ? .identity : .opacity.combined(with: .scale(scale: 0.95, anchor: .top)))
             }
         }
         .padding(18)
         .focusContentSurface(colorScheme: colorScheme, cornerRadius: AppRadius.card)
+    }
+
+    private var adaptiveReadinessActions: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                planChoices
+                Spacer(minLength: 0)
+                manualToggle
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                planChoices
+                manualToggle
+            }
+        }
+    }
+
+    @ViewBuilder private var planChoices: some View {
+        if let mins = effectiveRecommendedMinutes {
+            Button { onApplySuggestion(mins) } label: {
+                Text(l10n.readinessApplySuggestion).font(.caption.weight(.semibold)).foregroundStyle(focusContrastForeground(for: accentColor, colorScheme: colorScheme))
+                    .padding(.horizontal, 13).padding(.vertical, 9)
+                    .background(Capsule().fill(accentColor))
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }.buttonStyle(SpringCapsuleStyle())
+        }
+        Button { onUseOriginal() } label: {
+            Text(l10n.readinessUseOriginal).font(.caption.weight(.semibold)).foregroundStyle(.primary)
+                .padding(.horizontal, 13).padding(.vertical, 9)
+                .background(Capsule().fill(Color.primary.opacity(0.10)))
+                .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+        }.buttonStyle(SpringCapsuleStyle())
+    }
+
+    private var manualToggle: some View {
+        Button {
+            withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.80)) {
+                showManualPicker.toggle()
+            }
+        } label: {
+            Image(systemName: "slider.horizontal.3").font(.system(size: 14, weight: .semibold)).foregroundStyle(.secondary)
+                .frame(width: 36, height: 36)
+                .background(Circle().fill(Color.primary.opacity(0.10)))
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(SpringCapsuleStyle(shape: Circle()))
+        .accessibilityLabel(l10n.readinessCardTitle)
+    }
+
+    @ViewBuilder private var manualChoices: some View {
+        ForEach([ReadinessLevel.low, .moderate, .high], id: \.self) { level in
+            let selected = manualLevel == level
+            Button {
+                onManualSelect(level)
+                withAnimation(reduceMotion ? nil : .spring(response: 0.25, dampingFraction: 0.82)) { showManualPicker = false }
+            } label: {
+                Text(l10n.readinessLevelLabel(level)).font(.caption.weight(.semibold))
+                    .foregroundStyle(selected ? focusContrastForeground(for: accentColor, colorScheme: colorScheme) : Color.primary)
+                    .padding(.horizontal, 10).padding(.vertical, 7)
+                    .background(Capsule().fill(selected ? accentColor : Color.primary.opacity(0.10)))
+                    .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+            }.buttonStyle(SpringCapsuleStyle())
+        }
+        if manualLevel != nil {
+            Button {
+                onManualSelect(nil)
+                withAnimation(reduceMotion ? nil : .spring(response: 0.25, dampingFraction: 0.82)) { showManualPicker = false }
+            } label: {
+                Text(l10n.readinessAuto).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    .padding(.horizontal, 10).padding(.vertical, 7)
+                    .background(Capsule().fill(Color.primary.opacity(0.08)))
+                    .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+            }.buttonStyle(SpringCapsuleStyle())
+        }
     }
 
     private var effectiveLevel: ReadinessLevel? { manualLevel ?? snapshot?.level }
@@ -4363,6 +4439,8 @@ struct ContentView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var accessibilityReduceMotion
+    @Environment(\.dynamicTypeSize) private var timerTextSize
+    @ScaledMetric(relativeTo: .caption) private var calendarDigitSize: CGFloat = 13
 
     @AppStorage("zilvzhong.v7.glassAppearance") private var glassAppearanceRaw: String = GlassAppearance.osDefault.rawValue
     @AppStorage("zilvzhong.v7.language") private var languageRaw: String = AppLanguage.zhHans.rawValue
@@ -4692,7 +4770,7 @@ struct ContentView: View {
         cal.locale = currentLocale
         let comp: Calendar.Component = statsRange == .day ? .day : (statsRange == .week ? .weekOfYear : .month)
         if let next = cal.date(byAdding: comp, value: delta, to: statsAnchorDate) {
-            withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
+            withAnimation(accessibilityReduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.85)) {
                 statsAnchorDate = next
                 selectedStatsDetailDate = nil
                 timelinePath.removeAll()
@@ -5763,7 +5841,8 @@ struct ContentView: View {
                     },
                     createRequested: $taskEditorRequestedFromMori,
                     ownsPage: ownsPage,
-                    contentMaxWidth: profile.contentMaxWidth
+                    contentMaxWidth: profile.contentMaxWidth,
+                    rowAvailableWidth: max(0, min(profile.viewportWidth, profile.contentMaxWidth) - 2 * profile.horizontalMargin)
                 )
             )
         case .readiness:
@@ -6031,8 +6110,9 @@ struct ContentView: View {
 
     private func ringDialSection(profile: DeviceLayoutProfile) -> some View {
         GeometryReader { geo in
-            let candidate = min(geo.size.width * 0.74, geo.size.height - 12)
-            let size = min(max(candidate, profile.dialMinSize), profile.dialMaxSize)
+            let size = FocusCompactGeometry.dialDiameter(width: geo.size.width, height: geo.size.height,
+                preferredMin: profile.dialMinSize, preferredMax: profile.dialMaxSize)
+            let compact = size < profile.dialMinSize
             ZStack {
                 FocusDialVisual(
                     progress: ringProgress,
@@ -6047,36 +6127,59 @@ struct ContentView: View {
                                 .font(.system(size: 19, weight: .semibold, design: .rounded))
                                 .foregroundStyle(.primary)
                                 .multilineTextAlignment(.center)
+                                .lineLimit(compact || timerTextSize.isAccessibilitySize ? 2 : nil)
+                                .minimumScaleFactor(0.70)
                                 .fixedSize(horizontal: false, vertical: true)
                             Text(l10n.firstSessionPromptHint)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                                 .multilineTextAlignment(.center)
+                                .lineLimit(compact || timerTextSize.isAccessibilitySize ? 3 : nil)
+                                .minimumScaleFactor(0.65)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
-                        .padding(.horizontal, 22)
-                        .transition(.opacity.combined(with: .scale(scale: 0.94)))
+                        .padding(.horizontal, compact ? 8 : 22)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityActions {
+                            if canAdjustDial { Button(l10n.adjustDuration, action: handleDialTap) }
+                        }
+                        .transition(accessibilityReduceMotion ? .identity : .opacity.combined(with: .scale(scale: 0.94)))
                     } else {
-                        StandByClockDigits(text: formatClock(displayedSeconds), countsDown: mode == .countdown, isDraggingWheel: isDraggingWheel)
+                        StandByClockDigits(text: formatClock(displayedSeconds), countsDown: mode == .countdown,
+                            isDraggingWheel: isDraggingWheel, compact: compact)
                             .accessibilityIdentifier("timer.digits")
-                            .padding(.horizontal, 18)
-                            .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                            .accessibilityActions {
+                                if canAdjustDial { Button(l10n.adjustDuration, action: handleDialTap) }
+                            }
+                            .padding(.horizontal, compact ? 8 : 18)
+                            .transition(accessibilityReduceMotion ? .identity : .opacity.combined(with: .scale(scale: 0.96)))
                     }
                 }
-                .animation(.spring(response: 0.42, dampingFraction: 0.82), value: shouldShowFirstSessionPrompt)
+                .frame(maxWidth: size)
+                .animation(accessibilityReduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.82),
+                           value: shouldShowFirstSessionPrompt)
             }
-            .frame(width: size, height: size).frame(maxWidth: .infinity, maxHeight: .infinity)
+            .frame(width: size, height: size)
+            // Set the hit shape BEFORE adding the outer alignment frame.
+            // Empty horizontal margins must not adjust the timer.
             .contentShape(Circle())
-            .onTapGesture {
-                if confirmEndInline { pendingEndSessionID = nil; return }
-                guard mode == .countdown, !isRunning, !isPaused, !isBreakMode else { return }
-                let baseMins = max(1, totalSessionSeconds / 60)
-                wheelHours = baseMins / 60; wheelMinutes = baseMins % 60
-                if showDurationWheel && !commitPendingTimerTaskDuration() { return }
-                withAnimation(.spring(response: 0.42, dampingFraction: 0.82)) { showDurationWheel.toggle() }
-            }
+            .onTapGesture(perform: handleDialTap)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .frame(height: profile.dialMaxSize + 12)
+    }
+
+    private var canAdjustDial: Bool { mode == .countdown && !isRunning && !isPaused && !isBreakMode }
+
+    private func handleDialTap() {
+        if confirmEndInline { pendingEndSessionID = nil; return }
+        guard canAdjustDial else { return }
+        let baseMins = max(1, totalSessionSeconds / 60)
+        wheelHours = baseMins / 60; wheelMinutes = baseMins % 60
+        if showDurationWheel && !commitPendingTimerTaskDuration() { return }
+        withAnimation(accessibilityReduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.82)) {
+            showDurationWheel.toggle()
+        }
     }
 
     @ViewBuilder private var timerStatusLabel: some View {
@@ -6134,9 +6237,14 @@ struct ContentView: View {
                 HStack {
                     Spacer(minLength: 0)
                     Button { handleEndButtonTap() } label: {
-                        HStack(spacing: 6) {
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 6) {
+                                Image(systemName: confirmEndInline ? "checkmark" : "stop.fill")
+                                Text(confirmEndInline ? l10n.confirmEnd : l10n.end).fontWeight(.semibold).lineLimit(1)
+                            }.fixedSize(horizontal: true, vertical: false)
+                            Text(confirmEndInline ? l10n.confirmEnd : l10n.end)
+                                .fontWeight(.semibold).lineLimit(1)
                             Image(systemName: confirmEndInline ? "checkmark" : "stop.fill")
-                            Text(confirmEndInline ? l10n.confirmEnd : l10n.end).fontWeight(.semibold).lineLimit(1)
                         }
                         .foregroundStyle(secondaryFg).opacity(secondaryAlpha)
                         .frame(width: halfWidth, height: 54)
@@ -6159,11 +6267,15 @@ struct ContentView: View {
                         startSession()
                     }
                 } label: {
-                    HStack(spacing: primaryIconSpacing) {
-                        Image(systemName: primaryActionIcon).font(.system(size: 14, weight: .semibold))
-                            .contentTransition(.symbolEffect(.replace))
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: primaryIconSpacing) {
+                            Image(systemName: primaryActionIcon).font(.system(size: 14, weight: .semibold))
+                                .contentTransition(.symbolEffect(.replace))
+                            Text(primaryActionTitle).font(.system(size: 16, weight: .semibold, design: .rounded)).lineLimit(1)
+                                .contentTransition(.opacity)
+                        }.fixedSize(horizontal: true, vertical: false)
                         Text(primaryActionTitle).font(.system(size: 16, weight: .semibold, design: .rounded)).lineLimit(1)
-                            .contentTransition(.opacity)
+                        Image(systemName: primaryActionIcon).font(.system(size: 14, weight: .semibold))
                     }
                     .foregroundStyle(focusSurfaceForeground(for: accentColor, useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme))
                     .frame(width: primaryWidth, height: 54)
@@ -6171,6 +6283,7 @@ struct ContentView: View {
                     .clipShape(Capsule()).contentShape(Capsule())
                 }
                 .buttonStyle(SpringCapsuleStyle())
+                .accessibilityLabel(primaryActionTitle)
                 .accessibilityIdentifier("timer.primary")
                 .adaptiveGlassID("primaryAction", in: actionMorphNamespace, useLiquidGlass: useLiquidGlass)
                 .zIndex(2)
@@ -6416,6 +6529,8 @@ struct ContentView: View {
 
     private func timelineOverviewView(profile: DeviceLayoutProfile, ownsPage: Bool) -> some View {
         let rangeRecords = filteredStatsRecords
+        let innerWidth = max(0, min(profile.viewportWidth, profile.contentMaxWidth) - 2 * profile.horizontalMargin - 32)
+        let compact = innerWidth < 240 || timerTextSize.isAccessibilitySize
         return List {
             Section {
                 insightsBuddyEntryCard(ownsPage: ownsPage)
@@ -6425,77 +6540,30 @@ struct ContentView: View {
             Section {
                 // Card 3: Focus Duration Distribution with Day / Week / Month
                 VStack(spacing: 14) {
-                    HStack(spacing: 8) {
-                        Text(l10n.statsDistributionTitle)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.primary)
-                            .lineLimit(1)
-                        if statsRange == .day {
-                            Button {
-                                openStatsDayDetail(statsAnchorDate)
-                            } label: {
-                                Text(statsRangeDateLabel)
-                                    .font(.caption.weight(.semibold))
-                                    .monospacedDigit()
-                                    .foregroundStyle(focusReadableAccent(for: accentColor, colorScheme: effectiveColorScheme))
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.82)
-                                    .frame(minHeight: 44)
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .focusInsightNavigationSource(Calendar.current.startOfDay(for: statsAnchorDate),
-                                                          in: statsDetailNamespace, enabled: !accessibilityReduceMotion)
-                            .accessibilityHint(l10n.statsDayDetailHint)
-                            .accessibilityIdentifier("insights.day.detail")
-                        } else {
-                            Text(statsRangeDateLabel)
-                                .font(.caption.weight(.semibold))
-                                .monospacedDigit()
-                                .foregroundStyle(focusReadableAccent(for: accentColor, colorScheme: effectiveColorScheme))
-                                .lineLimit(1)
+                    statsDistributionHeader(compact: compact)
+                    if compact {
+                        Picker(l10n.statsDistributionTitle, selection: $statsRange) {
+                            ForEach(StatsRange.allCases) { r in Text(statsRangeLabel(r)).tag(r) }
                         }
-                        Spacer(minLength: 4)
-                        Button { shiftStatsAnchor(-1) } label: {
-                            Image(systemName: "chevron.left")
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(.primary)
-                                .frame(width: 30, height: 30)
-                                .adaptiveCapsuleSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, interactive: true)
-                                .frame(width: 44, height: 44)
-                                .contentShape(Rectangle())
+                        .pickerStyle(.menu)
+                        .accessibilityIdentifier("stats.range")
+                        .id("\(appLanguage.rawValue)-stats-range")
+                    } else {
+                        Picker("", selection: $statsRange) {
+                            ForEach(StatsRange.allCases) { r in Text(statsRangeLabel(r)).tag(r) }
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(l10n.previousPeriod)
-                        Button { shiftStatsAnchor(1) } label: {
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(Color.primary.opacity(canShiftStatsForward ? 1.0 : 0.3))
-                                .frame(width: 30, height: 30)
-                                .adaptiveCapsuleSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, interactive: true)
-                                .frame(width: 44, height: 44)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(l10n.nextPeriod)
-                        .disabled(!canShiftStatsForward)
+                        .pickerStyle(.segmented)
+                        .accessibilityIdentifier("stats.range")
+                        .id("\(appLanguage.rawValue)-stats-range")
                     }
-                    Picker("", selection: $statsRange) {
-                        ForEach(StatsRange.allCases) { r in
-                            Text(statsRangeLabel(r)).tag(r)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .accessibilityIdentifier("stats.range")
-                    .id("\(appLanguage.rawValue)-stats-range")
 
                     switch statsRange {
                     case .day:
                         if rangeRecords.isEmpty { statsEmptyState }
                     case .week:
-                        statsWeekList
+                        statsWeekList(compact: compact)
                     case .month:
-                        statsMonthCalendar
+                        statsMonthCalendar(availableWidth: innerWidth)
                     }
                 }
                 .padding(16)
@@ -6528,6 +6596,69 @@ struct ContentView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
+    private func statsDistributionHeader(compact: Bool) -> some View {
+        let headerLayout = compact
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 8))
+        return headerLayout {
+            Text(l10n.statsDistributionTitle)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.primary)
+                .lineLimit(compact ? nil : 1)
+            if statsRange == .day {
+                Button {
+                    openStatsDayDetail(statsAnchorDate)
+                } label: {
+                    Text(statsRangeDateLabel)
+                        .font(.caption.weight(.semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(focusReadableAccent(for: accentColor, colorScheme: effectiveColorScheme))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.82)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .focusInsightNavigationSource(Calendar.current.startOfDay(for: statsAnchorDate),
+                                              in: statsDetailNamespace, enabled: !accessibilityReduceMotion)
+                .accessibilityHint(l10n.statsDayDetailHint)
+                .accessibilityIdentifier("insights.day.detail")
+            } else {
+                Text(statsRangeDateLabel)
+                    .font(.caption.weight(.semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(focusReadableAccent(for: accentColor, colorScheme: effectiveColorScheme))
+                    .lineLimit(1)
+            }
+            if !compact { Spacer(minLength: 4) }
+            HStack(spacing: 8) {
+            Button { shiftStatsAnchor(-1) } label: {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.primary)
+                    .frame(width: 30, height: 30)
+                    .adaptiveCapsuleSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, interactive: true)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(l10n.previousPeriod)
+            Button { shiftStatsAnchor(1) } label: {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Color.primary.opacity(canShiftStatsForward ? 1.0 : 0.3))
+                    .frame(width: 30, height: 30)
+                    .adaptiveCapsuleSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, interactive: true)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(l10n.nextPeriod)
+            .disabled(!canShiftStatsForward)
+            }
+        }
+    }
+
     private var statsEmptyState: some View {
         VStack(spacing: 8) {
             Image(systemName: "clock")
@@ -6542,7 +6673,10 @@ struct ContentView: View {
         .padding(.vertical, 28)
     }
 
-    private var statsWeekList: some View {
+    private func statsWeekList(compact: Bool) -> some View {
+        let rowLayout = compact
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
         let dates = statsWeekDates
         let maxTotal = max(1, dates.map { date in
             records(on: date).reduce(0) { FocusInsightsPolicy.addSeconds($0, $1.durationSeconds) }
@@ -6555,18 +6689,18 @@ struct ContentView: View {
                 Button {
                     openStatsDayDetail(date)
                 } label: {
-                    HStack(spacing: 12) {
+                    rowLayout {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(date.formatted(.dateTime.weekday(.abbreviated).locale(currentLocale)))
                                 .font(.caption.weight(selected ? .bold : .medium))
                                 .foregroundStyle(selected ? focusReadableAccent(for: accentColor, colorScheme: effectiveColorScheme) : Color.secondary)
-                                .lineLimit(1)
+                                .lineLimit(compact ? nil : 1)
                             Text(date.formatted(.dateTime.month(.twoDigits).day(.twoDigits).locale(currentLocale)))
                                 .font(.system(size: 10, weight: .medium, design: .rounded))
                                 .monospacedDigit()
                                 .foregroundStyle(.tertiary)
                         }
-                        .frame(width: 52, alignment: .leading)
+                        .frame(width: compact ? nil : 52, alignment: .leading)
 
                         FocusInsightBar(ratio: Double(total) / Double(maxTotal),
                                         direction: .horizontal, tint: accentColor)
@@ -6579,10 +6713,11 @@ struct ContentView: View {
                             .foregroundStyle(total > 0 ? focusReadableAccent(for: accentColor, colorScheme: effectiveColorScheme) : Color.secondary)
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
-                            .frame(width: 58, alignment: .trailing)
+                            .frame(width: compact ? nil : 58, alignment: .trailing)
                     }
                     .padding(.horizontal, 10)
                     .padding(.vertical, 9)
+                    .frame(minHeight: 44)
                     .background {
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
                             .fill(Color.primary.opacity(selected ? 0.045 : 0))
@@ -6600,14 +6735,20 @@ struct ContentView: View {
         .adaptiveGlassContainer(useLiquidGlass: useLiquidGlass, spacing: 6)
     }
 
-    private var statsMonthCalendar: some View {
+    private func statsMonthCalendar(availableWidth: CGFloat) -> some View {
         var calendar = Calendar.current
         calendar.locale = currentLocale
         let weekdaySymbols = calendar.shortStandaloneWeekdaySymbols
         let splitIndex = calendar.firstWeekday - 1
         let orderedSymbols = Array(weekdaySymbols[splitIndex...]) + Array(weekdaySymbols[..<splitIndex])
-        let columns = Array(repeating: GridItem(.flexible(), spacing: 3), count: 7)
-        return VStack(spacing: 10) {
+        let calendarWidth = FocusCompactGeometry.calendarWidth(available: availableWidth,
+            accessibilityText: timerTextSize.isAccessibilitySize)
+        let gap = FocusCompactGeometry.calendarGap(available: availableWidth,
+            accessibilityText: timerTextSize.isAccessibilitySize)
+        let columns = Array(repeating: GridItem(.flexible(), spacing: gap), count: 7)
+        let dayDiameter = timerTextSize.isAccessibilitySize ? min(56, max(34, calendarDigitSize * 1.75)) : 34
+        let rowHeight = max(46, dayDiameter + 12)
+        let grid = VStack(spacing: 10) {
             LazyVGrid(columns: columns, spacing: 7) {
                 ForEach(Array(orderedSymbols.enumerated()), id: \.offset) { _, symbol in
                     Text(symbol)
@@ -6627,11 +6768,13 @@ struct ContentView: View {
                         } label: {
                             VStack(spacing: 4) {
                                 Text("\(calendar.component(.day, from: date))")
-                                    .font(.system(size: 13, weight: isSelected ? .bold : .medium, design: .rounded))
+                                    .font(.system(size: timerTextSize.isAccessibilitySize ? calendarDigitSize : 13,
+                                                  weight: isSelected ? .bold : .medium, design: .rounded))
+                                    .lineLimit(1).minimumScaleFactor(0.70)
                                     .foregroundStyle(dayRole == .selected
                                         ? focusContrastForeground(for: accentColor, colorScheme: effectiveColorScheme)
                                         : (dayRole == .recorded ? focusReadableAccent(for: accentColor, colorScheme: effectiveColorScheme) : Color.primary))
-                                    .frame(width: 34, height: 34)
+                                    .frame(width: dayDiameter, height: dayDiameter)
                                     .background {
                                         if dayRole == .selected {
                                             Circle().fill(accentColor)
@@ -6660,7 +6803,7 @@ struct ContentView: View {
                                 .frame(height: 5)
                             }
                             .frame(maxWidth: .infinity)
-                            .frame(height: 46)
+                            .frame(height: rowHeight)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -6669,9 +6812,20 @@ struct ContentView: View {
                         .focusSurfacePulse(accent: accentColor, cornerRadius: AppRadius.card)
                         .accessibilityLabel("\(date.formatted(.dateTime.year().month(.wide).day().weekday(.wide).locale(currentLocale))) · \(l10n.taskSessionCount(dayRecords.count)) · \(l10n.formatShortDuration(total))")
                     } else {
-                        Color.clear.frame(height: 46)
+                        Color.clear.frame(height: rowHeight)
                     }
                 }
+            }
+        }
+        // Never squeeze seven independent days into tiny targets. Keep
+        // weekday and day columns in one scrollable calendar, not a list.
+        return Group {
+            if calendarWidth > availableWidth {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    grid.frame(width: calendarWidth)
+                }
+            } else {
+                grid
             }
         }
     }

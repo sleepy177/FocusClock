@@ -66,6 +66,50 @@ struct FocusVisualGrid: Equatable {
     }
 }
 
+/// Measured compact layouts: do not manufacture a minimum dial or hide
+/// native controls when the actual parent is smaller than normal.
+enum FocusCompactGeometry {
+    static func dialDiameter(width: CGFloat, height: CGFloat, preferredMin: CGFloat, preferredMax: CGFloat) -> CGFloat {
+        guard width.isFinite, height.isFinite, preferredMin.isFinite, preferredMax.isFinite else { return 0 }
+        let preferred = max(0, max(min(width * 0.74, height - 12), preferredMin))
+        return max(0, min(width, height, preferredMax, preferred))
+    }
+
+    static func composerStacks(visibleWidth: CGFloat, keyboardFocused: Bool) -> Bool {
+        // Editor + send (and actual independent dismiss action) remain 44pt.
+        let actions: CGFloat = keyboardFocused ? 2 : 1
+        return visibleWidth < 30 + 44 + actions * (44 + 10)
+    }
+
+    static func healthColumns(visibleWidth: CGFloat, accessibilityText: Bool) -> Int {
+        // Two cards, each at least 114pt wide including its inner margins.
+        accessibilityText || visibleWidth < 240 ? 1 : 2
+    }
+
+    static func calendarWidth(available: CGFloat, accessibilityText: Bool) -> CGFloat {
+        max(available, 7 * (accessibilityText ? 60 : 44))
+    }
+
+    static func calendarGap(available: CGFloat, accessibilityText: Bool) -> CGFloat {
+        let cell: CGFloat = accessibilityText ? 60 : 44
+        return min(3, max(0, (calendarWidth(available: available, accessibilityText: accessibilityText) - 7 * cell) / 6))
+    }
+}
+
+/// Preserve ordinary 60/30 Hz cadence. Reduced Motion is event-driven,
+/// and an inactive preserved page never requests a GPU frame.
+struct MoriRenderCadence: Equatable {
+    let paused: Bool
+    let eventDriven: Bool
+    let framesPerSecond: Int
+
+    static func resolve(active: Bool, reducedMotion: Bool, fullScreen: Bool,
+                        focusActive: Bool, reducedCadence: Bool) -> Self {
+        let fps = fullScreen && !reducedMotion ? 60 : ((focusActive || reducedCadence || reducedMotion) ? 30 : 60)
+        return Self(paused: !active || reducedMotion, eventDriven: active && reducedMotion, framesPerSecond: fps)
+    }
+}
+
 /// The real travelling composer stays inside the measured viewport. Scaling
 /// is uniform, so the actual native controls do not stretch or get covered;
 /// native glass continues the final change to the 12 x 48 vertical shape.

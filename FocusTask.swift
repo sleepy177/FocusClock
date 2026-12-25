@@ -153,6 +153,8 @@ struct TaskBoardView: View {
     @Binding var createRequested: Bool
     let ownsPage: Bool
     let contentMaxWidth: CGFloat
+    let rowAvailableWidth: CGFloat
+    @Environment(\.dynamicTypeSize) private var taskTextSize
     @State private var editorRoute: TaskEditorRoute?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var taskEditorNamespace
@@ -304,6 +306,13 @@ struct TaskBoardView: View {
         let category = task.category.trimmingCharacters(in: .whitespacesAndNewlines)
         let due = task.dueDate.map { l10n.dueDatePrefix + " " + $0.formatted(.dateTime.year().month(.abbreviated).day().locale(locale)) }
         let details = [due ?? "", category].filter { !$0.isEmpty }.joined(separator: " · ")
+        let stacked = rowAvailableWidth < 250 || taskTextSize.isAccessibilitySize
+        let summaryLayout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
+        let titleLayout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 7))
         let rowLabel = [task.title, task.isCompleted ? l10n.taskCompleted : "", category, due ?? "",
                         task.priority == .normal ? "" : l10n.priorityName(task.priority),
                         l10n.modeLabel(task.mode), l10n.formatMinutes(task.estimatedMinutes)]
@@ -332,33 +341,34 @@ struct TaskBoardView: View {
                             .fill(Color(hex: task.colorHex) ?? accentColor)
                             .frame(width: 4, height: 38)
 
+                        summaryLayout {
                         VStack(alignment: .leading, spacing: 6) {
-                            HStack(spacing: 7) {
+                            titleLayout {
                                 Text(task.title)
                                     .font(.subheadline.weight(.semibold))
                                     .foregroundStyle(.primary)
-                                    .lineLimit(1)
+                                    .lineLimit(stacked ? nil : 1)
                                     .strikethrough(task.isCompleted)
                                     .layoutPriority(1)
 
                                 if task.priority != .normal {
                                     Text(l10n.priorityName(task.priority))
                                         .font(.caption2.weight(.semibold))
-                                        .foregroundStyle(task.priority == .high ? Color.orange : Color.secondary)
-                                        .lineLimit(1)
+                                        .foregroundStyle(task.priority == .high ? focusReadableAccent(for: .orange, colorScheme: colorScheme) : Color.secondary)
+                                        .lineLimit(stacked ? nil : 1)
                                         .padding(.horizontal, 6)
                                         .padding(.vertical, 2)
                                         .background(Capsule().fill(task.priority == .high ? Color.orange.opacity(0.12) : Color.primary.opacity(0.06)))
                                 }
 
-                                Spacer(minLength: 4)
+                                if !stacked { Spacer(minLength: 4) }
                             }
 
                             if !details.isEmpty {
                                 Text(details)
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
-                                    .lineLimit(1)
+                                    .lineLimit(stacked ? nil : 1)
                             }
                         }
                         // Like a notification timestamp, this remains visible as
@@ -368,6 +378,7 @@ struct TaskBoardView: View {
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                             .layoutPriority(1)
+                        }
                     }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 14)
@@ -404,7 +415,7 @@ private struct TaskColorSwatch: View {
                         )
                         .padding(-4)
                 }
-                .frame(maxWidth: .infinity, minHeight: 44)
+                .frame(minWidth: 44, maxWidth: .infinity, minHeight: 44)
                 .contentShape(Rectangle())
         }
         .buttonStyle(SpringCapsuleStyle(shape: Circle(), pressedScale: 0.92))
@@ -468,6 +479,15 @@ private struct TaskEditorSheet: View {
         _selectedHex = State(initialValue: task?.colorHex ?? "#0A84FF")
         _hasDueDate = State(initialValue: task?.dueDate != nil)
         _dueDate = State(initialValue: task?.dueDate ?? Date())
+    }
+
+    private var editorSwatches: some View {
+        ForEach(colorOptions, id: \.self) { hex in
+            TaskColorSwatch(hex: hex, isSelected: selectedHex.uppercased() == hex.uppercased(),
+                accentColor: accentColor, accessibilityLabel: l10n.taskChooseColor) {
+                selectedHex = hex
+            }
+        }
     }
 
     var body: some View {
@@ -549,7 +569,7 @@ private struct TaskEditorSheet: View {
                             Text(l10n.formatMinutes(durationMinutes))
                                 .font(.subheadline.weight(.semibold))
                                 .monospacedDigit()
-                                .foregroundStyle(selectedColor)
+                                .foregroundStyle(focusReadableAccent(for: selectedColor, colorScheme: colorScheme))
                         }
 
                         HStack(spacing: 10) {
@@ -617,16 +637,10 @@ private struct TaskEditorSheet: View {
                         Text(l10n.taskColor)
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.primary)
-                        HStack(spacing: 0) {
-                            ForEach(colorOptions, id: \.self) { hex in
-                                TaskColorSwatch(
-                                    hex: hex,
-                                    isSelected: selectedHex.uppercased() == hex.uppercased(),
-                                    accentColor: accentColor,
-                                    accessibilityLabel: l10n.taskChooseColor
-                                ) {
-                                    selectedHex = hex
-                                }
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 0) { editorSwatches }
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 0)], spacing: 0) {
+                                editorSwatches
                             }
                         }
                     }

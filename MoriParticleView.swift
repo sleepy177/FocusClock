@@ -30,6 +30,15 @@ struct MoriExpansionMotion {
 
     mutating func retarget(_ next: Float, at now: CFTimeInterval, reduceMotion: Bool = false, transitionDuration: CFTimeInterval? = nil) {
         let next = min(Float(1), max(Float(0), next))
+        // Accessibility can change while the destination is already the
+        // same. Settle the stored curve as well as its rendered endpoint.
+        if reduceMotion {
+            target = next
+            origin = next
+            beganAt = now
+            duration = 0
+            return
+        }
         guard next != target else { return }
         origin = value(at: now)
         target = next
@@ -147,8 +156,10 @@ struct MoriParticleView: UIViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     func makeUIView(context: Context) -> MTKView {
-        let view = MTKView(frame: .zero, device: MTLCreateSystemDefaultDevice())
-        view.isPaused = !isActive
+        let view = MTKView(frame: .zero, device: Coordinator.renderDevice)
+        // Wait until updateUIView has installed the live model and actual
+        // readiness generation. A preserved inactive tab allocates no sites.
+        view.isPaused = true
         view.enableSetNeedsDisplay = false
         view.preferredFramesPerSecond = 60
         configureDrawableScale(view)
@@ -167,7 +178,6 @@ struct MoriParticleView: UIViewRepresentable {
         context.coordinator.expansionTarget = SIMD2<Float>(Float(expansionTarget.x), Float(expansionTarget.y))
         context.coordinator.expansionBaseScale = Float(expansionBaseScale)
         context.coordinator.expansionTargetScale = Float(expansionTargetScale)
-        context.coordinator.configure(view: view)
         context.coordinator.setReadinessTracking(active: isActive, handler: onFirstFrameReady)
         context.coordinator.endpointHandler = onTransitionEndpointReady
         return view
@@ -211,11 +221,15 @@ struct MoriParticleView: UIViewRepresentable {
         context.coordinator.expansionTargetScale = Float(max(0.01, min(1, expansionTargetScale)))
         context.coordinator.setReadinessTracking(active: isActive, handler: onFirstFrameReady)
         context.coordinator.endpointHandler = onTransitionEndpointReady
-        view.isPaused = !isActive
+        if isActive { context.coordinator.configure(view: view) }
         configureDrawableScale(view)
         let isFullScreenTransition = expansionBaseScale < 0.9 || expansionTargetScale < 0.9
-        view.preferredFramesPerSecond = isFullScreenTransition && !reduceMotion
-            ? 60 : ((isFocusActive || prefersReducedCadence || reduceMotion) ? 30 : 60)
+        let budget = MoriRenderCadence.resolve(active: isActive, reducedMotion: reduceMotion,
+            fullScreen: isFullScreenTransition, focusActive: isFocusActive, reducedCadence: prefersReducedCadence)
+        view.enableSetNeedsDisplay = budget.eventDriven
+        view.isPaused = budget.paused
+        view.preferredFramesPerSecond = budget.framesPerSecond
+        if budget.eventDriven { view.setNeedsDisplay() }
     }
 
     final class Coordinator: NSObject, MTKViewDelegate {
@@ -277,15 +291,28 @@ struct MoriParticleView: UIViewRepresentable {
             var moriTintEnabled: Float
         }
 
-        private var device: MTLDevice?
-        private var queue: MTLCommandQueue?
-        private var pipeline: MTLRenderPipelineState?
-        private var depthState: MTLDepthStencilState?
+        // The source, travelling sphere, detail, and theme preview share
+        // read-only GPU resources. Each still owns distinct uniforms, queue,
+        // drawable and handoff generation; no frame/texture identity is shared.
+        @MainActor static let renderDevice = MTLCreateSystemDefaultDevice()
+        private struct ResourceKey: Hashable {
+            let color: UInt
+            let depth: UInt
+        }
         private struct ParticleBatch {
             let buffer: MTLBuffer
             let count: Int
         }
-        private var particleBatch: ParticleBatch?
+        private struct SharedResources {
+            let pipeline: MTLRenderPipelineState
+            let depthState: MTLDepthStencilState?
+            let particleBatch: ParticleBatch
+        }
+        @MainActor private static var cachedResources: [ResourceKey: SharedResources] = [:]
+        private var queue: MTLCommandQueue?
+        private var resources: SharedResources?
+        private let framePermit = DispatchSemaphore(value: 2)
+        private var staticRetryScheduled = false
         private var start = MoriParticleClock.epoch
         private var actionChangedAt = CACurrentMediaTime()
         private var actionReleaseMotion = MoriMagneticRelease()
@@ -499,18 +526,33 @@ struct MoriParticleView: UIViewRepresentable {
                 frameGeneration = UUID()
                 awaitingFirstFrame = active
                 lastCompletedEndpoint = nil
-                if !active { presentedExpansion.reset(expansionMotion.target) }
+                if !active { presentedExpansion.reset(expansionMotion.target); staticRetryScheduled = false }
             }
         }
 
+        @MainActor
         func configure(view: MTKView) {
-            guard let device = view.device,
-                  let library = device.makeDefaultLibrary(),
-                  let vertex = library.makeFunction(name: "moriParticleVertex"),
-                  let fragment = library.makeFunction(name: "moriParticleFragment"),
-                  let queue = device.makeCommandQueue() else { return }
-            self.device = device
+            guard resources == nil, let device = view.device else { return }
+            let key = ResourceKey(color: view.colorPixelFormat.rawValue,
+                                  depth: view.depthStencilPixelFormat.rawValue)
+            let shared: SharedResources
+            if let cached = Self.cachedResources[key] {
+                shared = cached
+            } else {
+                guard let created = Self.makeResources(device: device, view: view) else { return }
+                Self.cachedResources[key] = created
+                shared = created
+            }
+            guard let queue = device.makeCommandQueue() else { return }
+            resources = shared
             self.queue = queue
+        }
+
+        @MainActor
+        private static func makeResources(device: MTLDevice, view: MTKView) -> SharedResources? {
+            guard let library = device.makeDefaultLibrary(),
+                  let vertex = library.makeFunction(name: "moriParticleVertex"),
+                  let fragment = library.makeFunction(name: "moriParticleFragment") else { return nil }
             let descriptor = MTLRenderPipelineDescriptor()
             descriptor.vertexFunction = vertex
             descriptor.fragmentFunction = fragment
@@ -521,13 +563,13 @@ struct MoriParticleView: UIViewRepresentable {
             descriptor.colorAttachments[0].destinationRGBBlendFactor = .oneMinusSourceAlpha
             descriptor.colorAttachments[0].sourceAlphaBlendFactor = .one
             descriptor.colorAttachments[0].destinationAlphaBlendFactor = .oneMinusSourceAlpha
-            pipeline = try? device.makeRenderPipelineState(descriptor: descriptor)
+            guard let pipeline = try? device.makeRenderPipelineState(descriptor: descriptor) else { return nil }
             let depthDescriptor = MTLDepthStencilDescriptor()
             // Particle instances are emitted in organic surface order, not depth-sorted.
             // Disable depth writes so one particle cannot incorrectly punch holes in later layers.
             depthDescriptor.depthCompareFunction = .always
             depthDescriptor.isDepthWriteEnabled = false
-            depthState = device.makeDepthStencilState(descriptor: depthDescriptor)
+            let depthState = device.makeDepthStencilState(descriptor: depthDescriptor)
 
             // A dense organic shell plus dark oval face sites. Every one of
             // these points is submitted for idle, thinking, entrance and
@@ -556,10 +598,10 @@ struct MoriParticleView: UIViewRepresentable {
             }
             // Body first, eye particles after; source and full-screen
             // renderers share the same deterministic order and clock.
-            if let buffer = device.makeBuffer(bytes: values, length: MemoryLayout<Particle>.stride * values.count,
-                                               options: .storageModeShared) {
-                particleBatch = ParticleBatch(buffer: buffer, count: values.count)
-            }
+            guard let buffer = device.makeBuffer(bytes: values, length: MemoryLayout<Particle>.stride * values.count,
+                                                 options: .storageModeShared) else { return nil }
+            return SharedResources(pipeline: pipeline, depthState: depthState,
+                                   particleBatch: ParticleBatch(buffer: buffer, count: values.count))
         }
 
         private func interpolatedChatPose(at time: CFTimeInterval) -> ChatPose {
@@ -580,11 +622,35 @@ struct MoriParticleView: UIViewRepresentable {
             return chatFromPose.interpolated(to: chatTargetPose, progress: progress)
         }
 
-        func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
+        func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {
+            if rendererActive && reduceMotion && size.width > 0 && size.height > 0 { view.setNeedsDisplay() }
+        }
+
+        private func scheduleStaticRetry(_ view: MTKView) {
+            guard rendererActive, reduceMotion, !staticRetryScheduled else { return }
+            staticRetryScheduled = true
+            let generation = frameGeneration
+            DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(16)) { [weak self, weak view] in
+                guard let self, let view, self.frameGeneration == generation else { return }
+                self.staticRetryScheduled = false
+                if self.rendererActive && self.reduceMotion { view.setNeedsDisplay() }
+            }
+        }
 
         func draw(in view: MTKView) {
-            guard let queue, let pipeline,
-                  let drawable = view.currentDrawable,
+            guard rendererActive, let queue, let resources,
+                  view.drawableSize.width > 0, view.drawableSize.height > 0 else { return }
+            // Do not let a delayed GPU back up the main interaction thread
+            // with more commands waiting for drawable acquisition. Timed
+            // rendering tries again on its next tick; static mode retries.
+            let permit = framePermit
+            guard permit.wait(timeout: .now()) == .success else {
+                scheduleStaticRetry(view)
+                return
+            }
+            var submitted = false
+            defer { if !submitted { permit.signal() } }
+            guard let drawable = view.currentDrawable,
                   let pass = view.currentRenderPassDescriptor,
                   let command = queue.makeCommandBuffer(),
                   let encoder = command.makeRenderCommandEncoder(descriptor: pass) else { return }
@@ -596,7 +662,7 @@ struct MoriParticleView: UIViewRepresentable {
             if abs(expansion - expansionMotion.target) > 0.001 { lastCompletedEndpoint = nil }
             // One immutable GPU buffer for all particle identities. Phase
             // transitions only move, resize and shade its existing sites.
-            guard let selectedBatch = particleBatch else { encoder.endEncoding(); return }
+            let selectedBatch = resources.particleBatch
             let actionValue: Float
             switch action {
             case .some(.rest): actionValue = 1
@@ -671,8 +737,8 @@ struct MoriParticleView: UIViewRepresentable {
                 moriTintBlue: appearance.blue,
                 moriTintEnabled: appearance.isCustom ? 1 : 0
             )
-            encoder.setRenderPipelineState(pipeline)
-            if let depthState { encoder.setDepthStencilState(depthState) }
+            encoder.setRenderPipelineState(resources.pipeline)
+            if let depthState = resources.depthState { encoder.setDepthStencilState(depthState) }
             encoder.setVertexBuffer(selectedBatch.buffer, offset: 0, index: 0)
             encoder.setVertexBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 1)
             encoder.drawPrimitives(type: .point, vertexStart: 0, vertexCount: 1, instanceCount: selectedBatch.count)
@@ -713,7 +779,9 @@ struct MoriParticleView: UIViewRepresentable {
                     }
                 }
             }
+            command.addCompletedHandler { _ in permit.signal() }
             command.present(drawable)
+            submitted = true
             command.commit()
         }
     }

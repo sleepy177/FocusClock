@@ -10,6 +10,14 @@
 最近已验证设备编译源码 `78d847f22ff42eaab9fb066ed3d7c17a1df323af`
 稳定分支：`main`（禁止擅自修改、合并或重置）
 
+## 12 月 26 日 00:43 · 窄尺寸/大字号与 Mori Metal 实际源码修复（设备编译待证）
+
+- 实源确认：计时圈曾强制 ≥200pt，即使物理容器小于200，圆外透明对齐框仍捕捉手势；现在候选直径受实际宽高约束、命中形状位于真实圆内，正时/倒计时行为、主题圈、数字正常动态不改，VoiceOver提供真实闲置调节动作。计时双胶囊空间不足时优先保留文字或可访问图标，不改变常规尺寸造型。
+- Mori旧键盘态最少182pt（44pt 编辑+两个44pt独立动作+两个10pt间距+30pt左右内缩）；168pt视口真实共网格仅128pt。按实际键盘/宽度切换 AnyLayout，同一 UIKit UITextView/草稿/IME 与送信/收键盘实体控制移到紧凑两行，常规仍一行；四张原生健康卡只于不足240pt或AX字号变单列、完整标题/详情及随字号数值，继续非lazy真实测量、相同吸入目标和顺序、既有隐私遮盖。
+- 任务窄/AX字号只在原行内纵向重排标题/优先级/详情/时长；六色选择真实44pt可按空间换行；对物理不足162pt的三动作轨仅将编辑/完成收进可点击原生“更多”菜单，删除仍独立、等高、回拉和确认，普通三按钮融球路径不变。真实 NotificationTravel将保留卡片空间限制为能容纳每个44pt动作，窄区不压成25pt；洞察建议动作按实际可用宽/字号堆叠，月历仍7列但必要时横向滚动保住44pt日期格（AX字号60pt），周仍7横条，日期按钮/新建任务同源共享展开返回。选色、高优先级与手工状态用既有深浅对比函数。
+- Metal旧每个保留页面/预览/入退场重建同一39,666点不可变缓冲及管线。统一实际设备和按格式共享的只读管线/粒子批，隐藏实例不首建 GPU资源；每个真实 renderer仍独立uniforms、command queue、drawable与帧完成代次。每实例2帧非阻塞 permit 在取 drawable 前获取，提交完成/所有未提交早退都释放；不能据此承诺GPU或系统绝不阻塞。普通既有60/30 cadence、44径向刻线、双眼完整团与同一飞掠/健康吸入、真实采样颜色/光泽不改。Reduce Motion 现在在 Metal 时钟冻结，直接真实聊天姿态终点、眼睛不冻结为半闭、无瞬态动作弹簧；按照 Apple [MTKView event-driven](https://developer.apple.com/documentation/metalkit/mtkview/enablesetneedsdisplay) 实现真正按状态/尺寸更新绘制，依据 [Metal CPU/GPU work synchronization](https://developer.apple.com/documentation/metal/synchronizing-cpu-and-gpu-work) 约束待完成帧，无主动模拟器。普通模式帧率未实测、设备掉帧/温度/内存仍待物理签名测试。
+- 已在当地实际源运行全静态通过（168 rail layouts / 67,536反向采样；既有144停靠/2,002光场/2,340拖动/1,616真实几何参考/1,212飞掠/5,324刻线/4,913色素参考及51 Swift/Metal Uniform均保持）。新增实际Mac Foundation宽度、点击轨、日历与render cadence合成断言等待CI，随后正常iPhoneOS Release一次；未签真机UI/帧率、配色、辅助功能实际表现仍待验，禁止以纯数值测试冒充渲染；不主动demo、不发旧包、不动Worker/main。
+
 ## 12 月 26 日 00:24 · #798 可选系统本机倒计时提醒真实设备目标验包
 
 - source `78d847f22ff42eaab9fb066ed3d7c17a1df323af`，[#798 run 51812999540](https://github.com/sleepy177/FocusClock/actions/runs/51812999540) 实际两job success，37份实际Git源码配置blob与本地预检完全一致。真实Mac Host新增明确日志 `Host completion reminders: explicit opt-in/denied and unreadable-store rules, focus/break vs stopwatch, real same-ID pause/resume/deadline/terminal, exact owned pending replacement and dedupe, unrelated preservation, generic content and late foreground sound guard; no system notification API invoked.` 原全部计时、历史、健康、隐私、照片及Widget有效性、44径向Mori/固定视觉契约全通过；Swift parse/XcodeGen success；Xcode26.6，正式 iPhoneOS26.5 SDK ARM64 Release **BUILD SUCCEEDED**。

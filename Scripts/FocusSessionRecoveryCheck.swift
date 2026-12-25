@@ -1095,6 +1095,71 @@ struct FocusSessionRecoveryCheck {
                     }
                 }
             }
+            // Actual Foundation geometry, not screenshots or a fabricated
+            // rendered layout. Preserve baseline candidate at ordinary sizes.
+            var compactSamples = 0
+            for width in [88, 104, 128, 144, 168, 200, 240, 320, 375, 430, 540, 768] as [CGFloat] {
+                for height in [88, 126, 210, 328, 352] as [CGFloat] {
+                    let diameter = FocusCompactGeometry.dialDiameter(width: width, height: height,
+                        preferredMin: 200, preferredMax: 316)
+                    precondition(diameter >= 0 && diameter <= width && diameter <= height && diameter <= 316)
+                    if width >= 200 && height >= 200 {
+                        precondition(diameter == min(max(min(width * 0.74, height - 12), 200), 316))
+                    }
+                    compactSamples += 1
+                }
+                for accessible in [false, true] {
+                    let columns = FocusCompactGeometry.healthColumns(visibleWidth: width, accessibilityText: accessible)
+                    precondition(columns == (accessible || width < 240 ? 1 : 2))
+                    let calendarWidth = FocusCompactGeometry.calendarWidth(available: width, accessibilityText: accessible)
+                    let gap = FocusCompactGeometry.calendarGap(available: width, accessibilityText: accessible)
+                    precondition(calendarWidth >= width && gap >= 0 && gap <= 3)
+                    precondition((calendarWidth - 6 * gap) / 7 >= (accessible ? 60 : 44) - 0.0001)
+                    compactSamples += 1
+                }
+            }
+            precondition(FocusCompactGeometry.dialDiameter(width: .nan, height: 240,
+                preferredMin: 200, preferredMax: 316) == 0)
+            precondition(FocusCompactGeometry.composerStacks(visibleWidth: 128, keyboardFocused: true))
+            precondition(!FocusCompactGeometry.composerStacks(visibleWidth: 128, keyboardFocused: false))
+            precondition(FocusCompactGeometry.composerStacks(visibleWidth: 181, keyboardFocused: true))
+            precondition(!FocusCompactGeometry.composerStacks(visibleWidth: 182, keyboardFocused: true))
+            for width in [128, 144, 160, 162, 180, 200, 240, 288, 375, 640] as [CGFloat] {
+                for height in [64, 92, 180] as [CGFloat] {
+                    for requested in 1...3 {
+                        let count = NotificationTravel.resolvedCount(width: width, requested: requested)
+                        precondition(count == (requested == 3 && width < 162 ? 2 : requested))
+                        let travel = NotificationTravel(width: width, height: height, count: count)
+                        precondition(travel.buttonWidth >= 44 - 0.0001 && travel.open < width)
+                        for index in 0..<count {
+                            let slot = travel.slot(index, at: travel.open)
+                            precondition(slot.exposed && slot.symbol > 0.99 && slot.width >= 44 - 0.0001)
+                            precondition(slot.trailing + slot.width <= width)
+                        }
+                        let confirm = travel.slot(0, at: travel.confirm)
+                        precondition(abs(confirm.width - width) < 0.0001)
+                        compactSamples += 1
+                    }
+                }
+            }
+            for active in [false, true] {
+                for reduced in [false, true] {
+                    for fullScreen in [false, true] {
+                        for focus in [false, true] {
+                            for cadence in [false, true] {
+                                let budget = MoriRenderCadence.resolve(active: active, reducedMotion: reduced,
+                                    fullScreen: fullScreen, focusActive: focus, reducedCadence: cadence)
+                                precondition(budget.paused == (!active || reduced))
+                                precondition(budget.eventDriven == (active && reduced))
+                                precondition(budget.framesPerSecond == (fullScreen && !reduced ? 60 : ((focus || cadence || reduced) ? 30 : 60)))
+                                compactSamples += 1
+                            }
+                        }
+                    }
+                }
+            }
+            print("Host compact geometry and render cadence: \(compactSamples) actual Foundation bounds and policy cases; real 44pt rail, independent delete, one-editor compact threshold, 7-day calendar and static Reduce Motion; no graphics runtime invoked.")
+
             let leaders = MoriThinkingRingReference.leaderIndices(bodyCount: 36_864)
             precondition(leaders.count == 44 && Set(leaders.map { $0 % 44 }) == Set(0..<44))
             precondition(leaders.allSatisfy { $0 >= 0 && $0 < 36_864 })

@@ -7,8 +7,18 @@
 档案创建时分支 HEAD：`e39747130c82322a7ad95bfae041cdd82bd0a869`
 仓库：`sleepy177/FocusClock`  
 工作分支：`work/mori-life-system`  
-最近已验证设备编译源码 `85549e0df31ac6bdf1e1ad8ac491160f8ebd88d7`
+最近已验证设备编译源码 `2b40b030dcaa0349142134f03113fcb23d330e60`
 稳定分支：`main`（禁止擅自修改、合并或重置）
+
+## 12 月 26 日 03:05 · #804真实Mac CPU双模型推理、私有历史及设备IPA最终验收
+
+- 源 `2b40b030dcaa0349142134f03113fcb23d330e60`，[#804 run51832139995](https://github.com/sleepy177/FocusClock/actions/runs/51832139995) 两job真实terminal success；54份实际Git源/资源/manifest/workflow与当地全静态隔离文件逐blob一致。旧恢复/隐私/通知Foundation 55秒、206几何/151控件另3秒、联网有界67另9秒，真实Mac Intel CPU Core ML新宿主48秒、Swift parse/XcodeGen全成功。实际Xcode26.6/iPhoneOS26.5 ARM64 Release **BUILD SUCCEEDED**（336秒），无编译warning；GitHub Actions Node20强制Node24的工具迁移提示不属于App编译错误，后续适当更新经过验证的actions依赖，勿为它重复IPA。
+
+- 真正模型日志：两原模型以macOS SDK编译并由实际 `MoriOfflineCoach` CPU配置预测，中文完整96 token ID/mask与独立PyTorch校准完全匹配、512有限向量、source cosine **1.0**；英文96 ID/mask匹配、384有限向量、cosine **0.99999964**，均严格超过0.98。中文与英文的已知分心语句真实分类、根据中断证据输出10分钟建议、域外天气真实弃答通过。总日志 `Host actual bilingual offline models and private history: 54 synthetic CPU, context, synchronization and cancellation checks; no simulator or network service.` 实际旧偏好/权威文件同步注入失败不替换、损坏保留、成功清理孤立暂存与显式空记录防复活等同一真实源码执行。#803仅错误先验维度断言停止、无真机IPA，#804只纠正宿主固定为中512/英384、产品源未二次改动。
+
+- [实际artifact17867620255](https://github.com/sleepy177/FocusClock/actions/runs/51832139995/artifacts/17867620255) 外ZIP135832728 bytes SHA `9a8b27e1404553be8cbde7f619d9522b55961b3438fc0c6873ece20c55082d8b`；唯一IPA双层CRC均过，IPA136109051 bytes（136.11MB）SHA `5fcc692d0243a4a2e3cf19d3364647dcb271b50a8477318885cdcaf9435c35cd` 与真实CI一致。两端实Info.plist版本1.0/build804、App与Widget实际ARM64未签名/无profile；双PrivacyInfo源值一致、Metal93004 bytes、两原实际FP32权重/两MIT许可、5种App健康用途及两端系统本地化共15表135值逐项一致，Widget无健康用途或提醒namespace。设备实际Core ML metadata及校准/28原型各自中文512/英文384，实际App二进制含五语言本机失败与之前联网回复超限说明、恢复未回复不误称取消，Host-only合成测试代码/文字未打进产品。实包已保存Library，主Dot已向用户交付owner Library下载与GitHub备用，勿重复发#804或旧#802/#803。
+
+- 用户认可#787及其后视觉原样保留，不声称已验触控/帧率/NE；**Mac CPU通过只证明这两个固定模型在本机宿主的实际回归**，真签名iPhone/iPad的Core ML computeUnits=.all、CPU fallback、真实内存温度、HealthKit/AppGroup、用户手感及生产线上服务待独立验证。无模拟器、录屏、真实用户数据/网络服务调用、Worker部署/main修改；App Store签名、实际正式合规和地区/上线服务门槛不变。
 
 ## 12 月 26 日 02:51 · #803真实宿主先验维度误断言，一次有界纠正（未有设备IPA）
 

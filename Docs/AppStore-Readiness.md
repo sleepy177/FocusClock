@@ -59,6 +59,8 @@
 
 - #807：实际两job成功，独立真Mac Foundation59项合成民用日/时区窗4s，其他宿主及真实双模型CPU通过，真实设备Release171s无编译warning。实包136153124 bytes、1.0/build807、两ARM64未签名、双隐私/Metal/五语系统资源及两模型校准许可核验；五语健康过期提示真实仅App。没有真实HealthKit查询或设备验收。旧混合健康派生值的系统备份敏感性（上文共用历史字段/普通偏好）为后续明确gate；Apple [5.1.3(ii)](https://developer.apple.com/app-store/review/guidelines/) 12/26核实健康信息不得存iCloud，[备份排除官方规则](https://developer.apple.com/documentation/foundation/optimizing-your-app-s-data-for-icloud-backup) 明确设置只是系统提示、重写可能重置、需每次保存设置且非永不备份保证。未核实真实用户备份，不能追溯删除或声称合规已经完成。不自动更改旧记录、保留普通专注备份政策。
 
+- **当前健康推断防新持久化、存量仍待决定：** 候选源新普通history只写用户手动状态，无HealthKit回退；真实Mori健康倾向及其动作冷却仅当前内存展示，不写普通UserDefaults，非健康连续行为/手动备份不变。五语授权/设置明确历史版本可能保留粗略混合状态、旧系统备份不能由App核实删除。旧 `stateRaw` 和Mori已有来源不明状态不自动重写，正式提审前需决定存量方案（在受保护、不适合备份的本机位置保精确原字节及旧迁移/损坏资料，逐字节验证、安全回退后单独处理普通备份副本，须用户选择；禁止从混合字段猜来源；不保证以前系统备份被清除）。[Apple 5.1.3(ii)](https://developer.apple.com/app-store/review/guidelines/)、[HealthKit privacy](https://developer.apple.com/documentation/healthkit/protecting-user-privacy)、[Apple backup exclusion](https://developer.apple.com/documentation/foundation/optimizing-your-app-s-data-for-icloud-backup) 12/26实查；备份标记会重置、每次设置且不是排除保证。未访问真实用户历史/系统备份、没有执行迁移/删除，正式签名及政策复核仍必需。开发仅普通device构建，不能声称已经满足所有App Store规则。
+
 ## 提审还必须完成
 
 - [ ] #797仅前台音效与实际绝对时钟；可选系统本机通知已在真实 #798 新Host/设备CI验证编译与本机纯策略；实际系统交付未验证。默认关，仅用户实际确认/系统许可后安排真实倒计时结束单次提示。无网络、任务/健康/聊天或推送注册，声音跟原开关和系统许可，真实交付需签名设备核权限、后台/锁屏、暂停/恢复/手动结束、跨Widget/App及系统免打扰/延迟，不能宣称必达或后台唤醒。

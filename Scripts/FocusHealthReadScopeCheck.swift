@@ -101,5 +101,114 @@ struct FocusHealthReadScopeCheck {
         check(FocusHealthReadScope(at: Date(timeIntervalSinceReferenceDate: .infinity), calendar: china) == nil, "invalid reference rejected")
         check(!scope.isCurrent(at: Date(timeIntervalSinceReferenceDate: .infinity), calendar: china), "invalid current date rejected")
         print("Host coherent health read: \(checks) synthetic real Foundation date/calendar/window tests (midnight, zones, wall-clock rollback, DST 23/25h, leap/year boundary, half-open baseline). No HealthKit or personal data.")
+        try! checkHealthMemoryIsolation()
+    }
+
+
+    /// Actual value-semantic separation of legacy durable continuity,
+    /// current Health-derived presentation, and runtime-only cooldown.
+    static func checkHealthMemoryIsolation() throws {
+        var checks = 0
+        func check(_ condition: @autoclosure () -> Bool, _ detail: String) {
+            precondition(condition(), detail)
+            checks += 1
+        }
+        let now = Date(timeIntervalSince1970: 1_798_150_000)
+        let base = MoriIndividualState(activityTendency: 0.55, restTendency: 0.55,
+            curiosity: 0.6, interactionCount: 7, lastInteractionAt: now.addingTimeInterval(-60),
+            lastStateChangeAt: now.addingTimeInterval(-30))
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let before = try encoder.encode(base)
+        typealias Readiness = MoriUserSignals.MoriReadiness
+        let low = Readiness(level: .low, confidence: 0.9, source: FocusHealthMemoryPolicy.healthSource)
+        let high = Readiness(level: .high, confidence: 0.9, source: FocusHealthMemoryPolicy.healthSource)
+        let moderate = Readiness(level: .moderate, confidence: 0.9, source: FocusHealthMemoryPolicy.healthSource)
+        let weak = Readiness(level: .low, confidence: 0.4, source: FocusHealthMemoryPolicy.healthSource)
+        let manual = Readiness(level: .low, confidence: 0.35, source: "manual")
+        let unknown = Readiness(level: .high, confidence: 1, source: "unclassified")
+        let readAt = now.addingTimeInterval(-15)
+        func display(_ r: Readiness?, _ motion: MoriHealthActionHistory? = nil) -> MoriIndividualState {
+            FocusHealthMemoryPolicy.presentation(base: base, readiness: r, readingAt: readAt, motion: motion, at: now)
+        }
+        func displayAt(_ r: Readiness?, _ motion: MoriHealthActionHistory?, _ date: Date?) -> MoriIndividualState {
+            FocusHealthMemoryPolicy.presentation(base: base, readiness: r, readingAt: date, motion: motion, at: now)
+        }
+        check(FocusHealthMemoryPolicy.isHealthDerived(low), "actual health origin")
+        check(FocusHealthMemoryPolicy.isHealthDerived(weak), "even weak health origin is sensitive")
+        check(!FocusHealthMemoryPolicy.isHealthDerived(manual), "explicit self-assessment isn't HealthKit")
+        check(!FocusHealthMemoryPolicy.isHealthDerived(unknown), "do not invent source provenance")
+        check(!FocusHealthMemoryPolicy.isHealthDerived(nil), "no reading")
+        for value in [low, moderate, high] {
+            let blocked = FocusHealthMemoryPolicy.persistentEvent(.readinessChanged(value.level), in: base, at: now)
+            check(blocked == base, "no new health level in durable prefs")
+            let encoded = try encoder.encode(blocked)
+            check(encoded == before, "actual persisted JSON does not change on derived event")
+        }
+        let lowView = display(low)
+        let highView = display(high)
+        check(lowView.lastAppliedReadinessLevel == .low, "existing low behavior applied only to copied presentation")
+        check(lowView.restTendency > base.restTendency, "low readiness still gently favors rest")
+        check(MoriBehaviorEngine.energyBand(for: lowView, at: now) == .low, "low physical energy presentation preserved")
+        check(highView.lastAppliedReadinessLevel == .high, "existing high behavior on transient copy")
+        check(highView.activityTendency > base.activityTendency, "high readiness still supports active motion")
+        check(MoriBehaviorEngine.energyBand(for: highView, at: now) == .high, "high energy presentation preserved")
+        check(display(moderate).lastAppliedReadinessLevel == .moderate, "moderate presentation")
+        check(display(low) == lowView, "repeat same rendering never accumulates readiness influence")
+        check(display(weak) == base, "weak confidence unchanged as before")
+        check(display(manual) == base, "manual choice remains independent")
+        check(display(unknown) == base, "non-HealthKit source no inferred event")
+        check(display(nil) == base, "revocation or expiration returns durable baseline")
+        let nowBytes = try encoder.encode(base)
+        check(nowBytes == before && base.lastAppliedReadinessLevel == nil, "render doesn't modify durable bytes")
+        let runtime = FocusHealthMemoryPolicy.recordHealthMotion(.rest, in: lowView, at: now)!
+        check(runtime.action == .rest && runtime.recordedAt == now, "runtime cooldown present")
+        let rendered = display(low, runtime)
+        check(rendered.lastAction == .rest && rendered.lastActionAt == now, "existing cooldown engine receives current health action")
+        check(FocusHealthMemoryPolicy.recordHealthMotion(.rest, in: rendered, at: now.addingTimeInterval(1)) == nil, "same action doesn't extend cooldown")
+        check(FocusHealthMemoryPolicy.recordHealthMotion(.quietIdle, in: rendered, at: now.addingTimeInterval(1)) == nil, "idle doesn't extend cooldown")
+        check(display(nil, runtime) == base, "expired reading cannot reuse health-influenced action")
+        check(display(manual, runtime) == base, "manual override cannot reuse health-influenced action")
+        check(displayAt(low, runtime, nil) == base, "missing scope cannot reuse health estimate")
+        check(displayAt(low, runtime, now.addingTimeInterval(1)) == base, "future reading cannot reuse health estimate")
+        check(base.lastAction == .quietIdle && base.lastActionAt == nil, "runtime motion never modifies durable identity")
+        for observedHealth in [false, true] {
+            for currentHealth in [false, true] {
+                let observation = MoriHealthActionObservation(action: .rest, healthInfluenced: observedHealth)
+                check(FocusHealthMemoryPolicy.mayPersistAction(observation, currentHealthInfluence: currentHealth) == (!observedHealth && !currentHealth), "late action provenance guarded")
+            }
+        }
+        let touch = FocusHealthMemoryPolicy.persistentEvent(.userInteraction, in: base, at: now)
+        check(touch == MoriBehaviorEngine.applying(.userInteraction, to: base, at: now), "ordinary user interaction unchanged")
+        check(touch.interactionCount == base.interactionCount + 1, "permanent ordinary interaction preserved")
+        check(touch.lastAppliedReadinessLevel == nil, "touch after temporary health expression cannot persist its level")
+        let focus = FocusHealthMemoryPolicy.persistentEvent(.focusCompleted(minutes: 25), in: touch, at: now)
+        check(focus == MoriBehaviorEngine.applying(.focusCompleted(minutes: 25), to: touch, at: now), "real focus learning unchanged")
+        check(focus.lastAppliedReadinessLevel == nil && focus.lastAction != .rest, "no transient health action crosses into later focus write")
+        let ordinaryAction = MoriBehaviorEngine.recording(.observe, in: focus, at: now)
+        check(ordinaryAction.lastAction == .observe && ordinaryAction.lastActionAt == now, "ordinary cooldown persistence still available")
+        let legacy = MoriIndividualState(activity: .resting, activityTendency: 0.47, restTendency: 0.72,
+            lastStateChangeAt: readAt, lastActionAt: readAt, lastAction: .rest, lastAppliedReadinessLevel: .low)
+        let previousLegacyBytes = try encoder.encode(legacy)
+        let legacyBlocked = FocusHealthMemoryPolicy.persistentEvent(.readinessChanged(.high), in: legacy, at: now)
+        let legacyBlockedBytes = try encoder.encode(legacyBlocked)
+        check(legacyBlocked == legacy && legacyBlockedBytes == previousLegacyBytes, "legacy mixed identity unchanged exactly")
+        let legacyView = FocusHealthMemoryPolicy.presentation(base: legacy, readiness: high, readingAt: readAt,
+            motion: nil, at: now)
+        check(legacyView.lastAppliedReadinessLevel == .high && legacy.lastAppliedReadinessLevel == .low, "new health presentation does not overwrite old marker")
+        let legacyAfterTouch = FocusHealthMemoryPolicy.persistentEvent(.userInteraction, in: legacy, at: now)
+        check(legacyAfterTouch.lastAppliedReadinessLevel == .low, "no provenance guessed or old marker automatically erased")
+        let unchangedLegacy = try JSONDecoder().decode(MoriIndividualState.self, from: previousLegacyBytes)
+        check(unchangedLegacy == legacy, "existing history model still decode-compatible")
+        var user = MoriUserSignals()
+        let context = MoriBehaviorContext(isAppVisible: true, isFocusActive: false, now: now)
+        user.readiness = low
+        check(MoriBehaviorEngine.makeFrame(user: user, individual: lowView, context: context).action == .rest, "existing real low-readiness action")
+        user.readiness = high
+        check(MoriBehaviorEngine.makeFrame(user: user, individual: highView, context: context).action == .stretch, "existing real high-readiness action")
+        var reduced = context
+        reduced.reduceMotion = true
+        check(MoriBehaviorEngine.makeFrame(user: user, individual: highView, context: reduced).action == .quietIdle, "Reduce Motion intact")
+        print("Host health-derived memory isolation: \(checks) synthetic real policy, encoding, actual Mori engine, legacy preservation and late-observation checks. No personal data or HealthKit.")
     }
 }

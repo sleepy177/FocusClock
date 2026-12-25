@@ -182,6 +182,8 @@ jobs:
           health_scope_host = pathlib.Path("Scripts/FocusHealthReadScopeCheck.swift").read_text()
           health_service = app[app.index("final class HealthKitService"):app.index("// MARK: - Readiness Card", app.index("final class HealthKitService"))]
           health_queries = health_service[health_service.index("nonisolated private static func querySleepLastNight"):]
+          mori_event_persistence = app[app.index("private func applyMoriEvent"):app.index("private func interactWithMori")]
+          health_motion_branch = mori_event_persistence[mori_event_persistence.index("if observation.healthInfluenced"):mori_event_persistence.index("guard FocusHealthMemoryPolicy.mayPersistAction")]
           background_storage = pathlib.Path("FocusBackgroundFileStorage.swift").read_text()
           background_codec = pathlib.Path("FocusBackgroundImageCodec.swift").read_text()
           background_host = pathlib.Path("Scripts/FocusBackgroundPhotoCheck.swift").read_text()
@@ -670,7 +672,7 @@ jobs:
               "Health permission outcomes are generation-bound, readiness only current, and overnight comparisons clipped":
                   all(x in app for x in ("guard generation == refreshGeneration, activeAuthorizationID == requestID", "guard healthPermissionRequestID == requestID",
                   "liveHealthReadiness", "healthKit.latestSignals?.hasEnoughForReadiness == true", "snapshot: liveHealthReadiness",
-                  "liveHealthReadiness?.level.rawValue", "scope.precedingNights", "FocusSleepWindowPolicy.completeDay", "FocusSleepWindowPolicy.sleepHours"))
+                  "scope.precedingNights", "FocusSleepWindowPolicy.completeDay", "FocusSleepWindowPolicy.sleepHours"))
                   and "FocusSleepWindowPolicy.precedingNights" in insights_policy
                   and "persistReadinessSnapshot" not in app and "SleepIntervalMerger.totalDuration(clipped)" in insights_policy
                   and "checkHistoricalInsightsAndSleep()" in recovery_host,
@@ -685,6 +687,19 @@ jobs:
                   and all(x in app for x in ("healthKit.discardExpiredReading()", "healthNeedsCurrentReading: healthKitEnabled && healthKit.needsCurrentReading", "guard currentMinutes == mins else { return }", "Refresh for the current day"))
                   and app.count("healthKit.refresh()") == 4
                   and all(x in health_scope_host for x in ("DST spring day 23 hours", "DST fall day 25 hours", "midnight invalidates", "clock rollback", "late prior-zone response rejected")),
+              "Current HealthKit-derived values and motion are never written into ordinary focus history or identity":
+                  app.count("let stateRaw = manualReadiness?.rawValue") == 1
+                  and "liveHealthReadiness?.level.rawValue" not in app and "applyMoriEvent(.readinessChanged" not in app
+                  and "FocusHealthMemoryPolicy.persistentEvent(event, in: moriIndividualState)" in mori_event_persistence
+                  and "JSONEncoder().encode(moriIndividualState)" in mori_event_persistence
+                  and "JSONEncoder().encode(moriPresentationState)" not in app
+                  and "moriHealthActionHistory = next" in health_motion_branch and "persistMoriState()" not in health_motion_branch
+                  and "guard FocusHealthMemoryPolicy.mayPersistAction(observation, currentHealthInfluence: healthInfluenced)" in mori_event_persistence
+                  and app.count("MoriBehaviorEngine.energyBand(for: moriPresentationState)") == 4
+                  and "MoriBehaviorEngine.energyBand(for: moriIndividualState)" not in app
+                  and all(x in app for x in ("@State private var moriHealthActionHistory: MoriHealthActionHistory?", "MoriHealthActionObservation", "moriBehaviorEvaluation.observation", "onChange(of: moriActionObservation)", "FocusHealthMemoryPolicy.presentation(base: moriIndividualState", "if current == nil { moriHealthActionHistory = nil }", "Earlier versions may have stored a coarse readiness value", "Current Health readings and estimates are used in memory", "知序无法确认或删除以前的系统备份"))
+                  and all(x in insights_policy for x in ("struct MoriHealthActionHistory: Equatable {", "if case .readinessChanged = event { return base }", "MoriBehaviorEngine.applying(.readinessChanged(readiness.level)", "readingAt <= now else { return base }", "!observation.healthInfluenced && !currentHealthInfluence"))
+                  and all(x in health_scope_host for x in ("Host health-derived memory isolation", "legacy mixed identity unchanged exactly", "no transient health action crosses into later focus write", "late action provenance guarded", "existing real low-readiness action")),
               "Foreground and widget completion require a verified exact history or first journal event":
                   all(x in widget_snapshot for x in ("isExactEndedEvent", "snapshot.sessionID == id",
                   "guard defaults.data(forKey: key) == data", "return event", "FocusCompletionWriteOutcome"))
@@ -1135,7 +1150,7 @@ jobs:
           xcrun --sdk macosx swiftc -sdk "$(xcrun --sdk macosx --show-sdk-path)" -parse-as-library -framework CoreGraphics -framework ImageIO -framework CoreTransferable FocusBackgroundFileStorage.swift FocusBackgroundImageCodec.swift Scripts/FocusBackgroundPhotoCheck.swift -o "$RUNNER_TEMP/focus-background-photo-check"
           "$RUNNER_TEMP/focus-background-photo-check"
 
-      - name: Verify coherent health date and time-zone scope on native macOS Foundation host
+      - name: Verify coherent health scope and derived-memory isolation on native macOS Foundation host
         timeout-minutes: 3
         run: |
           xcrun --sdk macosx swiftc -sdk "$(xcrun --sdk macosx --show-sdk-path)" -parse-as-library FocusInsightsPolicy.swift MoriLifeSystem.swift Scripts/FocusHealthReadScopeCheck.swift -o "$RUNNER_TEMP/focus-health-read-scope-check"

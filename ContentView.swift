@@ -340,11 +340,11 @@ struct L10n {
     var healthPermissionIntroLater: String { t(zh: "暂不", en: "Not now", ko: "나중에", ja: "今はしない", ru: "Не сейчас") }
     var healthPermissionIntroMessage: String {
         t(
-            zh: "知序希望读取 Apple 健康中的睡眠、静息心率、心率变异性（HRV）和活动能量，并读取最近 7 个完整日及前 7 个完整夜晚（跨午夜）以建立个人基线。授权后，应用启动或从后台返回前台时会读取这些项目；你也可在沐芽健康卡片中手动重新读取。数据只在本机用于状态趋势与休息建议，不会写入 Apple 健康，也不会发送给沐芽 AI。不授权时，沐芽不会显示健康指标或基于健康数据的趋势与休息建议，但专注计时、任务和记录仍可使用。你可以选择暂不授权，之后再开启。",
-            en: "Zhixu can read sleep, resting heart rate, heart-rate variability (HRV), and active energy from Apple Health, including the previous seven complete days and seven comparable nights spanning midnight to establish a personal baseline. After access is enabled, it reads these categories when the app opens or returns to the foreground; you can also refresh them manually from Mori's health cards. Data stays on this device for readiness trends and break suggestions; it is not written to Apple Health or sent to Mori AI. Without access, Mori won't show Health metrics or health-based trends and break suggestions, but timers, tasks and records remain available. You can decline now and enable access later from Mori.",
-            ko: "知序는 Apple 건강에서 수면, 안정 시 심박수, 심박변이도(HRV), 활동 에너지 및 개인 기준선을 위한 이전 7일과 자정을 넘는 이전 7일 밤의 관련 기록을 읽을 수 있습니다. 권한을 허용하면 앱을 열거나 백그라운드에서 다시 돌아올 때 해당 항목을 읽으며, Mori의 건강 카드에서 수동으로 다시 읽을 수도 있습니다. 데이터는 상태 추세와 휴식 제안을 위해 이 기기에서만 사용되며 Apple 건강에 기록되거나 Mori AI로 전송되지 않습니다. 권한이 없으면 건강 지표와 건강 데이터 기반 추세/휴식 제안은 표시되지 않지만 타이머, 작업, 기록은 계속 사용할 수 있습니다. 지금 거절해도 나중에 Mori에서 켤 수 있습니다.",
-            ja: "知序は Apple ヘルスから睡眠、安静時心拍数、心拍変動（HRV）、アクティブエネルギー、および個人基準値用の過去7日間および日付をまたぐ過去7夜の関連記録を読み取ります。アクセスを許可すると、アプリの起動時またはバックグラウンドから戻ったときに読み取り、Moriの健康カードから手動で再読み込みできます。データは状態の傾向と休憩提案のため端末内だけで使用し、Apple ヘルスへの書き込みや Mori AI への送信は行いません。許可しない場合、健康指標や健康データに基づく傾向・休憩提案は表示されませんが、タイマー、タスク、記録は引き続き利用できます。後から Mori で有効にできます。",
-            ru: "知序 может читать данные Apple Health: сон, пульс в покое, вариабельность сердечного ритма (HRV), активную энергию и соответствующие записи за предыдущие 7 полных дней и 7 ночей, включая данные по обе стороны полуночи, для личной базовой линии. После предоставления доступа приложение считывает эти категории при запуске или возвращении на передний план; их также можно обновить вручную в карточках здоровья Mori. Данные остаются на устройстве и используются для анализа состояния и рекомендаций по отдыху; они не записываются в Apple Health и не отправляются Mori AI. Без доступа Mori не показывает показатели здоровья и основанные на них тенденции/советы об отдыхе, но таймеры, задачи и записи остаются доступны. Доступ можно включить позже."
+            zh: "知序希望读取 Apple 健康中的睡眠、静息心率、心率变异性（HRV）和活动能量，并读取最近 7 个完整日及前 7 个完整夜晚（跨午夜）以建立个人基线。授权后，应用启动或从后台返回前台时会读取这些项目；你也可在Mori健康卡片中手动重新读取。本次健康读取及其推断只在本机内存用于状态趋势与休息建议，不再写入新的专注记录或普通偏好，不会写入 Apple 健康，也不会发送给Mori AI。不授权时，Mori不会显示健康指标或基于健康数据的趋势与休息建议，但专注计时、任务和记录仍可使用。你可以选择暂不授权，之后再开启。",
+            en: "Zhixu can read sleep, resting heart rate, heart-rate variability (HRV), and active energy from Apple Health, including the previous seven complete days and seven comparable nights spanning midnight to establish a personal baseline. After access is enabled, it reads these categories when the app opens or returns to the foreground; you can also refresh them manually from Mori's health cards. Current Health readings and estimates are used in memory on this device for readiness trends and break suggestions. They are not added to new focus records or ordinary preferences, written to Apple Health, or sent to Mori AI. Without access, Mori won't show Health metrics or health-based trends and break suggestions, but timers, tasks and records remain available. You can decline now and enable access later from Mori.",
+            ko: "知序는 Apple 건강에서 수면, 안정 시 심박수, 심박변이도(HRV), 활동 에너지 및 개인 기준선을 위한 이전 7일과 자정을 넘는 이전 7일 밤의 관련 기록을 읽을 수 있습니다. 권한을 허용하면 앱을 열거나 백그라운드에서 다시 돌아올 때 해당 항목을 읽으며, Mori의 건강 카드에서 수동으로 다시 읽을 수도 있습니다. 현재 건강 데이터와 추정값은 상태 추세 및 휴식 제안을 위해 이 기기의 메모리에서만 사용됩니다. 새 집중 기록이나 일반 환경설정에 추가하지 않으며 Apple 건강에 기록하거나 Mori AI로 전송하지 않습니다. 권한이 없으면 건강 지표와 건강 데이터 기반 추세/휴식 제안은 표시되지 않지만 타이머, 작업, 기록은 계속 사용할 수 있습니다. 지금 거절해도 나중에 Mori에서 켤 수 있습니다.",
+            ja: "知序は Apple ヘルスから睡眠、安静時心拍数、心拍変動（HRV）、アクティブエネルギー、および個人基準値用の過去7日間および日付をまたぐ過去7夜の関連記録を読み取ります。アクセスを許可すると、アプリの起動時またはバックグラウンドから戻ったときに読み取り、Moriの健康カードから手動で再読み込みできます。現在の健康データと推定値は、状態の傾向と休憩提案のため端末内のメモリだけで使用します。新たな集中記録や通常の設定に追加せず、Apple ヘルスへの書き込みや Mori AI への送信も行いません。許可しない場合、健康指標や健康データに基づく傾向・休憩提案は表示されませんが、タイマー、タスク、記録は引き続き利用できます。後から Mori で有効にできます。",
+            ru: "知序 может читать данные Apple Health: сон, пульс в покое, вариабельность сердечного ритма (HRV), активную энергию и соответствующие записи за предыдущие 7 полных дней и 7 ночей, включая данные по обе стороны полуночи, для личной базовой линии. После предоставления доступа приложение считывает эти категории при запуске или возвращении на передний план; их также можно обновить вручную в карточках здоровья Mori. Текущие данные и оценки здоровья используются только в памяти устройства для анализа состояния и рекомендаций по отдыху. Они не добавляются в новые записи фокуса или обычные настройки, не записываются в Apple Health и не отправляются Mori AI. Без доступа Mori не показывает показатели здоровья и основанные на них тенденции/советы об отдыхе, но таймеры, задачи и записи остаются доступны. Доступ можно включить позже."
         )
     }
     var materialSection: String { t(zh: "界面材质", en: "Appearance", ko: "화면 재질", ja: "外観スタイル", ru: "Стиль") }
@@ -453,11 +453,11 @@ struct L10n {
         ru: "Записи фокуса, задачи и настройки хранятся на устройстве. Названия задач и таймеры могут отображаться в системных виджетах и Live Activities; чувствительные сведения следуют системным настройкам приватности. Mori не отправляет эти записи в сетевые сервисы автоматически. Записи фокуса и задач используют системное резервное копирование; отдельные задачи и сеансы можно удалить."
     ) }
     var privacyHealthControl: String { t(
-        zh: "你可以在 Mori 健康卡片停止知序读取，也可在 Apple 健康的应用访问设置撤销系统权限。知序不删除 Apple 健康中的原始记录；不授权不影响专注、任务和记录。",
-        en: "Stop Zhixu from reading Health in Mori's health cards, or revoke system access in Apple Health's app access settings. Zhixu does not delete original Apple Health records. Declining does not block focus, tasks or records.",
-        ko: "Mori의 건강 카드에서 데이터 읽기를 중지하거나 Apple 건강의 앱 접근 설정에서 시스템 권한을 철회할 수 있습니다. Zhixu는 Apple 건강의 원본 기록을 삭제하지 않습니다. 권한이 없어도 집중, 작업 및 기록을 이용할 수 있습니다.",
-        ja: "Moriの健康カードで読み取りを停止するか、Apple ヘルスのアプリのアクセス設定で権限を取り消せます。知序はApple ヘルスの元の記録を削除しません。許可しなくても集中、タスク、記録を利用できます。",
-        ru: "Остановить чтение можно в карточках здоровья Mori или отозвать системный доступ в настройках приложений Apple Health. Zhixu не удаляет исходные записи Apple Health. Отказ не мешает фокусу, задачам и записям."
+        zh: "你可以在 Mori 健康卡片停止知序读取，也可在 Apple 健康的应用访问设置撤销系统权限。知序不删除 Apple 健康中的原始记录；不授权不影响专注、任务和记录。当前健康读取及其推断不再写入新的专注记录或普通偏好。较早版本可能保留粗略状态值或早期备份，现有历史不会被自动删除；知序无法确认或删除以前的系统备份。",
+        en: "Stop Zhixu from reading Health in Mori's health cards, or revoke system access in Apple Health's app access settings. Zhixu does not delete original Apple Health records. Declining does not block focus, tasks or records. Current Health readings and estimates are not added to new focus records or ordinary preferences. Earlier versions may have stored a coarse readiness value or included it in backups. Existing history is not erased automatically; Zhixu cannot verify or remove earlier system backups.",
+        ko: "Mori의 건강 카드에서 데이터 읽기를 중지하거나 Apple 건강의 앱 접근 설정에서 시스템 권한을 철회할 수 있습니다. Zhixu는 Apple 건강의 원본 기록을 삭제하지 않습니다. 권한이 없어도 집중, 작업 및 기록을 이용할 수 있습니다. 현재 건강 데이터와 추정값은 새 집중 기록이나 일반 환경설정에 추가하지 않습니다. 이전 버전에는 간단한 상태값이나 백업이 남아 있을 수 있습니다. 기존 기록은 자동으로 삭제하지 않으며 이전 시스템 백업을 확인하거나 삭제할 수 없습니다.",
+        ja: "Moriの健康カードで読み取りを停止するか、Apple ヘルスのアプリのアクセス設定で権限を取り消せます。知序はApple ヘルスの元の記録を削除しません。許可しなくても集中、タスク、記録を利用できます。現在の健康データと推定値は、新たな集中記録や通常の設定に追加しません。以前のバージョンには簡易的な状態値やバックアップが残っている可能性があります。既存の履歴を自動削除せず、過去のシステムバックアップを確認・削除することもできません。",
+        ru: "Остановить чтение можно в карточках здоровья Mori или отозвать системный доступ в настройках приложений Apple Health. Zhixu не удаляет исходные записи Apple Health. Отказ не мешает фокусу, задачам и записям. Текущие данные и оценки здоровья не добавляются в новые записи фокуса или обычные настройки. В прежних версиях могли сохраниться общая оценка состояния или резервные копии. История не удаляется автоматически; прежние системные копии не могут быть проверены или удалены приложением."
     ) }
     var moriInvalidEndpoint: String { t(zh: "请先填写有效的 HTTPS 服务地址。", en: "Enter a valid HTTPS service URL first.", ko: "유효한 HTTPS 서비스 주소를 입력하세요.", ja: "有効な HTTPS サービスURLを入力してください。", ru: "Сначала введите действительный HTTPS-адрес сервиса.") }
     var moriHistoryTitle: String { t(zh: "本机对话记录", en: "Local conversation history", ko: "기기 내 대화 기록", ja: "端末内の会話履歴", ru: "Локальная история") }
@@ -4118,7 +4118,7 @@ private struct MoriDetailSpaceView: View {
 
             if healthAccessRequested {
                 HStack {
-                    Text(localized(zh: "数据仅在本机用于状态趋势", en: "Health data stays on this device", ko: "건강 데이터는 기기에만 저장", ja: "健康データは端末内で処理", ru: "Данные остаются на устройстве"))
+                    Text(localized(zh: "当前健康趋势在本机处理", en: "Current health trends are processed on device", ko: "현재 건강 추세는 기기 내에서 처리", ja: "現在の健康傾向は端末内で処理", ru: "Текущие тенденции здоровья обрабатываются на устройстве"))
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                     Spacer()
@@ -4769,6 +4769,8 @@ struct ContentView: View {
     @State private var hapticSuccessTrigger: Int = 0
     @State private var hapticWarningTrigger: Int = 0
     @State private var moriIndividualState = MoriIndividualState()
+    // Only runtime state can carry a health-influenced gesture cooldown.
+    @State private var moriHealthActionHistory: MoriHealthActionHistory?
     @State private var moriTouchUntil: Date = .distantPast
     @State private var moriClockTick: Int = 0
     @State private var showMoriSpace: Bool = false
@@ -5025,7 +5027,7 @@ struct ContentView: View {
 
     private var moriEnergyPoseLevel: ReadinessLevel {
         _ = moriClockTick
-        switch MoriBehaviorEngine.energyBand(for: moriIndividualState) {
+        switch MoriBehaviorEngine.energyBand(for: moriPresentationState) {
         case .low: return .low
         case .balanced: return .moderate
         case .high: return .high
@@ -5053,25 +5055,6 @@ struct ContentView: View {
         let focusPhase: MoriUserSignals.FocusPhase = isRunning ? .focusing : (isPaused ? .paused : .inactive)
         let currentTaskID = activeSessionTaskID ?? selectedTaskID
         let currentTask = currentTaskID.flatMap { id in tasks.first { $0.id == id } }
-        let readiness: MoriUserSignals.MoriReadiness? = {
-            let healthDerivedLevel = liveHealthReadiness?.level
-            let level = manualReadiness ?? healthDerivedLevel
-            guard let level else { return nil }
-            let healthCoverage = healthKitEnabled && healthKit.hasReadableData ? (healthKit.latestSignals.map { signals in
-                (signals.sleepRatio == nil ? 0.0 : 0.45)
-                + (signals.rhrDelta == nil ? 0.0 : 0.25)
-                + (signals.hrvRatio == nil ? 0.0 : 0.15)
-                + (signals.yesterdayLoad == nil ? 0.0 : 0.15)
-            } ?? 0) : 0
-            let confidence = manualReadiness != nil ? 0.35 : (healthCoverage > 0 ? healthCoverage : 0.55)
-            let mapped: MoriUserSignals.MoriReadiness.Level
-            switch level {
-            case .low: mapped = .low
-            case .moderate: mapped = .moderate
-            case .high: mapped = .high
-            }
-            return .init(level: mapped, confidence: confidence, source: manualReadiness != nil ? "manual" : "current-health-estimate")
-        }()
         return MoriUserSignals(
             focusPhase: focusPhase,
             recentFocusMinutes: recent.isEmpty ? nil : Double(recent.reduce(0) { FocusInsightsPolicy.addSeconds($0, $1.durationSeconds) }) / 60.0,
@@ -5079,15 +5062,52 @@ struct ContentView: View {
             currentTaskCategory: currentTask?.category,
             currentTaskLoad: currentTask?.cognitiveLoad.rawValue,
             plannedFocusMinutes: mode == .countdown ? Double(currentTask?.estimatedMinutes ?? max(1, totalSessionSeconds / 60)) : nil,
-            readiness: readiness
+            readiness: moriCurrentReadiness
         )
     }
 
-    private var moriBehaviorFrame: MoriBehaviorFrame {
+    private var moriCurrentReadiness: MoriUserSignals.MoriReadiness? {
+        let manual = manualReadiness
+        guard let level = manual ?? liveHealthReadiness?.level else { return nil }
+        let healthCoverage = manual == nil && healthKitEnabled && healthKit.hasReadableData ? (healthKit.latestSignals.map { signals in
+            (signals.sleepRatio == nil ? 0.0 : 0.45)
+            + (signals.rhrDelta == nil ? 0.0 : 0.25)
+            + (signals.hrvRatio == nil ? 0.0 : 0.15)
+            + (signals.yesterdayLoad == nil ? 0.0 : 0.15)
+        } ?? 0) : 0
+        let confidence = manual != nil ? 0.35 : (healthCoverage > 0 ? healthCoverage : 0.55)
+        let mapped: MoriUserSignals.MoriReadiness.Level
+        switch level {
+        case .low: mapped = .low
+        case .moderate: mapped = .moderate
+        case .high: mapped = .high
+        }
+        return .init(level: mapped, confidence: confidence,
+                     source: manual != nil ? "manual" : FocusHealthMemoryPolicy.healthSource)
+    }
+
+    private var moriPresentationState: MoriIndividualState {
+        let current = moriCurrentReadiness
+        return FocusHealthMemoryPolicy.presentation(base: moriIndividualState,
+            readiness: current, readingAt: liveHealthReadiness?.generatedAt,
+            motion: moriHealthActionHistory)
+    }
+
+    private var moriBehaviorEvaluation: (frame: MoriBehaviorFrame, observation: MoriHealthActionObservation) {
         _ = moriClockTick
-        return MoriBehaviorEngine.makeFrame(
-            user: moriUserSignals,
-            individual: moriIndividualState,
+        let now = Date()
+        var user = moriUserSignals
+        let healthReadingAt = FocusHealthMemoryPolicy.isHealthDerived(user.readiness) ? liveHealthReadiness?.generatedAt : nil
+        // A scope may expire between computing signals and the frame.
+        // Drop that source instead of recording a misleading action.
+        if FocusHealthMemoryPolicy.isHealthDerived(user.readiness) && healthReadingAt == nil { user.readiness = nil }
+        let healthInfluenced = FocusHealthMemoryPolicy.isHealthDerived(user.readiness)
+        let display = FocusHealthMemoryPolicy.presentation(base: moriIndividualState,
+            readiness: user.readiness, readingAt: healthReadingAt,
+            motion: moriHealthActionHistory, at: now)
+        let frame = MoriBehaviorEngine.makeFrame(
+            user: user,
+            individual: display,
             context: MoriBehaviorContext(
                 isAppVisible: scenePhase == .active,
                 isFocusActive: isRunning && !isBreakMode,
@@ -5095,13 +5115,20 @@ struct ContentView: View {
                 isQuietModeEnabled: moriQuietMode,
                 allowsProactiveBehavior: moriAutonomousEnabled,
                 reduceMotion: accessibilityReduceMotion,
-                userDidInteract: Date() < moriTouchUntil
+                userDidInteract: now < moriTouchUntil,
+                now: now
             )
         )
+        return (frame, .init(action: frame.action, healthInfluenced: healthInfluenced))
     }
 
+    private var moriBehaviorFrame: MoriBehaviorFrame { moriBehaviorEvaluation.frame }
+    private var moriActionObservation: MoriHealthActionObservation { moriBehaviorEvaluation.observation }
+
     private func applyMoriEvent(_ event: MoriBehaviorEvent) {
-        moriIndividualState = MoriBehaviorEngine.applying(event, to: moriIndividualState)
+        let updated = FocusHealthMemoryPolicy.persistentEvent(event, in: moriIndividualState)
+        guard updated != moriIndividualState else { return }
+        moriIndividualState = updated
         persistMoriState()
     }
 
@@ -5111,8 +5138,19 @@ struct ContentView: View {
         moriIndividualStateJSON = json
     }
 
-    private func recordMoriAction(_ action: MoriAction) {
-        let updated = MoriBehaviorEngine.recording(action, in: moriIndividualState)
+    private func recordMoriAction(_ observation: MoriHealthActionObservation) {
+        let healthInfluenced = FocusHealthMemoryPolicy.isHealthDerived(moriCurrentReadiness)
+        if observation.healthInfluenced {
+            // Never persist a health-influenced animation, even if the
+            // permission or day changed before its observer ran.
+            guard healthInfluenced else { return }
+            if let next = FocusHealthMemoryPolicy.recordHealthMotion(observation.action, in: moriPresentationState) {
+                moriHealthActionHistory = next
+            }
+            return
+        }
+        guard FocusHealthMemoryPolicy.mayPersistAction(observation, currentHealthInfluence: healthInfluenced) else { return }
+        let updated = MoriBehaviorEngine.recording(observation.action, in: moriIndividualState)
         guard updated != moriIndividualState else { return }
         moriIndividualState = updated
         persistMoriState()
@@ -5368,6 +5406,7 @@ struct ContentView: View {
                 healthAccessIssue = false
                 healthKitEnabled = false
                 healthKit.clear()
+                moriHealthActionHistory = nil
 
                 readinessSnapshotJSON = ""
             },
@@ -5379,7 +5418,7 @@ struct ContentView: View {
             colorScheme: effectiveColorScheme,
             conversation: $moriConversation,
             chatPhase: moriChatPhase,
-            energyBand: MoriBehaviorEngine.energyBand(for: moriIndividualState),
+            energyBand: MoriBehaviorEngine.energyBand(for: moriPresentationState),
             chatError: moriChatError,
             onInteract: { _ in interactWithMori() },
             onSendMessage: { _ in interactWithMori() },
@@ -5686,17 +5725,11 @@ struct ContentView: View {
         }
         .onDisappear { pendingEndSessionID = nil; confirmDeleteBgTask?.cancel(); mottoResetTask?.cancel(); photoLoadTask?.cancel(); cancelBackgroundGalleryWork(); timerTaskDurationWork?.cancel(); settleInterruptedMoriTransition(); resetStatsDayPresentation() }
         .onChange(of: selectedPhotoItem) { _, newItem in handlePhotoSelection(newItem) }
-        .onChange(of: healthKit.snapshot) { _, _ in
-            if liveHealthReadiness != nil {
-                // Scores are derived from current readings only; no new health cache.
-                readinessSnapshotJSON = ""
-                if let readiness = moriUserSignals.readiness, readiness.normalizedConfidence >= 0.65 {
-                    applyMoriEvent(.readinessChanged(readiness.level))
-                }
-            } else {
-
-                readinessSnapshotJSON = ""
-            }
+        .onChange(of: healthKit.snapshot) { _, current in
+            // The current reading affects the live presentation only.
+            // Do not apply a health event to the persisted Mori identity.
+            readinessSnapshotJSON = ""
+            if current == nil { moriHealthActionHistory = nil }
         }
         .onChange(of: healthKit.latestSignals) { _, _ in
             if liveHealthReadiness == nil {
@@ -5704,7 +5737,7 @@ struct ContentView: View {
                 readinessSnapshotJSON = ""
             }
         }
-        .onChange(of: moriBehaviorFrame.action) { _, action in recordMoriAction(action) }
+        .onChange(of: moriActionObservation) { _, observation in recordMoriAction(observation) }
     }
 
     private var rootMainLifecycle: some View {
@@ -5811,7 +5844,7 @@ struct ContentView: View {
                             MoriParticleView(
                                 action: moriBehaviorFrame.action,
                                 chatPhase: moriChatPhase,
-                                energyBand: MoriBehaviorEngine.energyBand(for: moriIndividualState),
+                                energyBand: MoriBehaviorEngine.energyBand(for: moriPresentationState),
                                 motionIntensity: moriBehaviorFrame.motionIntensity,
                                 isActive: scenePhase == .active && moriWaveIsActive,
                                 isFocusActive: isRunning && !isBreakMode,
@@ -5909,6 +5942,7 @@ struct ContentView: View {
                     } else {
                         healthKitEnabled = false
                         healthKit.clear()
+                        moriHealthActionHistory = nil
 
                         readinessSnapshotJSON = ""
                         healthAccessIssue = true
@@ -6854,7 +6888,7 @@ struct ContentView: View {
             isFocusActive: isRunning && !isBreakMode,
             prefersReducedCadence: true,
             chatPhase: moriChatPhase,
-            energyBand: MoriBehaviorEngine.energyBand(for: moriIndividualState),
+            energyBand: MoriBehaviorEngine.energyBand(for: moriPresentationState),
             appearance: moriAppearance,
             onInteract: { _ in
                 interactWithMori()
@@ -8675,8 +8709,11 @@ struct ContentView: View {
             let natural = ended.finish(at: now)
             proposed = FocusWidgetPendingCompletion(snapshot: ended, completedNaturally: natural)
             if proposed.requiresHistoryRecord {
-                let stateRaw = manualReadiness?.rawValue ??
-                    liveHealthReadiness?.level.rawValue
+                // Preserve the user's explicit self-assessment only.
+                // Do not add a HealthKit inference to ordinary backup-
+                // eligible focus history. Existing historical fields are
+                // not reclassified or modified here.
+                let stateRaw = manualReadiness?.rawValue
                 pendingLocalRecordDetails[recordID] = SessionRecord(
                     id: recordID, title: ended.title, mode: ClockMode(rawValue: ended.modeRaw) ?? .countdown,
                     durationSeconds: proposed.recordedSeconds, colorHex: ended.colorHex,

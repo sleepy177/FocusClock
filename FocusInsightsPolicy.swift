@@ -192,3 +192,70 @@ struct FocusHealthReadScope: Equatable, Sendable {
         return currentDay.start == day.start && currentDay.end == day.end
     }
 }
+
+
+/// Source-aware health behavior is presentation-only. The existing Mori
+/// engine remains unchanged, as does the persisted non-health identity.
+struct MoriHealthActionObservation: Equatable {
+    let action: MoriAction
+    let healthInfluenced: Bool
+}
+
+/// Cooldown for health-influenced gestures, held only in SwiftUI runtime
+/// state. Deliberately not Codable and never merged into persisted identity.
+struct MoriHealthActionHistory: Equatable {
+    let action: MoriAction
+    let recordedAt: Date?
+}
+
+enum FocusHealthMemoryPolicy {
+    static let healthSource = "current-health-estimate"
+
+    static func isHealthDerived(_ readiness: MoriUserSignals.MoriReadiness?) -> Bool {
+        readiness?.source == healthSource
+    }
+
+    static func persistentEvent(_ event: MoriBehaviorEvent, in base: MoriIndividualState,
+                                at now: Date = Date()) -> MoriIndividualState {
+        // A future caller must not accidentally persist a HealthKit event.
+        // Preserve the old mixed identity on this event; never infer or
+        // rewrite its earlier readiness provenance.
+        if case .readinessChanged = event { return base }
+        return MoriBehaviorEngine.applying(event, to: base, at: now)
+    }
+
+    static func presentation(base: MoriIndividualState, readiness: MoriUserSignals.MoriReadiness?,
+                             readingAt: Date?, motion: MoriHealthActionHistory?,
+                             at now: Date = Date()) -> MoriIndividualState {
+        guard let readiness, isHealthDerived(readiness),
+              let readingAt, readingAt <= now else { return base }
+        var display = base
+        if readiness.normalizedConfidence >= 0.65 {
+            // Evaluate the existing state change on a separate value. Use a
+            // fixed read/event instant, not another new event per render.
+            let appliedAt = max(readingAt, base.lastStateChangeAt ?? readingAt)
+            display = MoriBehaviorEngine.applying(.readinessChanged(readiness.level),
+                                                 to: base, at: appliedAt)
+        }
+        if let motion {
+            display.lastAction = motion.action
+            display.lastActionAt = motion.recordedAt
+        }
+        return display
+    }
+
+    static func recordHealthMotion(_ action: MoriAction, in display: MoriIndividualState,
+                                   at now: Date = Date()) -> MoriHealthActionHistory? {
+        let updated = MoriBehaviorEngine.recording(action, in: display, at: now)
+        guard updated != display else { return nil }
+        return .init(action: updated.lastAction, recordedAt: updated.lastActionAt)
+    }
+
+    static func mayPersistAction(_ observation: MoriHealthActionObservation,
+                                 currentHealthInfluence: Bool) -> Bool {
+        // Use the provenance of the actual observed frame as well as the
+        // current mode. Closing/revoking/changing modes cannot reclassify a
+        // late health-influenced motion as an ordinary durable action.
+        !observation.healthInfluenced && !currentHealthInfluence
+    }
+}

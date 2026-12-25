@@ -7,8 +7,15 @@
 档案创建时分支 HEAD：`e39747130c82322a7ad95bfae041cdd82bd0a869`
 仓库：`sleepy177/FocusClock`  
 工作分支：`work/mori-life-system`  
-最近已验证设备编译源码 `396597335e71ba5172714e13541f49a4d7045bf4`
+最近已验证设备编译源码 `28e4ab2972770efc6af0f624b481d90b72810f41`
 稳定分支：`main`（禁止擅自修改、合并或重置）
+
+## 12 月 25 日 22:36 · #793 真实正常设备CI、完整终止边界验包
+
+- source `28e4ab2972770efc6af0f624b481d90b72810f41`，[#793 run 51799493334](https://github.com/sleepy177/FocusClock/actions/runs/51799493334) 实际两个job均success，Xcode26.6 iPhoneOS Release **BUILD SUCCEEDED**；32份实际Git blob与本地预检完全一致，Swift parse及XcodeGen过。Mac真实新增日志：8个0/短/休息结束无历史或今日增量、8双写结果、不同ID legacy/queued独立、旧数组first-end/corrupt-key、新owner保护，全部先前35s/70s首事件、原子备份/旧偏好/删除/阻塞写、12计划、8计时/8Activity/4串行、6336潮汐/32停靠、2340持握/2002软光/9直切、1212整球/44唯一代表/5324刻线/隐私隔离通过。无UI/模拟器/演示。
+- [唯一 artifact 17853149678](https://github.com/sleepy177/FocusClock/actions/runs/51799493334/artifacts/17853149678) 外ZIP **135494940** 字节 SHA `58161970e621f2356bfa5ff2fd17020c6c0e2730dfe1cb663e888b65e0595d64`，实际下载外CRC、仅FocusClock.ipa；内IPA **135765426** 字节 SHA `4ba3a062101a5f5983dcb71eba40ebe74fa1e51b511a046b4dbee8a3644e8f47`与CI一致、内CRC/双ARM64未签可执行/无provision、主App标准PrivacyInfo CA92.1/1C8F.1与OtherUserContent、Widget 1C8F.1、真实Metal92956B、BGEEN132515210B与BGEZH94165024B均实核；已保存Library，主Dot已一次性交付，不重复发。
+- 保留用户最新视觉且本轮未触碰Metal、MoriParticleView/眼睛、整球扫掠、输入形态/动效、通知及四页。真实签名AppGroup、强杀/断电、健康/输入/视觉性能，App Store准备与生产隐私仍待实际核。
+- 下一可靠性候选源码实证（尚未修改): 当前startSession/togglePauseResume在实际本App先改活动/暂停UI、Mori行为再忽略syncHomeWidget返回（ContentView7294–7355）；Widget start/toggle同样在snapshot save失败也post sync/Activity（FocusWidgetIntents 87/126）。缺失command hint时用户操作亦可能覆盖不同ID/阶段的新共享状态。应以实际存储确认先于状态切换、按真实sessionID/phase拒绝旧操作、保护不可读共享snapshot（非免费签名真机确证的故障），由主Dot协调下一合适合并。
 
 ## 12 月 25 日 22:26 · 完整终止事件边界合并（源码，正常设备CI待核）
 

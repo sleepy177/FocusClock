@@ -1,4 +1,5 @@
 import Foundation
+import CoreGraphics
 
 /// Host-only source check. No iOS app, WidgetKit, ActivityKit, XCTest,
 /// simulator, real container, or personal records are accessed.
@@ -267,7 +268,7 @@ struct FocusSessionRecoveryCheck {
                     }
                 }
             }
-            precondition(MoriComposerDragPose.resolve(translation: .zero, clamped: .zero, viewportWidth: 0,
+            precondition(MoriComposerDragPose.resolve(translation: CGSize(width: 0, height: 0), clamped: CGSize(width: 0, height: 0), viewportWidth: 0,
                 contentWidth: 0, travelLimit: 0) == .rest)
 
             var fieldCases = 0

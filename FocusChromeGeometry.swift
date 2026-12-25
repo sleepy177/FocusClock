@@ -1,4 +1,5 @@
 import Foundation
+import CoreGraphics
 
 /// One logical content grid. It is a spacing policy, not a guessed hardware
 /// corner radius. The native container resolves physical corner geometry.
@@ -23,7 +24,11 @@ struct FocusVisualGrid: Equatable {
 struct MoriComposerDragPose: Equatable {
     let offset: CGSize
     let scale: CGFloat
-    static let rest = Self(offset: .zero, scale: 1)
+    static let rest = Self(offset: CGSize(width: 0, height: 0), scale: 1)
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.offset.width == rhs.offset.width && lhs.offset.height == rhs.offset.height && lhs.scale == rhs.scale
+    }
 
     static func resolve(translation: CGSize, clamped: CGSize, viewportWidth: CGFloat,
                         contentWidth: CGFloat, travelLimit: CGFloat) -> Self {
@@ -84,7 +89,7 @@ struct FocusDirectDockState<Tab: Hashable> {
 
 /// Numeric reference of the authored Metal whole-orb navigation path. No
 /// particle positions are generated here; the GPU uses the same constants.
-struct MoriPortalFlightReference: Equatable {
+struct MoriPortalFlightReference {
     let center: CGPoint
     let scale: CGFloat
     let roll: CGFloat

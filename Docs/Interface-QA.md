@@ -3,6 +3,14 @@
 Date: 2026-12-25  
 Branch: `work/mori-life-system`
 
+## 12 月 26 日 02:33 · #802真实有界在线回复宿主与设备IPA验收通过
+
+- 源 `85549e0df31ac6bdf1e1ad8ac491160f8ebd88d7`，[#802 run51828681304](https://github.com/sleepy177/FocusClock/actions/runs/51828681304) 两真实job terminal success；本地隔离静态的50份实际Git blob一致，原Mac恢复/隐私/通知宿主41秒、原几何206及原生控件/AX151另4秒、新实际服务源 `Scripts/MoriReplyLimitCheck.swift` 独立5秒，日志 `Host bounded Mori reply: 67 synthetic byte/UTF-16, HTTP, privacy and cancellation cases; no network request or graphics runtime invoked.` 全部旧固定视觉/Swift parse/XcodeGen保持。Xcode26.6/iPhoneOS26.5 SDK设备Release实际 **BUILD SUCCEEDED**（234秒），无日志warning。
+
+- [实际 artifact17865900462](https://github.com/sleepy177/FocusClock/actions/runs/51828681304/artifacts/17865900462) 外ZIP135831593 bytes SHA `e80629ff72ae7165e3f4c7dfeb7280d0ed691f449eaf8c4f5123a0ecba3f81f9`；唯一IPA两层CRC通过，IPA136107068 bytes（136.11MB）SHA `a26c82a1b5b80bdda987ad615faefb35ec4d9ea9df8ac3669a84fb1647b32a47` 与真实CI一致。两端Info.plist实际1.0/build802、ARM64 App+Widget均无签名/profile，双PrivacyInfo与实际源完全相等、Metal93004 bytes、双FP32 BGE权重与manifest/双MIT许可证、五语言App健康用途和App/Widget元数据共15表135个值逐项一致、Widget没有提醒namespace/健康用途。实际App二进制包含五种超限回复译文、Widget未出现新AI文案。已保存Library交付候选，主Dot决定按阶段是否发送，勿再发旧#801。
+
+- 本轮实际只改变Mori联网接收、真实HTTP状态安全呈现及失败重试提示：128KiB逐字节上限、12,000 UTF-16回复、超限取消、无远端error正文/底层网络原文泄露、禁隐含cookie/credential/cache，既有线上同意、撤回、不同接收方、本机模式不回退。没有真实网络请求、生产配置读取/Worker部署、模拟器/录像、main修改。客户端实际编译与合成边界证明不等同已验证真实网络超长/压缩/重定向行为或生产服务、签名真机/用户体验。用户全部#787已确认原生材质与转场不改。正式服务身份/预算保护、生产模型/留存/地区合规和App Store签名/用户设备仍待独立验收。
+
 ## 12 月 26 日 · 客户端Mori安全接收、原生错误提示、生产门槛（下一设备CI待证）
 
 - 实源发现 `URLSession.data(for:)` 旧路径一次性接收全部第三方回复，缺少实际解码字节和文本上限；自定义端点或异常服务可使进程内存、JSON/Markdown布局与持久聊天增长失控。现用 Apple [URLSession.bytes(for:)](https://developer.apple.com/documentation/foundation/urlsession/bytes%28for%3Adelegate%3A%29) 读取真正异步字节序列：先拒绝超过128KiB的已知长度，再以实际解码收到的字节计数，在下一字节会越界前取消 `AsyncBytes.task`，缺声明/压缩等不绕过；JSON解码前和回复原始UTF-16 12,000单元再作防御性上限。默认Worker上游实际max_tokens 700，正常小回复不截断；超大回复整体失败，不写入半段/污染历史。迁移来的超大原始最新用户消息也须先符合同一2,000 UTF-16上限再编码，历史同接收方的前缀保留整字符，真正新消息不被截断。

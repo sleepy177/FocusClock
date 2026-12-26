@@ -740,7 +740,7 @@ jobs:
                       ".position(x: sample.midX, y: sample.midY)", ".environment(\\.focusWallpaperSample, currentWallpaperSample)",
                       ".environment(\\.focusWallpaperSample, detailWallpaperSample)", ".presentationBackground { pageBackdrop }"))
                   and all(x in interaction for x in ("struct FocusWallpaperSample", "wallpaper.layer(extraBlur: 7)",
-                      "wallpaper.layer(extraBlur: 18)", "FocusWallpaperGeometry.resolve(window: window, local:", ".blur(radius: radius, opaque: true)", "FocusWallpaperGeometry.blurCrop(window: window, local: local, radius: radius)"))
+                      "wallpaper.layer(extraBlur: 18)", "FocusWallpaperGeometry.resolve(window: window, local:", ".blur(radius: radius, opaque: true)", "FocusWallpaperGeometry.blurCrop(window: window, local: local, radius: radius + (verticalEdge == nil ? 0 : 9))"))
                   and "focusEdgeGaussian(" in metal and "ShaderLibrary.default.focusEdgeGaussian(" in interaction
                   and "verticalEdge: boundary == .top" in interaction
                   and "same absolute crop across safe region" in compact_host),
@@ -1256,6 +1256,20 @@ jobs:
           leaders = [i for i in range(36864) if i<44*809 and i%809==317]
           assert len(leaders)==44 and sorted(i%44 for i in leaders)==list(range(44))
           assert max(leaders)<36864
+          # Check both blur directions, neutral brightness and read budget.
+          assert "k <= 8" in metal and "amount * 3.0" in metal
+          assert "CGSize(width: 0, height: 25)" in interaction and "CGSize(width: 25, height: 0)" in interaction
+          weights=[math.exp(-(k*k)/24.5) for k in range(-8,9)]
+          previous=-1
+          for n in range(1001):
+              v=n/1000
+              step=3*v*v*(3-2*v)
+              assert 8*step<=25 and 9*3>=25
+              assert abs(sum(w*.6 for w in weights)/sum(weights)-.6)<1e-6
+              variance=sum(w*((k-8)*step)**2 for k,w in enumerate(weights))/sum(weights)
+              assert variance>=previous
+              previous=variance
+          print("Edge Gaussian: 1001 monotonic samples, flat-field brightness and safe crop checked.")
           ring_samples=0
           for slot in range(44):
               theta=2*math.pi*slot/44

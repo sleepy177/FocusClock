@@ -1475,17 +1475,6 @@ struct NativeSwipeRow<RowContent: View>: View {
             abs(currentReveal() - (confirming ? layout.confirm : layout.open)) < 2
         if slot.exposed {
             HStack(spacing: 0) {
-                if wide {
-                    Button(action: close) {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(.primary)
-                            .frame(width: 52, height: layout.height)
-                            .contentShape(Rectangle())
-                    }
-                    .accessibilityLabel(l10n.cancel)
-                    .accessibilityIdentifier("swipe.cancel.\(rowKey)")
-                }
                 if overflowMenu {
                     Menu {
                         if let onComplete {
@@ -1519,7 +1508,6 @@ struct NativeSwipeRow<RowContent: View>: View {
                     }
                     .foregroundStyle(destructive ? Color(red: 1, green: 0.12, blue: 0.19) : Color.primary)
                     .opacity(slot.symbol)
-                    .padding(.trailing, wide && slot.width > 260 ? 52 : 0)
                     .frame(maxWidth: .infinity, minHeight: layout.height, maxHeight: layout.height)
                     .contentShape(Rectangle())
                 }

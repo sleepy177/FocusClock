@@ -2,7 +2,11 @@
 
 这是一份提审前检查表，不代表已签名、已在 App Store Connect 创建记录或已提交审核。当前开发分支继续使用用户认可的 unsigned iPhoneOS Release IPA；正式上传由用户后续明确授权，main 不动。
 
-## 2026-12-26 11:59 · 用户数据控制源修（待真实设备CI）
+## 2026-12-26 12:10 · #812 最新真实候选
+
+- 真实[#812](https://github.com/sleepy177/FocusClock/actions/runs/51893668132) source `227892b56cc31ec547a59eca6fb6065f3acb127d` 两job success，新增31真实raw删除/重开、30实际allowlist导出/冗余存储，双BGE真实Mac CPU/对话101例；iPhoneOS ARM64 Release334s，唯一 [artifact17890958815](https://github.com/sleepy177/FocusClock/actions/runs/51893668132/artifacts/17890958815) 136274198 bytes未签两端1.0/build812主Dot已实际交付。双PrivacyInfo/15表135值/双BGE/Metal/许可、真实原生fileExporter及确切五语说明App-only、#811真实Widget元数据均完整核。无模拟器、真实用户/服务/系统数据；实际File picker/保存/取消、系统分享时延及真实签名/设备仍待。见[接续档](PROJECT-CONTEXT.md)与[11组真机验收](Release-Candidate-Plan.md)。正式隐私/支持URL、实际生产服务、Apple团队及签名、地区准入、存量Health/旧备份仍独立gate。
+
+## 2026-12-26 11:59 · 用户数据控制源修（原实现，实证结果见上）
 
 - 实际发现历史删除可能先清同ID仅effective idle所需journal再清canonical而导致raw重启复活，新增实际raw可证终止/不同owner并严格旧队列先查、ack后再查、再保存删除，失败保持可见行/重试并保旧终止证据；真实存储/reopened合成回归待CI。
 - 新本人主动设置普通专注/任务可读JSON导出，实际读取允许字段、不造旧缺值、拒不完整/损坏及链接异常路径、不改变原数据，iOS17公开系统File exporter明确范围及用户选择位置/取消，无自动上传、非完整备份；健康/stateRaw/认知负荷/其他域与恢复原件均排除。普通记录/任务/Mori仅清完全同字节安全UUID冗余暂存，潜在独有和旧恢复原件保留；Mori显式清除安全预检和真实空提交后残留不确定独立UI。新11组[Release-Candidate-Plan.md](Release-Candidate-Plan.md)物理候选测试待签名。过去混合Health与备份、真实服务、公开URL、大陆、正式账号/签名均未因此解决，未迁移/部署或访问实际用户数据。

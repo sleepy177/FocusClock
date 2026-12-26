@@ -6,15 +6,15 @@
 
 | 项目 | 已有真实证据 | 仍需实际验证 |
 | --- | --- | --- |
-| 当前源码及构建 | Source `bbbf71d6fdc0244292975aeec765aab37bcc8c15`；[#811](https://github.com/sleepy177/FocusClock/actions/runs/51867189958) 两实际job success，Xcode26.6/iPhoneOS26.5 ARM64 Release 247s，唯一实际 [artifact17880333871](https://github.com/sleepy177/FocusClock/actions/runs/51867189958/artifacts/17880333871) IPA136232042 bytes，SHA-256 `9204602dc21846a781df92a85823a5cfe7b7af942fde74a77bb1ca6a1fa76caa`；外ZIP SHA `fe2b183ee961819938162ff2ad9c5b6346adab53ab008aaccfe57c5ae86d9228`，双CRC、两ARM64未签面向设备1.0/build811、双隐私/15表135值/Metal/双真实FP32模型及MIT，真实两AppIntent元数据与新五语，先前#810所有核验保留；主Dot确认已实际交付。 | 经实际签名的正式 archive；未签 IPA 仅供现有自己签名/测试流程。 |
+| 当前源码及构建 | Source `227892b56cc31ec547a59eca6fb6065f3acb127d`；[#812](https://github.com/sleepy177/FocusClock/actions/runs/51893668132) 两实际job success，Xcode26.6/iPhoneOS26.5 ARM64 Release334s，唯一实际 [artifact17890958815](https://github.com/sleepy177/FocusClock/actions/runs/51893668132/artifacts/17890958815) IPA136274198 bytes，SHA-256 `45e1268775b39a19a58ede3350c5315fc18b329bce66129f318b86a0f81841a0`；外ZIP SHA `e31641d32fb34542fb1205538cc9b193838d09e14bb76f167cb49c078ea9ec88`，双CRC、两ARM64未签设备1.0/build812、双隐私/15表135值/Metal/双FP32模型及MIT，实际App原生导出与新五语、两AppIntent 4动作及先前实证全保留；主Dot确认已实际交付。 | 经实际签名的正式 archive；未签 IPA 仅供现有自己签名/测试流程。 |
 | 系统/硬件 | iOS17 minimum，实际两目标 iPhone/iPad family [1,2]、arm64；HealthKit 仅主App entitlement且不设强制安装 capability；主App Live Activity Info 声明；App Group `group.com.focusclock.user.app` 两边声明；未设 ATS 任意传输或后台常驻。 | 用户真实签名 entitlement/provision、App Group双端读写、系统健康许可/设备支持、动态岛/锁屏、老系统fallback真实行为。 |
-| 本机可靠性 | 真实Mac非模拟器宿主覆盖计时/终止journal、先存后显示、跨owner/历史、独立任务、普通时长轮合并、针对签名Widget的闲置计划绑定25合成存储回归、健康日期和派生域、照片ImageIO、聊天受保护文件、离线双BGE CPU及回复限额；参考几何静态通过。 | 真实 App/Widget owner、断电/锁屏/重启、权限变化、真机内存/延迟、系统通知送达及实际视觉。 |
-| 隐私 | 两包内PrivacyInfo；App UserDefaults 自有/同组、Widget仅同组；当前Health读取及派生仅当期本机内存，旧混合状态不能猜来源；明确线上接收方及同意，无自动上传健康/专注/任务，拒绝、撤回、独立清本机历史；新增明确范围普通记录/任务用户主动系统导出及同IDraw验证后删除（最新源码，待CI）。 | 实际签名文件保护/备份属性、已有旧系统备份/混合字段处置、生产日志/留存/云端删除流程、正式隐私公开URL和准确标签。 |
+| 本机可靠性 | 真实Mac非模拟器宿主覆盖计时/终止journal、先存后显示、跨owner/历史、独立任务、普通时长轮合并、针对签名Widget的闲置计划绑定25合成存储回归、31真实raw历史删除/重启、30实际普通用户导出及安全暂存、健康日期和派生域、照片ImageIO、聊天受保护文件、离线双BGE CPU及回复限额；参考几何静态通过。 | 真实 App/Widget owner、断电/锁屏/重启、权限变化、真机内存/延迟、系统通知送达及实际视觉。 |
+| 隐私 | 两包内PrivacyInfo；App UserDefaults 自有/同组、Widget仅同组；当前Health读取及派生仅当期本机内存，旧混合状态不能猜来源；明确线上接收方及同意，无自动上传健康/专注/任务，拒绝、撤回、独立清本机历史；新增明确范围普通记录/任务用户主动系统导出及同IDraw验证后删除（真实Mac回归及实包通过，真机待）。 | 实际签名文件保护/备份属性、已有旧系统备份/混合字段处置、生产日志/留存/云端删除流程、正式隐私公开URL和准确标签。 |
 | 视觉与无障碍 | 真实源保持主题环、四主页面直接切换、原生日/周/月以及新建任务同源展开、通知等高融球可逆、Mori整球光学入退/44短刻线思考/健康吸入/竖条停靠/柔光/渐进模糊；长历史实际LazyVStack与等值视图，App真实public SwiftUI privacySensitive。 | 已安装目标设备的暗浅/大字/窄分屏/真实手势/VoiceOver/减少动态，不把符号、静态标量、CPU或过往不同版本的单次演示当当前帧率或最终视觉认可。 |
-| 离线/在线 | 本机中英文固定BGE+有限专注意图/模板，实际模型相关权重/许可和CPU 87例验证（含实际未读尾句拒答及五语）；真实在线客户端同意、取消、来源隔离、有界响应，默认选项可能显示在线但没有同意不发。 | 本机iPhone GPU/NE与长会话；线上生产服务成功/延迟、真实安全/预算/用户权利和是否纳入首发。 |
+| 离线/在线 | 本机中英文固定BGE+有限专注意图/模板，实际模型相关权重/许可和CPU/存储101例验证（含实际未读尾句拒答及五语、安全暂存/迟到清除）；真实在线客户端同意、取消、来源隔离、有界响应，默认选项可能显示在线但没有同意不发。 | 本机iPhone GPU/NE与长会话；线上生产服务成功/延迟、真实安全/预算/用户权利和是否纳入首发。 |
 | 参考/内容权利 | 当前 Assets 实际仅AppIcon，未把用户视频/image作为界面贴图。DistortionWavesKit MIT vendored并打包其许可、上游tree `3c1c839d...`；BGE中英分别锁定 `BAAI/bge-small-zh-v1.5` 与 `bge-small-en-v1.5` 权重校验及MIT许可。 | 正式图标实际内容权利与素材（若使用）核对；截图必须是当前真实已签目标，不能复制参考设计作者素材。 |
 
-说明：当前实际GitHub #811 artifact到期2027-01-09T00:02:44Z（约14天），Library另存经验包的同一IPA；中国网络/下载速度不能保证。不要混发CoreML暂存或workflow日志。任何后续源码修复只在有证据时合并构建，不为了运行、参数或Docs重复打包。
+说明：当前实际GitHub #812 artifact到期2027-01-09T04:09:16Z（约14天），Library另存经验包的同一IPA；中国网络/下载速度不能保证。不要混发CoreML暂存或workflow日志。任何后续源码修复只在有证据时合并构建，不为了运行、参数或Docs重复打包。
 
 ## B. 本人决定的 P0 上架门槛
 

@@ -2,15 +2,21 @@
 
 > 本文件是跨聊天接续工作的入口。每次开始工作先核对 GitHub 当前分支与 commit，再读取本文件；若本文件与代码冲突，以代码和最新用户明确要求为准，并立即修订本文件。不要仅凭聊天摘要推断代码现状。
 
-最后核对：2026-12-26 11:59（北京）
+最后核对：2026-12-26 12:10（北京）
 档案创建提交：`e39747130c82322a7ad95bfae041cdd82bd0a869`（仅文档变更）  
 档案创建时分支 HEAD：`e39747130c82322a7ad95bfae041cdd82bd0a869`
 仓库：`sleepy177/FocusClock`  
 工作分支：`work/mori-life-system`  
-最近已验证设备编译源码 `bbbf71d6fdc0244292975aeec765aab37bcc8c15`
+最近已验证设备编译源码 `227892b56cc31ec547a59eca6fb6065f3acb127d`
 稳定分支：`main`（禁止擅自修改、合并或重置）
 
-## 12 月 26 日 11:59 · 发布候选用户数据自主权与实际删除边界（待真实设备CI）
+## 12 月 26 日 12:10 · #812 本机数据控制、真实raw删除及恢复证据验包
+
+- Source `227892b56cc31ec547a59eca6fb6065f3acb127d`，[#812 run51893668132](https://github.com/sleepy177/FocusClock/actions/runs/51893668132) 两实际job success，58份完整本地静态+真实Git逐blob一致。实际旧Mac host46s（新增 **31例真实Foundation原始owner/有效闲置不同、重开状态、真实终止/legacy/损坏/不同ID不动及实际canonical删除**，**30例真实allowlist JSON、缺旧值不伪造、实际原文件/偏好只读、损坏/链接/目录拒绝、仅全同字节安全重复暂存**），保留先前真实25旧Widget Start；几何206/控件151/轮26另8s，在线67另10s，终止/前台声52另5s，真实ImageIO55另9s，健康59+50+23另5s。在真实Mac CPU双模型及对话 **101例**（原87增加14）39s，中512/source cosine1.0、英384 0.99999964，原意图/短语/域外/超上下文五语、取消与本机同步，以及新真实安全UUID普通文件完整预检、非UUID/链接/目录故障、显式清除实际删除失败、晚到暂存残留结果与空canonical重新读不复活均通过。Swift parse7s/XcodeGen及实际Xcode26.6/iPhoneOS26.5 ARM64 Release **BUILD SUCCEEDED 334s**（无具体编译warning，仅xcodebuild多候选设备destination提示）。无模拟器、真HealthKit/Widget/网络或用户真实数据。
+- [实际 artifact17890958815](https://github.com/sleepy177/FocusClock/actions/runs/51893668132/artifacts/17890958815) 外ZIP135996237 bytes SHA `e31641d32fb34542fb1205538cc9b193838d09e14bb76f167cb49c078ea9ec88`，双CRC，唯一IPA136274198 bytes（136.27MB）SHA `45e1268775b39a19a58ede3350c5315fc18b329bce66129f318b86a0f81841a0`；两ARM64未签App & Widget实际1.0/build812，双PrivacyInfo、15表135值逐校、Metal93004、真实双BGE FP32权重94110080/132366720及512/384 metadata/28 prototypes、双MIT；两实际AppIntent metadata四动作维持#811（绑定Start hidden唯一参数、原当前Shortcut无参数discoverable）。新增真实App-only `FocusPortableDataExport`、`FocusDataExportDocument`、`FocusDataExportControl`、公开 `fileExporter`、按钮accessibility ID及五语导出/历史删除未确认/Mori晚残留实际二进制逐值，Widget不存在，Host合成私有canary不打包；旧五语隐私/健康/在线失败、真实SwiftUI符号及ARM64小String字面回验，iPhone/iPad只要求arm64、无强制HealthKit/ATS例外/后台常驻。Library已保存此次真实完整同一IPA，**主Dot确认已实际交付用户**，不重复发#812/旧包；实际artifact到期2027-01-09T04:09:16Z。
+- 真机系统文件保存/取消、AppGroup实际raw与重启/锁定存储、通知/材质及系统备份保护、签名distribution archive、公开政策/生产服务/旧混合字段及既有备份、大陆发布独立门槛仍待，11组[真实发布候选测试](Release-Candidate-Plan.md)已同步。未对真实用户数据、健康或旧备份作任何迁移/删除（合成仅在宿主sandbox），未改变普通备份默认、未模拟器/线上/Worker/main。用户11:37说不用6.3，继续正常可用模型，记入AGENTS。只在有新确证重大问题时继续，不为重复构建发包。
+
+## 12 月 26 日 11:59 · 发布候选用户数据自主权与实际删除边界（原源码实现，实际结果见上）
 
 - 用户11:37明确「不用6.3，继续开发」，当前正常可用模型继续，取消旧6.3优先/重置重试要求；不尝试绕限或冒充不可用模型，同分支单线写。此前#811真实候选已交付。本轮实际审查了本机历史/任务/对话/图片存储、原子写、共享raw与有效owner、显式清除、旧备份风险及现有设置隐私入口：不访问任何真实用户数据，不调用线上服务/Worker、不改main或签名/发布。
 - **真正删除竞态**：原洞察删除先ack对应journal，但shared readForMutation可能因该journal显示effective idle，而真实raw仍是相同ID active/paused或旧未restage end。若历史已写、第二次idle写失败，用户删除时先清journal再清canonical，重启会让相同旧计时/记录复活。现显式记录删除先正常handleWidgetCommand协调，检查本机同ID pending/blocked状态；新的 `acknowledgeForHistoryRemoval` 必须实际读raw字节、证明真实raw相同ID已完整restaged（非active/paused且真实结束）、或不同ID/合法缺失，且旧队列可解码；再ack相同ID，再验实际raw与legacy，最后才真正保存删除列表，失败保原行和仍必要的journal。不同活动owner原字节不改、不能借删除结束别的计时；用户失败反馈为五语原因+重试同步后**再次确认**而不是自动删除。现有来回原生通知融球/二次确认及删除失败动画回位保留。新增真实Mac Foundation合成实际存储/重开状态、raw写失败、不同owner、旧结束、损坏/不可读与真实canonical留存/删除回归，待实际CI。

@@ -2,7 +2,13 @@
 
 这是一份提审前检查表，不代表已签名、已在 App Store Connect 创建记录或已提交审核。当前开发分支继续使用用户认可的 unsigned iPhoneOS Release IPA；正式上传由用户后续明确授权，main 不动。
 
-## 2026-12-26 17:18 · #819 最新真实候选（两录屏修正、自动路由明确授权）
+## 2026-12-27 00:58 · #828 当前实际候选
+
+- [#828](https://github.com/sleepy177/FocusClock/actions/runs/51977912451) 源 `52edc3d03b4cc949122bdc9cbea31eb84b6b4e45` 两真实 job success；实际Mac Foundation回归、双BGE CPU、源合同、设备iPhoneOS27.2 Release均通过。实际唯一 [artifact17923633831](https://github.com/sleepy177/FocusClock/actions/runs/51977912451/artifacts/17923633831) 外ZIP 136091548 B，SHA-256 `ed9c6508f0f52b4c202da86ad2a954ebc90d886e2db8d8cb0bd33ad1f53b8724`，IPA136373594 B，SHA-256 `f45c394256afe0f58dc2ddbc9978986d6b3867841600dc4ed64cc9fded5f3254`，两级CRC通过；App和Widget build828、ARM64、min17/SDK27.2、双PrivacyInfo、Metal114796B、双FP32权重存在且大小相符，无签名。已存Library `libfile_7f05b5cd4fbc8191bbf75057ccb4c0e2`，已实际交付用户（完整IPA owner链接与GitHub备用）。不发旧包。
+- 源与已编译回归确认：独立按钮保持正圆、同一安全区等距布局；真实照片顶部/底部可变半径高斯（两次各17 taps，额外overscan）；原Mori光谱入场、连续思考环/待机眼神与身体、同一玻璃停靠左右2pt、44×60命中框与既有边返回位于其下、原胶囊/新建任务/四Tab硬切、联网精准授权不变。实际真机需要确认纯色/照片/短长列表的自然边缘过渡（不能用渐变线伪装）、日周月原生交互、Mori启停与反向、真实左/右驻边点击回位、键盘、快速拖动、降低动态、无障碍、大字、Duo和普通设备。
+- 未签候选不是分发archive。实际付费Apple Team/IDs/权限、生产及数据合规、正式公开隐私/支持、地区、真机系统功能与视觉仍为独立门槛。未运行模拟器、未自动录屏、未代签或发布。
+
+## 2026-12-26 17:18 · #819 历史真实候选（两录屏修正、自动路由明确授权）
 
 - [#819](https://github.com/sleepy177/FocusClock/actions/runs/51926319118) `3a6416610b4eb05ea7a09b1a4325bd658b4a284f` 两真实job success；真实Apple Silicon Xcode27.2 build27B52/iPhoneOS27.2 ARM64 Release132s，source-only 51 Float uniforms及完整用户视觉/行为静态合同、真实Mac Foundation既有恢复/终止/任务/权限/轮盘/健康等宿主保留。新增336实际同源墙纸crop/scroll viewport/透明tile、423真实单玻璃手势速度/临界阻尼/连续反向含#817原严断言、4无空目标历史入口状态，79实际回复边界/自动路由及取消、115实际Mac CPU双BGE/前后台历史校准（中文512余弦1.0、英文384 0.99999964），ImageIO55/健康59+50+23、Activity52及已有其他宿主均通过。不调用实际用户数据/HealthKit/线上服务，不使用模拟器；Mac数学与实际设备编译不是GPU/真机渲染验收。
 - 唯一真实 [artifact17903278825](https://github.com/sleepy177/FocusClock/actions/runs/51926319118/artifacts/17903278825) 已实际下载，外ZIP136092845 bytes SHA256 `fa2e7c44cc69f617ea3644a957fbfdbc06e0801035a0f42a27fe812e3c90f2dd`，两级CRC通过，唯一IPA136375983 bytes SHA256 `7d8d6e0347fd01f826f9e7d6e028f41fa9470dbb35fa85340fc46f0c42d55ab5` 与CI一致，App+Widget ARM64无签名/profile、1.0/build819、实际SDK27.2/min17、iPhone/iPad支持、双PrivacyInfo源值、五语15表135值准确、2个FP32真实权重与原包逐字节一致、原固定模型manifest和两准确MIT许可（两编码器共享BGE版权，另原生DistortionWavesKit版权）；Metal93664 bytes实际四shader入口，实际App原生UITextView/MoriComposerGlass及同源physics符号可见。已保存Library `libfile_4a8f5d2af5f481918c6c4a810ccf2148`，主Dot已实际向用户发owner Library链接与GitHub备用（`Sentinel_17a03071aeac819197a6b2980affc9b2`；超过20MiB原生附件限制，链接交付非直接附件）；#815中间未发、#816旧合同与#817严几何失败无包、#818设备job排队cancelled无执行/IPA，勿重复发旧候选。

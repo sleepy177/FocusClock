@@ -1,6 +1,6 @@
 # 知序 · App Store 提审材料候选
 
-> 当前已核#819的未签设备候选（真实iPhoneOS27.2，Duo优化声明仍须真实签名设备验收）（非正式Archive）、签名真机验收、正式公开政策/支持、生产服务、旧健康混合字段与大陆独立准入门槛见 [Release-Candidate-Plan.md](Release-Candidate-Plan.md)。以下仍是提审草稿，不是已发布政策或已核服务事实；本人确认公开信息和实际地区/服务方前不得发布/代填。
+> 当前已核#828的未签设备候选（真实iPhoneOS27.2，Duo优化声明仍须真实签名设备验收）（非正式Archive）、签名真机验收、正式公开政策/支持、生产服务、旧健康混合字段与大陆独立准入门槛见 [Release-Candidate-Plan.md](Release-Candidate-Plan.md)。以下仍是提审草稿，不是已发布政策或已核服务事实；本人确认公开信息和实际地区/服务方前不得发布/代填。
 **2026-12-25，北京；未提交、未发布、待实际生产配置与签名复核。** 这份材料适用于当前 iOS 开发分支的功能，不是公开隐私政策或 Apple 审核通过证明。不得将未签名的 Sideloadly 安装包上传为正式 archive；不得将下述待确认项目填写成事实。
 
 ## 一、商品页候选
@@ -12,7 +12,7 @@
 | 推广文案 | 给专注留出一点从容。计时、任务和记录简单相连，了解自己的节奏，也允许自己休息。 | Make room for focus and rest. Connect timers, tasks and personal insights without losing your own rhythm. |
 | 主要类别 | Productivity（效率）候选 | Productivity |
 | 关键词 | 专注,计时,番茄钟,任务,学习,效率,复盘,时间管理,休息 | focus,timer,pomodoro,task,study,productivity,rest,insights |
-| 版本 | 当前实包 1.0（开发构建819）；正式市场版本/build number 在真实上传前核定 | Verified development 1.0 (819); distribution version/build TBD |
+| 版本 | 当前实包 1.0（开发构建828）；正式市场版本/build number 在真实上传前核定 | Verified development 1.0 (828); distribution version/build TBD |
 
 Apple [App information](https://developer.apple.com/help/app-store-connect/reference/app-information/app-information/) 与 [Platform version information](https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information/) 规定正式元数据。这里未创建 SKU、Apple ID、商品记录或占用名称。拟定 SKU `zhixu-ios` 仅供实际账号拥有者选择。价格、销售地区、年龄分级、商业身份、版权主体、支持及隐私链接待真实确定。没有订阅或账户系统的源码证据，不添加商业承诺。
 

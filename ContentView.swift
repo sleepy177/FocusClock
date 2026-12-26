@@ -2289,7 +2289,7 @@ private struct FrostedEdgeDock: View {
                             Text(l10n.tabTitle(tab)).font(.system(size: 10, weight: isSelected ? .semibold : .medium)).lineLimit(1)
                         }
                         .foregroundStyle(isSelected ? focusReadableAccent(for: accentColor, colorScheme: colorScheme) : Color.secondary)
-                        .frame(maxWidth: .infinity).padding(.top, 7).padding(.bottom, 5)
+                        .frame(maxWidth: .infinity).padding(.vertical, 6)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(SpringCapsuleStyle(shape: RoundedRectangle(cornerRadius: AppRadius.inner, style: .continuous), pressedScale: 0.94))
@@ -2754,8 +2754,16 @@ private struct MoriHealthMetric: Identifiable {
     let detail: String
 }
 
-/// Both phases use the same visible, explicit native interaction shape.
-/// Accessibility identity excludes external alignment padding.
+// Apply one inset on all four sides of the local safe content column.
+// Keep padding outside native glass so it never changes the button shape.
+private extension View {
+    func equalChromeInsets(_ inset: CGFloat, column: CGFloat, alignment: Alignment = .center) -> some View {
+        self.padding(.all, inset)
+            .frame(maxWidth: column, alignment: alignment)
+            .frame(maxWidth: .infinity)
+    }
+}
+
 private struct FocusNativeCircularButtonStyle: ViewModifier {
     let useLiquidGlass: Bool
     let colorScheme: ColorScheme
@@ -3418,12 +3426,12 @@ private struct MoriDetailSpaceView: View {
     // Measured margins reserve the resting positions of the sharp controls.
     // The content itself never receives an opacity mask at the edges.
     private var moriChromeHeader: some View {
-        moriHero
-            .frame(maxWidth: moriGrid.contentMaxWidth)
-            .overlay(alignment: .topLeading) {
+        ZStack(alignment: .top) {
+            moriHero.padding(.top, 4)
+            HStack(spacing: 0) {
                 // A health-only first presentation with no history has no
                 // second destination. Do not show a button that only scrolls
-                // the already visible health cards. Overlay geometry is
+                // the already visible health cards. Button placement is
                 // independent, so a later real history does not shift the orb.
                 if FocusMoriHistoryControl.isVisible(hasHistory: !conversation.isEmpty, showingConversation: showingConversation) {
                     Button {
@@ -3444,11 +3452,9 @@ private struct MoriDetailSpaceView: View {
                         ? localized(zh: "健康数据", en: "Health metrics", ko: "건강 데이터", ja: "健康データ", ru: "Данные здоровья")
                         : localized(zh: "对话记录", en: "Conversation history", ko: "대화 기록", ja: "会話履歴", ru: "История диалога"))
                     .accessibilityIdentifier(showingConversation ? "mori.health.show" : "mori.history.show")
-                    .padding(.leading, moriGrid.horizontalMargin)
                     .modifier(MoriLiveChromeReveal(settled: liveChrome, progress: revealProgress, start: 0.23, end: 0.69, travel: 5))
                 }
-            }
-            .overlay(alignment: .topTrailing) {
+                Spacer(minLength: 0)
                 if isPresented && !isClosing {
                     MoriCloseControl(l10n: l10n, useLiquidGlass: useLiquidGlass, colorScheme: colorScheme) {
                         // This control lives in the same focus/keyboard
@@ -3456,11 +3462,10 @@ private struct MoriDetailSpaceView: View {
                         dismissComposerKeyboard()
                         onClose()
                     }
-                    .padding(.trailing, moriGrid.horizontalMargin)
                 }
             }
-            .padding(.top, 4)
-            .frame(maxWidth: .infinity)
+            .equalChromeInsets(moriGrid.horizontalMargin, column: moriGrid.contentMaxWidth)
+        }
     }
 
     private var moriChromeFrostVisible: Bool {
@@ -6435,16 +6440,18 @@ struct ContentView: View {
             if showMoriSpace && (!moriSpaceContentVisible || moriWaveIsActive) {
                 // During travel the detail layer is intentionally noninteractive.
                 // The very same 44pt native control remains above it.
-                MoriCloseControl(l10n: l10n, useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme) {
-                    if moriTransitionDirection == .closing {
-                        moriTransitionTask?.cancel()
-                        finishMoriClose()
-                    } else {
-                        closeMoriSpace()
+                GeometryReader { proxy in
+                    let grid = FocusVisualGrid.resolve(width: proxy.size.width, regular: horizontalSizeClass == .regular)
+                    MoriCloseControl(l10n: l10n, useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme) {
+                        if moriTransitionDirection == .closing {
+                            moriTransitionTask?.cancel()
+                            finishMoriClose()
+                        } else {
+                            closeMoriSpace()
+                        }
                     }
+                    .equalChromeInsets(grid.horizontalMargin, column: grid.contentMaxWidth, alignment: .trailing)
                 }
-                .padding(.trailing, 16)
-                .padding(.top, 4)
             }
         }
         .onPreferenceChange(MoriSourceFramePreferenceKey.self) { frame in
@@ -6608,10 +6615,11 @@ struct ContentView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .overlay(alignment: .top) {
-                        headerBar.padding(.horizontal, profile.horizontalMargin)
+                        headerBar
+                            .padding(.horizontal, profile.horizontalMargin)
+                            .padding(.vertical, selectedTab == .readiness ? profile.horizontalMargin : 12)
                             .frame(maxWidth: profile.contentMaxWidth)
                             .frame(maxWidth: .infinity)
-                            .padding(.top, 10).padding(.bottom, 14)
                             .background {
                                 GeometryReader { measure in
                                     Color.clear
@@ -7947,18 +7955,21 @@ struct ContentView: View {
         let surface = GeometryReader { geometry in
             let profile = DeviceLayoutProfile.resolve(width: geometry.size.width, height: geometry.size.height,
                                                       hSize: horizontalSizeClass)
-            let headerHeight: CGFloat = timerTextSize.isAccessibilitySize ? 72 : 50
             let frost = FocusPhysicalEdgeFrost.resolve(topSafe: geometry.safeAreaInsets.top,
                 bottomSafe: geometry.safeAreaInsets.bottom, keyboardFocused: false, bottomControl: true)
             ZStack {
-                statsDayDetailScreen(date: date, profile: profile)
-                    .environment(\.focusChromeMargins, FocusChromeMargins(horizontal: profile.horizontalMargin))
-                    .contentMargins(.top, 12, for: .scrollContent)
-                    .contentMargins(.bottom, 8, for: .scrollContent)
-                    .modifier(FocusScrollCoverageObserver(onChange: { detailScrollCoverage = $0 }))
-                    .focusExteriorScrollEdgesOnly()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .padding(.top, headerHeight)
+                VStack(spacing: 0) {
+                    statsDetailHeader(date: date, profile: profile)
+                        .equalChromeInsets(profile.horizontalMargin, column: profile.contentMaxWidth)
+                        .fixedSize(horizontal: false, vertical: true)
+                    statsDayDetailScreen(date: date, profile: profile)
+                        .environment(\.focusChromeMargins, FocusChromeMargins(horizontal: profile.horizontalMargin))
+                        .contentMargins(.top, 12, for: .scrollContent)
+                        .contentMargins(.bottom, 8, for: .scrollContent)
+                        .modifier(FocusScrollCoverageObserver(onChange: { detailScrollCoverage = $0 }))
+                        .focusExteriorScrollEdgesOnly()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
                 if (detailScrollCoverage.showsTopMaterial || currentWallpaperSample != nil) && frost.top > 0 {
                     FocusFloatingChromeFrost(top: true, coverage: detailScrollCoverage.top)
                         .frame(height: frost.top)
@@ -7975,10 +7986,6 @@ struct ContentView: View {
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
-            }
-            .overlay(alignment: .top) {
-                statsDetailHeader(date: date, profile: profile)
-                    .frame(height: headerHeight)
             }
         }
         // A single native presentation background shares the window image
@@ -8019,9 +8026,6 @@ struct ContentView: View {
                     .minimumScaleFactor(0.75)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.horizontal, profile.horizontalMargin)
-            .frame(maxWidth: profile.contentMaxWidth)
-            .frame(maxWidth: .infinity)
         } else {
             ZStack {
                 title.lineLimit(1)
@@ -8029,9 +8033,6 @@ struct ContentView: View {
                     statsDetailBackControl()
                     Spacer(minLength: 0)
                 }
-                .padding(.horizontal, profile.horizontalMargin)
-                .frame(maxWidth: profile.contentMaxWidth)
-                .frame(maxWidth: .infinity)
             }
         }
     }

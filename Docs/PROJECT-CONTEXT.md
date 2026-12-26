@@ -2,13 +2,20 @@
 
 > 本文件是跨聊天接续工作的入口。每次开始工作先核对 GitHub 当前分支与 commit，再读取本文件；若本文件与代码冲突，以代码和最新用户明确要求为准，并立即修订本文件。不要仅凭聊天摘要推断代码现状。
 
-最后核对：2026-12-26 14:02（北京）
+最后核对：2026-12-26 14:18（北京）
 档案创建提交：`e39747130c82322a7ad95bfae041cdd82bd0a869`（仅文档变更）  
 档案创建时分支 HEAD：`e39747130c82322a7ad95bfae041cdd82bd0a869`
 仓库：`sleepy177/FocusClock`  
 工作分支：`work/mori-life-system`  
-最近已验证设备编译源码 `227892b56cc31ec547a59eca6fb6065f3acb127d`
+最近已验证设备编译源码 `78b7d3deed2746e7f1d6c77731ec915054ded309`
 稳定分支：`main`（禁止擅自修改、合并或重置）
+
+## 12 月 26 日 14:18 · #813 等差/等比参考后洞察排版真实回归与验包
+
+- Source `78b7d3deed2746e7f1d6c77731ec915054ded309`，[#813 run51906714598](https://github.com/sleepy177/FocusClock/actions/runs/51906714598) 两真实job terminal success。58份完整本地旧静态及新实际Layout/历史/周AX合同与真实Git tree逐blob一致，真实Mac原恢复/隐私48s（含#812原31 raw删除/30 allowlist导出及#811旧计划25例），原206几何/151控件/26普通轮及**新增55实际Mac CoreText五语与Foundation布局**4s，在线67另6s、终止/前台声52另11s、真实ImageIO55另8s、健康59+50+23另5s、双真实Mac CPU BGE/私有历史101另20s（中512 cosine1.0/英384 0.99999964），Swift parse5s/XcodeGen实际通过。真实Xcode26.6/iPhoneOS26.5 ARM64 Release **BUILD SUCCEEDED 340s**，无具体编译warning（仅xcodebuild多个候选destination提示）。
+- 确切真实Mac度量10pt：示例五语“12小时59分”53.52pt / “12h 59m”41.44 / “12시간 59분”52.57 / “12時間59分”53.52 / “12 ч 59 мин”58.18。24pt同例122.39 / 92.03 / 121.44 / 122.39 / 125.81pt。旧320pt常规设备源逻辑给单列15.75pt，实际度量支持必要修复；新统一实宽+2pt的12柱、固定5pt间隔和2pt内边、短值且足宽318pt仍可不滚、只实际超宽用已有横向滚动，真实SwiftUI Layout自身负责当期iPhone字体自然宽度。真实Mac字体并非iPhone实际UI测量；55例含边界/横向等距、AX、实际旧250pt历史门槛，保用户全部固定视觉。周仅AX字体使用系统ScaledMetric及窄布局换行，普通10/11不改；历史两入口沿原NativeSwipeRow、原ID和四内容隐私。详细[参考和实际物理验收](Interface-QA.md)。
+- [实际 artifact17896680270](https://github.com/sleepy177/FocusClock/actions/runs/51906714598/artifacts/17896680270) 外ZIP136009242 bytes SHA `3a3c762cd63b5f588d9cf009cc99df3d4ecb6fe0c08bd2330c743c41f97d57b7`，双CRC全过，唯一IPA136286987 bytes（136.29MB）SHA `f993019525493967a974d5393a367f345e09a44d743a5455832aeca9e33e118c` 与实际CI完全一致。两真实ARM64未签App & Widget 1.0/build813、两PrivacyInfo/15表135值逐值/Metal93004/双FP32 BGE模型 weights94110080与132366720、512/384 metadata/28 prototypes、双MIT；前轮#812真实App-only系统fileExporter/五语以及现两真实AppIntent四项绑定/用户数据与隐私、五语、ARM64 tagged Swift小字面全部回验。新App-only实际Mach-O `FocusHourlyColumnsLayout` 9、`ViewThatFits` 78、`weeklyAccessibleDateSize` / `weeklyAccessibleDurationSize` 各1、`statsRecordRows` 29、`hourlyChartColumns` 5字串命中，Host-only五语字宽合成fixture/日志无入包；纯Geometry helper真实Release编译优化不保留独立名称，源逐blob及实际Host校验证据独立存在，不将符号匹配当调用/绘制次数。两端iPhone/iPad/仅arm64强制、无强制HealthKit/ATS例外或后台常驻。真实完整IPA已存Library且主Dot确认实际发送用户一次；artifact实际到期2027-01-09T06:14:34Z。勿重复发#812或#813。
+- 用户13:55链接的实际公开前30秒/后段未核及适用排版准则已写入同共享文档。真实签名设备五语/长短值与宽/窄/AX、垂直横向滚动、历史长文字和等高玻璃往返、实际点击/物理R角/手感待测，未模拟器/真用户数据/Worker/network。正式App Store签名、实际公开政策、生产、旧健康备份及大陆独立门槛未改变；本轮到干净边界，不为小参数或文档额外构建。 
 
 ## 12 月 26 日 14:02 · 新设计参考与洞察真实可读性审查（源码实现，待实际CI）
 

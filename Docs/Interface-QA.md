@@ -3,6 +3,11 @@
 Date: 2026-12-25  
 Branch: `work/mori-life-system`
 
+## 12 月 26 日 14:18 · #813实际Mac字体、Host与正常设备IPA
+
+- #813两真实job terminal success、58逐Git blob/native source-only、Mac 55 CoreText/几何（原所有可靠性/隐私/离线CPU101保留）、iPhoneOS ARM64 Release340s；实际10pt月图长时长宽41.44–58.18pt（原248pt内宽每列15.75pt不足），24pt实为92.03–125.81pt，新增12列自然宽度与等距/共同基线、短值足宽318pt不强制滚动，窄/AX历史同已对齐任务层级、周AX实际scaled fields，普通设计保留。新增实际App-only Layout/两周AX/历史/chart实符号，无Host fixture，双CRC/SHA/双隐私/15表135值/双模型/Metal全部真实核，136.29MB唯一未签IPA已由主Dot交付一次；具体[接续档](PROJECT-CONTEXT.md)。
+- Mac真实字体度量不是iPhone真实UI验证。实机检查仍按[发布清单](Release-Candidate-Plan.md)的五语长短/不同宽度字体、图表仅必要横滑和垂直滚、日/日详情历史同高圆角的实际拉丝交互及用户原四页/计时/任务/Mori视觉。无模拟器/录像/自动demo；不因学习参考轻率重做或构建，主分支/正式签名、线上和旧备份限制不变。
+
 ## 12 月 26 日 13:55 · 等差间距、等比层级与可读布局（用户新参考，实际源审查）
 
 - 用户分享 [will聊AIUX《UI设计中的等差与等比思维》](https://b23.tv/hmHZEVm)。主Dot实际看公开预览前约30秒：14、18、20字号增量不稳定，约25%等比用于拉开层级并对照留白；后约35秒登录限制，未读完整。把它作为现有瑞士风格排版纪律的补充：同类间距可以4pt等差为参考，组内/组间留白明确、字号约1.25逐级可参考，优先系统Dynamic Type、可阅读性、字重与不同语言实际字宽，内外嵌套R角依据实际inset/连续轮廓、实际44pt触区不得缩水。勿机械替换所有非4倍数/字号/曲率，更不去重做计时/通知玻璃/Mori与用户认可任务动画。现普通自适应 `FocusVisualGrid` 20/22/28、内部16等、底部公开 `ConcentricRectangle`、同实际行高的通知玻璃和原生扩展仍保留。

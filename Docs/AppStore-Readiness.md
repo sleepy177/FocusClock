@@ -2,7 +2,11 @@
 
 这是一份提审前检查表，不代表已签名、已在 App Store Connect 创建记录或已提交审核。当前开发分支继续使用用户认可的 unsigned iPhoneOS Release IPA；正式上传由用户后续明确授权，main 不动。
 
-## 2026-12-26 12:10 · #812 最新真实候选
+## 2026-12-26 14:18 · #813 最新真实候选
+
+- 真实[#813](https://github.com/sleepy177/FocusClock/actions/runs/51906714598) source `78b7d3deed2746e7f1d6c77731ec915054ded309` 两job success，55真实Mac CoreText五语布局/历史阈值，完整#812本机删除/导出/隐私与101双CPU模型保留; iPhoneOS ARM64 Release340s，实际 [artifact17896680270](https://github.com/sleepy177/FocusClock/actions/runs/51906714598/artifacts/17896680270) 唯一IPA136286987 bytes未签1.0/build813已由主Dot交付一次。双CRC/SHA/双PrivacyInfo/15表135值/双BGE/Metal/许可、真实App-only布局/周AX/历史及前轮导出/Widget metadata回验通过，Mac字体实测非实际iPhoneUI。无模拟器/真实用户数据/生产服务。 [接续档](PROJECT-CONTEXT.md)与[11组签名设备验收](Release-Candidate-Plan.md)已同步。签名/实际可访问性、真实公开政策/支持、生产、旧Health混合字段与备份、大陆准入仍独立门槛，不称正式可提审。
+
+## 2026-12-26 12:10 · #812 历史实际候选
 
 - 真实[#812](https://github.com/sleepy177/FocusClock/actions/runs/51893668132) source `227892b56cc31ec547a59eca6fb6065f3acb127d` 两job success，新增31真实raw删除/重开、30实际allowlist导出/冗余存储，双BGE真实Mac CPU/对话101例；iPhoneOS ARM64 Release334s，唯一 [artifact17890958815](https://github.com/sleepy177/FocusClock/actions/runs/51893668132/artifacts/17890958815) 136274198 bytes未签两端1.0/build812主Dot已实际交付。双PrivacyInfo/15表135值/双BGE/Metal/许可、真实原生fileExporter及确切五语说明App-only、#811真实Widget元数据均完整核。无模拟器、真实用户/服务/系统数据；实际File picker/保存/取消、系统分享时延及真实签名/设备仍待。见[接续档](PROJECT-CONTEXT.md)与[11组真机验收](Release-Candidate-Plan.md)。正式隐私/支持URL、实际生产服务、Apple团队及签名、地区准入、存量Health/旧备份仍独立gate。
 

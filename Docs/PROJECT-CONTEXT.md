@@ -10,6 +10,11 @@
 最近已验证设备编译源码 `52edc3d03b4cc949122bdc9cbea31eb84b6b4e45`（#828）
 稳定分支：`main`（禁止擅自修改、合并或重置）
 
+## 2026-12-27 03:00 · 生产部署触发器的独立安全候选（没有启用）
+
+- 实际仓库原 `deploy-mori-worker.yml` 对 `work/**` 的 worker 变更推送会更新密钥、部署并调用真实聊天 smoke test。为避免未来改源码误上线，独立 [review/mori-response-guard](https://github.com/sleepy177/FocusClock/tree/review/mori-response-guard) 已再追加 `22d4037cf1f0d1543df8987f5a99befe1e18c667`：移除候选push生产触发，只保手动明确布尔确认+精确review commit SHA；独立无密钥的69项本地mock入口测试先通过，才允许部署job进入 `mori-production` 环境。该环境的实际审批/secret保护需账号持有人另外配置，不声称已经启用。没有改变main或work的现有workflow，不合并或运行；当前真实review push runs为空。
+- 实际本地YAML结构解析、108组明确条件模型、两个Bash/Node脚本语法及69项原功能检查通过；并非真正GitHub Actions运行。对照 [GitHub官方workflow语法](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#onworkflow_dispatchinputs) 的布尔inputs和默认分支条件。未来上线需明确授权、检查实际默认分支/环境和当前审核SHA、真实模型隐私和全局配额，不能因源码候选即可代部署。#828仍是最新已交付IPA。
+
 ## 2026-12-27 02:30 · 线上数据最小化与请求上传边界（独立候选，未部署）
 
 - 当前 iOS 实际 `MoriAIService.swift` 的 `WireMessage` 只编码 role/content。原 Worker 对合法 role/content 对象直接展开入上游，若变更客户端意外携带附加设备、健康、工具参数等字段，会一并转发。已在同一独立 [review/mori-response-guard](https://github.com/sleepy177/FocusClock/tree/review/mori-response-guard) 追加源 `9a7e5d8a5f97b5c50d1a378c8f0232257e05a120`，重建有明确白名单的 role/content 对象（正文用户自愿输入不被默默删除）；现有 iOS 请求合同不变。请求读取另外设实际 UTF-8 20,000 字节及10秒上传上界、取消逾期流；超时/异常不访问模型。原响应限幅与限流异常安全503保留。

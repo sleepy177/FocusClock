@@ -15,6 +15,7 @@ struct FocusCompactGeometryCheck {
         checkAdaptiveReservedViewport()
         checkPhysicalEdgeFrost()
         checkRecordedChromeGeometry()
+        checkSingleGlassPhysics()
         checkIdleWheelPublication()
     }
 
@@ -424,6 +425,57 @@ struct FocusCompactGeometryCheck {
         }
         check(!FocusMoriPortalSampling.isInside(CGPoint(x: CGFloat.nan, y: 0), bounds: tile), "invalid sample excluded")
         print("Host recorded chrome geometry: \(checks) actual Foundation same-window crop, keyboard/parked/return viewport, bounded orb and transparent shader tap contracts; no device rendering.")
+    }
+
+    private static func checkSingleGlassPhysics() {
+        var cases = 0
+        func check(_ condition: @autoclosure () -> Bool, _ detail: String) {
+            precondition(condition(), detail)
+            cases += 1
+        }
+        for size in [CGSize(width: 320, height: 620), CGSize(width: 430, height: 780), CGSize(width: 800, height: 420)] {
+            let rest = MoriSingleGlassGeometry.rest(viewport: size, width: min(size.width - 40, 520), rowHeight: 60)
+            let limit = size.width / 2 - 22
+            let threshold = max(62, size.width * 0.20)
+            for sign in [CGFloat(-1), 1] {
+                let edge = CGRect(x: sign < 0 ? 30 : size.width - 14, y: size.height * 0.45, width: 12, height: 48)
+                for unit in stride(from: CGFloat(0), through: 1, by: 0.05) {
+                    let dx = sign * unit * limit
+                    let pose = MoriComposerDragPose.resolve(translation: CGSize(width: dx, height: -100 * unit),
+                        clamped: CGSize(width: dx, height: -100 * unit), viewportWidth: size.width,
+                        contentWidth: rest.width, travelLimit: limit)
+                    let rect = MoriSingleGlassGeometry.held(start: rest, pose: pose, destination: abs(dx) >= threshold ? edge : nil,
+                        translationWidth: dx, threshold: threshold, travelLimit: limit, viewport: size)
+                    check(CGRect(origin: .zero, size: size).contains(rect), "one actual held surface stays in viewport")
+                    if unit == 0 { check(rect == rest, "touch begins at real resting input") }
+                    if unit >= 0.999 { check(abs(rect.midX - edge.midX) < 0.001 && abs(rect.width - 12) < 0.001 && abs(rect.height - 48) < 0.001, "one held shape reaches visible vertical target") }
+                }
+                let motion = MoriSingleGlassFlight(from: rest, to: edge, start: 10, initialVelocity: CGSize(width: 180 * sign, height: -30), viewport: size)
+                check(motion.sample(at: 10) == rest, "no positional jump on release")
+                check(motion.sample(at: 10 + MoriSingleGlassFlight.duration) == edge, "exact terminal capsule")
+                let early = motion.sample(at: 10.002)
+                check((early.midX - rest.midX) * sign > 0, "real release velocity determines initial travel")
+                let middle = motion.sample(at: 10.16)
+                let linearX = rest.midX + (edge.midX - rest.midX) * (0.16 / MoriSingleGlassFlight.duration)
+                check(abs(middle.midX - linearX) > 3, "actual time curve is not a linear tween")
+                let reversed = MoriSingleGlassFlight(from: middle, to: rest, start: 10.16, initialVelocity: .zero, viewport: size)
+                check(reversed.sample(at: 10.16) == middle, "interruption's exact presentation frame")
+                check(reversed.sample(at: 10.16 + MoriSingleGlassFlight.duration) == rest, "reverse lands at original input")
+                for n in 0...40 {
+                    check(CGRect(origin: .zero, size: size).contains(motion.sample(at: 10 + Double(n) * 0.016)), "at most one bounded physical frame")
+                }
+            }
+        }
+        var velocity = MoriDragVelocity()
+        velocity.reset(at: 1)
+        velocity.observe(CGSize(width: 10, height: -5), at: 1.02)
+        velocity.observe(CGSize(width: 22, height: -9), at: 1.04)
+        let release = velocity.release(at: 1.05)
+        check(release.width > 0 && release.height < 0, "gesture uses actual timestamped release velocity")
+        velocity.observe(CGSize(width: 22, height: -9), at: 1.06)
+        check(velocity.release(at: 1.06) == release, "duplicate end location does not erase release velocity")
+        check(velocity.release(at: 1.3) == .zero, "stale stopped finger has zero velocity")
+        print("Host single physical composer glass: \(cases) actual geometry/gesture velocity/critical spring/reversal cases, no GPU or simulator rendering.")
     }
 
     private static func checkIdleWheelPublication() {

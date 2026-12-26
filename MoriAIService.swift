@@ -127,6 +127,28 @@ final class MoriChatRedirectDelegate: NSObject, URLSessionTaskDelegate, @uncheck
     }
 }
 
+/// Separate actual local capability from permission. The stored legacy
+/// manual-mode recipient consent is insufficient for automatic escalation:
+/// it additionally needs the exact new scope's explicit authorization.
+enum MoriAutomaticRoutingPolicy {
+    enum Route: Equatable { case local, requestConsent(String), online(String) }
+
+    static func route(canAnswerLocally: Bool, localOnly: Bool, configuredEndpoint: String,
+                      consentedEndpoint: String, automaticConsentEndpoint: String) -> Route {
+        guard !canAnswerLocally, !localOnly,
+              let recipient = try? MoriAIService.normalizedChatURL(endpoint: configuredEndpoint).absoluteString else { return .local }
+        guard recipient == consentedEndpoint, recipient == automaticConsentEndpoint else { return .requestConsent(recipient) }
+        return .online(recipient)
+    }
+
+    static func permitsOnline(localOnly: Bool, recipient: String?, configuredEndpoint: String,
+                              consentedEndpoint: String, automaticConsentEndpoint: String) -> Bool {
+        guard let recipient, recipient == automaticConsentEndpoint else { return false }
+        return MoriAIService.permitsOnlineRequest(localMode: localOnly, messageRecipient: recipient,
+            configuredEndpoint: configuredEndpoint, consentedEndpoint: consentedEndpoint)
+    }
+}
+
 enum MoriAIService {
     static let defaultEndpoint = "https://zhixu-mori-ai.zhixu-mori.workers.dev/chat"
 

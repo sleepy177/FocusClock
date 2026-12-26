@@ -144,35 +144,35 @@ enum MoriOfflineNotice {
         let language = String(preferredLanguage.lowercased().prefix(2))
         switch (self, language) {
         case (.unsupportedLanguage, "zh"):
-            return "**设备端说明**\n\n本机模型目前只支持中文和英文。你可以换用中文或英文短句询问专注、休息或任务，也可以自行切换联网模式并在发送前确认数据用途。不会自动联网或发送消息。"
+            return "**设备端说明**\n\n本机模型目前只支持中文和英文。你可以换用中文或英文短句询问专注、休息或任务，也可以在隐私设置明确授权必要时联网。不会自动联网或发送消息。"
         case (.unsupportedLanguage, "ko"):
-            return "**기기 내 안내**\n\n기기 내 모델은 현재 중국어와 영어만 지원합니다. 집중, 휴식, 작업에 대해 중국어나 영어의 짧은 문장으로 질문할 수 있습니다. 온라인 대화를 직접 선택하고 전송 전에 데이터 이용 내용을 확인할 수도 있습니다. 자동으로 연결하거나 메시지를 보내지 않습니다."
+            return "**기기 내 안내**\n\n기기 내 모델은 현재 중국어와 영어만 지원합니다. 집중, 휴식, 작업에 대해 중국어나 영어의 짧은 문장으로 질문할 수 있습니다. 필요한 경우 온라인 도움을 개인정보 설정에서 직접 허용할 수도 있습니다. 자동으로 연결하거나 메시지를 보내지 않습니다."
         case (.unsupportedLanguage, "ja"):
-            return "**デバイス内のご案内**\n\nデバイス内モデルが現在対応しているのは中国語と英語です。集中、休憩、タスクについて中国語か英語の短い文で質問できます。オンラインモードを自分で選び、送信前にデータの利用内容を確認することもできます。自動で接続したりメッセージを送信したりすることはありません。"
+            return "**デバイス内のご案内**\n\nデバイス内モデルが現在対応しているのは中国語と英語です。集中、休憩、タスクについて中国語か英語の短い文で質問できます。必要時のオンライン利用をプライバシー設定から許可することもできます。自動で接続したりメッセージを送信したりすることはありません。"
         case (.unsupportedLanguage, "ru"):
-            return "**Обработка на устройстве**\n\nЛокальная модель пока поддерживает только китайский и английский языки. Можно задать короткий вопрос о фокусе, отдыхе или задачах на одном из них либо самостоятельно выбрать онлайн-режим и подтвердить условия обработки до отправки. Автоматического подключения или отправки сообщений не будет."
+            return "**Обработка на устройстве**\n\nЛокальная модель пока поддерживает только китайский и английский языки. Можно задать короткий вопрос о фокусе, отдыхе или задачах на одном из них либо разрешить необходимую онлайн-помощь в настройках конфиденциальности. Автоматического подключения или отправки сообщений не будет."
         case (.unsupportedLanguage, _):
-            return "**On-device information**\n\nThe local model currently supports Chinese and English only. You can ask a short focus, break or task question in either language, or choose online mode yourself and confirm how your data is used before sending. I will not send it online automatically."
+            return "**On-device information**\n\nThe local model currently supports Chinese and English only. You can ask a short focus, break or task question in either language, or explicitly permit online assistance when necessary in Privacy Settings. I will not send it online automatically."
         case (.questionTooLong, "zh"):
-            return "**设备端说明**\n\n这条问题超出本机模型一次能够完整理解的范围。我不会只看开头就给出建议。你可以把问题拆成短句，也可以自行选择联网模式并在发送前确认数据用途。不会自动联网或发送消息。"
+            return "**设备端说明**\n\n这条问题超出本机模型一次能够完整理解的范围。我不会只看开头就给出建议。你可以把问题拆成短句，也可以在隐私设置授权真正需要时联网。不会自动联网或发送消息。"
         case (.questionTooLong, "ko"):
-            return "**기기 내 안내**\n\n질문이 기기 내 모델이 한 번에 이해할 수 있는 범위를 넘었습니다. 앞부분만 보고 답하지 않겠습니다. 질문을 짧게 나누거나 온라인 대화를 직접 선택하고 전송 전에 데이터 이용 내용을 확인할 수 있습니다. 자동으로 연결하거나 메시지를 보내지 않습니다."
+            return "**기기 내 안내**\n\n질문이 기기 내 모델이 한 번에 이해할 수 있는 범위를 넘었습니다. 앞부분만 보고 답하지 않겠습니다. 질문을 짧게 나누거나 필요한 경우 온라인 도움을 개인정보 설정에서 직접 허용할 수도 있습니다. 자동으로 연결하거나 메시지를 보내지 않습니다."
         case (.questionTooLong, "ja"):
-            return "**デバイス内のご案内**\n\nこの質問はデバイス内モデルが一度に理解できる範囲を超えています。冒頭だけで判断することはしません。短い質問に分けるか、自分でオンラインモードを選び、送信前にデータの利用内容を確認できます。自動で接続したりメッセージを送信したりすることはありません。"
+            return "**デバイス内のご案内**\n\nこの質問はデバイス内モデルが一度に理解できる範囲を超えています。冒頭だけで判断することはしません。短い質問に分けるか、必要時のオンライン利用をプライバシー設定から許可できます。自動で接続したりメッセージを送信したりすることはありません。"
         case (.questionTooLong, "ru"):
-            return "**Обработка на устройстве**\n\nВопрос слишком длинный для полного понимания локальной моделью за один раз. Я не буду отвечать только по его началу. Можно разделить вопрос на короткие части либо самостоятельно выбрать онлайн-режим и подтвердить условия обработки до отправки. Автоматического подключения или отправки сообщений не будет."
+            return "**Обработка на устройстве**\n\nВопрос слишком длинный для полного понимания локальной моделью за один раз. Я не буду отвечать только по его началу. Можно разделить вопрос на короткие части либо разрешить необходимую онлайн-помощь в настройках конфиденциальности. Автоматического подключения или отправки сообщений не будет."
         case (.questionTooLong, _):
-            return "**On-device information**\n\nThis question exceeds what the local model can read in full. I will not give advice based only on its beginning. You can split it into shorter questions, or choose online mode yourself and confirm how your data is used before sending. I will not send it online automatically."
+            return "**On-device information**\n\nThis question exceeds what the local model can read in full. I will not give advice based only on its beginning. You can split it into shorter questions, or explicitly permit online assistance when necessary in Privacy Settings. I will not send it online automatically."
         case (.outOfDomain, "zh"):
-            return "我还不能可靠理解这个问题。可以问「怎样开始专注」「如何安排今天的任务」或「什么时候休息」。如果你想进行更开放的对话，可以自行选择联网模式；不会自动发送到联网服务。"
+            return "我还不能可靠理解这个问题。可以问「怎样开始专注」「如何安排今天的任务」或「什么时候休息」。如果你想进行更开放的对话，可以在隐私设置授权必要时联网；不会自动发送到联网服务。"
         case (.outOfDomain, "ko"):
-            return "이 질문은 아직 정확하게 이해하기 어렵습니다. 집중 시작, 오늘의 작업 계획, 휴식 시간을 구체적으로 질문해 보세요. 더 자유로운 대화는 직접 온라인 모드를 선택할 수 있으며 자동 전송하지 않습니다."
+            return "이 질문은 아직 정확하게 이해하기 어렵습니다. 집중 시작, 오늘의 작업 계획, 휴식 시간을 구체적으로 질문해 보세요. 더 자유로운 대화는 개인정보 설정에서 필요 시 온라인 도움을 허용할 수 있으며 허용 없이 전송하지 않습니다."
         case (.outOfDomain, "ja"):
-            return "この質問にはまだ正確に答えられません。集中の始め方、今日のタスク、休憩時間について具体的に尋ねてください。自由な会話には自分でオンラインモードを選べます。自動送信はしません。"
+            return "この質問にはまだ正確に答えられません。集中の始め方、今日のタスク、休憩時間について具体的に尋ねてください。自由な会話には必要時のオンライン利用をプライバシー設定から許可できます。許可なしに送信しません。"
         case (.outOfDomain, "ru"):
-            return "Я пока не могу надёжно ответить на этот вопрос. Можно спросить, как начать фокусироваться, распланировать задачи или сделать перерыв. Для свободной беседы можно самостоятельно выбрать онлайн-режим; автоматической отправки не будет."
+            return "Я пока не могу надёжно ответить на этот вопрос. Можно спросить, как начать фокусироваться, распланировать задачи или сделать перерыв. Для свободной беседы можно разрешить необходимую онлайн-помощь в настройках конфиденциальности; без разрешения отправки не будет."
         case (.outOfDomain, _):
-            return "I can't reliably answer that question yet. Try asking how to start focusing, plan today's tasks, or take a break. For a more open conversation, you can choose online mode yourself; I will not send it online automatically."
+            return "I can't reliably answer that question yet. Try asking how to start focusing, plan today's tasks, or take a break. For a more open conversation, you can explicitly permit online assistance when necessary in Privacy Settings; I will not send it online automatically."
         case (.outOfDomainFollowUp, "zh"):
             return "你现在更需要开始专注、理清任务，还是休息一下？选一件具体的事，我可以在本机给你建议。"
         case (.outOfDomainFollowUp, "ko"):
@@ -186,6 +186,11 @@ enum MoriOfflineNotice {
 
         }
     }
+}
+
+struct MoriOfflineDecision: Equatable {
+    let text: String
+    let canAnswerLocally: Bool
 }
 
 actor MoriOfflineCoach {
@@ -207,7 +212,7 @@ actor MoriOfflineCoach {
     private var loaded: Loaded?
     enum Failure: LocalizedError {
         case missingModel, invalidOutput
-        var errorDescription: String? { "设备端模型暂不可用。请重新安装完整版本，或在设置中手动切换联网模式。 / Local model unavailable. Reinstall the full build or manually switch mode in Settings." }
+        var errorDescription: String? { "设备端模型暂不可用。请重新安装完整版本，或在隐私设置授权必要时联网。 / Local model unavailable. Reinstall the full build or explicitly allow online assistance when needed in Privacy Settings." }
     }
 
     private func load(_ language: String, requireCPU: Bool = false) throws -> Loaded {
@@ -313,31 +318,41 @@ actor MoriOfflineCoach {
 
     func reply(question: String, context: MoriOfflineContext, preferredLanguage: String,
                previousLocalReply: String? = nil) throws -> String {
+        try decision(question: question, context: context, preferredLanguage: preferredLanguage,
+                     previousLocalReply: previousLocalReply).text
+    }
+
+    /// Actual bilingual local encoders and exact direct responses make a
+    /// real answerability decision. A domain refusal is not a generated
+    /// response and can never, by itself, authorize a network request.
+    func decision(question: String, context: MoriOfflineContext, preferredLanguage: String,
+                  previousLocalReply: String? = nil) throws -> MoriOfflineDecision {
         try Task.checkCancellation()
         guard let language = MoriWordPiece.language(question) else {
-            return MoriOfflineNotice.unsupportedLanguage.localized(preferredLanguage: preferredLanguage)
+            return MoriOfflineDecision(text: MoriOfflineNotice.unsupportedLanguage.localized(preferredLanguage: preferredLanguage),
+                                       canAnswerLocally: false)
         }
-        // The encoder is intentionally not a generative chat model. Answer
-        // a handful of clear capability and greeting questions honestly before
-        // classification, instead of repeating an unrelated focus template.
-        if let reply = Self.directReply(question, chinese: language == "zh") { return reply }
+        if let answer = Self.directReply(question, chinese: language == "zh") {
+            return MoriOfflineDecision(text: answer, canAnswerLocally: true)
+        }
         let result = try classifyCompleteQuestion(question, language: language)
         try Task.checkCancellation()
         switch result {
         case .exceedsContext:
-            return MoriOfflineNotice.questionTooLong.localized(preferredLanguage: preferredLanguage)
+            return MoriOfflineDecision(text: MoriOfflineNotice.questionTooLong.localized(preferredLanguage: preferredLanguage),
+                                       canAnswerLocally: false)
         case .intent(let intent):
-            // The native task editor is a suggestion only; the user opens
-            // it, edits the actual fields and explicitly saves. Never
-            // fabricate a task action based on the semantic classifier.
             if MoriTaskIntent.requestsTaskEditor(question) {
-                return Self.taskEditorAdvice(preferredLanguage: preferredLanguage)
+                return MoriOfflineDecision(text: Self.taskEditorAdvice(preferredLanguage: preferredLanguage),
+                                           canAnswerLocally: true)
             }
             if intent == .outside {
                 let notice: MoriOfflineNotice = Self.repeatedOutside(previousLocalReply) ? .outOfDomainFollowUp : .outOfDomain
-                return notice.localized(preferredLanguage: preferredLanguage)
+                return MoriOfflineDecision(text: notice.localized(preferredLanguage: preferredLanguage),
+                                           canAnswerLocally: false)
             }
-            return Self.advice(intent, context: context, chinese: language == "zh")
+            return MoriOfflineDecision(text: Self.advice(intent, context: context, chinese: language == "zh"),
+                                       canAnswerLocally: true)
         }
     }
 
@@ -383,17 +398,19 @@ actor MoriOfflineCoach {
             : ["hi", "hello", "hey", "good morning", "good evening"]
         let thanks = chinese ? ["谢谢", "谢谢你", "感谢", "多谢", "好的谢谢", "谢谢mori"]
             : ["thank you", "thanks", "thanks mori", "thank you mori"]
+        let thinking = chinese ? ["为什么没有思考动画", "思考是什么", "你会思考吗", "为什么没有在思考"]
+            : ["do you think", "why is there no thinking animation", "what is the thinking state"]
         let checkIn = chinese ? ["测试", "在吗", "你在吗", "能听到吗", "建议一下", "给点建议"]
             : ["test", "are you there", "can you hear me", "any suggestions", "give me advice"]
         let lowMood = chinese ? ["我最近心情不好", "我心情不好", "我最近心情不太好", "我今天很累"]
             : ["i feel down", "i feel sad", "i'm feeling down", "i am tired today"]
         if identity.contains(normalized) {
-            return chinese ? "我是 Mori。目前处于设备端模式：用本地中英文 BGE 语义模型理解专注、任务和休息问题，再根据你的近期记录给出建议。我不是通用生成式模型，不会自动上传消息。需要更开放的对话，可以主动切换联网模式。"
-                : "I'm Mori in on-device mode. Local bilingual BGE encoders recognize focus, task and break questions, and I use recent records to offer suggestions. I am not a general generative model and never upload local messages. You can explicitly switch to online chat."
+            return chinese ? "我是 Mori。目前处于设备端模式：用本地中英文 BGE 语义模型理解专注、任务和休息问题，再根据你的近期记录给出建议。我不是通用生成式模型，不会自动上传消息。需要更开放的对话，可以在隐私设置授权必要时联网。"
+                : "I'm Mori in on-device mode. Local bilingual BGE encoders recognize focus, task and break questions, and I use recent records to offer suggestions. I am not a general generative model and never upload local messages. You can explicitly permit online assistance when necessary in Privacy Settings."
         }
         if network.contains(normalized) {
-            return chinese ? "现在是设备端模式，不联网。我不会自动切换。你可以在输入框上方的模式菜单选择联网对话，发送前会说明数据用途并由你确认。"
-                : "This is on-device mode, with no network request. I will not switch automatically. You can choose online chat in the menu above the composer and review the data-use disclosure before sending."
+            return chinese ? "我会先尝试本机处理。只有你明确授权后，本机无法可靠回答时才考虑联网；你可以在隐私设置随时撤销。"
+                : "I try on-device processing first. Only with your explicit privacy permission may I use online assistance when I cannot reliably answer locally. You can revoke that permission in Settings."
         }
         if privacy.contains(normalized) {
             return chinese ? "设备端建议使用本机近七天的专注统计与未完成任务数量，不需要读取健康原始数据或任务名称。健康卡片只在你授权后本地读取；设备端消息不会自动发给联网服务。"
@@ -409,6 +426,10 @@ actor MoriOfflineCoach {
         }
         if thanks.contains(normalized) {
             return chinese ? "不用客气，按你自己的节奏来。" : "You're welcome. Take it at your own pace."
+        }
+        if thinking.contains(normalized) {
+            return chinese ? "我只在真实处理问题时进入思考状态。能在本机直接理解的问题可能很快结束，不会故意延长动画。更复杂的问题需要实际可用的处理能力和你的联网授权。"
+                : "I enter the thinking state only while actually processing a question. A clear on-device question may finish quickly; I don't prolong the animation artificially. More complex questions require available processing and your online permission."
         }
         if checkIn.contains(normalized) {
             return chinese ? "我在。你想开始一轮专注，还是先理清手头的任务？" : "I'm here. Would you like to start a focus session or sort out your tasks first?"

@@ -132,6 +132,33 @@ struct MoriReplyLimitCheck {
         require(messages?.last?["content"] == exactMessage.content, "latest message stays intact")
         require((messages?.first?.keys.count ?? 0) == 2, "no local provenance fields on wire")
 
+        // New automatic routing requires fresh exact scope, independently
+        // of an old manually selected online recipient. No network invoked.
+        let canonical = "https://approved.invalid/chat"
+        let wrong = "https://other.invalid/chat"
+        func route(_ localAnswer: Bool, _ localOnly: Bool, _ endpoint: String,
+                   _ oldConsent: String, _ autoConsent: String) -> MoriAutomaticRoutingPolicy.Route {
+            MoriAutomaticRoutingPolicy.route(canAnswerLocally: localAnswer, localOnly: localOnly,
+                configuredEndpoint: endpoint, consentedEndpoint: oldConsent, automaticConsentEndpoint: autoConsent)
+        }
+        require(route(true, false, canonical, canonical, canonical) == .local, "known local answer never needs online")
+        require(route(false, true, canonical, canonical, canonical) == .local, "explicit device-only selection always wins")
+        require(route(false, false, canonical, "", "") == .requestConsent(canonical), "no permission cannot send")
+        require(route(false, false, canonical, canonical, "") == .requestConsent(canonical), "old manual permission is not automatic consent")
+        require(route(false, false, canonical, canonical, wrong) == .requestConsent(canonical), "wrong automatic endpoint never sends")
+        require(route(false, false, canonical, wrong, canonical) == .requestConsent(canonical), "old recipient mismatch never sends")
+        require(route(false, false, "http://approved.invalid/chat", canonical, canonical) == .local, "invalid or insecure recipient remains local")
+        require(route(false, false, canonical, canonical, canonical) == .online(canonical), "only both exact permissions permit escalation")
+        require(!MoriAutomaticRoutingPolicy.permitsOnline(localOnly: false, recipient: canonical,
+            configuredEndpoint: canonical, consentedEndpoint: canonical, automaticConsentEndpoint: ""), "old manual consent cannot replay a request")
+        require(!MoriAutomaticRoutingPolicy.permitsOnline(localOnly: false, recipient: canonical,
+            configuredEndpoint: wrong, consentedEndpoint: canonical, automaticConsentEndpoint: canonical), "changed recipient invalidates");
+        require(!MoriAutomaticRoutingPolicy.permitsOnline(localOnly: true, recipient: canonical,
+            configuredEndpoint: canonical, consentedEndpoint: canonical, automaticConsentEndpoint: canonical), "revocation/device-only invalidates");
+        require(MoriAutomaticRoutingPolicy.permitsOnline(localOnly: false, recipient: canonical,
+            configuredEndpoint: canonical, consentedEndpoint: canonical, automaticConsentEndpoint: canonical), "fresh matching scope permits")
+        print("Host Mori automatic routing: actual Foundation local-first, old-manual consent, changed recipient, device-only/revocation and explicit automatic scope cases.")
+        
         // Check the actual public async entry point with the task already
         // cancelled. The synthetic invalid host must never be contacted:
         // the cancellation check runs before URL normalization or any session.

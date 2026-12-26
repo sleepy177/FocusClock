@@ -551,7 +551,7 @@ struct FocusMoriViewportGeometry: Equatable {
         let availableHeight = viewport.height < 420 || keyboardFocused
             ? max(44, min(126, viewport.height * 0.32))
             : 126
-        return max(44, min(126, availableHeight, max(44, viewport.width - 88)))
+        return max(44, min(126, availableHeight, max(44, (viewport.width - 128) * 126 / 146)))
     }
 }
 
@@ -587,5 +587,107 @@ enum FocusMoriPortalSampling {
         sample.x.isFinite && sample.y.isFinite && bounds.width >= 1 && bounds.height >= 1 &&
             sample.x >= bounds.minX + 0.5 && sample.x <= bounds.maxX - 0.5 &&
             sample.y >= bounds.minY + 0.5 && sample.y <= bounds.maxY - 0.5
+    }
+}
+
+
+/// Stable real material frame: one glass surface throughout a held gesture
+/// and its damped return. All dimensions remain inside the actual viewport.
+enum MoriSingleGlassGeometry {
+    static func rest(viewport: CGSize, width: CGFloat, rowHeight: CGFloat) -> CGRect {
+        let w = min(max(1, width), max(1, viewport.width))
+        let h = min(max(1, rowHeight), max(1, viewport.height - 8))
+        return CGRect(x: max(0, (viewport.width - w) / 2),
+                      y: max(0, viewport.height - 8 - h), width: w, height: h)
+    }
+
+    static func bounded(_ rect: CGRect, viewport: CGSize) -> CGRect {
+        let w = min(max(1, rect.width), max(1, viewport.width))
+        let h = min(max(1, rect.height), max(1, viewport.height))
+        return CGRect(x: min(max(0, rect.midX - w / 2), max(0, viewport.width - w)),
+                      y: min(max(0, rect.midY - h / 2), max(0, viewport.height - h)),
+                      width: w, height: h)
+    }
+
+    static func held(start: CGRect, pose: MoriComposerDragPose, destination: CGRect?,
+                     translationWidth: CGFloat, threshold: CGFloat, travelLimit: CGFloat,
+                     viewport: CGSize) -> CGRect {
+        let dragged = CGRect(x: start.midX + pose.offset.width - start.width * pose.scale / 2,
+                            y: start.midY + pose.offset.height - start.height * pose.scale / 2,
+                            width: start.width * pose.scale, height: start.height * pose.scale)
+        guard let destination else { return bounded(dragged, viewport: viewport) }
+        let t = min(1, max(0, (abs(translationWidth) - threshold) / max(1, travelLimit - threshold)))
+        let f = t * t * (3 - 2 * t)
+        func blend(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * f }
+        let w = blend(dragged.width, destination.width), h = blend(dragged.height, destination.height)
+        let cx = blend(dragged.midX, destination.midX), cy = blend(dragged.midY, destination.midY)
+        return bounded(CGRect(x: cx - w / 2, y: cy - h / 2, width: w, height: h), viewport: viewport)
+    }
+}
+
+/// Real timestamped gesture deltas, not an invented constant release
+/// speed. Stale stopped fingers settle with zero velocity.
+struct MoriDragVelocity {
+    private var previous: (translation: CGSize, time: Double)?
+    private var velocity: CGSize = .zero
+
+    mutating func reset(at time: Double) {
+        previous = (.zero, time)
+        velocity = .zero
+    }
+
+    mutating func observe(_ translation: CGSize, at time: Double) {
+        guard time.isFinite, translation.width.isFinite, translation.height.isFinite else { return }
+        guard let previous else { self.previous = (translation, time); return }
+        let elapsed = time - previous.time
+        guard elapsed > 0 else { return }
+        let dx = translation.width - previous.translation.width
+        let dy = translation.height - previous.translation.height
+        // UIKit may emit the final identical location immediately after a
+        // changed event. This is not evidence that the finger stopped.
+        if abs(dx) + abs(dy) < 0.05 && elapsed < 0.08 { return }
+        if elapsed > 0.14 {
+            velocity = .zero
+        } else {
+            let mix: CGFloat = 0.60
+            func limited(_ v: CGFloat) -> CGFloat { min(1800, max(-1800, v)) }
+            velocity = CGSize(width: limited(velocity.width * (1 - mix) + dx / CGFloat(elapsed) * mix),
+                              height: limited(velocity.height * (1 - mix) + dy / CGFloat(elapsed) * mix))
+        }
+        self.previous = (translation, time)
+    }
+
+    func release(at time: Double) -> CGSize {
+        guard let previous, time >= previous.time, time - previous.time <= 0.12 else { return .zero }
+        return velocity
+    }
+}
+
+/// Critically damped physical settlement of a single actual glass frame.
+/// At an interrupted return, the same sampled presentation rectangle and
+/// its live derivative are reused. No linear time tween or second shell.
+struct MoriSingleGlassFlight {
+    static let duration: Double = 0.64
+    let from: CGRect
+    let to: CGRect
+    let start: Double
+    let initialVelocity: CGSize
+    let viewport: CGSize
+
+    private func solve(_ x: CGFloat, _ target: CGFloat, velocity: CGFloat, time: Double) -> CGFloat {
+        let omega = 15.0
+        let d = Double(x - target)
+        return target + CGFloat((d + (Double(velocity) + omega * d) * time) * exp(-omega * time))
+    }
+
+    func sample(at time: Double) -> CGRect {
+        let elapsed = max(0, time - start)
+        if elapsed >= Self.duration - 0.000_001 { return MoriSingleGlassGeometry.bounded(to, viewport: viewport) }
+        let width = solve(from.width, to.width, velocity: 0, time: elapsed)
+        let height = solve(from.height, to.height, velocity: 0, time: elapsed)
+        let x = solve(from.midX, to.midX, velocity: initialVelocity.width, time: elapsed)
+        let y = solve(from.midY, to.midY, velocity: initialVelocity.height, time: elapsed)
+        return MoriSingleGlassGeometry.bounded(CGRect(x: x - width / 2, y: y - height / 2,
+            width: width, height: height), viewport: viewport)
     }
 }

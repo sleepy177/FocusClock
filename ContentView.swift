@@ -435,12 +435,13 @@ struct L10n {
     var moriOfflineHint: String { t(zh: "离线识别中英文专注、任务与复盘问题，参考近七天专注总量、中断次数和待办数量。不会读取健康数据或上传聊天，不是通用聊天模型。", en: "Offline Chinese/English focus, task and review suggestions use seven-day focus totals, interruptions and pending task count. No health data or chat is uploaded; not a general chat model.", ko: "중국어·영어 집중 및 과제 제안. 최근 7일 집중 기록과 중단·미완료 수만 사용하며 건강 데이터나 대화를 전송하지 않습니다.", ja: "中国語・英語の集中・タスクに対応。過去7日の集中時間、中断数、未完了数を端末内のみで利用し、健康情報や会話は送信しません。", ru: "Офлайн-советы на китайском и английском. Используются итоги за семь дней, число прерываний и задач; сообщения и данные о здоровье не отправляются.") }
     var moriOfflineNote: String { t(zh: "设备端 · 不上传消息或健康数据", en: "On-device · No messages or health data uploaded", ko: "기기 내 처리 · 데이터 전송 없음", ja: "端末内処理 · データ送信なし", ru: "На устройстве · без отправки данных") }
     var moriChatPreparing: String { t(zh: "在线消息发给已选服务，不自动附带健康或专注数据。", en: "Online messages go to the chosen service. Health and focus data are not attached.", ko: "온라인 메시지는 선택한 서비스로 전송되며 건강·집중 데이터는 자동 첨부되지 않습니다.", ja: "オンラインメッセージは選択したサービスへ送信され、健康・集中データは自動添付されません。", ru: "Онлайн-сообщения отправляются выбранному сервису без автоматического добавления данных о здоровье и фокусе.") }
-    var moriAIConsentTitle: String { t(zh: "Mori AI 对话授权", en: "Mori AI chat permission", ko: "Mori AI 대화 권한", ja: "Mori AI チャットの許可", ru: "Разрешение на чат Mori AI") }
-    var moriAIConsentGranted: String { t(zh: "已允许向当前 AI 服务发送聊天内容", en: "Chat content is allowed for the current AI service", ko: "현재 AI 서비스로 채팅 내용을 보내도록 허용됨", ja: "現在のAIサービスへのチャット送信を許可済み", ru: "Отправка сообщений в текущий ИИ-сервис разрешена") }
-    var moriAIConsentPending: String { t(zh: "首次发送前会请求授权", en: "Permission is requested before the first message", ko: "첫 메시지 전 권한을 요청합니다", ja: "初回送信前に許可を確認します", ru: "Разрешение будет запрошено перед первой отправкой") }
+    var moriAIConsentTitle: String { t(zh: "必要时联网授权", en: "Online assistance permission", ko: "필요한 경우 온라인 권한", ja: "必要時のオンライン許可", ru: "Разрешение на онлайн-помощь") }
+    var moriAutoPermissionAllow: String { t(zh: "允许必要时联网", en: "Allow when needed", ko: "필요할 때 허용", ja: "必要時に許可", ru: "Разрешить при необходимости") }
+    var moriAIConsentGranted: String { t(zh: "本机优先；必要时可向当前服务发送", en: "Local first; online assistance allowed when needed", ko: "기기 내 우선, 필요 시 현재 서비스 허용", ja: "端末内を優先、必要時のみ現在のサービスを許可", ru: "Сначала локально, онлайн только при необходимости") }
+    var moriAIConsentPending: String { t(zh: "当前仅本机处理", en: "Currently on-device only", ko: "현재 기기 내 처리만 가능", ja: "現在は端末内のみ", ru: "Сейчас только на устройстве") }
     var moriAIConsentRevoke: String { t(zh: "撤销授权", en: "Revoke", ko: "권한 취소", ja: "許可を取り消す", ru: "Отозвать") }
     var moriAIConsentHint: String { t(zh: "发送前会说明实际接收方及处理方式；更换服务需要再次同意。撤销只停止今后的在线发送，不会删除服务端已有数据。", en: "The actual recipient and processing are explained before sending. A new service requires fresh permission. Revoking stops future online sending, not past service-side data.", ko: "전송 전 실제 수신자와 처리 방식을 안내합니다. 서비스를 변경하면 새 동의가 필요합니다. 철회는 이후 전송만 중단하며 서버의 기존 데이터는 삭제하지 않습니다.", ja: "送信前に実際の送信先と処理方法を説明します。サービス変更時は再同意が必要です。取り消しは今後の送信を止めるもので、サーバー上の過去のデータは削除しません。", ru: "Перед отправкой объясняются получатель и обработка. Новый сервис требует нового согласия. Отзыв прекращает будущие отправки, но не удаляет прежние данные на сервере.") }
-    var moriAIConsentDialogTitle: String { t(zh: "允许沐芽使用 AI 回复吗？", en: "Allow Mori to reply using AI?", ko: "Mori가 AI로 답변하도록 허용할까요?", ja: "MoriのAI返信を許可しますか？", ru: "Разрешить Mori отвечать с помощью ИИ?") }
+    var moriAIConsentDialogTitle: String { t(zh: "允许沐芽在本机无法可靠回答时联网？", en: "Allow online assistance when Mori cannot answer locally?", ko: "기기 내에서 답변하기 어려울 때 온라인 이용을 허용할까요?", ja: "端末内で回答できないときにオンライン利用を許可しますか？", ru: "Разрешить онлайн-помощь, если локальный ответ невозможен?") }
     func moriAIConsentDialogMessage(endpoint: String) -> String {
         let known = endpoint == MoriAIService.defaultEndpoint
         let recipient = known
@@ -451,7 +452,8 @@ struct L10n {
             : t(zh: "自定义网络服务会处理连接元数据（例如 IP），也可能保留你发出的内容。", en: "The custom network service handles connection metadata such as IP and may retain your messages.", ko: "사용자 지정 네트워크 서비스는 IP 등 연결 정보를 처리하고 메시지를 저장할 수 있습니다.", ja: "カスタムネットワークサービスは IP などの接続情報を処理し、メッセージを保持する可能性があります。", ru: "Пользовательский сетевой сервис обрабатывает данные подключения, например IP, и может хранить сообщения.")
         let body = t(zh: "只发送你确认发出的在线消息和同一接收方近期的线上上下文（最多20条）。本机模式的内容、更旧的未标记记录及其他服务的对话不会上传。不会自动附带健康、专注或任务数据；请勿输入不必要的敏感信息。", en: "Only the online message you choose to send and recent online context for the same recipient (up to 20 messages) are sent. On-device, untagged legacy and other-service history stays local. Health, focus and task records are not attached automatically. Avoid unnecessary sensitive information.", ko: "직접 보낸 온라인 메시지와 같은 수신자의 최근 온라인 대화(최대 20개)만 전송됩니다. 기기 내 대화, 이전 미분류 기록, 다른 서비스 기록은 전송하지 않습니다. 건강·집중·과제 데이터는 첨부되지 않습니다. 민감한 정보 입력을 피하세요.", ja: "送信を確認したオンラインメッセージと同じ送信先の直近のオンライン会話（最大20件）のみ送ります。端末内、送信先未記録、他のサービスの履歴は送られません。健康・集中・タスク情報は自動添付しません。不要な機微情報の入力は避けてください。", ru: "Отправляются только выбранное онлайн-сообщение и недавний онлайн-контекст тому же получателю (до 20 сообщений). Локальные, прежние без отметки и чужие сервису записи не отправляются. Здоровье, фокус и задачи автоматически не добавляются. Избегайте лишних чувствительных данных.")
         let choice = t(zh: "你可以拒绝，继续使用设备端建议，也可在设置撤销。清除本机记录不等于删除已发送内容。", en: "You can decline and use on-device suggestions, or revoke in Settings. Clearing local history does not erase sent content from a service.", ko: "거부하고 기기 내 제안을 이용하거나 설정에서 철회할 수 있습니다. 로컬 삭제는 서버 데이터를 지우지 않습니다.", ja: "拒否して端末内提案を使い続けたり、設定から取り消せます。端末の履歴削除は送信済みの内容を削除するものではありません。", ru: "Можно отказаться и использовать локальные советы или отозвать согласие в настройках. Локальная очистка не удаляет отправленные данные.")
-        return [recipient, endpoint, body, transport, choice].joined(separator: "\n\n")
+        let automaticScope = t(zh: "沐芽先尝试本机模型，仅当无法可靠回答时才考虑联网。授权适用于本次（如有）及以后你主动发送且确有必要的消息；拒绝则提供本机可用建议。", en: "Mori tries on-device models first. Permission applies to this message, if any, and future messages you deliberately send when online help is necessary. Declining keeps available on-device suggestions.", ko: "기기 내 모델을 먼저 사용합니다. 이 메시지와 이후 직접 보낸 메시지 중 온라인 도움이 필요한 경우만 허용합니다. 거부해도 기기 내 제안을 이용할 수 있습니다.", ja: "端末内モデルを優先します。許可は今回のメッセージ（ある場合）と今後自分で送信する必要時のメッセージに適用されます。拒否しても端末内提案を利用できます。", ru: "Сначала используется локальная модель. Согласие относится к этому сообщению, если оно есть, и к будущим отправленным вами сообщениям, когда онлайн-помощь необходима. При отказе доступны локальные советы.")
+        return [automaticScope, recipient, endpoint, body, transport, choice].joined(separator: "\n\n")
     }
     var privacyDataTitle: String { t(zh: "隐私与数据", en: "Privacy & data", ko: "개인 정보 및 데이터", ja: "プライバシーとデータ", ru: "Конфиденциальность и данные") }
     var privacyLocalRecords: String { t(
@@ -516,8 +518,8 @@ struct L10n {
     ) }
     var moriHistoryRetry: String { t(zh: "重试", en: "Retry", ko: "다시 시도", ja: "再試行", ru: "Повторить") }
     var moriHistoryEmpty: String { t(zh: "暂无本机对话记录", en: "No local conversation history", ko: "기기 내 대화 기록 없음", ja: "端末内の会話履歴なし", ru: "Локальная история пуста") }
-    var moriAIConsentAgree: String { t(zh: "同意并发送", en: "Allow and send", ko: "허용하고 보내기", ja: "許可して送信", ru: "Разрешить и отправить") }
-    var moriAIConsentCancel: String { t(zh: "暂不发送", en: "Not now", ko: "지금은 안 함", ja: "今は送信しない", ru: "Не сейчас") }
+    var moriAIConsentAgree: String { t(zh: "允许必要时联网并发送本次消息", en: "Allow when needed and send this message", ko: "필요 시 허용하고 이 메시지 보내기", ja: "必要時に許可し今回のメッセージを送信", ru: "Разрешить при необходимости и отправить сообщение") }
+    var moriAIConsentCancel: String { t(zh: "仅在设备上处理", en: "Keep on-device only", ko: "기기 내에서만 처리", ja: "端末内のみで処理", ru: "Только на устройстве") }
     var moriAIEndpointTitle: String { t(zh: "沐芽 AI 服务地址", en: "Mori AI service URL", ko: "Mori AI 서비스 주소", ja: "Mori AI サービス URL", ru: "Адрес сервиса Mori AI") }
     var moriAIEndpointPlaceholder: String { t(zh: "https://你的 Worker 地址", en: "https://your-worker-url", ko: "https://worker-주소", ja: "https://workerのURL", ru: "https://адрес-worker") }
     var moriAIEndpointHint: String { t(zh: "填写已部署的安全代理地址，不要填写 API Key。", en: "Enter your deployed secure proxy URL. Never enter an API key here.", ko: "배포한 보안 프록시 URL을 입력하세요. API Key는 입력하지 마세요.", ja: "デプロイ済みの安全なプロキシURLを入力してください。API Keyは入力しないでください。", ru: "Укажите URL защищённого прокси. Не вводите сюда API-ключ.") }
@@ -2756,35 +2758,7 @@ private struct MoriHeroFramePreferenceKey: PreferenceKey {
     }
 }
 
-/// Only real touch-driven scrolling changes reading mode. Programmatic
-/// scroll-to-reply, geometry relayout, keyboard and the card animation may
-/// move the offset too, but must not hide the composer.
-private struct MoriReadingScrollObserver: ViewModifier {
-    let onDelta: (CGFloat) -> Void
-    let onEnd: () -> Void
-    @State private var userScrolling = false
-
-    @ViewBuilder
-    func body(content: Content) -> some View {
-        if #available(iOS 18.0, *) {
-            content
-                .onScrollPhaseChange { _, phase in
-                    userScrolling = phase == .interacting
-                    if !userScrolling { onEnd() }
-                }
-                .onScrollGeometryChange(for: CGFloat.self) { geometry in
-                    geometry.contentOffset.y + geometry.contentInsets.top
-                } action: { oldValue, newValue in
-                    if userScrolling { onDelta(newValue - oldValue) }
-                }
-        } else {
-            // On iOS 17, the always reachable native drag/tap handle provides
-            // the same reading mode without intercepting the ScrollView.
-            content
-        }
-    }
-}
-
+// There is no separate reading handle or scroll-driven input collapse.
 private struct MoriHealthMetric: Identifiable {
     let id: String
     let title: String
@@ -2853,10 +2827,19 @@ private struct MoriNativeComposer: UIViewRepresentable {
     @Binding var composing: Bool
     let input: MoriComposerInput
     let available: Bool
+    let dockAllowed: Bool
+    let dockDragging: Bool
+    let dockLeftLabel: String
+    let dockRightLabel: String
     let placeholder: String
     let accentColor: Color
     let colorScheme: ColorScheme
     let onSubmit: () -> Void
+    let onDockStart: () -> Bool
+    let onDockChange: (CGSize) -> Void
+    let onDockEnd: (CGSize) -> Void
+    let onDockCancel: () -> Void
+    let onDockAccessibility: (MoriComposerDockSide) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -2880,6 +2863,16 @@ private struct MoriNativeComposer: UIViewRepresentable {
         view.setContentHuggingPriority(.defaultLow, for: .horizontal)
         view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         view.delegate = context.coordinator
+        // Text taps/selection stay UIKit's own. Only a deliberate hold
+        // on the actual inactive editor can claim a docking gesture.
+        let dock = UILongPressGestureRecognizer(target: context.coordinator,
+                                                action: #selector(Coordinator.handleDock(_:)))
+        dock.minimumPressDuration = 0.36
+        dock.allowableMovement = 14
+        dock.cancelsTouchesInView = true
+        dock.delegate = context.coordinator
+        context.coordinator.dockRecognizer = dock
+        view.addGestureRecognizer(dock)
         configure(view)
         view.text = text
         return view
@@ -2902,9 +2895,18 @@ private struct MoriNativeComposer: UIViewRepresentable {
         // Retain the native selection and identity during both docking and
         // reading. A hidden editor must not intercept touches or VoiceOver.
         if available, input.editor !== view { input.editor = view }
-        view.isUserInteractionEnabled = available
+        // Disabling the same native UITextView while it owns the hold
+        // would cancel the recognizer mid-flight. Keep it alive but do not
+        // enable a new edit while the physical docking gesture is active.
+        view.isUserInteractionEnabled = available || dockDragging
         view.isAccessibilityElement = available
         view.accessibilityElementsHidden = !available
+        if dockAllowed && !view.isFirstResponder {
+            view.accessibilityCustomActions = [
+                UIAccessibilityCustomAction(name: dockLeftLabel, target: context.coordinator, selector: #selector(Coordinator.dockLeft)),
+                UIAccessibilityCustomAction(name: dockRightLabel, target: context.coordinator, selector: #selector(Coordinator.dockRight))
+            ]
+        } else { view.accessibilityCustomActions = nil }
         configure(view)
         // Do not replace marked Chinese/Japanese/etc. IME composition, or
         // reset the user's caret when SwiftUI updates unrelated animation state.
@@ -2932,10 +2934,50 @@ private struct MoriNativeComposer: UIViewRepresentable {
         view.resignFirstResponder()
     }
 
-    final class Coordinator: NSObject, UITextViewDelegate {
+    final class Coordinator: NSObject, UITextViewDelegate, UIGestureRecognizerDelegate {
         var parent: MoriNativeComposer
+        weak var dockRecognizer: UILongPressGestureRecognizer?
+        private var dockOrigin: CGPoint?
 
         init(_ parent: MoriNativeComposer) { self.parent = parent }
+
+        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            guard gestureRecognizer === dockRecognizer, let editor = gestureRecognizer.view as? UITextView else { return true }
+            // While editing, UIKit's native selection, caret and input
+            // method have exclusive ownership of long presses.
+            return parent.dockAllowed && !editor.isFirstResponder && editor.markedTextRange == nil
+        }
+
+        @objc func handleDock(_ gesture: UILongPressGestureRecognizer) {
+            let point = gesture.location(in: gesture.view?.window)
+            switch gesture.state {
+            case .began:
+                guard parent.onDockStart() else { return }
+                dockOrigin = point
+            case .changed, .ended:
+                guard let origin = dockOrigin else { return }
+                let delta = CGSize(width: point.x - origin.x, height: point.y - origin.y)
+                if gesture.state == .ended {
+                    dockOrigin = nil
+                    parent.onDockEnd(delta)
+                } else { parent.onDockChange(delta) }
+            case .cancelled, .failed:
+                if dockOrigin != nil { dockOrigin = nil; parent.onDockCancel() }
+            default: break
+            }
+        }
+
+        @objc func dockLeft() -> Bool {
+            guard parent.dockAllowed else { return false }
+            parent.onDockAccessibility(.leading)
+            return true
+        }
+
+        @objc func dockRight() -> Bool {
+            guard parent.dockAllowed else { return false }
+            parent.onDockAccessibility(.trailing)
+            return true
+        }
 
         func textViewDidBeginEditing(_ textView: UITextView) {
             parent.focused = true
@@ -2985,6 +3027,7 @@ private enum MoriComposerDockSide: Equatable {
 private struct MoriComposerDockGeometry {
     let viewport: CGSize
     let composerHeight: CGFloat
+    let composerRowHeight: CGFloat
     let headerHeight: CGFloat
 
     // Only the parked chrome turns vertical. The original bottom composer
@@ -3001,7 +3044,7 @@ private struct MoriComposerDockGeometry {
         viewport.width >= 168 && viewport.height >= max(160, headerHeight + Self.hitHeight + 6)
     }
     var horizontalLimit: CGFloat { max(0, viewport.width / 2 - 22) }
-    var gripY: CGFloat { max(0, viewport.height - composerHeight + 22) }
+    var gripY: CGFloat { max(0, viewport.height - 8 - composerRowHeight / 2) }
     var safeTop: CGFloat { min(max(38, headerHeight + 35), max(38, viewport.height - 38)) }
     var safeBottom: CGFloat { max(safeTop, viewport.height - 36) }
 
@@ -3056,7 +3099,7 @@ private enum MoriComposerChromeShape {
 /// The pre-iOS 26 material fallback keeps a single matched geometry identity,
 /// but never runs that second animation on top of the native glass match.
 private enum MoriComposerSurface: Hashable {
-    case bottom, edge
+    case bottom
 }
 
 private struct MoriComposerSurfacePreference: PreferenceKey {
@@ -3067,38 +3110,41 @@ private struct MoriComposerSurfacePreference: PreferenceKey {
 }
 
 private struct MoriComposerGlass: View {
-    let docked: Bool
-    let morphing: Bool
+    let cornerRadius: CGFloat
+    let edgeAmount: CGFloat
     let useLiquidGlass: Bool
     let colorScheme: ColorScheme
     let namespace: Namespace.ID
 
     @ViewBuilder
     var body: some View {
-        if docked { surface(Capsule()) }
-        else if #available(iOS 26.0, macOS 26.0, *) { surface(MoriComposerChromeShape.bottom) }
-        else { surface(Capsule()) }
+        if #available(iOS 26.0, macOS 26.0, *) {
+            surface(ConcentricRectangle(corners: .concentric(minimum: .fixed(cornerRadius)), isUniform: false))
+        } else {
+            surface(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+        }
     }
 
     @ViewBuilder
     private func surface<S: Shape>(_ shape: S) -> some View {
+        let edge = min(1, max(0, edgeAmount))
+        let ink = colorScheme == .dark ? Color.white : Color.black
+        // A real slim glass capsule must remain visible over a plain white
+        // or plain black theme, even when the ambient light is at its minimum.
+        let tint = ink.opacity(0.045 + 0.095 * edge)
+        let rim = ink.opacity(0.13 + 0.28 * edge)
         if useLiquidGlass, #available(iOS 26.0, macOS 26.0, *) {
             Color.clear
-                .glassEffect(.regular, in: shape)
+                .glassEffect(.regular.tint(tint), in: shape)
                 .glassEffectID("composer-glass", in: namespace)
-                // Only a real held/docked handoff may morph between
-                // shapes. Reading collapse has no destination shape; an
-                // identity glass transition plus opacity cannot create a
-                // stray system-generated hovering capsule.
-                .glassEffectTransition(morphing ? .matchedGeometry : .identity)
-                .transition(morphing ? .identity : .opacity)
+                .glassEffectTransition(.identity)
+                .overlay(shape.stroke(rim, lineWidth: 1.15).clipShape(shape))
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         } else {
             shape.fill(.ultraThinMaterial)
-                .overlay(shape.fill((colorScheme == .dark ? Color.black : Color.white).opacity(0.32)))
-                .overlay(shape.stroke(Color.primary.opacity(0.16), lineWidth: 1.5).clipShape(shape))
-                .matchedGeometryEffect(id: "composer-glass", in: namespace, properties: .frame)
+                .overlay(shape.fill(tint))
+                .overlay(shape.stroke(rim, lineWidth: 1.15).clipShape(shape))
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }
@@ -3243,9 +3289,7 @@ private struct MoriDetailSpaceView: View {
     let onRequestHealthAccess: () -> Void
     let onDisableHealthAccess: () -> Void
     let healthDisclosureVisible: Bool
-    let aiEndpoint: String
-    @Binding var localMode: Bool
-    @Binding var consentedAIEndpoint: String
+    let authorizationPending: Bool
     let useLiquidGlass: Bool
     let colorScheme: ColorScheme
     @Binding var conversation: [MoriChatMessage]
@@ -3269,9 +3313,6 @@ private struct MoriDetailSpaceView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.redactionReasons) private var moriRedactionReasons
     @Environment(\.focusWallpaperSample) private var moriWallpaperSample
-    @State private var showAIConsent = false
-    @State private var showInvalidAIEndpoint = false
-    @State private var pendingAIAction: PendingAIAction?
     @State private var isPreparingHealthCards = false
     @State private var suctionCenter: CGPoint = .zero
     @State private var isAbsorbingHealthCards = false
@@ -3279,22 +3320,24 @@ private struct MoriDetailSpaceView: View {
     private var healthVisible: Bool { !showingConversation || preparingMessage }
     @State private var healthCardAbsorptionTask: Task<Void, Never>?
     @State private var pendingDelivery: (id: UUID, draft: String)?
-    @State private var readingMotion = MoriReadingMotion()
     @Namespace private var composerDockNamespace
+    @State private var composerDragVelocity = MoriDragVelocity()
+    @State private var composerDragReservedHeight: CGFloat?
+    @State private var composerDragStartRect: CGRect?
+    @State private var composerGlassFlight: MoriSingleGlassFlight?
+    @State private var measuredComposerRowHeight: CGFloat = 60
+    @State private var composerGestureEpoch = UUID()
+    @State private var composerFlightHitDragging = false
     @State private var composerDockSide: MoriComposerDockSide?
     @State private var composerDockFraction: CGFloat = 0.7
     @State private var composerDockViewport = CGSize.zero
     @State private var composerDrag = CGSize.zero
     @State private var composerGripActive = false
-    @State private var composerDeparturePose = MoriComposerDragPose.rest
     @State private var composerDockSettling = false
     @State private var composerHandoffInFlight = false
     @State private var composerDockSettleTask: Task<Void, Never>?
     @State private var composerMarginAtEdge = false
     @GestureState private var composerDockGestureActive = false
-    @State private var suppressGripTapUntil: CFTimeInterval = 0
-    @State private var composerGuideLight = false
-    @AppStorage("mori.composer.dockGuideShown.v1") private var composerDockGuideShown = false
     @State private var healthScrollRequest = 0
     @State private var moriHeaderHeight: CGFloat = 136
     @State private var measuredComposerHeight: CGFloat = 104
@@ -3307,8 +3350,8 @@ private struct MoriDetailSpaceView: View {
     // Reading content margins change only after the actual glass handoff.
     // Measure the real bottom control separately, never a collapsing copy.
     private var moriComposerHeight: CGFloat {
+        if let reserved = composerDragReservedHeight, composerGripActive || composerDockSettling { return reserved }
         if composerDockSide != nil { return composerMarginAtEdge ? 0 : measuredComposerHeight }
-        if !displayedChrome.expanded { return displayedChrome.gripVisible ? 44 : 0 }
         return measuredComposerHeight
     }
     private var moriViewportLayout: FocusMoriViewportGeometry {
@@ -3319,7 +3362,7 @@ private struct MoriDetailSpaceView: View {
     private var composerVisualWidth: CGFloat { moriGrid.visibleWidth(in: composerDockViewport.width) }
     private var composerDragPose: MoriComposerDragPose {
         if composerGripActive { return dockGeometry.pose(composerDrag, contentWidth: composerVisualWidth) }
-        return composerDockSide == nil ? .rest : composerDeparturePose
+        return .rest
     }
     @State private var moriScrollCoverage = FocusScrollEdgeCoverage()
     // Only outside the real foreground controls: the status safe region
@@ -3327,7 +3370,7 @@ private struct MoriDetailSpaceView: View {
     private var moriExteriorFrost: FocusPhysicalEdgeFrost {
         FocusPhysicalEdgeFrost.resolve(topSafe: physicalSafeArea.top, bottomSafe: physicalSafeArea.bottom,
             keyboardFocused: displayedChrome.keyboardFocused,
-            bottomControl: composerDockSide == nil && (displayedChrome.expanded || displayedChrome.gripVisible),
+            bottomControl: composerDockSide == nil && displayedChrome.expanded,
             outsideGap: displayedChrome.expanded ? 8 : 0)
     }
     private var liveChrome: Bool { isPresented && !isClosing }
@@ -3335,7 +3378,6 @@ private struct MoriDetailSpaceView: View {
     /// Retain only the last real layout flags while the native wave exits.
     /// This is not a bitmap, alternate view, fake request, or frozen message.
     private struct ChromePresentation: Equatable {
-        let gripVisible: Bool
         let expanded: Bool
         let keyboardFocused: Bool
         let busy: Bool
@@ -3344,27 +3386,11 @@ private struct MoriDetailSpaceView: View {
     }
     @State private var lastLiveChrome: ChromePresentation?
     private var currentChrome: ChromePresentation {
-        ChromePresentation(gripVisible: !chatInputFocused && !chatBusy && !showAIConsent && composerDockSide == nil,
-                           expanded: composerExpanded, keyboardFocused: chatInputFocused,
+        ChromePresentation(expanded: composerExpanded, keyboardFocused: chatInputFocused,
                            busy: chatBusy, phase: chatPhase, sendEnabled: canSubmitDraft)
     }
     private var displayedChrome: ChromePresentation {
         liveChrome ? currentChrome : (lastLiveChrome ?? currentChrome)
-    }
-
-    private enum PendingAIAction {
-        case send(String, String)
-        case retry(String)
-
-        var endpoint: String {
-            switch self {
-            case .send(_, let endpoint), .retry(let endpoint): return endpoint
-            }
-        }
-    }
-
-    private var verifiedOnlineEndpoint: String? {
-        (try? MoriAIService.normalizedChatURL(endpoint: aiEndpoint))?.absoluteString
     }
 
     private var preparingMessage: Bool {
@@ -3380,7 +3406,7 @@ private struct MoriDetailSpaceView: View {
     }
 
     private var canSubmitDraft: Bool {
-        editorAvailable && historyReady && !chatBusy && !showAIConsent && !composerIsComposing &&
+        editorAvailable && historyReady && !chatBusy && !authorizationPending && !composerIsComposing &&
             MoriAIService.canSend(draftMessage)
     }
 
@@ -3397,7 +3423,7 @@ private struct MoriDetailSpaceView: View {
             .overlay(alignment: .topLeading) {
                 Button {
                     dismissComposerKeyboard()
-                    setComposerHidden(false)
+                    if composerDockSide != nil { restoreComposerFromEdge() }
                     if !conversation.isEmpty || showingConversation {
                         showingConversation.toggle()
                     }
@@ -3496,23 +3522,16 @@ private struct MoriDetailSpaceView: View {
         .onChange(of: composerDockViewport) { _, _ in recoverComposerDockIfNeeded() }
         .onChange(of: dockGeometry.hasRoom) { _, _ in recoverComposerDockIfNeeded() }
         .onChange(of: composerDockGestureActive) { _, active in
-            if liveChrome && !active && composerGripActive { cancelComposerDockDrag() }
-        }
-        .task(id: canGuideComposerDock) {
-            // Retry only when the grip really becomes usable again. Keeping
-            // guideShown out of the task ID lets the light finish fading.
-            guard canGuideComposerDock else {
-                composerGuideLight = false
-                return
+            if !active && composerGripActive {
+                let episode = composerGestureEpoch
+                // SwiftUI can reset a GestureState just before onEnded.
+                // Let the true release choose its target first.
+                Task { @MainActor in
+                    await Task.yield()
+                    if liveChrome && !composerDockGestureActive && composerGripActive &&
+                        composerGestureEpoch == episode { cancelComposerDockDrag() }
+                }
             }
-            guard !composerDockGuideShown else { return }
-            try? await Task.sleep(for: .milliseconds(550))
-            guard !Task.isCancelled, canGuideComposerDock, !composerDockGuideShown else { return }
-            composerDockGuideShown = true
-            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.28)) { composerGuideLight = true }
-            try? await Task.sleep(for: .milliseconds(900))
-            guard !Task.isCancelled else { return }
-            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.28)) { composerGuideLight = false }
         }
         .coordinateSpace(name: "mori-suction-space")
         .onChange(of: currentChrome, initial: true) { _, chrome in
@@ -3531,10 +3550,10 @@ private struct MoriDetailSpaceView: View {
         // same health/history page, grip/reading/dock geometry and cards
         // in place until this real detail view actually disappears.
         .onChange(of: chatInputFocused) { _, focused in
-            if liveChrome && focused { setComposerHidden(false) }
+            if liveChrome && focused && composerDockSide != nil { restoreComposerFromEdge() }
         }
         .onChange(of: chatBusy) { _, busy in
-            if liveChrome && busy { setComposerHidden(false) }
+            if liveChrome && busy && composerDockSide != nil { restoreComposerFromEdge() }
         }
         // The parent owns local persistence even across removal of this
         // detail surface. The health-only initial presentation is unchanged.
@@ -3542,19 +3561,6 @@ private struct MoriDetailSpaceView: View {
             composerDockSettleTask?.cancel()
             composerDockSettleTask = nil
             cancelPendingSuction()
-        }
-        .confirmationDialog(
-            l10n.moriAIConsentDialogTitle,
-            isPresented: $showAIConsent,
-            titleVisibility: .visible
-        ) {
-            Button(l10n.moriAIConsentAgree) { grantAIConsentAndContinue() }
-            Button(l10n.moriAIConsentCancel, role: .cancel) { pendingAIAction = nil }
-        } message: {
-            Text(l10n.moriAIConsentDialogMessage(endpoint: pendingAIAction?.endpoint ?? aiEndpoint))
-        }
-        .alert(l10n.moriInvalidEndpoint, isPresented: $showInvalidAIEndpoint) {
-            Button(l10n.cancel, role: .cancel) {}
         }
     }
 
@@ -3571,8 +3577,6 @@ private struct MoriDetailSpaceView: View {
             isPreparingHealthCards = false
             isAbsorbingHealthCards = false
         }
-        pendingAIAction = nil
-        showAIConsent = false
         dismissComposerKeyboard()
     }
 
@@ -3658,15 +3662,11 @@ private struct MoriDetailSpaceView: View {
             // The only allowed overflow is the measured health-card
             // trajectory toward the actual orb during a real accepted send.
             .scrollClipDisabled(isAbsorbingHealthCards)
-            .scrollDisabled(isAbsorbingHealthCards)
+            .scrollDisabled(isAbsorbingHealthCards || composerGripActive || composerDockGestureActive || composerDockSettling)
             .contentMargins(.top, 8, for: .scrollContent)
             .contentMargins(.bottom, 12, for: .scrollContent)
             .modifier(FocusScrollCoverageObserver(onChange: { moriScrollCoverage = $0 }))
             .focusExteriorScrollEdgesOnly()
-            .modifier(MoriReadingScrollObserver(
-                onDelta: updateReadingScroll,
-                onEnd: { readingMotion.endScroll() }
-            ))
             .onAppear { proxy.scrollTo("mori-health-top", anchor: .top) }
             .onChange(of: isPresented) { _, presented in
                 if presented { proxy.scrollTo("mori-health-top", anchor: .top) }
@@ -3814,16 +3814,19 @@ private struct MoriDetailSpaceView: View {
     }
 
     private var canHideComposer: Bool {
-        liveChrome && !chatInputFocused && !chatBusy && !showAIConsent
+        liveChrome && !chatInputFocused && !chatBusy && !authorizationPending
     }
 
-    private var composerExpanded: Bool {
-        composerDockSide == nil && (!readingMotion.isHidden || chatInputFocused || chatBusy)
-    }
+    private var composerExpanded: Bool { composerDockSide == nil }
 
     private var canGuideComposerDock: Bool {
         isActive && canHideComposer && composerExpanded && !healthDisclosureVisible &&
             dockGeometry.hasRoom && !composerGripActive && !composerDockGestureActive && !composerDockSettling
+    }
+
+    private var dockingPermitted: Bool {
+        canHideComposer && (composerDockSide == nil || composerDockSettling) && dockGeometry.hasRoom &&
+            !composerGripActive && !composerIsComposing
     }
 
     private var composerChromeOverlay: some View {
@@ -3860,42 +3863,59 @@ private struct MoriDetailSpaceView: View {
         }
     }
 
+    private var restingGlassRect: CGRect {
+        MoriSingleGlassGeometry.rest(viewport: composerDockViewport, width: composerVisualWidth,
+                                    rowHeight: measuredComposerRowHeight)
+    }
+
+    private func edgeGlassRect(side: MoriComposerDockSide, fraction: CGFloat) -> CGRect {
+        let center = dockGeometry.visualCenter(side: side, fraction: fraction)
+        return CGRect(x: center.x - MoriComposerDockGeometry.visualWidth / 2,
+                      y: center.y - MoriComposerDockGeometry.visualHeight / 2,
+                      width: MoriComposerDockGeometry.visualWidth,
+                      height: MoriComposerDockGeometry.visualHeight)
+    }
+
+    private func heldGlassRect() -> CGRect {
+        let target = dockGeometry.destination(composerDrag).map { edgeGlassRect(side: $0.0, fraction: $0.1) }
+        return MoriSingleGlassGeometry.held(start: composerDragStartRect ?? restingGlassRect,
+            pose: composerDragPose, destination: target, translationWidth: composerDrag.width,
+            threshold: max(62, composerDockViewport.width * 0.20),
+            travelLimit: dockGeometry.horizontalLimit, viewport: composerDockViewport)
+    }
+
     private func composerMaterialLayer(_ frames: [MoriComposerSurface: Anchor<CGRect>]) -> some View {
         GeometryReader { geometry in
-            ZStack {
-                if let anchor = frames[.bottom], displayedChrome.expanded {
-                    let rect = geometry[anchor]
-                    MoriComposerGlass(docked: false,
-                                      morphing: composerHandoffInFlight || composerGripActive || composerDockGestureActive,
-                                      useLiquidGlass: useLiquidGlass,
-                                      colorScheme: colorScheme, namespace: composerDockNamespace)
-                        .shadow(color: Color.black.opacity(useLiquidGlass ? 0 : (colorScheme == .dark ? 0.16 : 0.06)),
-                                radius: 8, y: 3)
-                        .overlay {
+            TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: composerGlassFlight == nil)) { _ in
+                // This is the SAME material object in all states. No second
+                // conditional glass instance, disappearing matched source,
+                // separate preview capsule or native materialize ghost.
+                let rect = composerGlassFlight?.sample(at: CACurrentMediaTime())
+                    ?? (composerGripActive ? heldGlassRect()
+                        : composerDockSide.map { edgeGlassRect(side: $0, fraction: composerDockFraction) }
+                        ?? frames[.bottom].map { geometry[$0] } ?? restingGlassRect)
+                let edgeAmount = min(1, max(0, (60 - rect.width) / 48))
+                let radius = max(1, min(24, min(rect.width, rect.height) / 2))
+                MoriComposerGlass(cornerRadius: radius, edgeAmount: edgeAmount,
+                                  useLiquidGlass: useLiquidGlass,
+                                  colorScheme: colorScheme, namespace: composerDockNamespace)
+                    .shadow(color: Color.black.opacity(useLiquidGlass ? 0 : (colorScheme == .dark ? 0.16 : 0.06)),
+                            radius: 8, y: 3)
+                    .overlay {
+                        if !composerGripActive && !composerDockSettling && composerDockSide == nil {
                             MoriComposerFocusOutline(focused: displayedChrome.keyboardFocused,
-                                                     gripping: composerGripActive, accent: accentColor)
+                                                     gripping: false, accent: accentColor)
                             if canGuideComposerDock && draftMessage.isEmpty {
                                 MoriComposerLight(ink: composerInk, docked: false)
-                                    .transition(.identity)
                             }
+                        } else if composerDockSide != nil && !composerDockSettling &&
+                                    isActive && canHideComposer && !healthDisclosureVisible {
+                            MoriComposerLight(ink: composerInk, docked: true)
                         }
-                        .frame(width: max(0, rect.width), height: max(0, rect.height))
-                        .position(x: rect.midX, y: rect.midY)
-                }
-                if let anchor = frames[.edge], composerDockSide != nil {
-                    let rect = geometry[anchor]
-                    MoriComposerGlass(docked: true, morphing: true,
-                                      useLiquidGlass: useLiquidGlass,
-                                      colorScheme: colorScheme, namespace: composerDockNamespace)
-                        .overlay {
-                            if isActive && canHideComposer && !healthDisclosureVisible && !composerDockSettling {
-                                MoriComposerLight(ink: composerInk, docked: true)
-                                    .transition(.identity)
-                            }
-                        }
-                        .frame(width: max(0, rect.width), height: max(0, rect.height))
-                        .position(x: rect.midX, y: rect.midY)
-                }
+                    }
+                    .frame(width: max(1, rect.width), height: max(1, rect.height))
+                    .position(x: rect.midX, y: rect.midY)
+                    .opacity(composerDockViewport.width > 0 && composerDockViewport.height > 0 ? 1 : 0)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .adaptiveGlassContainer(useLiquidGlass: useLiquidGlass, spacing: 0)
@@ -3905,95 +3925,145 @@ private struct MoriDetailSpaceView: View {
 
     @ViewBuilder
     private var composerEdgeOverlay: some View {
-        if let side = composerDockSide {
+        if composerDockSettling || composerFlightHitDragging {
+            // Interruption targets the actual moving glass, not its old
+            // or eventual destination. This surface draws nothing.
+            TimelineView(.animation(minimumInterval: 1.0 / 60.0)) { _ in
+                let r = composerGlassFlight?.sample(at: CACurrentMediaTime()) ?? heldGlassRect()
+                Color.clear
+                    .frame(width: max(44, r.width), height: max(44, r.height))
+                    .contentShape(Rectangle())
+                    .gesture(composerDockGesture)
+                    .onTapGesture {
+                        if composerDockSide != nil { restoreComposerFromEdge() }
+                    }
+                    .position(x: r.midX, y: r.midY)
+                    .accessibilityHidden(true)
+            }
+        } else if let side = composerDockSide {
             composerEdgeButton(side: side)
                 .modifier(MoriLiveChromeReveal(settled: liveChrome, progress: revealProgress, start: 0.46, end: 0.96, travel: 0))
                 .position(dockGeometry.center(side: side, fraction: composerDockFraction))
-        } else if composerGripActive, canHideComposer,
-                  let (side, fraction) = dockGeometry.destination(composerDrag) {
-            // Use the exact release destination, including the back-swipe
-            // reserve. Withdraw immediately when the drag leaves the zone.
-            let center = dockGeometry.visualCenter(side: side, fraction: fraction)
-            Capsule()
-                .fill(focusIndicatorInk(for: accentColor, colorScheme: colorScheme, increased: false))
-                .frame(width: MoriComposerDockGeometry.indicatorWidth,
-                       height: MoriComposerDockGeometry.indicatorHeight)
-                .position(center)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-                .transition(.identity)
-        }
-    }
-
-    private func setComposerHidden(_ hidden: Bool) {
-        guard !hidden || canHideComposer else { return }
-        if !hidden, composerDockSide != nil { restoreComposerFromEdge(); return }
-        withAnimation(reduceMotion ? .easeOut(duration: 0.12) : .spring(response: 0.36, dampingFraction: 0.86)) {
-            readingMotion.setHidden(hidden)
         }
     }
 
     private var dockGeometry: MoriComposerDockGeometry {
         MoriComposerDockGeometry(viewport: composerDockViewport,
-            composerHeight: measuredComposerHeight, headerHeight: moriHeaderHeight)
+            composerHeight: measuredComposerHeight, composerRowHeight: measuredComposerRowHeight,
+            headerHeight: moriHeaderHeight)
     }
 
     /// Keep the actual chrome handoff independent of reading scroll layout
     /// and expensive ambient light. A new gesture may interrupt the same ID.
-    private func beginComposerDockSettlement(parked: Bool, handoff: Bool = true) {
+    private func beginComposerDockSettlement(parked: Bool, from: CGRect, to: CGRect,
+                                                velocity: CGSize, handoff: Bool = true) {
         composerDockSettleTask?.cancel()
         composerDockSettleTask = nil
         guard !reduceMotion else {
+            composerGlassFlight = nil
             composerDockSettling = false
             composerHandoffInFlight = false
             composerMarginAtEdge = parked
+            composerDragReservedHeight = nil
             return
         }
         composerDockSettling = true
         composerHandoffInFlight = handoff
+        composerGlassFlight = MoriSingleGlassFlight(from: from, to: to, start: CACurrentMediaTime(),
+            initialVelocity: velocity, viewport: composerDockViewport)
         composerDockSettleTask = Task { @MainActor in
-            do { try await Task.sleep(for: .milliseconds(590)) } catch { return }
+            do { try await Task.sleep(for: .seconds(MoriSingleGlassFlight.duration)) } catch { return }
             guard !Task.isCancelled else { return }
-            withAnimation(.easeOut(duration: 0.16)) {
+            // End on precisely the sampled terminal geometry. Only the
+            // real control fades back; the glass already arrived.
+            withAnimation(.easeOut(duration: 0.14)) {
                 composerDockSettling = false
                 composerHandoffInFlight = false
                 composerMarginAtEdge = parked
+                composerGlassFlight = nil
+                composerDragReservedHeight = nil
             }
             composerDockSettleTask = nil
         }
     }
 
+    @discardableResult
+    private func beginComposerDrag() -> Bool {
+        guard dockingPermitted else { return false }
+        let now = CACurrentMediaTime()
+        // An interrupted settle starts at the same physical presentation
+        // frame, not the old target. No one-frame teleport on reversal.
+        composerDragStartRect = composerGlassFlight?.sample(at: now) ?? restingGlassRect
+        composerFlightHitDragging = composerDockSettling
+        composerDragReservedHeight = moriComposerHeight
+        composerDockSettleTask?.cancel()
+        composerDockSettleTask = nil
+        composerGlassFlight = nil
+        composerDockSettling = false
+        composerHandoffInFlight = false
+        composerMarginAtEdge = false
+        composerDockSide = nil
+        composerGestureEpoch = UUID()
+        composerDrag = .zero
+        composerDragVelocity.reset(at: now)
+        composerGripActive = true
+        HapticCompat.selection()
+        return true
+    }
+
+    private func updateComposerDrag(_ translation: CGSize) {
+        guard composerGripActive else { return }
+        composerDrag = translation
+        composerDragVelocity.observe(translation, at: CACurrentMediaTime())
+    }
+
     private func cancelComposerDockDrag() {
-        if composerGripActive {
-            suppressGripTapUntil = CACurrentMediaTime() + 0.35
-            beginComposerDockSettlement(parked: false, handoff: false)
-        }
-        withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.82)) {
-            composerGripActive = false
-            composerDrag = .zero
-        }
+        guard composerGripActive else { return }
+        let start = heldGlassRect()
+        let target = restingGlassRect
+        beginComposerDockSettlement(parked: false, from: start, to: target, velocity: .zero, handoff: true)
+        composerGripActive = false
+        composerFlightHitDragging = false
+        composerDrag = .zero
+        composerDragStartRect = nil
     }
 
     private func parkComposer(_ translation: CGSize) {
-        suppressGripTapUntil = CACurrentMediaTime() + 0.35
         guard canHideComposer, let destination = dockGeometry.destination(translation) else {
             cancelComposerDockDrag()
             return
         }
-        composerDockGuideShown = true
+        if composerGripActive { updateComposerDrag(translation) }
+        let now = CACurrentMediaTime()
+        let start = composerGripActive ? heldGlassRect() : restingGlassRect
+        let target = edgeGlassRect(side: destination.0, fraction: destination.1)
+        let velocity = composerGripActive ? composerDragVelocity.release(at: now) : .zero
+        if composerDragReservedHeight == nil { composerDragReservedHeight = moriComposerHeight }
         HapticCompat.selection()
-        // Freeze the last actual held pose before changing the native glass
-        // ID's destination. The outgoing source must not simultaneously spring
-        // back to its former bottom position as its shape travels to the edge.
-        composerDeparturePose = composerGripActive
-            ? dockGeometry.pose(composerDrag, contentWidth: composerVisualWidth) : .rest
-        beginComposerDockSettlement(parked: true)
-        withAnimation(reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.83)) {
+        beginComposerDockSettlement(parked: true, from: start, to: target, velocity: velocity)
+        composerGripActive = false
+        composerFlightHitDragging = false
+        composerDockFraction = destination.1
+        composerDockSide = destination.0
+        composerDrag = .zero
+        composerDragStartRect = nil
+    }
+
+    private func finishComposerDrag(_ translation: CGSize) {
+        guard composerGripActive else { return }
+        updateComposerDrag(translation)
+        if dockGeometry.destination(translation) != nil {
+            parkComposer(translation)
+        } else {
+            let now = CACurrentMediaTime()
+            let start = heldGlassRect()
+            let velocity = composerDragVelocity.release(at: now)
+            beginComposerDockSettlement(parked: false, from: start, to: restingGlassRect,
+                                        velocity: velocity, handoff: true)
             composerGripActive = false
-            composerDockFraction = destination.1
-            composerDockSide = destination.0
+            composerFlightHitDragging = false
             composerDrag = .zero
-            readingMotion.setHidden(false)
+            composerDragStartRect = nil
         }
     }
 
@@ -4012,21 +4082,26 @@ private struct MoriDetailSpaceView: View {
     }
 
     private func restoreComposerToBottom(userInitiated: Bool) {
-        // Both explicit and constrained-viewport returns preserve the one
-        // native editor, its draft and selection; never force the keyboard.
+        guard let side = composerDockSide else { return }
         if userInitiated { HapticCompat.selection() }
-        // Reserve returning composer space immediately, not after the
-        // moving glass has already crossed the last visible message.
+        let start = composerGlassFlight?.sample(at: CACurrentMediaTime())
+            ?? edgeGlassRect(side: side, fraction: composerDockFraction)
+        let target = restingGlassRect
+        // Space is reserved before real foreground controls return; moving
+        // material cannot cover the latest readable message after landing.
+        composerDragReservedHeight = measuredComposerHeight
         composerMarginAtEdge = false
-        beginComposerDockSettlement(parked: false)
-        withAnimation(reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.83)) {
-            composerGripActive = false
-            composerDockSide = nil
-            composerDrag = .zero
-            readingMotion.setHidden(false)
-        }
+        beginComposerDockSettlement(parked: false, from: start, to: target, velocity: .zero)
+        composerGripActive = false
+        composerFlightHitDragging = false
+        composerDockSide = nil
+        composerDrag = .zero
+        composerDragStartRect = nil
     }
 
+    /// Padding and empty portions of the real bar share the same drag
+    /// path. Native text and buttons above this background have their own
+    /// hit targets; the UITextView handles its inactive hold itself.
     private var composerDockGesture: some Gesture {
         LongPressGesture(minimumDuration: 0.36, maximumDistance: 14)
             .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .global))
@@ -4037,29 +4112,16 @@ private struct MoriDetailSpaceView: View {
                 }
             }
             .onChanged { value in
-                guard canHideComposer, composerDockSide == nil, dockGeometry.hasRoom else { return }
                 if case .second(true, let drag) = value {
-                    if !composerGripActive {
-                        // Interrupt/re-target a returning material rather than waiting.
-                        composerDockSettleTask?.cancel()
-                        composerDockSettleTask = nil
-                        composerDockSettling = false
-                        composerHandoffInFlight = false
-                        composerMarginAtEdge = false
-                        composerGripActive = true
-                        suppressGripTapUntil = CACurrentMediaTime() + 0.5
-                        HapticCompat.selection()
-                    }
-                    if let drag { composerDrag = drag.translation }
+                    if !composerGripActive { guard beginComposerDrag() else { return } }
+                    if let drag { updateComposerDrag(drag.translation) }
                 }
             }
             .onEnded { value in
                 guard liveChrome else { return }
                 if case .second(true, let drag) = value, let drag {
-                    parkComposer(drag.translation)
-                } else {
-                    cancelComposerDockDrag()
-                }
+                    finishComposerDrag(drag.translation)
+                } else if composerGripActive { cancelComposerDockDrag() }
             }
     }
 
@@ -4069,86 +4131,27 @@ private struct MoriDetailSpaceView: View {
 
     private func composerEdgeButton(side: MoriComposerDockSide) -> some View {
         Button(action: restoreComposerFromEdge) {
-            Capsule()
-                .fill(composerInk.opacity(0.80))
-                .frame(width: MoriComposerDockGeometry.indicatorWidth,
-                       height: MoriComposerDockGeometry.indicatorHeight)
-                .frame(width: MoriComposerDockGeometry.visualWidth,
-                       height: MoriComposerDockGeometry.visualHeight)
-                .anchorPreference(key: MoriComposerSurfacePreference.self, value: .bounds) {
-                    [.edge: $0]
-                }
-                // Physical screen edge, not semantic RTL alignment.
-                .offset(x: side == .leading ? -MoriComposerDockGeometry.visualInset : MoriComposerDockGeometry.visualInset)
+            // The single actual material layer draws the full slim capsule.
+            // This independent transparent physical hit target is not a
+            // second visual line or rounded glass body.
+            Color.clear
                 .frame(width: MoriComposerDockGeometry.hitWidth,
                        height: MoriComposerDockGeometry.hitHeight)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(SpringCapsuleStyle(shape: Rectangle(), pressedScale: reduceMotion ? 1 : 0.95))
+        .buttonStyle(.plain)
         .accessibilityLabel(localized(zh: "恢复消息输入栏", en: "Restore message field", ko: "입력창 복원", ja: "入力欄を戻す", ru: "Вернуть поле ввода"))
         .accessibilityIdentifier("mori.composer.docked")
     }
 
-    private func updateReadingScroll(_ delta: CGFloat) {
-        guard showingConversation, canHideComposer, composerDockSide == nil, !composerGripActive,
-              !composerDockSettling, !conversation.isEmpty else {
-            readingMotion.endScroll()
-            return
-        }
-        if let hidden = readingMotion.observe(delta) {
-            setComposerHidden(hidden)
-        }
-    }
-
-    private var composerHandle: some View {
-        Button {
-            guard CACurrentMediaTime() >= suppressGripTapUntil else { return }
-            setComposerHidden(!readingMotion.isHidden)
-        } label: {
-            Capsule()
-                .fill((composerGuideLight || composerGripActive) ? accentColor : Color.secondary.opacity(0.48))
-                .frame(width: 32, height: 4)
-                .frame(width: 76, height: 44)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(readingMotion.isHidden
-            ? localized(zh: "显示输入栏", en: "Show message field", ko: "입력창 표시", ja: "入力欄を表示", ru: "Показать поле ввода")
-            : localized(zh: "收起输入栏", en: "Hide message field", ko: "입력창 숨기기", ja: "入力欄を隠す", ru: "Скрыть поле ввода"))
-        .accessibilityIdentifier("mori.composer.handle")
-        .accessibilityHint(localized(zh: "长按拖向屏幕边缘，停靠后点一下恢复", en: "Hold and drag to a screen edge, tap to restore", ko: "길게 눌러 화면 가장자리로 끌고 탭하여 복원", ja: "長押しして画面端へ移動し、タップして戻す", ru: "Удерживайте и перетащите к краю экрана, нажмите, чтобы вернуть"))
-        .accessibilityAction(named: localized(zh: "停靠到屏幕左侧", en: "Dock to left edge", ko: "왼쪽에 고정", ja: "左端へ移動", ru: "Закрепить слева")) {
-            parkComposer(CGSize(width: -dockGeometry.horizontalLimit, height: 0))
-        }
-        .accessibilityAction(named: localized(zh: "停靠到屏幕右侧", en: "Dock to right edge", ko: "오른쪽에 고정", ja: "右端へ移動", ru: "Закрепить справа")) {
-            parkComposer(CGSize(width: dockGeometry.horizontalLimit, height: 0))
-        }
-        .simultaneousGesture(composerDockGesture)
-    }
-
     private var chatComposer: some View {
-        VStack(spacing: 0) {
-            if displayedChrome.gripVisible {
-                composerHandle
-                    .opacity(composerHandoffInFlight ? 0 : 1)
-                    .allowsHitTesting(!composerDockSettling)
-                    .accessibilityHidden(composerDockSettling)
-                    .transition(.identity)
-            }
-            // Keep the same UIKit editor and selection. Only the backing glass
-            // moves between the expanded row and the edge control.
-            composerContents
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(height: displayedChrome.expanded ? nil : 0, alignment: .bottom)
-                // Preserve the native editor identity but do not let a
-                // collapsed, zero-height intrinsic row paint outside itself.
-                .opacity(displayedChrome.expanded ? 1 : 0)
-                .allowsHitTesting(liveChrome && composerExpanded && !composerGripActive && !composerDockSettling)
-                .accessibilityHidden(!liveChrome || !composerExpanded || composerDockSettling)
-        }
-        .frame(maxWidth: .infinity)
-        .allowsHitTesting(liveChrome && composerDockSide == nil)
-        .accessibilityHidden(!liveChrome || composerDockSide != nil)
+        composerContents
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(height: displayedChrome.expanded ? nil : 0, alignment: .bottom)
+            .opacity(displayedChrome.expanded ? 1 : 0)
+            .allowsHitTesting(liveChrome && composerExpanded && (!composerDockSettling || composerHandoffInFlight))
+            .accessibilityHidden(!liveChrome || !composerExpanded || composerDockSettling)
+            .frame(maxWidth: .infinity)
     }
 
     private var composerContents: some View {
@@ -4176,37 +4179,8 @@ private struct MoriDetailSpaceView: View {
                 .opacity(composerHandoffInFlight ? 0 : 1)
                 .transition(.identity)
             }
-            // Keep the data-handling note visible at rest, but give the user's
-            // draft more room while the keyboard is presented.
-            if !displayedChrome.keyboardFocused && displayedChrome.expanded {
-                Menu {
-                    Button { localMode = true } label: {
-                        Label(l10n.moriOfflineTitle, systemImage: localMode ? "checkmark" : "iphone")
-                    }
-                    Button { localMode = false } label: {
-                        Label(localized(zh: "联网对话", en: "Online chat", ko: "온라인 대화", ja: "オンライン会話", ru: "Онлайн-чат"), systemImage: !localMode ? "checkmark" : "cloud")
-                    }
-                } label: {
-                    HStack(spacing: 5) {
-                        Text(localMode ? l10n.moriOfflineNote : l10n.moriChatPreparing)
-                            .lineLimit(2)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .multilineTextAlignment(.center)
-                        Image(systemName: "chevron.up.chevron.down")
-                    }
-                    .font(.caption)
-                    .foregroundStyle(colorScheme == .dark ? Color.white.opacity(0.82) : Color.black.opacity(0.75))
-                    .padding(.horizontal, 12)
-                }
-                // This is the required privacy/mode disclosure, not a
-                // decorative accent label. Keep it legible in both themes.
-                .tint(colorScheme == .dark ? Color.white.opacity(0.80) : Color.black.opacity(0.68))
-                .disabled(chatBusy)
-                .accessibilityIdentifier("mori.mode")
-                .opacity(composerHandoffInFlight ? 0 : 1)
-                .transition(.identity)
-            }
-
+            // No model/mode selector or redundant idle label. Recipient
+            // disclosure is available at actual authorization and Settings.
             if draftTooLong && displayedChrome.expanded {
                 Text("\(draftMessage.trimmingCharacters(in: .whitespacesAndNewlines).utf16.count) / \(MoriAIService.maximumMessageUnits)")
                     .font(.caption2.monospacedDigit())
@@ -4221,10 +4195,21 @@ private struct MoriDetailSpaceView: View {
                     composing: $composerIsComposing,
                     input: composerInput,
                     available: editorAvailable,
+                    dockAllowed: dockingPermitted,
+                    dockDragging: composerGripActive,
+                    dockLeftLabel: localized(zh: "停靠到屏幕左侧", en: "Dock to left edge", ko: "왼쪽에 고정", ja: "左端へ移動", ru: "Закрепить слева"),
+                    dockRightLabel: localized(zh: "停靠到屏幕右侧", en: "Dock to right edge", ko: "오른쪽에 고정", ja: "右端へ移動", ru: "Закрепить справа"),
                     placeholder: l10n.moriChatPlaceholder,
                     accentColor: accentColor,
                     colorScheme: colorScheme,
-                    onSubmit: sendMessage
+                    onSubmit: sendMessage,
+                    onDockStart: beginComposerDrag,
+                    onDockChange: updateComposerDrag,
+                    onDockEnd: finishComposerDrag,
+                    onDockCancel: cancelComposerDockDrag,
+                    onDockAccessibility: { side in
+                        parkComposer(CGSize(width: side == .leading ? -dockGeometry.horizontalLimit : dockGeometry.horizontalLimit, height: 0))
+                    }
                 )
                 .layoutPriority(1)
                 .frame(minWidth: 44, maxWidth: .infinity)
@@ -4292,12 +4277,23 @@ private struct MoriDetailSpaceView: View {
             }
             // Real foreground controls wait for the glass to return, rather
             // than appearing in a second place while the material is in flight.
-            .opacity(displayedChrome.expanded && !composerHandoffInFlight ? 1 : 0)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: displayedChrome.expanded && !composerHandoffInFlight)
+            .opacity(displayedChrome.expanded && !composerHandoffInFlight && !composerGripActive ? 1 : 0)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.12),
+                       value: displayedChrome.expanded && !composerHandoffInFlight && !composerGripActive)
             .padding(.horizontal, 15)
             .padding(.vertical, 8)
             // The actual padded row supplies the one native material's
             // geometry; its foreground never enters GlassEffectContainer.
+            .background {
+                Color.clear.contentShape(Rectangle())
+                    .gesture(composerDockGesture)
+                    .allowsHitTesting(dockingPermitted || composerGripActive || composerDockGestureActive)
+            }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                guard composerExpanded, !composerGripActive, !composerDockSettling,
+                      height.isFinite, height > 0 else { return }
+                measuredComposerRowHeight = height
+            }
             .anchorPreference(key: MoriComposerSurfacePreference.self, value: .bounds) {
                 displayedChrome.expanded ? [.bottom: $0] : [:]
             }
@@ -4575,7 +4571,7 @@ private struct MoriDetailSpaceView: View {
     private func sendMessage() {
         // Both Return and the arrow read the live native text. Never send
         // intermediate phonetic input while a candidate is being selected.
-        guard editorAvailable, historyReady, !showAIConsent, !chatBusy, let editor = composerInput.editor,
+        guard editorAvailable, historyReady, !authorizationPending, !chatBusy, let editor = composerInput.editor,
               editor.isUserInteractionEnabled, editor.markedTextRange == nil else { return }
         guard MoriAIService.canSend(editor.text ?? "") else { return }
         // Read the final UIKit value after it has committed any correction,
@@ -4584,13 +4580,6 @@ private struct MoriDetailSpaceView: View {
         guard !editor.isFirstResponder, editor.markedTextRange == nil else { return }
         let message = (editor.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard MoriAIService.canSend(message) else { return }
-        if localMode { performSend(message); return }
-        guard let endpoint = verifiedOnlineEndpoint else { showInvalidAIEndpoint = true; return }
-        guard consentedAIEndpoint == endpoint else {
-            pendingAIAction = .send(message, endpoint)
-            showAIConsent = true
-            return
-        }
         performSend(message)
     }
 
@@ -4601,58 +4590,25 @@ private struct MoriDetailSpaceView: View {
     }
 
     private func retryLastMessage() {
-        guard historyReady, !chatBusy, let latest = conversation.last, latest.role == "user" else { return }
-        if latest.localOnly || localMode {
-            if !latest.localOnly {
-                conversation[conversation.count - 1] = MoriChatMessage(role: "user", content: latest.content, localOnly: true, id: latest.id)
-            }
-            if !trySubmitConversation(), conversation.last?.id == latest.id {
-                conversation[conversation.count - 1] = latest
-            }
-            return
+        guard historyReady, !chatBusy, !authorizationPending, let latest = conversation.last, latest.role == "user" else { return }
+        // An explicit retry starts locally again, never silently replaying an
+        // old endpoint; restore the exact record on a failed submission.
+        if !latest.localOnly {
+            conversation[conversation.count - 1] = MoriChatMessage(role: "user", content: latest.content, localOnly: true, id: latest.id)
         }
-        guard let endpoint = verifiedOnlineEndpoint else { showInvalidAIEndpoint = true; return }
-        guard consentedAIEndpoint == endpoint else {
-            pendingAIAction = .retry(endpoint)
-            showAIConsent = true
-            return
-        }
-        retryOnline(to: endpoint)
-    }
-
-    private func retryOnline(to endpoint: String) {
-        // An explicit retry is permission for this latest message only.
-        // Other old-recipient and untagged messages stay local.
-        guard liveChrome, historyReady, !chatBusy, !localMode,
-              verifiedOnlineEndpoint == endpoint, consentedAIEndpoint == endpoint,
-              let latest = conversation.last, latest.role == "user", !latest.localOnly else { return }
-        conversation[conversation.count - 1] = MoriChatMessage(role: "user", content: latest.content,
-            recipientEndpoint: endpoint, id: latest.id)
         if !trySubmitConversation(), conversation.last?.id == latest.id {
             conversation[conversation.count - 1] = latest
         }
     }
 
-    private func grantAIConsentAndContinue() {
-        guard let action = pendingAIAction else { return }
-        pendingAIAction = nil
-        // The confirmation is bound to the exact recipient displayed.
-        guard liveChrome, historyReady, !localMode, verifiedOnlineEndpoint == action.endpoint else { return }
-        consentedAIEndpoint = action.endpoint
-        switch action {
-        case .send(let message, _): performSend(message)
-        case .retry(let endpoint): retryOnline(to: endpoint)
-        }
-    }
-
     private func performSend(_ message: String) {
-        guard liveChrome, historyReady, !chatBusy, MoriAIService.canSend(message) else { return }
-        let recipient = localMode ? nil : verifiedOnlineEndpoint
-        guard localMode || (recipient != nil && consentedAIEndpoint == recipient) else { return }
+        guard liveChrome, historyReady, !chatBusy, !authorizationPending, MoriAIService.canSend(message) else { return }
         let absorbVisibleCards = !showingConversation
         // The consent dialog may outlive the text it originally described.
         guard draftMessage.trimmingCharacters(in: .whitespacesAndNewlines) == message else { return }
-        let outgoing = MoriChatMessage(role: "user", content: message, localOnly: localMode, recipientEndpoint: recipient)
+        // Every new send starts protected locally; only root's verified
+        // capability and consent gate may mark this exact newest message.
+        let outgoing = MoriChatMessage(role: "user", content: message, localOnly: true)
         // Failed synchronous submission rolls back the exact draft. Once
         // accepted, closing cancels the AI task without erasing sent history.
         pendingDelivery = (outgoing.id, draftMessage)
@@ -5077,6 +5033,15 @@ struct ContentView: View {
     private var moriAppearance: MoriAppearance { MoriAppearance(storedHex: moriColorHex) }
     @AppStorage("focusclock.mori.aiEndpoint.v1") private var moriAIEndpoint: String = ""
     @AppStorage("focusclock.mori.ai.chatConsentEndpoint.v2") private var moriAIConsentedEndpoint: String = ""
+    @AppStorage("focusclock.mori.ai.autoRoutingConsentEndpoint.v1") private var moriAutomaticConsentEndpoint: String = ""
+    private struct PendingMoriAutoConsent {
+        let messageID: UUID?
+        let endpoint: String
+        let decision: MoriOfflineDecision?
+    }
+    @State private var pendingMoriAutoConsent: PendingMoriAutoConsent?
+    @State private var showMoriAutoConsent = false
+    @State private var autoConsentDeclinedThisSession = false
     @AppStorage("zilvzhong.v7.manualReadiness") private var manualReadinessRaw: String = ""
     @AppStorage("zilvzhong.v7.readinessSnapshotJSON") private var readinessSnapshotJSON: String = ""
     @AppStorage("focusclock.mori.individualState.v1") private var moriIndividualStateJSON: String = ""
@@ -5602,9 +5567,9 @@ struct ContentView: View {
     }
 
     private func onlineMoriRequestPermitted(for recipient: String?) -> Bool {
-        MoriAIService.permitsOnlineRequest(localMode: moriOfflineMode,
-            messageRecipient: recipient, configuredEndpoint: resolvedMoriAIEndpoint,
-            consentedEndpoint: moriAIConsentedEndpoint)
+        MoriAutomaticRoutingPolicy.permitsOnline(localOnly: moriOfflineMode,
+            recipient: recipient, configuredEndpoint: resolvedMoriAIEndpoint,
+            consentedEndpoint: moriAIConsentedEndpoint, automaticConsentEndpoint: moriAutomaticConsentEndpoint)
     }
 
     private func invalidateActiveOnlineMoriRequest() {
@@ -5625,7 +5590,9 @@ struct ContentView: View {
     }
 
     private func revokeMoriAIConsent() {
+        moriAutomaticConsentEndpoint = ""
         moriAIConsentedEndpoint = ""
+        moriOfflineMode = true
         UserDefaults.standard.removeObject(forKey: "focusclock.mori.ai.chatConsentEndpoint.v1")
         // A prior service may already have received the request; only
         // future sending and the local in-flight result can be stopped.
@@ -5646,6 +5613,8 @@ struct ContentView: View {
             activeChatTask = nil
             activeChatRecipient = nil
             task?.cancel()
+            pendingMoriAutoConsent = nil
+            showMoriAutoConsent = false
             moriPersistedConversation = []
             moriConversation = []
             moriDraftMessage = ""
@@ -5663,15 +5632,52 @@ struct ContentView: View {
         }
     }
 
-    private func submitMoriConversation() -> Bool {
-        // Check live root state synchronously. The card animation may finish
-        // while close is waiting for its first Metal frame or consent changed.
+    private func requestMoriAutomaticConsentFromSettings() {
+        guard let endpoint = try? MoriAIService.normalizedChatURL(endpoint: resolvedMoriAIEndpoint).absoluteString else { return }
+        pendingMoriAutoConsent = PendingMoriAutoConsent(messageID: nil, endpoint: endpoint, decision: nil)
+        showMoriAutoConsent = true
+    }
+
+    private func finishPendingMoriAutoConsent(decline: Bool) {
+        guard let pending = pendingMoriAutoConsent else { return }
+        pendingMoriAutoConsent = nil
+        showMoriAutoConsent = false
+        autoConsentDeclinedThisSession = true
+        if decline { revokeMoriAIConsent() }
+        if let id = pending.messageID, let decision = pending.decision,
+           moriHistoryReady, moriConversation.last?.id == id, moriConversation.last?.role == "user",
+           moriConversation.last?.localOnly == true, activeChatRequestID == nil {
+            moriConversation.append(MoriChatMessage(role: "assistant", content: decision.text, localOnly: true))
+            _ = persistMoriHistory()
+            moriChatPhase = .idle
+        }
+    }
+
+    private func grantMoriAutomaticConsent() {
+        guard let pending = pendingMoriAutoConsent,
+              pending.endpoint == resolvedMoriAIEndpoint,
+              (try? MoriAIService.normalizedChatURL(endpoint: pending.endpoint).absoluteString) == pending.endpoint else {
+            finishPendingMoriAutoConsent(decline: false); return
+        }
+        pendingMoriAutoConsent = nil
+        showMoriAutoConsent = false
+        // Explicit new scope for this actual recipient, never migration of
+        // an earlier manual model choice.
+        moriAIConsentedEndpoint = pending.endpoint
+        moriAutomaticConsentEndpoint = pending.endpoint
+        moriOfflineMode = false
+        autoConsentDeclinedThisSession = false
+        if let id = pending.messageID, let decision = pending.decision,
+           moriConversation.last?.id == id, moriConversation.last?.localOnly == true {
+            _ = submitMoriConversation(preparedDecision: decision)
+        }
+    }
+
+    private func submitMoriConversation(preparedDecision: MoriOfflineDecision? = nil) -> Bool {
         let endpoint = resolvedMoriAIEndpoint
         guard showMoriSpace, moriSpaceContentVisible, moriTransitionDirection != .closing,
-              moriHistoryReady, moriChatPhase != .thinking, let latest = moriConversation.last, latest.role == "user",
-              latest.localOnly || onlineMoriRequestPermitted(for: latest.recipientEndpoint) else { return false }
-        // Do not accept/upload an outgoing message while its local record
-        // could overwrite inaccessible history or fail to be committed.
+              moriHistoryReady, !showMoriAutoConsent, moriChatPhase != .thinking,
+              let latest = moriConversation.last, latest.role == "user", latest.localOnly else { return false }
         guard persistMoriHistory() else { return false }
         activeChatTask?.cancel()
         let requestID = UUID()
@@ -5679,8 +5685,7 @@ struct ContentView: View {
         moriChatError = nil
         moriChatPhase = .thinking
         let requestMessages = moriConversation
-        let isLocal = latest.localOnly
-        activeChatRecipient = isLocal ? nil : endpoint
+        activeChatRecipient = nil
         let now = Date()
         let recent = records.filter {
             MoriOfflineContext.isRecentSession(completedAt: $0.completedAt, durationSeconds: $0.durationSeconds, now: now)
@@ -5691,32 +5696,75 @@ struct ContentView: View {
             pendingTasks: tasks.filter { !$0.isCompleted }.count,
             knownInterruptionSessions: recent.filter { $0.wasInterrupted != nil }.count)
         let preferredLanguage = l10n.lang.rawValue
-        // Only the immediately preceding actual local assistant output can
-        // shorten a repeated abstention. It never goes to the online branch.
         let previousLocalReply = requestMessages.dropLast().last.flatMap {
             $0.role == "assistant" && $0.localOnly ? $0.content : nil
         }
-
         activeChatTask = Task { @MainActor in
+            var isLocal = true
             do {
                 guard !Task.isCancelled, activeChatRequestID == requestID else { return }
-                guard isLocal || (activeChatRecipient == endpoint && onlineMoriRequestPermitted(for: endpoint)) else {
-                    invalidateActiveOnlineMoriRequest()
-                    return
+                let decision: MoriOfflineDecision
+                if let preparedDecision { decision = preparedDecision }
+                else {
+                    do {
+                        decision = try await MoriOfflineCoach.shared.decision(
+                            question: latest.content, context: offlineContext, preferredLanguage: preferredLanguage,
+                            previousLocalReply: previousLocalReply)
+                    } catch is CancellationError { throw CancellationError() }
+                    catch {
+                        decision = MoriOfflineDecision(text: l10n.moriLocalReplyUnavailable, canAnswerLocally: false)
+                    }
                 }
+                guard !Task.isCancelled, activeChatRequestID == requestID,
+                      moriConversation.last?.id == latest.id, moriConversation.last?.localOnly == true else { return }
+                let route: MoriAutomaticRoutingPolicy.Route = endpoint == resolvedMoriAIEndpoint
+                    ? MoriAutomaticRoutingPolicy.route(canAnswerLocally: decision.canAnswerLocally,
+                        localOnly: moriOfflineMode, configuredEndpoint: endpoint,
+                        consentedEndpoint: moriAIConsentedEndpoint, automaticConsentEndpoint: moriAutomaticConsentEndpoint)
+                    : .local
                 let response: String
-                if isLocal {
-                    response = try await MoriOfflineCoach.shared.reply(
-                        question: requestMessages.last?.content ?? "",
-                        context: offlineContext, preferredLanguage: preferredLanguage,
-                        previousLocalReply: previousLocalReply)
-                } else {
-                    response = try await MoriAIService.reply(endpoint: endpoint, messages: requestMessages)
+                switch route {
+                case .local:
+                    response = decision.text
+                case .requestConsent(let recipient):
+                    // No active model or network while waiting for the
+                    // actual user's first necessary privacy authorization.
+                    if autoConsentDeclinedThisSession { response = decision.text }
+                    else {
+                        pendingMoriAutoConsent = PendingMoriAutoConsent(messageID: latest.id, endpoint: recipient, decision: decision)
+                        activeChatRequestID = nil
+                        activeChatTask = nil
+                        moriChatPhase = .idle
+                        showMoriAutoConsent = true
+                        return
+                    }
+                case .online(let recipient):
+                    guard recipient == endpoint, onlineMoriRequestPermitted(for: recipient) else {
+                        response = decision.text
+                        break
+                    }
+                    let online = MoriChatMessage(role: "user", content: latest.content,
+                        recipientEndpoint: recipient, id: latest.id)
+                    moriConversation[moriConversation.count - 1] = online
+                    guard persistMoriHistory() else {
+                        moriConversation[moriConversation.count - 1] = latest
+                        moriChatError = l10n.moriHistorySaveFailed
+                        moriChatPhase = .failed
+                        activeChatRequestID = nil
+                        activeChatTask = nil
+                        return
+                    }
+                    isLocal = false
+                    activeChatRecipient = recipient
+                    guard !Task.isCancelled, activeChatRequestID == requestID,
+                          activeChatRecipient == endpoint && onlineMoriRequestPermitted(for: endpoint) else {
+                        invalidateActiveOnlineMoriRequest(); return
+                    }
+                    response = try await MoriAIService.reply(endpoint: recipient, messages: moriConversation)
                 }
                 guard !Task.isCancelled, activeChatRequestID == requestID else { return }
                 guard isLocal || (activeChatRecipient == endpoint && onlineMoriRequestPermitted(for: endpoint)) else {
-                    invalidateActiveOnlineMoriRequest()
-                    return
+                    invalidateActiveOnlineMoriRequest(); return
                 }
                 moriConversation.append(MoriChatMessage(role: "assistant", content: response,
                     localOnly: isLocal, recipientEndpoint: isLocal ? nil : endpoint))
@@ -5737,9 +5785,6 @@ struct ContentView: View {
             } catch {
                 guard activeChatRequestID == requestID else { return }
                 if isLocal {
-                    // Core ML/Bundle errors may include local file paths or
-                    // implementation details. Local inference never falls back
-                    // to the network; reflect that privacy choice accurately.
                     moriChatError = l10n.moriLocalReplyUnavailable
                 } else {
                     moriChatError = l10n.moriOnlineError((error as? MoriAIServiceError) ?? .invalidResponse)
@@ -5821,9 +5866,7 @@ struct ContentView: View {
                 readinessSnapshotJSON = ""
             },
             healthDisclosureVisible: showHealthPermissionIntro,
-            aiEndpoint: resolvedMoriAIEndpoint,
-            localMode: $moriOfflineMode,
-            consentedAIEndpoint: $moriAIConsentedEndpoint,
+            authorizationPending: showMoriAutoConsent,
             useLiquidGlass: useLiquidGlass,
             colorScheme: effectiveColorScheme,
             conversation: $moriConversation,
@@ -6023,6 +6066,7 @@ struct ContentView: View {
     }
 
     private func finishMoriClose() {
+        if pendingMoriAutoConsent?.messageID != nil { finishPendingMoriAutoConsent(decline: false) }
         moriCloseWatchdog?.cancel()
         moriCloseWatchdog = nil
         moriTransitionDirection = nil
@@ -6128,12 +6172,19 @@ struct ContentView: View {
         .onChange(of: resolvedMoriAIEndpoint) { _, endpoint in
             // A changed recipient requires new explicit permission
             // before a new send. Editing an invalid URL never sends.
-            if !moriAIConsentedEndpoint.isEmpty && moriAIConsentedEndpoint != endpoint {
+            if let pending = pendingMoriAutoConsent, pending.endpoint != endpoint {
+                finishPendingMoriAutoConsent(decline: false)
+            }
+            if (!moriAIConsentedEndpoint.isEmpty && moriAIConsentedEndpoint != endpoint) ||
+                (!moriAutomaticConsentEndpoint.isEmpty && moriAutomaticConsentEndpoint != endpoint) {
                 revokeMoriAIConsent()
             }
             cancelIncompatibleOnlineMoriRequest()
         }
         .onChange(of: moriAIConsentedEndpoint) { _, _ in
+            cancelIncompatibleOnlineMoriRequest()
+        }
+        .onChange(of: moriAutomaticConsentEndpoint) { _, _ in
             cancelIncompatibleOnlineMoriRequest()
         }
         .onChange(of: accessibilityReduceMotion) { _, reduced in
@@ -6402,6 +6453,23 @@ struct ContentView: View {
         // Present permission disclosure above the full-screen Mori layer as well
         // as the main tab content; attaching it to the hidden main view caused
         // the dialog to be obscured when the user tapped a Mori health card.
+        .confirmationDialog(l10n.moriAIConsentDialogTitle, isPresented: $showMoriAutoConsent, titleVisibility: .visible) {
+            Button(pendingMoriAutoConsent?.messageID == nil ? l10n.moriAutoPermissionAllow : l10n.moriAIConsentAgree,
+                   action: grantMoriAutomaticConsent)
+            Button(l10n.moriAIConsentCancel, role: .cancel) { finishPendingMoriAutoConsent(decline: true) }
+        } message: {
+            Text(l10n.moriAIConsentDialogMessage(endpoint: pendingMoriAutoConsent?.endpoint ?? resolvedMoriAIEndpoint))
+        }
+        .onChange(of: showMoriAutoConsent) { _, shown in
+            if !shown {
+                Task { @MainActor in
+                    await Task.yield()
+                    if !showMoriAutoConsent && pendingMoriAutoConsent != nil {
+                        finishPendingMoriAutoConsent(decline: false)
+                    }
+                }
+            }
+        }
         .confirmationDialog(l10n.moriHistoryClearTitle, isPresented: $showMoriHistoryClearConfirmation, titleVisibility: .visible) {
             Button(l10n.moriHistoryClear, role: .destructive) { clearConfirmedMoriHistory() }
             Button(l10n.cancel, role: .cancel) {}
@@ -8410,36 +8478,34 @@ struct ContentView: View {
                 .focusContentSurface(colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
 
                 VStack(alignment: .leading, spacing: 9) {
-                    Toggle(isOn: $moriOfflineMode) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(l10n.moriOfflineTitle).font(.subheadline.weight(.semibold))
-                            Text(l10n.moriOfflineHint).font(.caption).foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                    .accessibilityIdentifier("mori.offline.toggle")
-                    Divider()
                     Text(l10n.moriAIConsentTitle).font(.subheadline.weight(.semibold))
+                    let permitted = onlineMoriRequestPermitted(for: resolvedMoriAIEndpoint)
                     HStack(spacing: 10) {
-                        Text(moriAIConsentedEndpoint == resolvedMoriAIEndpoint
-                             ? l10n.moriAIConsentGranted
-                             : l10n.moriAIConsentPending)
+                        Text(permitted ? l10n.moriAIConsentGranted : l10n.moriAIConsentPending)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 4)
-                        if !moriAIConsentedEndpoint.isEmpty {
+                        if permitted || !moriAutomaticConsentEndpoint.isEmpty {
                             Button(l10n.moriAIConsentRevoke, action: revokeMoriAIConsent)
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(focusReadableAccent(for: .red, colorScheme: effectiveColorScheme))
-                            .frame(minWidth: 44, minHeight: 44)
-                            .contentShape(Rectangle())
-                            .buttonStyle(.plain)
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(focusReadableAccent(for: .red, colorScheme: effectiveColorScheme))
+                                .frame(minWidth: 44, minHeight: 44)
+                                .contentShape(Rectangle())
+                                .buttonStyle(.plain)
+                        } else {
+                            Button(l10n.moriAutoPermissionAllow, action: requestMoriAutomaticConsentFromSettings)
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(focusReadableAccent(for: accentColor, colorScheme: effectiveColorScheme))
+                                .frame(minWidth: 44, minHeight: 44)
+                                .contentShape(Rectangle())
+                                .buttonStyle(.plain)
+                                .accessibilityIdentifier("mori.auto.consent")
                         }
                     }
                     Text(l10n.moriAIConsentHint)
-                        .font(.caption2)
-                        .foregroundStyle(.tertiary)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     privacyDataDisclosure(ownsPage: ownsPage)
                     Divider()

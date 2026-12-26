@@ -271,12 +271,19 @@ struct MoriOfflineModelCheck {
             let advice = try await coach.reply(question: fixture.text, context: context, preferredLanguage: language == "zh" ? "zh-Hans" : "en")
             require(advice.contains(language == "zh" ? "**10 分钟**" : "**10-minute**"),
                     "\(language) true local reply adapts to observed interruptions")
+            let actualDecision = try await coach.decision(question: fixture.text, context: context,
+                preferredLanguage: language)
+            require(actualDecision.canAnswerLocally && actualDecision.text == advice, "real native CPU model, not synthetic routing, identifies an available local answer")
+
             let outside = language == "zh" ? "今天外面天气怎么样" : "What's the weather today?"
             let outsideIntent = try await coach.classify(outside, language: language)
             require(outsideIntent == .outside, "\(language) known domain-outside input is not invented advice")
             let refused = try await coach.reply(question: outside, context: context, preferredLanguage: language == "zh" ? "zh-Hans" : "en")
             require(refused.contains(language == "zh" ? "不会自动发送到联网服务" : "will not send it online automatically"),
                     "\(language) no silent online fallback for an out-of-domain prompt")
+            let deferred = try await coach.decision(question: outside, context: context, preferredLanguage: language)
+            require(!deferred.canAnswerLocally && deferred.text == refused, "actual native CPU out-of-domain result requests no network by itself")
+
             let follow = try await coach.reply(question: outside, context: context, preferredLanguage: language,
                                                previousLocalReply: refused)
             require(follow != refused && follow.utf16.count < refused.utf16.count,

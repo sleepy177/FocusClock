@@ -1093,6 +1093,19 @@ extension View {
             else { self }
         } else { self }
     }
+    /// A real nested shape resolves its corners against the system-provided
+    /// sheet/screen container, rather than assuming every edge control is
+    /// a separately drawn circle. The press remains a restrained spring.
+    @ViewBuilder
+    func adaptiveConcentricControl(useLiquidGlass: Bool, colorScheme: ColorScheme) -> some View {
+        if useLiquidGlass, #available(iOS 26.0, macOS 26.0, *) {
+            self.glassEffect(.regular, in: ConcentricRectangle(corners: .concentric(minimum: .fixed(12)), isUniform: false))
+        } else {
+            self.adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme,
+                                        cornerRadius: 16, interactive: false)
+        }
+    }
+
     @ViewBuilder
     func adaptiveRoundedSurface(useLiquidGlass: Bool, colorScheme: ColorScheme = .dark, cornerRadius: CGFloat = AppRadius.card, tint: Color? = nil, tintOpacity: Double = 0.16, interactive: Bool = false) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
@@ -2792,12 +2805,12 @@ private struct MoriCloseControl: View {
             Image(systemName: "xmark")
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(.primary)
+                .frame(width: 40, height: 40)
+                .adaptiveConcentricControl(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme)
                 .frame(width: 44, height: 44)
-                .adaptiveCapsuleSurface(useLiquidGlass: useLiquidGlass,
-                    colorScheme: colorScheme, interactive: true)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SpringCapsuleStyle(shape: Rectangle(), pressedScale: 0.94))
         .accessibilityLabel(l10n.moriCloseLabel)
         .accessibilityIdentifier("mori.close")
     }
@@ -3042,8 +3055,20 @@ private enum MoriComposerChromeShape {
 /// Native glass now belongs to one common GlassEffectContainer and one ID.
 /// The pre-iOS 26 material fallback keeps a single matched geometry identity,
 /// but never runs that second animation on top of the native glass match.
+private enum MoriComposerSurface: Hashable {
+    case bottom, edge
+}
+
+private struct MoriComposerSurfacePreference: PreferenceKey {
+    static var defaultValue: [MoriComposerSurface: Anchor<CGRect>] = [:]
+    static func reduce(value: inout [MoriComposerSurface: Anchor<CGRect>], nextValue: () -> [MoriComposerSurface: Anchor<CGRect>]) {
+        value.merge(nextValue(), uniquingKeysWith: { _, next in next })
+    }
+}
+
 private struct MoriComposerGlass: View {
     let docked: Bool
+    let morphing: Bool
     let useLiquidGlass: Bool
     let colorScheme: ColorScheme
     let namespace: Namespace.ID
@@ -3061,7 +3086,12 @@ private struct MoriComposerGlass: View {
             Color.clear
                 .glassEffect(.regular, in: shape)
                 .glassEffectID("composer-glass", in: namespace)
-                .glassEffectTransition(.matchedGeometry)
+                // Only a real held/docked handoff may morph between
+                // shapes. Reading collapse has no destination shape; an
+                // identity glass transition plus opacity cannot create a
+                // stray system-generated hovering capsule.
+                .glassEffectTransition(morphing ? .matchedGeometry : .identity)
+                .transition(morphing ? .identity : .opacity)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         } else {
@@ -3238,6 +3268,7 @@ private struct MoriDetailSpaceView: View {
     @State private var composerIsComposing = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.redactionReasons) private var moriRedactionReasons
+    @Environment(\.focusWallpaperSample) private var moriWallpaperSample
     @State private var showAIConsent = false
     @State private var showInvalidAIEndpoint = false
     @State private var pendingAIAction: PendingAIAction?
@@ -3275,7 +3306,16 @@ private struct MoriDetailSpaceView: View {
     }
     // Reading content margins change only after the actual glass handoff.
     // Measure the real bottom control separately, never a collapsing copy.
-    private var moriComposerHeight: CGFloat { composerMarginAtEdge ? 12 : measuredComposerHeight }
+    private var moriComposerHeight: CGFloat {
+        if composerDockSide != nil { return composerMarginAtEdge ? 0 : measuredComposerHeight }
+        if !displayedChrome.expanded { return displayedChrome.gripVisible ? 44 : 0 }
+        return measuredComposerHeight
+    }
+    private var moriViewportLayout: FocusMoriViewportGeometry {
+        FocusMoriViewportGeometry.resolve(viewport: composerDockViewport,
+            headerHeight: moriHeaderHeight, bottomHeight: moriComposerHeight,
+            keyboardFocused: displayedChrome.keyboardFocused)
+    }
     private var composerVisualWidth: CGFloat { moriGrid.visibleWidth(in: composerDockViewport.width) }
     private var composerDragPose: MoriComposerDragPose {
         if composerGripActive { return dockGeometry.pose(composerDrag, contentWidth: composerVisualWidth) }
@@ -3289,9 +3329,6 @@ private struct MoriDetailSpaceView: View {
             keyboardFocused: displayedChrome.keyboardFocused,
             bottomControl: composerDockSide == nil && (displayedChrome.expanded || displayedChrome.gripVisible),
             outsideGap: displayedChrome.expanded ? 8 : 0)
-    }
-    private var moriContentBottomSafe: CGFloat {
-        FocusScrollEdgeCoverage.composerBottomInset(physicalSafeArea.bottom, keyboardFocused: displayedChrome.keyboardFocused)
     }
     private var liveChrome: Bool { isPresented && !isClosing }
 
@@ -3369,12 +3406,13 @@ private struct MoriDetailSpaceView: View {
                     Image(systemName: showingConversation || conversation.isEmpty ? "heart.text.square" : "bubble.left.and.bubble.right")
                         .font(.system(size: 17, weight: .medium))
                         .foregroundStyle(.primary)
+                        .frame(width: 40, height: 40)
+                        .adaptiveConcentricControl(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme)
                         .frame(width: 44, height: 44)
-                        .adaptiveCapsuleSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, interactive: true)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                 .disabled(chatBusy)
+                .buttonStyle(SpringCapsuleStyle(shape: Rectangle(), pressedScale: 0.94))
+                .disabled(chatBusy)
                 .accessibilityLabel(showingConversation || conversation.isEmpty
                     ? localized(zh: "健康数据", en: "Health metrics", ko: "건강 데이터", ja: "健康データ", ru: "Данные здоровья")
                     : localized(zh: "对话记录", en: "Conversation history", ko: "대화 기록", ja: "会話履歴", ru: "История диалога"))
@@ -3405,16 +3443,19 @@ private struct MoriDetailSpaceView: View {
         ZStack {
             conversationStage
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                // Only scroll content extends to the physical system edge,
-                // never the editor or the keyboard safe area.
-                .ignoresSafeArea(.container, edges: .vertical)
+                // Stable real viewport, bounded between the actual measured
+                // sharp orb/header and the actual keyboard-safe control.
+                // The health-only suction has a narrowly scoped overflow
+                // permission inside conversationStage, not ordinary chat.
+                .padding(.top, moriViewportLayout.top)
+                .padding(.bottom, moriViewportLayout.bottom)
                 .modifier(MoriComponentReveal(progress: revealProgress, start: 0.22, end: 0.82, travel: 13))
             // Frost overlays actual moving messages, but temporarily removes
             // itself for the uninterrupted health-card suction trajectory.
             // Extend the material itself under the status/home safe areas,
             // not the foreground controls. Otherwise its opaque edge starts
             // exactly below the status bar and reads as a hard horizontal cut.
-            if moriScrollCoverage.showsTopMaterial && moriExteriorFrost.top > 0 {
+            if (moriScrollCoverage.showsTopMaterial || moriWallpaperSample != nil) && moriExteriorFrost.top > 0 {
                 FocusFloatingChromeFrost(top: true, coverage: moriScrollCoverage.top)
                     .frame(height: moriExteriorFrost.top)
                     .frame(maxHeight: .infinity, alignment: .top)
@@ -3424,7 +3465,7 @@ private struct MoriDetailSpaceView: View {
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
-            if moriScrollCoverage.showsBottomMaterial && moriExteriorFrost.bottom > 0 {
+            if (moriScrollCoverage.showsBottomMaterial || moriWallpaperSample != nil) && moriExteriorFrost.bottom > 0 {
                 FocusFloatingChromeFrost(top: false, coverage: moriScrollCoverage.bottom)
                     .frame(height: moriExteriorFrost.bottom)
                     .frame(maxHeight: .infinity, alignment: .bottom)
@@ -3535,6 +3576,11 @@ private struct MoriDetailSpaceView: View {
         dismissComposerKeyboard()
     }
 
+    private var moriHeroHeight: CGFloat {
+        FocusMoriViewportGeometry.heroHeight(viewport: composerDockViewport,
+            keyboardFocused: displayedChrome.keyboardFocused)
+    }
+
     private var moriHero: some View {
         ZStack {
             FocusBuddyView(
@@ -3552,7 +3598,7 @@ private struct MoriDetailSpaceView: View {
                 captureTransitionTarget: true,
                 onFirstFrameReady: onHeroFrameReady
             )
-            .frame(width: 142, height: 126)
+            .frame(width: moriHeroHeight * (142 / 126), height: moriHeroHeight)
             .accessibilityIdentifier("mori.detail.orb")
             .opacity(heroVisible ? 1 : 0)
             .scaleEffect(reduceMotion ? 1 : (isAbsorbingHealthCards ? 1.035 : 1))
@@ -3560,7 +3606,7 @@ private struct MoriDetailSpaceView: View {
 
 
         }
-        .frame(width: 146, height: 126)
+        .frame(width: moriHeroHeight * (146 / 126), height: moriHeroHeight)
         .background {
             GeometryReader { proxy in
                 let frame = proxy.frame(in: .named("mori-suction-space"))
@@ -3609,13 +3655,13 @@ private struct MoriDetailSpaceView: View {
             }
             .scrollBounceBehavior(.basedOnSize, axes: .vertical)
             .scrollDismissesKeyboard(.interactively)
-            .scrollClipDisabled(preparingMessage)
+            // The only allowed overflow is the measured health-card
+            // trajectory toward the actual orb during a real accepted send.
+            .scrollClipDisabled(isAbsorbingHealthCards)
             .scrollDisabled(isAbsorbingHealthCards)
-            .contentMargins(.top, moriHeaderHeight + moriExteriorFrost.top, for: .scrollContent)
-            .contentMargins(.bottom, moriComposerHeight + moriContentBottomSafe, for: .scrollContent)
-            .modifier(FocusScrollCoverageObserver(topClearance: moriHeaderHeight,
-                bottomClearance: max(0, moriComposerHeight - (displayedChrome.expanded ? 8 : 0)),
-                onChange: { moriScrollCoverage = $0 }))
+            .contentMargins(.top, 8, for: .scrollContent)
+            .contentMargins(.bottom, 12, for: .scrollContent)
+            .modifier(FocusScrollCoverageObserver(onChange: { moriScrollCoverage = $0 }))
             .focusExteriorScrollEdgesOnly()
             .modifier(MoriReadingScrollObserver(
                 onDelta: updateReadingScroll,
@@ -3803,7 +3849,58 @@ private struct MoriDetailSpaceView: View {
             composerEdgeOverlay
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-        .adaptiveGlassContainer(useLiquidGlass: useLiquidGlass, spacing: 0)
+        // SwiftUI's GlassEffectContainer can lift a glass background out
+        // of its original draw order to composite/morph it. Keep the real
+        // UITextView, placeholder, send/stop and keyboard dismiss in a
+        // separate foreground tree; only the material is in this container.
+        .backgroundPreferenceValue(MoriComposerSurfacePreference.self) { frames in
+            composerMaterialLayer(frames)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+
+    private func composerMaterialLayer(_ frames: [MoriComposerSurface: Anchor<CGRect>]) -> some View {
+        GeometryReader { geometry in
+            ZStack {
+                if let anchor = frames[.bottom], displayedChrome.expanded {
+                    let rect = geometry[anchor]
+                    MoriComposerGlass(docked: false,
+                                      morphing: composerHandoffInFlight || composerGripActive || composerDockGestureActive,
+                                      useLiquidGlass: useLiquidGlass,
+                                      colorScheme: colorScheme, namespace: composerDockNamespace)
+                        .shadow(color: Color.black.opacity(useLiquidGlass ? 0 : (colorScheme == .dark ? 0.16 : 0.06)),
+                                radius: 8, y: 3)
+                        .overlay {
+                            MoriComposerFocusOutline(focused: displayedChrome.keyboardFocused,
+                                                     gripping: composerGripActive, accent: accentColor)
+                            if canGuideComposerDock && draftMessage.isEmpty {
+                                MoriComposerLight(ink: composerInk, docked: false)
+                                    .transition(.identity)
+                            }
+                        }
+                        .frame(width: max(0, rect.width), height: max(0, rect.height))
+                        .position(x: rect.midX, y: rect.midY)
+                }
+                if let anchor = frames[.edge], composerDockSide != nil {
+                    let rect = geometry[anchor]
+                    MoriComposerGlass(docked: true, morphing: true,
+                                      useLiquidGlass: useLiquidGlass,
+                                      colorScheme: colorScheme, namespace: composerDockNamespace)
+                        .overlay {
+                            if isActive && canHideComposer && !healthDisclosureVisible && !composerDockSettling {
+                                MoriComposerLight(ink: composerInk, docked: true)
+                                    .transition(.identity)
+                            }
+                        }
+                        .frame(width: max(0, rect.width), height: max(0, rect.height))
+                        .position(x: rect.midX, y: rect.midY)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .adaptiveGlassContainer(useLiquidGlass: useLiquidGlass, spacing: 0)
+        }
+        .opacity(liveChrome ? 1 : MoriComponentReveal.fraction(progress: revealProgress, start: 0.46, end: 0.96))
     }
 
     @ViewBuilder
@@ -3918,6 +4015,9 @@ private struct MoriDetailSpaceView: View {
         // Both explicit and constrained-viewport returns preserve the one
         // native editor, its draft and selection; never force the keyboard.
         if userInitiated { HapticCompat.selection() }
+        // Reserve returning composer space immediately, not after the
+        // moving glass has already crossed the last visible message.
+        composerMarginAtEdge = false
         beginComposerDockSettlement(parked: false)
         withAnimation(reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.83)) {
             composerGripActive = false
@@ -3975,15 +4075,8 @@ private struct MoriDetailSpaceView: View {
                        height: MoriComposerDockGeometry.indicatorHeight)
                 .frame(width: MoriComposerDockGeometry.visualWidth,
                        height: MoriComposerDockGeometry.visualHeight)
-                .background {
-                    MoriComposerGlass(docked: true, useLiquidGlass: useLiquidGlass,
-                                      colorScheme: colorScheme, namespace: composerDockNamespace)
-                }
-                .overlay {
-                    if isActive && canHideComposer && !healthDisclosureVisible && !composerDockSettling {
-                        MoriComposerLight(ink: composerInk, docked: true)
-                            .transition(.identity)
-                    }
+                .anchorPreference(key: MoriComposerSurfacePreference.self, value: .bounds) {
+                    [.edge: $0]
                 }
                 // Physical screen edge, not semantic RTL alignment.
                 .offset(x: side == .leading ? -MoriComposerDockGeometry.visualInset : MoriComposerDockGeometry.visualInset)
@@ -4047,6 +4140,9 @@ private struct MoriDetailSpaceView: View {
             composerContents
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(height: displayedChrome.expanded ? nil : 0, alignment: .bottom)
+                // Preserve the native editor identity but do not let a
+                // collapsed, zero-height intrinsic row paint outside itself.
+                .opacity(displayedChrome.expanded ? 1 : 0)
                 .allowsHitTesting(liveChrome && composerExpanded && !composerGripActive && !composerDockSettling)
                 .accessibilityHidden(!liveChrome || !composerExpanded || composerDockSettling)
         }
@@ -4099,7 +4195,7 @@ private struct MoriDetailSpaceView: View {
                         Image(systemName: "chevron.up.chevron.down")
                     }
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(colorScheme == .dark ? Color.white.opacity(0.82) : Color.black.opacity(0.75))
                     .padding(.horizontal, 12)
                 }
                 // This is the required privacy/mode disclosure, not a
@@ -4137,7 +4233,7 @@ private struct MoriDetailSpaceView: View {
                     if draftMessage.isEmpty {
                         Text(l10n.moriChatPlaceholder)
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(colorScheme == .dark ? Color.white.opacity(0.80) : Color.black.opacity(0.72))
                             .lineLimit(1)
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)
@@ -4200,25 +4296,11 @@ private struct MoriDetailSpaceView: View {
             .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: displayedChrome.expanded && !composerHandoffInFlight)
             .padding(.horizontal, 15)
             .padding(.vertical, 8)
-            // Glass is the background, never an interactive host covering
-            // the native text field and send control. The focus outline
-            // supplies the material response to actual text input.
-            .background {
-                if displayedChrome.expanded {
-                    MoriComposerGlass(docked: false, useLiquidGlass: useLiquidGlass,
-                                      colorScheme: colorScheme, namespace: composerDockNamespace)
-                }
+            // The actual padded row supplies the one native material's
+            // geometry; its foreground never enters GlassEffectContainer.
+            .anchorPreference(key: MoriComposerSurfacePreference.self, value: .bounds) {
+                displayedChrome.expanded ? [.bottom: $0] : [:]
             }
-            .overlay {
-                MoriComposerFocusOutline(focused: displayedChrome.keyboardFocused,
-                                         gripping: composerGripActive, accent: accentColor)
-                if canGuideComposerDock && draftMessage.isEmpty {
-                    MoriComposerLight(ink: composerInk, docked: false)
-                        .transition(.identity)
-                }
-            }
-            .shadow(color: Color.black.opacity(useLiquidGlass ? 0 : (colorScheme == .dark ? 0.16 : 0.06)),
-                    radius: 8, y: 3)
         }
         .padding(.horizontal, moriGrid.horizontalMargin)
         .padding(.top, displayedChrome.keyboardFocused || displayedChrome.busy ? 9 : 0)
@@ -4476,7 +4558,8 @@ private struct MoriDetailSpaceView: View {
         // there is no fake gloss or additional glass layer on every metric.
         tile.focusContentSurface(colorScheme: colorScheme, cornerRadius: 18,
                                  stableCompositing: true)
-            .modifier(MoriPortalOptics(progress: revealProgress, source: portalSource, viewport: portalViewport))
+            .modifier(MoriPortalOptics(progress: revealProgress, source: portalSource, viewport: portalViewport,
+                                       transparentTile: true))
     }
 
     private func localized(zh: String, en: String, ko: String, ja: String, ru: String) -> String {
@@ -4720,6 +4803,7 @@ private struct MoriCardWarp: AnimatableModifier {
         let budget = CGSize(width: max(384, size.width + pad.width + 8),
                             height: max(384, size.height + pad.height + 8))
         return content
+            .compositingGroup()
             .padding(.horizontal, pad.width)
             .padding(.vertical, pad.height)
             .layerEffect(ShaderLibrary.default.moriCardSuction(
@@ -5057,6 +5141,9 @@ struct ContentView: View {
     }
     @Namespace private var statsDetailNamespace
     @State private var statsDetailRoute: StatsDetailRoute?
+    // Keep the source appearance unchanged until the system has completed
+    // its actual return to that date (including an interrupted dismissal).
+    @State private var pendingStatsSelection: Date?
     private var timelineDetailActive: Bool { statsDetailRoute != nil || !timelinePath.isEmpty }
     @State private var confirmDeleteBgID: String? = nil
     @State private var bgGalleryReady = false
@@ -5297,12 +5384,19 @@ struct ContentView: View {
     private func openStatsDayDetail(_ date: Date) {
         guard !timelineDetailActive else { return }
         let day = Calendar.current.startOfDay(for: date)
-        selectedStatsDetailDate = day
+        pendingStatsSelection = day
         detailScrollCoverage = FocusScrollEdgeCoverage()
         statsDetailRoute = StatsDetailRoute(date: day)
     }
 
+    private func completeStatsDayDismissal() {
+        if let pendingStatsSelection { selectedStatsDetailDate = pendingStatsSelection }
+        pendingStatsSelection = nil
+        detailScrollCoverage = FocusScrollEdgeCoverage()
+    }
+
     private func resetStatsDayPresentation() {
+        pendingStatsSelection = nil
         statsDetailRoute = nil
     }
 
@@ -5597,6 +5691,11 @@ struct ContentView: View {
             pendingTasks: tasks.filter { !$0.isCompleted }.count,
             knownInterruptionSessions: recent.filter { $0.wasInterrupted != nil }.count)
         let preferredLanguage = l10n.lang.rawValue
+        // Only the immediately preceding actual local assistant output can
+        // shorten a repeated abstention. It never goes to the online branch.
+        let previousLocalReply = requestMessages.dropLast().last.flatMap {
+            $0.role == "assistant" && $0.localOnly ? $0.content : nil
+        }
 
         activeChatTask = Task { @MainActor in
             do {
@@ -5609,7 +5708,8 @@ struct ContentView: View {
                 if isLocal {
                     response = try await MoriOfflineCoach.shared.reply(
                         question: requestMessages.last?.content ?? "",
-                        context: offlineContext, preferredLanguage: preferredLanguage)
+                        context: offlineContext, preferredLanguage: preferredLanguage,
+                        previousLocalReply: previousLocalReply)
                 } else {
                     response = try await MoriAIService.reply(endpoint: endpoint, messages: requestMessages)
                 }
@@ -6106,12 +6206,48 @@ struct ContentView: View {
         handleTick()
     }
 
+    @State private var wallpaperViewport: CGRect = .zero
+
     var body: some View {
-        if #available(iOS 27.1, *) {
-            reservedViewportRoot
-        } else {
-            presentedRoot
+        Group {
+            if #available(iOS 27.1, *) {
+                reservedViewportRoot
+            } else {
+                presentedRoot
+            }
         }
+        .background {
+            // Measure the actual full window independently of the keyboard,
+            // navigation host, modal sheet and any Duo reserved pane.
+            GeometryReader { geometry in
+                Color.clear
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+                        if frame.width > 0 && frame.height > 0 { wallpaperViewport = frame }
+                    }
+            }
+            .ignoresSafeArea(.all)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+        .background { pageBackdrop }
+        .environment(\.focusWallpaperSample, currentWallpaperSample)
+    }
+
+    private var currentWallpaperSample: FocusWallpaperSample? {
+#if canImport(UIKit)
+        guard let photo = activeBackgroundPhoto, photo.id == activeBgImageID,
+              !activeBgImageID.isEmpty, !wallpaperViewport.isEmpty else { return nil }
+        return FocusWallpaperSample(image: Image(uiImage: photo.image), window: wallpaperViewport,
+                                    userBlur: CGFloat(bgImageBlur))
+#else
+        return nil
+#endif
+    }
+
+    private var detailWallpaperSample: FocusWallpaperSample? {
+        guard var sample = currentWallpaperSample else { return nil }
+        sample.veil = effectiveColorScheme == .dark ? Color(white: 0.23).opacity(0.62) : Color.white.opacity(0.56)
+        return sample
     }
 
     /// Use the current system's local active regions, not a phone model or
@@ -6126,7 +6262,7 @@ struct ContentView: View {
                 occlusions: geometry.reservedRegions(kind: .occlusion).filter(\.isActive).map(\.frame),
                 dockEdge: focusVerticalDockEdge)
             ZStack {
-                if layout.isConstrained { pageBackdrop }
+                // The shared window backdrop already spans the unused pane.
                 presentedRoot
                     .padding(.top, layout.top)
                     .padding(.bottom, layout.bottom)
@@ -6180,6 +6316,7 @@ struct ContentView: View {
                         .zIndex(1)
                     moriDetailSpaceView(viewport: transitionGeometry.frame(in: .global),
                                         physicalSafeArea: transitionGeometry.safeAreaInsets)
+                        .environment(\.focusWallpaperSample, detailWallpaperSample)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .allowsHitTesting(moriSpaceContentVisible && !moriWaveIsActive)
                         .accessibilityHidden(!moriSpaceContentVisible || moriWaveIsActive)
@@ -6375,21 +6512,23 @@ struct ContentView: View {
                 ZStack {
                     dockPages(profile: profile)
                         .environment(\.focusChromeMargins, FocusChromeMargins(
-                            top: floatingHeaderHeight + outerGeo.safeAreaInsets.top,
-                            bottom: dockHeight + FocusScrollEdgeCoverage.composerBottomInset(outerGeo.safeAreaInsets.bottom,
-                                keyboardFocused: mottoFocused || endpointFocused),
+                            top: 8, bottom: 8,
                             horizontal: profile.horizontalMargin,
-                            topClearance: floatingHeaderHeight, bottomClearance: dockHeight))
+                            topClearance: 0, bottomClearance: 0))
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .ignoresSafeArea(.container, edges: .vertical)
-                    if coverage.showsTopMaterial && frost.top > 0 {
+                        // A margin inside a ScrollView does not reserve the
+                        // actual foreground control while it is scrolled.
+                        // Give the content its own unobstructed viewport.
+                        .padding(.top, floatingHeaderHeight)
+                        .padding(.bottom, dockHeight)
+                    if (coverage.showsTopMaterial || currentWallpaperSample != nil) && frost.top > 0 {
                         FocusFloatingChromeFrost(top: true, coverage: coverage.top)
                             .frame(height: frost.top)
                             .frame(maxHeight: .infinity, alignment: .top)
                             .ignoresSafeArea(.container, edges: .top)
                             .allowsHitTesting(false)
                     }
-                    if coverage.showsBottomMaterial && frost.bottom > 0 {
+                    if (coverage.showsBottomMaterial || currentWallpaperSample != nil) && frost.bottom > 0 {
                         FocusFloatingChromeFrost(top: false, coverage: coverage.bottom)
                             .frame(height: frost.bottom)
                             .frame(maxHeight: .infinity, alignment: .bottom)
@@ -6453,11 +6592,10 @@ struct ContentView: View {
                     timelineDestination(route, profile: profile)
                 }
             }
-            // Keep the same backdrop behind the navigation host itself,
-            // including during its native modal presentation and return.
-            .background { pageBackdrop }
+            // The single outer backdrop shares the exact image transform
+            // with this navigation surface, even at the physical safe edges.
         }
-        .sheet(item: $statsDetailRoute) { route in
+        .sheet(item: $statsDetailRoute, onDismiss: completeStatsDayDismissal) { route in
             statsDayPresentation(date: route.date)
                 .focusNavigationDestination(route.id, in: statsDetailNamespace, enabled: !accessibilityReduceMotion)
         }
@@ -6679,15 +6817,24 @@ struct ContentView: View {
 #if canImport(UIKit)
             if let photo = activeBackgroundPhoto, photo.id == activeBgImageID, !activeBgImageID.isEmpty {
                 GeometryReader { geo in
+                    let local = geo.frame(in: .global)
+                    let sample = FocusWallpaperGeometry.resolve(window: wallpaperViewport, local: local)
+                    // Every real backdrop uses the same window-sized aspect
+                    // fill, not a second safe-area-sized crop. The image is
+                    // not stored or read a second time.
                     Image(uiImage: photo.image).resizable().scaledToFill()
-                        .frame(width: geo.size.width, height: geo.size.height)
-                        .blur(radius: bgImageBlur).scaleEffect(bgImageBlur > 0 ? 1.06 : 1.0).clipped()
+                        .frame(width: sample.width, height: sample.height)
+                        .blur(radius: bgImageBlur)
+                        .scaleEffect(bgImageBlur > 0 ? 1.06 : 1.0)
+                        .clipped()
+                        .position(x: sample.midX, y: sample.midY)
                 }
             } else { themeCanvas }
 #else
             themeCanvas
 #endif
         }.animation(.easeInOut(duration: 0.4), value: accentColor)
+        .clipped()
     }
 
     private var moriThemeBackdrop: some View {
@@ -7376,6 +7523,7 @@ struct ContentView: View {
                     }
                 }
                 .padding(16)
+                .containerShape(RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
                 .background {
                     // The visible date control is the navigation source, not an
                     // empty background that may have no renderable snapshot.
@@ -7429,7 +7577,7 @@ struct ContentView: View {
                 }
                 .buttonStyle(.plain)
                 .focusInsightNavigationSource(Calendar.current.startOfDay(for: statsAnchorDate),
-                                              in: statsDetailNamespace, enabled: !accessibilityReduceMotion)
+                                              in: statsDetailNamespace, enabled: !accessibilityReduceMotion, cornerRadius: 12)
                 .accessibilityHint(l10n.statsDayDetailHint)
                 .accessibilityIdentifier("insights.day.detail")
             } else {
@@ -7445,8 +7593,8 @@ struct ContentView: View {
                 Image(systemName: "chevron.left")
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.primary)
-                    .frame(width: 30, height: 30)
-                    .adaptiveCapsuleSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, interactive: true)
+                    .frame(width: 34, height: 34)
+                    .adaptiveConcentricControl(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme)
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
@@ -7456,8 +7604,8 @@ struct ContentView: View {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(Color.primary.opacity(canShiftStatsForward ? 1.0 : 0.3))
-                    .frame(width: 30, height: 30)
-                    .adaptiveCapsuleSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, interactive: true)
+                    .frame(width: 34, height: 34)
+                    .adaptiveConcentricControl(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme)
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
@@ -7536,10 +7684,9 @@ struct ContentView: View {
                     }
                     .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(SpringCapsuleStyle(shape: Rectangle(), pressedScale: 0.98))
                 .focusInsightNavigationSource(Calendar.current.startOfDay(for: date),
-                                                      in: statsDetailNamespace, enabled: !accessibilityReduceMotion)
-                .focusSurfacePulse(accent: accentColor, cornerRadius: AppRadius.card)
+                                              in: statsDetailNamespace, enabled: !accessibilityReduceMotion, cornerRadius: 12)
                 .accessibilityLabel("\(date.formatted(.dateTime.weekday(.wide).month().day().locale(currentLocale))) · \(l10n.formatShortDuration(total)) · \(l10n.taskSessionCount(dayRecords.count))")
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
@@ -7601,6 +7748,12 @@ struct ContentView: View {
                                             Circle().strokeBorder(Color.primary.opacity(0.22), lineWidth: 1)
                                         }
                                     }
+                                    // The real visible date circle (not its
+                                    // oversized transparent grid cell) is
+                                    // the native source in both directions.
+                                    .focusInsightNavigationSource(Calendar.current.startOfDay(for: date),
+                                        in: statsDetailNamespace, enabled: !accessibilityReduceMotion,
+                                        cornerRadius: dayDiameter / 2)
                                 HStack(spacing: 2) {
                                     ForEach(0..<min(dayRecords.count, 3), id: \.self) { _ in
                                         Circle()
@@ -7619,10 +7772,7 @@ struct ContentView: View {
                             .frame(height: rowHeight)
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
-                        .focusInsightNavigationSource(Calendar.current.startOfDay(for: date),
-                                                      in: statsDetailNamespace, enabled: !accessibilityReduceMotion)
-                        .focusSurfacePulse(accent: accentColor, cornerRadius: AppRadius.card)
+                        .buttonStyle(SpringCapsuleStyle(shape: Rectangle(), pressedScale: 0.96))
                         .accessibilityLabel("\(date.formatted(.dateTime.year().month(.wide).day().weekday(.wide).locale(currentLocale))) · \(l10n.taskSessionCount(dayRecords.count)) · \(l10n.formatShortDuration(total))")
                         .accessibilityAddTraits(isSelected ? .isSelected : [])
                     } else {
@@ -7716,10 +7866,28 @@ struct ContentView: View {
         }
     }
 
+    @ViewBuilder
+    private func legacyStatsEdgeReturn<Content: View>(_ content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            // The native zoom presentation owns its interactive gesture. A
+            // second simultaneous full-page drag competed with its cancel /
+            // dismissal and retargeted the same sheet in the recording.
+            content
+        } else {
+            content.simultaneousGesture(DragGesture(minimumDistance: 20, coordinateSpace: .local)
+                .onEnded { value in
+                    guard value.startLocation.x <= 22,
+                          value.translation.width > 72,
+                          value.translation.width > abs(value.translation.height) * 1.35 else { return }
+                    statsDetailRoute = nil
+                })
+        }
+    }
+
     private func statsDayPresentation(date: Date) -> some View {
         // The same system sheet + matched transition source/destination used
         // by New Task. No duplicate card, cropped overlay or whole-page fade.
-        GeometryReader { geometry in
+        let surface = GeometryReader { geometry in
             let profile = DeviceLayoutProfile.resolve(width: geometry.size.width, height: geometry.size.height,
                                                       hSize: horizontalSizeClass)
             let headerHeight: CGFloat = timerTextSize.isAccessibilitySize ? 72 : 50
@@ -7728,14 +7896,13 @@ struct ContentView: View {
             ZStack {
                 statsDayDetailScreen(date: date, profile: profile)
                     .environment(\.focusChromeMargins, FocusChromeMargins(horizontal: profile.horizontalMargin))
-                    .contentMargins(.top, headerHeight + 16 + frost.top, for: .scrollContent)
-                    .contentMargins(.bottom, frost.bottom, for: .scrollContent)
-                    .modifier(FocusScrollCoverageObserver(topClearance: headerHeight + 16,
-                        onChange: { detailScrollCoverage = $0 }))
+                    .contentMargins(.top, 12, for: .scrollContent)
+                    .contentMargins(.bottom, 8, for: .scrollContent)
+                    .modifier(FocusScrollCoverageObserver(onChange: { detailScrollCoverage = $0 }))
                     .focusExteriorScrollEdgesOnly()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .ignoresSafeArea(.container, edges: .vertical)
-                if detailScrollCoverage.showsTopMaterial && frost.top > 0 {
+                    .padding(.top, headerHeight)
+                if (detailScrollCoverage.showsTopMaterial || currentWallpaperSample != nil) && frost.top > 0 {
                     FocusFloatingChromeFrost(top: true, coverage: detailScrollCoverage.top)
                         .frame(height: frost.top)
                         .frame(maxHeight: .infinity, alignment: .top)
@@ -7743,7 +7910,7 @@ struct ContentView: View {
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
-                if detailScrollCoverage.showsBottomMaterial && frost.bottom > 0 {
+                if (detailScrollCoverage.showsBottomMaterial || currentWallpaperSample != nil) && frost.bottom > 0 {
                     FocusFloatingChromeFrost(top: false, coverage: detailScrollCoverage.bottom)
                         .frame(height: frost.bottom)
                         .frame(maxHeight: .infinity, alignment: .bottom)
@@ -7757,22 +7924,17 @@ struct ContentView: View {
                     .frame(height: headerHeight)
             }
         }
-        .background { pageBackdrop }
+        // A single native presentation background shares the window image
+        // coordinates. Do not put a second independently cropped photo card
+        // inside the system's moving rounded sheet.
+        .presentationBackground { pageBackdrop }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
-        // Retain the outer-edge return gesture without intercepting row
-        // swipes. Dismissal still uses the system's matched transition.
-        .simultaneousGesture(DragGesture(minimumDistance: 20, coordinateSpace: .local)
-            .onEnded { value in
-                guard value.startLocation.x <= 22,
-                      value.translation.width > 72,
-                      value.translation.width > abs(value.translation.height) * 1.35 else { return }
-                statsDetailRoute = nil
-            })
         .accessibilityAction(.escape) { statsDetailRoute = nil }
         .environment(\.locale, currentLocale)
         .preferredColorScheme(effectivePreferredColorScheme)
         .tint(accentColor)
+        return legacyStatsEdgeReturn(surface)
     }
 
     private func statsDetailBackControl() -> some View {
@@ -7780,12 +7942,12 @@ struct ContentView: View {
             Image(systemName: "chevron.left")
                 .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(.primary)
+                .frame(width: 40, height: 40)
+                .adaptiveConcentricControl(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme)
                 .frame(width: 44, height: 44)
-                .adaptiveCapsuleSurface(useLiquidGlass: useLiquidGlass,
-                                        colorScheme: effectiveColorScheme, interactive: true)
-                .contentShape(Circle())
+                .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SpringCapsuleStyle(shape: Rectangle(), pressedScale: 0.94))
         .accessibilityLabel(l10n.secondaryBackLabel)
         .accessibilityIdentifier("insights.detail.back")
     }

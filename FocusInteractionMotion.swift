@@ -360,9 +360,55 @@ extension View {
     }
 }
 
-/// Fixed, layered backdrop blur above real scrolling content. Unlike a
-/// viewport mask, it does not erase or cut off the rows; the title and
-/// tab controls are separate sharp foreground layers.
+/// The original selected image, in the same actual physical window
+/// coordinates used by the theme. No screenshot, captured UI or new file.
+struct FocusWallpaperSample {
+    let image: Image
+    let window: CGRect
+    let userBlur: CGFloat
+    var veil: Color? = nil
+
+    func layer(extraBlur: CGFloat) -> some View {
+        GeometryReader { geometry in
+            let local = geometry.frame(in: .global)
+            let radius = userBlur + extraBlur
+            // Crop an overscanned source region *before* blurring, so a
+            // narrow status/home strip does not allocate a second full
+            // screen offscreen blur texture. Samples retain window origin.
+            let crop = FocusWallpaperGeometry.blurCrop(window: window, local: local, radius: radius)
+            let sample = FocusWallpaperGeometry.resolve(window: window, local: crop)
+            ZStack {
+                ZStack {
+                    image.resizable().scaledToFill()
+                        .frame(width: sample.width, height: sample.height)
+                        .scaleEffect(userBlur > 0 ? 1.06 : 1.0)
+                        .clipped()
+                        .position(x: sample.midX, y: sample.midY)
+                }
+                .frame(width: crop.width, height: crop.height)
+                .clipped()
+                .blur(radius: radius, opaque: true)
+                .position(x: crop.midX - local.minX, y: crop.midY - local.minY)
+                if let veil { veil }
+            }
+        }
+        .clipped()
+    }
+}
+
+private struct FocusWallpaperSampleKey: EnvironmentKey {
+    static let defaultValue: FocusWallpaperSample? = nil
+}
+extension EnvironmentValues {
+    var focusWallpaperSample: FocusWallpaperSample? {
+        get { self[FocusWallpaperSampleKey.self] }
+        set { self[FocusWallpaperSampleKey.self] = newValue }
+    }
+}
+
+/// Fixed, layered backdrop blur in the measured exterior strip. No row,
+/// editor or title is masked. A selected photo is blurred in its actual
+/// original window coordinates rather than tinted by a gray material plate.
 struct FocusFloatingChromeFrost: View {
     enum Boundary { case top, bottom, leading, trailing }
     let boundary: Boundary
@@ -377,6 +423,7 @@ struct FocusFloatingChromeFrost: View {
     }
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.focusWallpaperSample) private var wallpaper
     private var edge: UnitPoint {
         switch boundary {
         case .top: return .top
@@ -396,12 +443,30 @@ struct FocusFloatingChromeFrost: View {
 
     var body: some View {
         ZStack {
-            if coverage <= 0 {
+            if coverage <= 0 && wallpaper == nil {
                 Color.clear
             } else if reduceTransparency {
                 Rectangle().fill(scheme == .dark ? Color.black : Color.white)
                     .mask(LinearGradient(colors: [.black, .black, .clear],
                                          startPoint: edge, endPoint: inner))
+            } else if let wallpaper {
+                // Two real radii over identical pixels, with continuous
+                // zero-alpha inner edges. Only these decorative photo
+                // layers are masked, never the actual control/content.
+                wallpaper.layer(extraBlur: 7)
+                    .mask(LinearGradient(stops: [
+                        .init(color: .black, location: 0),
+                        .init(color: .black.opacity(0.68), location: 0.38),
+                        .init(color: .black.opacity(0.20), location: 0.77),
+                        .init(color: .clear, location: 1)
+                    ], startPoint: edge, endPoint: inner))
+                wallpaper.layer(extraBlur: 18)
+                    .mask(LinearGradient(stops: [
+                        .init(color: .black, location: 0),
+                        .init(color: .black.opacity(0.55), location: 0.32),
+                        .init(color: .clear, location: 0.84),
+                        .init(color: .clear, location: 1)
+                    ], startPoint: edge, endPoint: inner))
             } else {
                 Rectangle().fill(.ultraThinMaterial)
                     .mask(LinearGradient(stops: [
@@ -419,7 +484,7 @@ struct FocusFloatingChromeFrost: View {
                     ], startPoint: edge, endPoint: inner))
             }
         }
-        .opacity(Double(min(1, max(0, coverage))))
+        .opacity(Double(min(1, max(wallpaper == nil ? 0 : 0.28, coverage))))
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
@@ -608,15 +673,23 @@ private struct FocusInsightNavigationSource: ViewModifier {
     let date: Date
     let namespace: Namespace.ID
     let enabled: Bool
+    let cornerRadius: CGFloat
 
+    @ViewBuilder
     func body(content: Content) -> some View {
-        content.focusNavigationSource(date, in: namespace, enabled: ownsPage && enabled)
+        if #available(iOS 18.0, *), ownsPage && enabled {
+            // Configure the system's own interpolated source shape; this
+            // is not a clipping overlay on the live destination content.
+            content.matchedTransitionSource(id: date, in: namespace) {
+                $0.clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            }
+        } else { content }
     }
 }
 
 extension View {
     func focusInsightNavigationSource(_ date: Date, in namespace: Namespace.ID,
-                                      enabled: Bool) -> some View {
-        modifier(FocusInsightNavigationSource(date: date, namespace: namespace, enabled: enabled))
+                                      enabled: Bool, cornerRadius: CGFloat) -> some View {
+        modifier(FocusInsightNavigationSource(date: date, namespace: namespace, enabled: enabled, cornerRadius: cornerRadius))
     }
 }

@@ -398,7 +398,7 @@ jobs:
               "Mori uses a genuine restrained native dome sweep with zero emitted dots, independent of direct Dock pages": all(x in wave for x in (
                   "DistortionWavePalette(", "s.particleCount = 0", "s.gatherDots = 0", "s.hairlineOpacity = 0", "s.strength = 0.44",
                   "MoriWaveMask: View, Animatable", "MoriWaveOverlay: View, Animatable", "ShaderLibrary.default.moriPortalLens("))
-                  and all(x in metal for x in ("float band = (r - radius) / 64.0", "half4 softA = layer.sample", "float pulse = exp(-band * band) * energy"))
+                  and all(x in metal for x in ("float band = (r - radius) / 64.0", "half4 softA = moriOpticalSample", "float pulse = exp(-band * band) * energy"))
                   and "guard moriOverlayFrameReady, moriTargetFrame != .zero else" in app and "guard reversing || moriOverlayFrameReady else" in app,
               "assistant Markdown regression": "testAssistantMarkdownPreservesChineseAndReadableBullets" in video_tests and "MoriMarkdownDisplay.formatted" in app,
 
@@ -478,7 +478,7 @@ jobs:
                   and "decoded?.error" not in ai_service and "error.localizedDescription" not in ai_service
                   and all(x in app for x in ("func moriOnlineError(_ error: MoriAIServiceError)",
                       "moriChatError = l10n.moriOnlineError((error as? MoriAIServiceError) ?? .invalidResponse)", "case .responseTooLarge:", "case 429:"))),
-              "Mori composer stays keyboard-safe over live scrolling content and exterior-only frost": "private var moriChromeHeader: some View" in app and ".contentMargins(.top, moriHeaderHeight + moriExteriorFrost.top, for: .scrollContent)" in app and ".contentMargins(.bottom, moriComposerHeight + moriContentBottomSafe, for: .scrollContent)" in app and "FocusScrollEdgeCoverage.composerBottomInset(physicalSafeArea.bottom, keyboardFocused: displayedChrome.keyboardFocused)" in app and "testComposerFrostDoesNotTreatKeyboardAsHomeIndicator" in interaction_tests and "physicalSafeArea: transitionGeometry.safeAreaInsets" in app and "if !showingConversation {" in app and "Opening an empty composer must not put the first health title behind the orb." in visual_tests and "coverage: moriScrollCoverage.bottom" in app and ".focusSoftScrollEdges(top: 20, bottom: 28" not in app and "chatComposer" in app,
+              "Mori composer stays keyboard-safe with an actual unobstructed content viewport and exterior-only frost": "private var moriChromeHeader: some View" in app and ".padding(.top, moriViewportLayout.top)" in app and ".padding(.bottom, moriViewportLayout.bottom)" in app and "FocusMoriViewportGeometry.resolve(viewport: composerDockViewport" in app and ".contentMargins(.top, 8, for: .scrollContent)" in chat_stage and ".contentMargins(.bottom, 12, for: .scrollContent)" in chat_stage and ".ignoresSafeArea(.container, edges: .vertical)" not in chat_stage and "testComposerFrostDoesNotTreatKeyboardAsHomeIndicator" in interaction_tests and "physicalSafeArea: transitionGeometry.safeAreaInsets" in app and "if !showingConversation {" in app and "Opening an empty composer must not put the first health title behind the orb." in visual_tests and "coverage: moriScrollCoverage.bottom" in app and ".focusSoftScrollEdges(top: 20, bottom: 28" not in app and "chatComposer" in app,
               "Mori composer manually docks and returns with one native glass identity, real dragged pose and independent handoff": all(x in app for x in (
                   "private struct MoriComposerDockGeometry", "LongPressGesture(minimumDuration: 0.36", ".sequenced(before: DragGesture(minimumDistance: 0",
                   "composerDockSide = destination.0", "composerDrag = drag.translation", "dockGeometry.pose(composerDrag, contentWidth: composerVisualWidth)",
@@ -486,7 +486,7 @@ jobs:
                   "mori.composer.docked", "MoriNativeComposer(", 'glassEffectID("composer-glass", in: namespace)',
                   'matchedGeometryEffect(id: "composer-glass"', ".adaptiveGlassContainer(useLiquidGlass: useLiquidGlass, spacing: 0)",
                   "composerDeparturePose = composerGripActive", "composerHandoffInFlight", "acceptingMeasurement ? geometry.size.height : nil",
-                  "composerMarginAtEdge ? 12 : measuredComposerHeight", "composerDockSettleTask?.cancel()", "composerGuideLight",
+                  "composerMarginAtEdge ? 0 : measuredComposerHeight", "composerDockSettleTask?.cancel()", "composerGuideLight",
                   "composerDockSide == nil, !composerGripActive")) and app.count('matchedGeometryEffect(id: "composer-glass"') == 1
                   and app.count('glassEffectID("composer-glass"') == 1 and "MoriComposerDragPose.resolve" in app,
               "Mori dock safely returns on a measured live viewport losing room without disturbing the editor": all(x in app for x in (
@@ -673,7 +673,7 @@ jobs:
                   "if closing { cancelPendingSuction(preservePresentation: true) }", "conversation.last?.id == pending.id",
                   "pendingDelivery?.id == outgoing.id", "guard showMoriSpace, moriSpaceContentVisible, moriTransitionDirection != .closing",
                   "latest.localOnly || onlineMoriRequestPermitted(for: latest.recipientEndpoint)")),
-              "Mori travelling chrome hands off to native editable controls with passive glass and real health hit target": all(x in app for x in ("private struct MoriLiveChromeReveal: ViewModifier", "private var liveChrome: Bool", ".modifier(MoriLiveChromeReveal(settled: liveChrome", ".frame(minHeight: 44)", "Glass is the background, never an interactive host covering")) and all(x in visual_tests for x in ("local-reopened-mori-before-hit-assertions", "healthButton.frame.width, 43.5", "healthButton.frame.height, 43.5", "Actual online composer must be hittable after the particle reveal.")),
+              "Mori travelling chrome hands off to native editable controls with passive glass and real health hit target": all(x in app for x in ("private struct MoriLiveChromeReveal: ViewModifier", "private var liveChrome: Bool", ".modifier(MoriLiveChromeReveal(settled: liveChrome", ".frame(minHeight: 44)", "composerMaterialLayer(frames)")) and all(x in visual_tests for x in ("local-reopened-mori-before-hit-assertions", "healthButton.frame.width, 43.5", "healthButton.frame.height, 43.5", "Actual online composer must be hittable after the particle reveal.")),
               "three-line chat draft": all(t in app for t in ("let minHeight = max(44, ceil(font.lineHeight + verticalInsets))", "ceil(3 * font.lineHeight + verticalInsets)", "min(maxHeight, max(minHeight, ceil(natural)))", "view.isScrollEnabled = true")),
               "Mori editable region is one actual UIKit text view with native focus and IME handling": all(x in app for x in ("private struct MoriNativeComposer: UIViewRepresentable", 'view.accessibilityIdentifier = "mori.composer"', "view.isAccessibilityElement = true", "view.markedTextRange == nil && view.text != text", "textView.markedTextRange == nil", "view.resignFirstResponder()", "3 * font.lineHeight", "MoriNativeComposer(")) and app.count('"mori.composer"') == 1 and "app.textViews.matching(identifier: id)" in visual_tests and "Native editable surface itself must own the full touch target." in visual_tests,
               "Mori pearl sphere and oval eyes consist of real stable points and per-site light without separate analytic core": all(x in metal for x in ("float2 faceCoord = (orbPosition - anchor) * physical", "float3 porcelain = mix", "float3 bodyColor = mix(porcelain", "const float3 eyeColor", "mix(eyeColor, thoughtEyeInk, coalescence)", "out.color = float4(color, density)", "packedRadius")) and "MoriParticleDesign.bodyPoint" in swift and "MoriParticleDesign.eyePoint" in swift and "guard u * u + v * v <= 1" in swift and "isCore" not in metal and "isSurfaceEye" not in metal and "stationarySurface" not in metal and "coreDissolve" not in metal and "testMoriPackedParticleSitesCoverTheOrbWithoutCore" in video_tests and "testMoriEyesAreDenseDeterministicOvalParticleSites" in video_tests,
@@ -692,8 +692,40 @@ jobs:
               "Single quiet timer ring without extra waves": "FocusDialVisual(" in app and "animatesTick" in dial and "FocusDialWave" not in dial and "TimelineView(" not in dial and ".focusSurfacePulse(" not in app.split("private var actionButtons:", 1)[1].split("timer.primary", 1)[0],
               "Five editable fields follow keyboard focus instead of tap beams": app.count(".focusFieldOutline(") == 2 and app.count("MoriComposerFocusOutline(focused:") == 1 and tasks.count(".focusFieldOutline(") == 2 and "FocusTapBeam" not in interaction and ".focusTapBeam(" not in app + tasks and "testOnlyFocusedFieldShowsOutline" in interaction_tests,
               "explicit confirmation before deletion": ".confirmationDialog(Text(resolvedRowAccessibilityLabel)" in app and "privacyAccessibilityLabel : rowAccessibilityLabel" in app and "Button(role: .destructive)" in app and "onConfirmDelete()" in app and "confirming = true" in app,
-              "Floating chrome uses the physical exterior edge instead of masking content": "FocusFloatingChromeFrost" in app and "FocusChromeMargins" in app and app.count(".focusMainScrollMargins()") >= 4 and ".focusMainScrollMargins()" in tasks and "contentMargins(.vertical" in interaction and "FocusScrollEdgeCoverage.resolve" in interaction and "geometry.contentOffset.y" in interaction and "geometry.containerSize.height" in interaction and "coverage: coverage.bottom" in app and "if coverage.showsTopMaterial" in app and "if coverage.showsBottomMaterial" in app and "XCTAssertFalse(short.showsTopMaterial)" in interaction_tests and "topClearance: floatingHeaderHeight, bottomClearance: dockHeight" in app and ".frame(height: frost.top)" in app and ".frame(height: frost.bottom)" in app and ".frame(height: moriExteriorFrost.top)" in app and ".frame(height: moriExteriorFrost.bottom)" in app and "moriFrostFeather" not in app and "Host physical exterior frost" in compact_host and app.count(".focusExteriorScrollEdgesOnly()") == 2 and ".scrollEdgeEffectHidden(true, for: .vertical)" in interaction,
-              "Date detail uses New Task's system zoom sheet with actual route identity": all(t in app for t in (".sheet(item: $statsDetailRoute)", ".focusNavigationDestination(route.id, in: statsDetailNamespace", "StatsDetailRoute(date: day)", ".background { pageBackdrop }", "insights.detail.records", "insights.detail.back")) and "FocusInsightMorphSurface(progress:" not in app and "statsDetailProgress" not in app,
+              "Floating chrome uses the physical exterior edge instead of masking content": "FocusFloatingChromeFrost" in app and "FocusChromeMargins" in app and app.count(".focusMainScrollMargins()") >= 4 and ".focusMainScrollMargins()" in tasks and "contentMargins(.vertical" in interaction and "FocusScrollEdgeCoverage.resolve" in interaction and "geometry.contentOffset.y" in interaction and "geometry.containerSize.height" in interaction and "coverage: coverage.bottom" in app and "if (coverage.showsTopMaterial || currentWallpaperSample != nil)" in app and "if (coverage.showsBottomMaterial || currentWallpaperSample != nil)" in app and "XCTAssertFalse(short.showsTopMaterial)" in interaction_tests and ".padding(.top, floatingHeaderHeight)" in app and ".padding(.bottom, dockHeight)" in app and ".frame(height: frost.top)" in app and ".frame(height: frost.bottom)" in app and ".frame(height: moriExteriorFrost.top)" in app and ".frame(height: moriExteriorFrost.bottom)" in app and "moriFrostFeather" not in app and "Host physical exterior frost" in compact_host and app.count(".focusExteriorScrollEdgesOnly()") == 2 and ".scrollEdgeEffectHidden(true, for: .vertical)" in interaction,
+              "Actual recorded UI: separate glass-only composition and one reachable editor, no normal chat overflow": (all(x in app for x in (
+                  "MoriComposerSurfacePreference", ".backgroundPreferenceValue(MoriComposerSurfacePreference.self)", "private func composerMaterialLayer(",
+                  "displayedChrome.expanded ? [.bottom: $0] : [:]", "[.edge: $0]", ".opacity(displayedChrome.expanded ? 1 : 0)",
+                  "composerMarginAtEdge = false", "MoriNativeComposer(", "mori.keyboard.dismiss", "mori.send"))
+                  and "MoriNativeComposer(" not in app[app.index("private func composerMaterialLayer("):app.index("private var composerEdgeOverlay")]
+                  and "MoriComposerGlass(" not in app[app.index("private var composerContents"):app.index("private var healthMetricsSection")]
+                  and ".scrollClipDisabled(isAbsorbingHealthCards)" in chat_stage
+                  and "Host recorded chrome geometry" in compact_host),
+              "Actual recorded UI: all photo surfaces share the physical image transform, with real photo edge blur and no row mask": (
+                  all(x in app for x in ("wallpaperViewport", "FocusWallpaperGeometry.resolve(window: wallpaperViewport, local: local)",
+                      ".position(x: sample.midX, y: sample.midY)", ".environment(\\.focusWallpaperSample, currentWallpaperSample)",
+                      ".environment(\\.focusWallpaperSample, detailWallpaperSample)", ".presentationBackground { pageBackdrop }"))
+                  and all(x in interaction for x in ("struct FocusWallpaperSample", "wallpaper.layer(extraBlur: 7)",
+                      "wallpaper.layer(extraBlur: 18)", "FocusWallpaperGeometry.resolve(window: window, local:", ".blur(radius: radius, opaque: true)", "FocusWallpaperGeometry.blurCrop(window: window, local: local, radius: radius)"))
+                  and "same absolute crop across safe region" in compact_host),
+              "Actual recorded UI: finite health tiles use transparent overscan and no edge-clamp replication": (
+                  "transparentTile: true" in health_tile and "FocusMoriPortalSampling.tileOverscan" in wave
+                  and ".padding(-pad)" in wave and "moriOpticalSample" in metal and "return half4(0.0)" in metal
+                  and "moriOpticalSample(layer, source, lo, hi, finiteTile)" in metal
+                  and "moriOpticalSample(layer, base, lo, hi, true)" in metal
+                  and "transparent raster pad exceeds actual shader taps" in compact_host),
+              "Actual recorded UI: date uses one system zoom and stable source, no second modern drag or extra tap flash": (
+                  "pendingStatsSelection = day" in app and "completeStatsDayDismissal" in app and "legacyStatsEdgeReturn(surface)" in app
+                  and ".presentationBackground { pageBackdrop }" in app and "cornerRadius: dayDiameter / 2" in app
+                  and "adaptiveConcentricControl" in app and "ConcentricRectangle(corners: .concentric(minimum: .fixed(12))" in app
+                  and "if #available(iOS 18.0, *)" in app[app.index("private func legacyStatsEdgeReturn"):app.index("private func statsDayPresentation")]
+                  and ".clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))" in interaction),
+              "Actual recorded UI: useful local follow-up without online fallback or fabricated task action": (
+                  "previousLocalReply: previousLocalReply" in app and "$0.role == \"assistant\" && $0.localOnly" in app
+                  and "MoriOfflineNotice.outOfDomainFollowUp" in offline_coach and "taskEditorAdvice" in offline_coach
+                  and "repeated out-of-domain response is a short concrete clarification" in offline_host
+                  and "task request offers the real editor without pretending a write" in offline_host),
+              "Date detail uses New Task's system zoom sheet with actual route identity": all(t in app for t in (".sheet(item: $statsDetailRoute, onDismiss: completeStatsDayDismissal)", ".focusNavigationDestination(route.id, in: statsDetailNamespace", "StatsDetailRoute(date: day)", ".background { pageBackdrop }", "insights.detail.records", "insights.detail.back")) and "FocusInsightMorphSurface(progress:" not in app and "statsDetailProgress" not in app,
               "Owner-approved direct Dock pages keep their identity and theme without a wave, fade or inherited animation": (
                   "FocusDirectDockState(initial: DockTab.timer)" in app and "withTransaction(transaction) { _ = dockSelection.select(tab) }" in app
                   and "transaction.disablesAnimations = true" in app
@@ -706,7 +738,7 @@ jobs:
                   and "testRapidDirectDockSelectionKeepsMountedIdentityWithoutCompletion" in interaction_tests
                   and "testDirectDockSelectionMaintainsUnvisitedAndSecondaryOwnership" in interaction_tests),
 
-              "All three Insight date sources match the native destination, only on active Dock page": app.count(".focusInsightNavigationSource(") == 3 and "content.focusNavigationSource(date, in: namespace, enabled: ownsPage && enabled)" in interaction and 'focusNavigationSource("task-create"' in tasks and 'focusNavigationDestination("task-create"' in tasks,
+              "All three Insight date sources match the native destination, only on active Dock page": app.count(".focusInsightNavigationSource(") == 3 and "content.matchedTransitionSource(id: date, in: namespace)" in interaction and "ownsPage && enabled" in interaction and 'focusNavigationSource("task-create"' in tasks and 'focusNavigationDestination("task-create"' in tasks,
               "GPU work retains one stable population and one vertex per real site for packed flight and radial thought": all(x in swift for x in ("particleBatch", "drawPrimitives(type: .point", "vertexCount: 1", "configureDrawableScale")) and all(x not in swift for x in ("surfaceBatch", "motionBatch", "thoughtBatch")) and "[[point_size]]" in metal and "[[point_coord]]" in metal and "testIntactMoriFlightEndpointsAndRoundedThinkingTicks" in video_tests and "testDelayedDrawableStillTraversesIntactFlightInBothDirections" in video_tests and "waitForMoriEndpoint()" in app,
               "Mori renderer ownership waits for actual completed frame": "command.addCompletedHandler" in swift and "waitForMoriFrame { moriOverlayFrameReady" in app and "waitForMoriFrame { moriTargetFrameReady }" in app and "waitForMoriFrame { moriSourceFrameReady }" in app,
               "Focused field outline preserves accessible accent hue": "focusIndicatorInk" in interaction and "testFocusIndicatorKeepsThemeHueAndNonTextContrast" in interaction_tests,
@@ -807,7 +839,7 @@ jobs:
                   and chat_stage.index("conversationMessages") > chat_stage.index("LazyVStack(spacing: 20)")
                   and chat_stage.count("proxy.scrollTo(last.id, anchor: .top)") == 2
                   and ".scrollDismissesKeyboard(.interactively)" in chat_stage
-                  and ".scrollClipDisabled(preparingMessage)" in chat_stage and ".scrollDisabled(isAbsorbingHealthCards)" in chat_stage
+                  and ".scrollClipDisabled(isAbsorbingHealthCards)" in chat_stage and ".scrollDisabled(isAbsorbingHealthCards)" in chat_stage
                   and "withAnimation(.easeOut" not in chat_stage
                   and all(x in chat_messages for x in ("ForEach(conversation)", ".id(message.id)", ".equatable()", "reduceMotion: reduceMotion", "textSize: moriTextSize", "privacyRedacted: moriRedactionReasons.contains(.privacy)", ".animation(reduceMotion ? nil : .spring"))
                   and all(x in chat_bubble for x in ("MoriChatBubble: View, Equatable", "let message: MoriChatMessage", "let accentColor: Color", "let colorScheme: ColorScheme", "let reduceMotion: Bool", "let textSize: DynamicTypeSize", "let privacyRedacted: Bool", "MoriMarkdownDisplay.formatted(message.content)", ".textSelection(.enabled)", ".transition(reduceMotion ? .identity", ".privacySensitive()", ".accessibilityHidden(privacyRedacted)"))
@@ -1363,7 +1395,7 @@ jobs:
               --output-partial-info-plist "$RUNNER_TEMP/$MODEL-host.plist" --container bundle-resources
             test -d "$RES/$MODEL.mlmodelc"
           done
-          xcrun --sdk macosx swiftc -sdk "$SDK" -target arm64-apple-macos14.0 -D DEBUG -parse-as-library -framework CoreML MoriOfflineCoach.swift MoriConversationStorage.swift Scripts/MoriOfflineModelCheck.swift -o "$HOST/Contents/MacOS/MoriOfflineHost"
+          xcrun --sdk macosx swiftc -sdk "$SDK" -target arm64-apple-macos14.0 -D DEBUG -parse-as-library -framework CoreML MoriOfflineCoach.swift MoriConversationStorage.swift LiquidSwipeMotion.swift Scripts/MoriOfflineModelCheck.swift -o "$HOST/Contents/MacOS/MoriOfflineHost"
           "$HOST/Contents/MacOS/MoriOfflineHost"
 
       - name: Parse UI sources

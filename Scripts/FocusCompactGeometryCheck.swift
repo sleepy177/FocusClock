@@ -14,6 +14,7 @@ struct FocusCompactGeometryCheck {
         checkMeasuredChartTypography()
         checkAdaptiveReservedViewport()
         checkPhysicalEdgeFrost()
+        checkRecordedChromeGeometry()
         checkIdleWheelPublication()
     }
 
@@ -358,6 +359,71 @@ struct FocusCompactGeometryCheck {
         precondition(!coverage(-46).showsTopMaterial, "reverse scroll retracts the outside frost")
         samples += 12
         print("Host physical exterior frost: \(samples) actual Foundation safe-area/keyboard/parked/side/reversible-scroll cases; material is not a rendered screenshot.")
+    }
+
+
+    /// Synthetic geometry only (no user data or captured frames in CI).
+    /// These cover the shape and viewport contract behind the real device
+    /// feedback while GPU pixels and gestures remain physical acceptance.
+    private static func checkRecordedChromeGeometry() {
+        var checks = 0
+        func check(_ condition: @autoclosure () -> Bool, _ detail: String) {
+            precondition(condition(), detail)
+            checks += 1
+        }
+        let windows = [CGRect(x: 0, y: 0, width: 393, height: 852),
+                       CGRect(x: 10, y: 5, width: 852, height: 393),
+                       CGRect(x: 100, y: 20, width: 1024, height: 800)]
+        for window in windows {
+            let locals = [window, CGRect(x: window.minX, y: window.minY + 59, width: window.width, height: max(1, window.height - 93)),
+                          CGRect(x: window.minX, y: window.minY + 60, width: window.width, height: max(1, window.height - 335)),
+                          CGRect(x: window.midX + 5, y: window.minY, width: max(1, window.width / 2 - 5), height: window.height),
+                          CGRect(x: window.minX, y: window.maxY - 34, width: window.width, height: 34)]
+            for local in locals {
+                let sample = FocusWallpaperGeometry.resolve(window: window, local: local)
+                check(sample.size == window.size, "all views use the same window-sized photo")
+                check(sample.offsetBy(dx: local.minX, dy: local.minY) == window, "same absolute crop across safe region, keyboard, sheet or folded pane")
+                let crop = FocusWallpaperGeometry.blurCrop(window: window, local: local, radius: 18)
+                check(window.contains(crop) && crop.contains(local.intersection(window)), "overscan covers real local strip only within physical image")
+                if local.height == 34 {
+                    check(crop.height <= 34 + 18 * 6 + 4 && crop.height < window.height,
+                          "physical bottom blur cannot allocate a full-window texture")
+                }
+            }
+        }
+        check(FocusWallpaperGeometry.resolve(window: .zero, local: windows[0]).origin == .zero, "initial unmeasured fallback")
+        for width in [CGFloat(180), 320, 430, 850] {
+            for height in [CGFloat(160), 260, 390, 500, 760] {
+                for keyboard in [false, true] {
+                    let size = CGSize(width: width, height: height)
+                    let orb = FocusMoriViewportGeometry.heroHeight(viewport: size, keyboardFocused: keyboard)
+                    check(orb >= 44 && orb <= 126, "responsive orb keeps existing maximum and minimum")
+                    let header = orb + 10
+                    let bottom: CGFloat = keyboard ? 78 : 138
+                    let g = FocusMoriViewportGeometry.resolve(viewport: size, headerHeight: header, bottomHeight: bottom, keyboardFocused: keyboard)
+                    check(g.top >= 0 && g.bottom >= 0 && g.contentHeight >= 0, "no negative viewport")
+                    check(abs(g.top + g.contentHeight + g.bottom - height) < 0.01, "body cannot overlap measured visible chrome")
+                    if height > header + bottom {
+                        check(g.top == header && g.bottom == bottom, "normal and keyboard chrome measured exactly")
+                    }
+                    let parked = FocusMoriViewportGeometry.resolve(viewport: size, headerHeight: header, bottomHeight: 0, keyboardFocused: false)
+                    check(parked.bottom == 0 && parked.contentHeight >= g.contentHeight, "parked does not reserve invisible input")
+                    let returned = FocusMoriViewportGeometry.resolve(viewport: size, headerHeight: header, bottomHeight: bottom, keyboardFocused: keyboard)
+                    check(returned == g, "reversible resize or dock return uses actual composer")
+                }
+            }
+        }
+        let tile = CGRect(x: 0, y: 0, width: 224, height: 180)
+        check(FocusMoriPortalSampling.tileOverscan > FocusMoriPortalSampling.sampleBudget, "transparent raster pad exceeds actual shader taps")
+        for x in [CGFloat(-1), 0, 0.5, 20, 223.5, 224, 225] {
+            for y in [CGFloat(-1), 0, 0.5, 35, 179.5, 180, 181] {
+                let p = CGPoint(x: x, y: y)
+                let expected = x >= 0.5 && x <= 223.5 && y >= 0.5 && y <= 179.5
+                check(FocusMoriPortalSampling.isInside(p, bounds: tile) == expected, "finite fractional tap is transparent outside the actual raster")
+            }
+        }
+        check(!FocusMoriPortalSampling.isInside(CGPoint(x: CGFloat.nan, y: 0), bounds: tile), "invalid sample excluded")
+        print("Host recorded chrome geometry: \(checks) actual Foundation same-window crop, keyboard/parked/return viewport, bounded orb and transparent shader tap contracts; no device rendering.")
     }
 
     private static func checkIdleWheelPublication() {

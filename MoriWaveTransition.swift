@@ -189,6 +189,7 @@ struct MoriPortalOptics: AnimatableModifier {
     var progress: Double
     let source: CGRect
     let viewport: CGRect
+    var transparentTile: Bool = false
     var animatableData: Double {
         get { progress }
         set { progress = newValue }
@@ -198,16 +199,25 @@ struct MoriPortalOptics: AnimatableModifier {
         let p = min(1, max(0, progress))
         let origin = MoriWaveGeometry.localFrame(source, in: viewport)
         let front = WaveFront(progress: p, source: origin, size: viewport.size, style: MoriWaveDesign.style)
-        return content.visualEffect { effect, geometry in
+        // A finite tile must supply real transparent overscan before the
+        // refraction samples it. Sampling a clamped opaque edge on a rounded
+        // tile repeats its dark pixels and turns the corner into a block.
+        // The full wallpaper is intentionally opaque and needs no tile pad.
+        let pad = transparentTile ? FocusMoriPortalSampling.tileOverscan : 0
+        return content
+            .compositingGroup()
+            .padding(pad)
+            .visualEffect { effect, geometry in
             let localFrame = geometry.frame(in: .global)
             let localOrigin = CGPoint(x: front.origin.x + viewport.minX - localFrame.minX,
                                       y: front.origin.y + viewport.minY - localFrame.minY)
             return effect.layerEffect(ShaderLibrary.default.moriPortalLens(
                 .float2(localOrigin), .float(Float(front.radius)),
                 .float(Float(min(1, max(0, front.energy + front.gravity / 35)))),
-                .float(Float(p)), .boundingRect),
-                maxSampleOffset: CGSize(width: 42, height: 42),
+                .float(Float(p)), .float(transparentTile ? 1 : 0), .boundingRect),
+                maxSampleOffset: CGSize(width: FocusMoriPortalSampling.sampleBudget, height: FocusMoriPortalSampling.sampleBudget),
                 isEnabled: p > 0.001 && p < 0.999 && viewport.width > 0 && source.width > 0)
-        }
+            }
+            .padding(-pad)
     }
 }

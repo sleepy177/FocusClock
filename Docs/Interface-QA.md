@@ -3,6 +3,12 @@
 Date: 2026-12-25  
 Branch: `work/mori-life-system`
 
+## 2026-12-26 16:18 · 用户本次真实设备录屏回归（build号不可见）
+
+- 必测用户实际照片主题：状态栏外及Dock/Composer下方是同一原图窗口采样的渐进模糊，不出现0–7s明显横色条/灰面/画面错位；没有实际正文/控件被遮盖。证据与根因见PROJECT-CONTEXT，不能把SDK27.2编译当真机效果。真正正常日期记录/月、周、日来源的同源zoom回缩，快速取消/反向手势与按钮只能一个系统返回，源日期变化后系统实际归位才更新选态；按键R角随系统真实container concentric geometry，原44pt热区仍在。原新建任务、主Tab硬切、通知胶囊效果不变。
+- 26–31秒Mori进出期间健康tile的黑矩形为真正光学边界错误（休息帧正常），禁止重复该透明边复制；保穹光和球轨迹、卡片潮汐及色散，39–40s真实发送吸入已出现，不能误删。实际scroll viewport与稳定唯一原生输入器明确隔离材料；顶部Orb/关闭/健康入口与底部输入/send/stop/收键盘完全可读，35–39ss键盘仍能滚到授权键，不覆盖；32–58s聊天长文本能真正读到首行末行，不穿过状态栏/Orb/输入。真实阅读收起不出现灰色悬空ghost；明确长按停靠才竖条原生匹配，回位立即留足真实空间；保持焦点/中文日文IME/草稿与键盘明确动作。
+- 普通主题、照片、深浅色、动态字号、减少动态/透明度、普通iPhone／iPad和Duo真实折叠窗口分别复核。照片外侧实际渐进两级blur只在物理边界，不给真实正文做曲面遮罩；只真接受健康吸入允许临时越界，所有权限仍本地按真实授权。离线任务建议只提供实际编辑器，自主保存；简单互动和连续域外具体澄清，不默认上传。历史不改、不得用用户录屏文本作测试fixture或对外传播。真实iPhone灵动岛开始/回App画面0–5秒这一路径成立，其他未核。
+
 ## 12 月 26 日 15:36 · #814 真实27.2/Apple Silicon升级、Duo geometry及物理边缘IPA验收
 
 - 两真实job success、实际标准arm64 Xcode27.2 27B52/iPhoneOS27.2 Release142s、真实两端min17、普通iPhone左右横向与iPad原四方向已包内确核；新增114真实Mac Foundation当前局部折缝/相机/重展/侧栏几何与14真实物理边/IME键盘gap/parked/side/正反scroll覆盖，之前实际宿主/55五语字宽、存储/隐私与两真实Apple Silicon CPU BGE101全部过。136.35MB未签唯一IPA已由主Dot实际交付一次，双CRC/SHA、双PrivacyInfo/15表135值、原模型双权重与前包逐字节相同、Metal93036且真实原suction/particle shader符号；新App-only实际Duo/ReservedRegion/系统edge/renderer scale/scrollEdge material、原真实Mori/单编辑器/统计/任务和隐私保留，Host fixture不入包，详[接续档](PROJECT-CONTEXT.md)。

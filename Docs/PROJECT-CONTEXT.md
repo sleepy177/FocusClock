@@ -2,13 +2,22 @@
 
 > 本文件是跨聊天接续工作的入口。每次开始工作先核对 GitHub 当前分支与 commit，再读取本文件；若本文件与代码冲突，以代码和最新用户明确要求为准，并立即修订本文件。不要仅凭聊天摘要推断代码现状。
 
-最后核对：2026-12-26 15:36（北京）
+最后核对：2026-12-26 16:35（北京）；本轮待CI
 档案创建提交：`e39747130c82322a7ad95bfae041cdd82bd0a869`（仅文档变更）  
 档案创建时分支 HEAD：`e39747130c82322a7ad95bfae041cdd82bd0a869`
 仓库：`sleepy177/FocusClock`  
 工作分支：`work/mori-life-system`  
 最近已验证设备编译源码 `18d410a70567c54d4cbcd63752f52027af07bf98`
 稳定分支：`main`（禁止擅自修改、合并或重置）
+
+## 12 月 26 日 16:18–16:35 · 用户本次58.867s真实设备录屏纠偏（源码候选；待真实CI与再次真机）
+
+- 主Dot与唯一源码协作者实际查看用户发来的512×1112 / 30fps / 58.867s实机录屏（未显示build号，不猜为#814）。5–6fps密帧复核：0–7s顶状态栏下有连续明显不同色横条，主页/洞察底部内容与Dock发生覆盖；约8–25s真实日历和周行展开，在约22–23s可见侧移、返回回弹及亮蓝反光；26–31s **Mori入口、退出期间**健康卡变为黑色平直方块/十字边缘、静止恢复圆角；35–39s真实键盘出现且输入/候选、发送键颜色发生变化，输入/按钮几乎不可读，授权按键被玻璃覆盖，收键盘时文字跑到玻璃外；32、34、40–58s聊天内容穿过顶部角色/控制/状态栏、末尾被输入覆盖，42、54s见短时独立灰色玻璃体（具体手势未知）。39–40s真正接受发送后实际健康卡潮汐拉伸、弯曲和吸入已经出现；保留这条物理运动，不能误当成入场错误后删除。用户追加「年还是哪的退出有硬切遮罩」「按钮不是跟随同心圆」，不猜单个页面名称，按画面实际日/周/月进入单日详情、返回和当前真实源码纠偏。0–5s此实机计时进入灵动岛再回App实际一致，此有限事实不扩张为全部签名、小组件或Duo验收。
+- 实源根因：#814 `contentMargins` 只给初末滚动位置留出空间，但全屏 `ScrollView` + 顶/底overlay仍允许实际正文穿过控件；原Composer把实际UIKit文字/发送/收键盘和可被系统提升到不同绘制顺序的玻璃放同一GlassEffectContainer，录屏显示键盘功能存在而可见前景被光材质压在下面；源内多个同照片aspectFill随不同安全区/键盘/原生sheet的GeometryReader尺寸重新裁剪，色条是该拼接风险（实机像素仍待核）；有限健康tile portal shader旧 `clamp` 将圆角边缘不透明像素重复至采样边界，和实机入口方块吻合；日期原生系统.zoom同时又放置全页自定义边缘返回手势，日选态预先变色、透明cell作匹配源及华丽局部pulse会干扰捕捉。不能从屏录独断每个底层渲染器或手势。
+- 修正：主Tab、Mori消息/健康与单日详情设置真实非遮挡布局viewport，依据实际已测header、输入/grip或Dock高度与当前键盘，一般滚动不画进控件；真接受后物理健康吸入才允许临时overflow，既有eager grid、唯一中心、Metal逆映射、眼睛和44刻线保持。输入、placeholder、发送/停止/键盘dismiss、真实mode披露与焦点IME保留唯一UIKit实例，前景独立于只含装饰的native GlassEffectContainer；真实Anchor几何确定底/竖条同ID材质位置，只有真实held/park/return使用native matched，普通阅读收起不生成悬空blob。返回停靠立即恢复正确底部空间；窄/短时真实orb尺寸适应，常规126原样。
+- 同一窗口全图采样坐标适配主/折叠/键盘与sheet，实际外侧top safe/bottom gap/home仍按原范围。照片边缘使用实际已选原图的两个原生模糊半径7pt、18pt与平滑alpha渐隐，不是灰色遮罩/贴图替代，局部源overscan+实际window crop防止额外全屏blur纹理；纯色仍原生Material及系统Reduce Transparency。穿透文字不能以粗遮罩替代实际viewport。健康有限tile用透明44pt overscan、真实采样42pt界与透明越界处理，保持真实色散/潮汐、原曲面连续，背景完整光场不删。日期保留新建任务原生matched zoom路径，现代OS交给系统唯一返回手势（17旧fallback），真实日期圆/周行作为源，等实际dismiss才应用选定态，tap反光改局部克制弹簧；原生ConcentricRectangle真实容器圆角支持用于返回/日期前后/Mori边缘，独立44pt热区。Apple [同心](https://developer.apple.com/documentation/swiftui/concentricrectangle)、[系统Zoom](https://developer.apple.com/documentation/swiftui/view/navigationtransition%28_%3A%29)、[GlassEffectTransition](https://developer.apple.com/documentation/swiftui/glasseffecttransition)已核公开API。
+- 离线不具备通用生成功能，保留真实双模型和长句完整性/域外弃答；感谢、简单问候和实际任务编辑入口得到合适回应，同一连续域外提示先给具体可选问题与自主联网说明，随后简短询问真实需要，非反复大段模板。任务入口仅建议真实编辑器，明确用户确认保存才会建任务；否定请求不提示。最近一条**明确本地助手回复**只用于本机缩短重复声明，不送线上，保严格recipient consent、历史和已存内容，不自动执行/联网、不使用录屏中的任何私人消息或健康数据做fixture。
+- 仅work/mori-life-system，main固定；所有已接受动画（主题环、通知胶囊拉丝、真实新建任务共享曲线、Mori穹光与同球、真吸入、入停靠流光、主四Tab无扫光）、iOS27.2实际构建平台及min17、Duo真实保留区域适配不回退。新Mac纯Foundation合成几何、实际双模型CPU local测试与静态合同 + 一次设备SDK Release待真实结果。未模拟器、未生成新录像、未真实外网、未Worker或数据迁移。签名设备需再验真实照片顶/底持续平滑、三种日期来源按键/交互右滑可打断、各肤色主题与键盘输入/发送/授权可见不重叠、真实健康入退/吸入无黑块、思考/离线回应；不可凭构建宣称视觉通过。
 
 ## 12 月 26 日 15:36 · #814 真实统一SDK27.2、Duo本机源适配和物理边渐进模糊实证
 

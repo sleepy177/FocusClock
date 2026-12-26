@@ -488,6 +488,15 @@ fragment float4 moriParticleFragment(VertexOut in [[stage_in]], float2 pointCoor
 // stretches it along the singularity, tangential compression sends it
 // into the orbit, and a differential twist curls the far side behind it.
 // RGB sampling separates wavelengths at the moving, warped edges.
+// SwiftUI samples have premultiplied alpha. Outside a finite real
+// card's raster there is no material. Never clamp a displaced finite
+// corner to the edge of its opaque color (the device recording's blocks).
+inline half4 moriOpticalSample(SwiftUI::Layer layer, float2 point, float2 lo, float2 hi,
+                                bool transparentEdges) {
+    if (transparentEdges && (any(point < lo) || any(point > hi))) return half4(0.0);
+    return layer.sample(clamp(point, lo, hi));
+}
+
 [[ stitchable ]] half4 moriCardSuction(
     float2 position, SwiftUI::Layer layer,
     float progress, float phase, float2 inward, float2 overscan, float4 bounds
@@ -522,9 +531,9 @@ fragment float4 moriParticleFragment(VertexOut in [[stage_in]], float2 pointCoor
     float2 lo = bounds.xy + 0.5;
     float2 hi = max(lo, bounds.xy + bounds.zw - 0.5);
     if (any(base < lo - 6.0) || any(base > hi + 6.0)) return half4(0.0);
-    half4 central = layer.sample(clamp(base, lo, hi));
-    half4 warm = layer.sample(clamp(base + tangent * split + inward * (split * 0.38), lo, hi));
-    half4 cool = layer.sample(clamp(base - tangent * split - inward * (split * 0.38), lo, hi));
+    half4 central = moriOpticalSample(layer, base, lo, hi, true);
+    half4 warm = moriOpticalSample(layer, base + tangent * split + inward * (split * 0.38), lo, hi, true);
+    half4 cool = moriOpticalSample(layer, base - tangent * split - inward * (split * 0.38), lo, hi, true);
     half alpha = max(central.a, max(warm.a, cool.a) * half(0.72));
     half3 rgb = half3(warm.r, central.g, cool.b) * half(0.76) + central.rgb * half(0.24);
     // Preserve premultiplied alpha through the optical fringe.
@@ -536,7 +545,7 @@ fragment float4 moriParticleFragment(VertexOut in [[stage_in]], float2 pointCoor
 // hierarchy, not sampled as if they were bitmap layers.
 [[ stitchable ]] half4 moriPortalLens(
     float2 position, SwiftUI::Layer layer,
-    float2 origin, float radius, float energy, float phase, float4 b
+    float2 origin, float radius, float energy, float phase, float transparentTile, float4 b
 ) {
     float2 d = position - origin;
     float r = max(1.0, length(d));
@@ -548,11 +557,12 @@ fragment float4 moriParticleFragment(VertexOut in [[stage_in]], float2 pointCoor
     float2 source = position + displacement;
     float2 split = (n * 3.2 + t * 1.5) * pulse;
     float2 lo = b.xy + 0.5, hi = max(lo, b.xy + b.zw - 0.5);
-    half4 middle = layer.sample(clamp(source, lo, hi));
-    half4 warm = layer.sample(clamp(source + split, lo, hi));
-    half4 cool = layer.sample(clamp(source - split, lo, hi));
-    half4 softA = layer.sample(clamp(source + t * 4.0 * pulse, lo, hi));
-    half4 softB = layer.sample(clamp(source - t * 4.0 * pulse, lo, hi));
+    bool finiteTile = transparentTile > 0.5;
+    half4 middle = moriOpticalSample(layer, source, lo, hi, finiteTile);
+    half4 warm = moriOpticalSample(layer, source + split, lo, hi, finiteTile);
+    half4 cool = moriOpticalSample(layer, source - split, lo, hi, finiteTile);
+    half4 softA = moriOpticalSample(layer, source + t * 4.0 * pulse, lo, hi, finiteTile);
+    half4 softB = moriOpticalSample(layer, source - t * 4.0 * pulse, lo, hi, finiteTile);
     half3 refracted = half3(warm.r, middle.g, cool.b);
     refracted = mix(refracted, (softA.rgb + 2.0h * middle.rgb + softB.rgb) * 0.25h, half(pulse * 0.45));
     half3 tint = mix(half3(0.42, 0.62, 0.86), half3(0.63, 0.49, 0.76), half(smoothstep(-0.7, 0.8, n.x))) * middle.a;

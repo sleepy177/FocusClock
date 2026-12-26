@@ -222,7 +222,11 @@ struct LiquidSwipeGeometry {
 
 enum MoriTaskIntent {
     static func requestsTaskEditor(_ text: String) -> Bool {
-        let value = text.lowercased()
+        let value = text.precomposedStringWithCompatibilityMapping.lowercased()
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        // An optional editor suggestion is not an action. Do not suggest
+        // editing for a clear refusal or a negated task request.
+        guard !["不要", "别", "不想", "不用", "不需要", "don't", "do not", "never"].contains(where: value.contains) else { return false }
         return (value.contains("任务") && ["创建", "新建", "设置", "添加", "安排"].contains(where: value.contains))
             || ["create a task", "add a task", "set a task", "schedule a task"].contains(where: value.contains)
     }

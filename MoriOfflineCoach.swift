@@ -138,7 +138,7 @@ struct MoriWordPiece {
 /// short Chinese/English model inputs retain their existing input-language
 /// advice. Neither outcome makes an online request or changes the user's mode.
 enum MoriOfflineNotice {
-    case unsupportedLanguage, questionTooLong
+    case unsupportedLanguage, questionTooLong, outOfDomain, outOfDomainFollowUp
 
     func localized(preferredLanguage: String) -> String {
         let language = String(preferredLanguage.lowercased().prefix(2))
@@ -163,6 +163,27 @@ enum MoriOfflineNotice {
             return "**Обработка на устройстве**\n\nВопрос слишком длинный для полного понимания локальной моделью за один раз. Я не буду отвечать только по его началу. Можно разделить вопрос на короткие части либо самостоятельно выбрать онлайн-режим и подтвердить условия обработки до отправки. Автоматического подключения или отправки сообщений не будет."
         case (.questionTooLong, _):
             return "**On-device information**\n\nThis question exceeds what the local model can read in full. I will not give advice based only on its beginning. You can split it into shorter questions, or choose online mode yourself and confirm how your data is used before sending. I will not send it online automatically."
+        case (.outOfDomain, "zh"):
+            return "我还不能可靠理解这个问题。可以问「怎样开始专注」「如何安排今天的任务」或「什么时候休息」。如果你想进行更开放的对话，可以自行选择联网模式；不会自动发送到联网服务。"
+        case (.outOfDomain, "ko"):
+            return "이 질문은 아직 정확하게 이해하기 어렵습니다. 집중 시작, 오늘의 작업 계획, 휴식 시간을 구체적으로 질문해 보세요. 더 자유로운 대화는 직접 온라인 모드를 선택할 수 있으며 자동 전송하지 않습니다."
+        case (.outOfDomain, "ja"):
+            return "この質問にはまだ正確に答えられません。集中の始め方、今日のタスク、休憩時間について具体的に尋ねてください。自由な会話には自分でオンラインモードを選べます。自動送信はしません。"
+        case (.outOfDomain, "ru"):
+            return "Я пока не могу надёжно ответить на этот вопрос. Можно спросить, как начать фокусироваться, распланировать задачи или сделать перерыв. Для свободной беседы можно самостоятельно выбрать онлайн-режим; автоматической отправки не будет."
+        case (.outOfDomain, _):
+            return "I can't reliably answer that question yet. Try asking how to start focusing, plan today's tasks, or take a break. For a more open conversation, you can choose online mode yourself; I will not send it online automatically."
+        case (.outOfDomainFollowUp, "zh"):
+            return "你现在更需要开始专注、理清任务，还是休息一下？选一件具体的事，我可以在本机给你建议。"
+        case (.outOfDomainFollowUp, "ko"):
+            return "지금 필요한 건 집중 시작, 작업 정리, 아니면 휴식인가요? 구체적인 한 가지를 말해 주세요."
+        case (.outOfDomainFollowUp, "ja"):
+            return "今は集中を始めたいですか、タスクを整理したいですか、それとも休みたいですか？具体的な一つを教えてください。"
+        case (.outOfDomainFollowUp, "ru"):
+            return "Сейчас важнее начать работать, разобрать задачи или немного отдохнуть? Уточните одну конкретную вещь."
+        case (.outOfDomainFollowUp, _):
+            return "Would you like to start focusing, plan your tasks, or take a break? Tell me one specific thing you need."
+
         }
     }
 }
@@ -290,7 +311,8 @@ actor MoriOfflineCoach {
         return .intent(best.key)
     }
 
-    func reply(question: String, context: MoriOfflineContext, preferredLanguage: String) throws -> String {
+    func reply(question: String, context: MoriOfflineContext, preferredLanguage: String,
+               previousLocalReply: String? = nil) throws -> String {
         try Task.checkCancellation()
         guard let language = MoriWordPiece.language(question) else {
             return MoriOfflineNotice.unsupportedLanguage.localized(preferredLanguage: preferredLanguage)
@@ -305,7 +327,41 @@ actor MoriOfflineCoach {
         case .exceedsContext:
             return MoriOfflineNotice.questionTooLong.localized(preferredLanguage: preferredLanguage)
         case .intent(let intent):
+            // The native task editor is a suggestion only; the user opens
+            // it, edits the actual fields and explicitly saves. Never
+            // fabricate a task action based on the semantic classifier.
+            if MoriTaskIntent.requestsTaskEditor(question) {
+                return Self.taskEditorAdvice(preferredLanguage: preferredLanguage)
+            }
+            if intent == .outside {
+                let notice: MoriOfflineNotice = Self.repeatedOutside(previousLocalReply) ? .outOfDomainFollowUp : .outOfDomain
+                return notice.localized(preferredLanguage: preferredLanguage)
+            }
             return Self.advice(intent, context: context, chinese: language == "zh")
+        }
+    }
+
+    private static func repeatedOutside(_ previous: String?) -> Bool {
+        guard let previous else { return false }
+        for locale in ["zh", "en", "ko", "ja", "ru"] {
+            if previous == MoriOfflineNotice.outOfDomain.localized(preferredLanguage: locale) ||
+                previous == MoriOfflineNotice.outOfDomainFollowUp.localized(preferredLanguage: locale) {
+                return true
+            }
+        }
+        // Recognize the two exact legacy templates without modifying or
+        // deleting any previously stored messages.
+        return previous == "**设备端建议**\n\n我在设备端只能帮助安排专注、休息、任务和复盘。这个问题我不能可靠回答；不会自动发送到联网服务。" ||
+            previous == "**On-device suggestion**\n\nOffline mode can help with focus, breaks, tasks and reviews only. I cannot reliably answer this question and will not send it online automatically."
+    }
+
+    private static func taskEditorAdvice(preferredLanguage: String) -> String {
+        switch String(preferredLanguage.lowercased().prefix(2)) {
+        case "zh": return "我可以帮你打开新建任务，但现在还没有创建任务。点下方的新建任务，填写名称和专注时长，再由你确认保存。"
+        case "ko": return "아래의 작업 만들기를 눌러 이름과 집중 시간을 입력한 뒤 직접 저장하세요. 아직 작업을 만들지 않았습니다."
+        case "ja": return "下のタスク作成を開き、名前と集中時間を入力して保存してください。タスクはまだ作成していません。"
+        case "ru": return "Откройте создание задачи ниже, укажите название и длительность фокуса, затем самостоятельно сохраните. Задача ещё не создана."
+        default: return "Open New Task below, set its name and focus duration, then save it yourself. No task has been created yet."
         }
     }
 
@@ -325,6 +381,10 @@ actor MoriOfflineCoach {
             : ["do you remember me", "can you remember me", "do you have memory", "do you remember our conversation"]
         let greetings = chinese ? ["你好", "嗨", "哈喽", "早上好", "晚上好"]
             : ["hi", "hello", "hey", "good morning", "good evening"]
+        let thanks = chinese ? ["谢谢", "谢谢你", "感谢", "多谢", "好的谢谢", "谢谢mori"]
+            : ["thank you", "thanks", "thanks mori", "thank you mori"]
+        let checkIn = chinese ? ["测试", "在吗", "你在吗", "能听到吗", "建议一下", "给点建议"]
+            : ["test", "are you there", "can you hear me", "any suggestions", "give me advice"]
         let lowMood = chinese ? ["我最近心情不好", "我心情不好", "我最近心情不太好", "我今天很累"]
             : ["i feel down", "i feel sad", "i'm feeling down", "i am tired today"]
         if identity.contains(normalized) {
@@ -346,6 +406,12 @@ actor MoriOfflineCoach {
         if greetings.contains(normalized) {
             return chinese ? "你好。今天不妨从一件很小、你自己愿意做的事开始。也可以直接问我怎么安排专注、休息或任务。"
                 : "Hello. Start with one small thing you actually want to do, or ask me about focus, breaks or your tasks."
+        }
+        if thanks.contains(normalized) {
+            return chinese ? "不用客气，按你自己的节奏来。" : "You're welcome. Take it at your own pace."
+        }
+        if checkIn.contains(normalized) {
+            return chinese ? "我在。你想开始一轮专注，还是先理清手头的任务？" : "I'm here. Would you like to start a focus session or sort out your tasks first?"
         }
         if lowMood.contains(normalized) {
             return chinese ? "今天不必急着要求自己高效。先给自己一点休息空间，如果愿意，可以从能轻松完成的小事开始。设备端模式无法展开深入对话，也不会把这些消息自动上传。"

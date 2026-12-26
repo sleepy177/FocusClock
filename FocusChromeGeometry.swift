@@ -520,3 +520,72 @@ struct FocusScrollEdgeCoverage: Equatable {
         min(120, max(44, viewportHeight * 0.13))
     }
 }
+
+
+/// Actual sharp chrome occupies layout space. Reserve it before proposing a
+/// viewport to the ScrollView rather than adding only scroll-content insets.
+/// During a genuine health-card transfer its separately measured warp may
+/// overflow this viewport toward the orb; ordinary messages never do.
+struct FocusMoriViewportGeometry: Equatable {
+    let top: CGFloat
+    let bottom: CGFloat
+    let contentHeight: CGFloat
+
+    static func resolve(viewport: CGSize, headerHeight: CGFloat, bottomHeight: CGFloat,
+                        keyboardFocused: Bool) -> Self {
+        func valid(_ n: CGFloat) -> CGFloat { n.isFinite ? max(0, n) : 0 }
+        let h = valid(viewport.height)
+        let wantedTop = valid(headerHeight)
+        let wantedBottom = valid(bottomHeight)
+        // Before the first actual measurement don't invent a screen size.
+        guard h > 0 else { return Self(top: wantedTop, bottom: wantedBottom, contentHeight: 0) }
+        let bottom = min(h, wantedBottom)
+        let top = min(max(0, h - bottom), wantedTop)
+        return Self(top: top, bottom: bottom, contentHeight: max(0, h - top - bottom))
+    }
+
+    static func heroHeight(viewport: CGSize, keyboardFocused: Bool) -> CGFloat {
+        guard viewport.height.isFinite, viewport.height > 0, viewport.width.isFinite, viewport.width > 0 else { return 126 }
+        // The ordinary screen keeps the existing 126pt expressive orb. A
+        // short keyboard / landscape pane leaves actual space for messages.
+        let availableHeight = viewport.height < 420 || keyboardFocused
+            ? max(44, min(126, viewport.height * 0.32))
+            : 126
+        return max(44, min(126, availableHeight, max(44, viewport.width - 88)))
+    }
+}
+
+/// One image fit for all surfaces. Offsets are in the local destination
+/// coordinate space, including signed offsets for a physically clipped pane.
+enum FocusWallpaperGeometry {
+    static func resolve(window: CGRect, local: CGRect) -> CGRect {
+        guard !window.isNull, !window.isInfinite, !window.isEmpty,
+              window.origin.x.isFinite, window.origin.y.isFinite,
+              window.width.isFinite, window.height.isFinite,
+              local.origin.x.isFinite, local.origin.y.isFinite else {
+            return CGRect(origin: .zero, size: local.size)
+        }
+        return window.offsetBy(dx: -local.minX, dy: -local.minY)
+    }
+
+    static func blurCrop(window: CGRect, local: CGRect, radius: CGFloat) -> CGRect {
+        guard !window.isEmpty, !window.isInfinite, radius.isFinite else { return local }
+        let overscan = ceil(max(0, radius) * 3) + 2
+        let crop = local.insetBy(dx: -overscan, dy: -overscan).intersection(window)
+        return crop.isNull || crop.isEmpty ? local : crop
+    }
+}
+
+/// The tile's maximum native shader read is below 42pt (26 radial, 7
+/// tangent, 3.2+1.5 dispersion or 4pt soft tap). Transparent overscan must
+/// remain wider than that, including fractional sample coordinates.
+enum FocusMoriPortalSampling {
+    static let sampleBudget: CGFloat = 42
+    static let tileOverscan: CGFloat = 44
+
+    static func isInside(_ sample: CGPoint, bounds: CGRect) -> Bool {
+        sample.x.isFinite && sample.y.isFinite && bounds.width >= 1 && bounds.height >= 1 &&
+            sample.x >= bounds.minX + 0.5 && sample.x <= bounds.maxX - 0.5 &&
+            sample.y >= bounds.minY + 0.5 && sample.y <= bounds.maxY - 0.5
+    }
+}

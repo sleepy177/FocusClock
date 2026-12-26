@@ -277,6 +277,24 @@ struct MoriOfflineModelCheck {
             let refused = try await coach.reply(question: outside, context: context, preferredLanguage: language == "zh" ? "zh-Hans" : "en")
             require(refused.contains(language == "zh" ? "不会自动发送到联网服务" : "will not send it online automatically"),
                     "\(language) no silent online fallback for an out-of-domain prompt")
+            let follow = try await coach.reply(question: outside, context: context, preferredLanguage: language,
+                                               previousLocalReply: refused)
+            require(follow != refused && follow.utf16.count < refused.utf16.count,
+                    "\(language) repeated out-of-domain response is a short concrete clarification, not the same paragraph")
+            let next = try await coach.reply(question: outside, context: context, preferredLanguage: language,
+                                              previousLocalReply: follow)
+            require(next == follow, "\(language) follow-up does not repeat the long privacy introduction")
+            let gratitude = try await coach.reply(question: language == "zh" ? "谢谢你" : "thank you",
+                                                  context: context, preferredLanguage: language)
+            require(gratitude.contains(language == "zh" ? "不用客气" : "welcome"),
+                    "\(language) simple gratitude receives a direct honest response")
+            let task = try await coach.reply(question: language == "zh" ? "设置一个练习任务" : "create a task",
+                                              context: context, preferredLanguage: language)
+            require(task.contains(language == "zh" ? "还没有创建任务" : "No task has been created"),
+                    "\(language) task request offers the real editor without pretending a write")
+            let negated = language == "zh" ? "不要创建任务" : "do not create a task"
+            require(!MoriTaskIntent.requestsTaskEditor(negated), "\(language) explicit refusal does not offer an editor")
+
             // Real bundled vocabulary with two different user questions
             // that formerly reached the model as the same 96 IDs/mask.
             let word = language == "zh" ? "专" : "focus"

@@ -16,6 +16,7 @@ struct FocusCompactGeometryCheck {
         checkPhysicalEdgeFrost()
         checkRecordedChromeGeometry()
         checkSingleGlassPhysics()
+        checkMirroredComposerEdges()
         checkMoriHistoryControl()
         checkIdleWheelPublication()
     }
@@ -439,7 +440,11 @@ struct FocusCompactGeometryCheck {
             let limit = size.width / 2 - 22
             let threshold = max(62, size.width * 0.20)
             for sign in [CGFloat(-1), 1] {
-                let edge = CGRect(x: sign < 0 ? 30 : size.width - 14, y: size.height * 0.45, width: 12, height: 48)
+                let leading = sign < 0
+                let hitX = MoriComposerParkedEdge.hitCenterX(viewportWidth: size.width, leading: leading)
+                let visualX = MoriComposerParkedEdge.visualCenterX(hitCenterX: hitX, leading: leading)
+                let edge = CGRect(x: visualX - MoriComposerParkedEdge.visualWidth / 2,
+                    y: size.height * 0.45, width: MoriComposerParkedEdge.visualWidth, height: 48)
                 for unit in stride(from: CGFloat(0), through: 1, by: 0.05) {
                     let dx = sign * unit * limit
                     let pose = MoriComposerDragPose.resolve(translation: CGSize(width: dx, height: -100 * unit),
@@ -477,6 +482,23 @@ struct FocusCompactGeometryCheck {
         check(velocity.release(at: 1.06) == release, "duplicate end location does not erase release velocity")
         check(velocity.release(at: 1.3) == .zero, "stale stopped finger has zero velocity")
         print("Host single physical composer glass: \(cases) actual geometry/gesture velocity/critical spring/reversal cases, no GPU or simulator rendering.")
+    }
+
+    private static func checkMirroredComposerEdges() {
+        let localWidths: [CGFloat] = [168, 200, 320, 375, 393, 430, 540, 768, 1024]
+        let halfHit = MoriComposerParkedEdge.hitWidth / 2
+        let halfGlass = MoriComposerParkedEdge.visualWidth / 2
+        for width in localWidths {
+            let leftHit = MoriComposerParkedEdge.hitCenterX(viewportWidth: width, leading: true)
+            let rightHit = MoriComposerParkedEdge.hitCenterX(viewportWidth: width, leading: false)
+            let leftGlass = MoriComposerParkedEdge.visualCenterX(hitCenterX: leftHit, leading: true)
+            let rightGlass = MoriComposerParkedEdge.visualCenterX(hitCenterX: rightHit, leading: false)
+            precondition(leftHit - halfHit == 2 && width - rightHit - halfHit == 2)
+            precondition(leftGlass - halfGlass == 2 && width - rightGlass - halfGlass == 2)
+            precondition(leftGlass + halfGlass <= leftHit + halfHit)
+            precondition(rightGlass - halfGlass >= rightHit - halfHit)
+        }
+        print("Host mirrored Mori composer edges: \(localWidths.count) pane widths, equal 2pt glass insets and 44pt hit targets.")
     }
 
     private static func checkMoriHistoryControl() {

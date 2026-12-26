@@ -640,15 +640,25 @@ jobs:
                   'request.headers.get("CF-Connecting-IP")', "env.CHAT_LIMITER.limit({ key: ip })", "https://api.deepseek.com/chat/completions",
                   'console.error("DeepSeek upstream returned HTTP", upstream.status)')) and "simple = { limit = 10, period = 60 }" in worker_config,
               "Mori visible vertical parked glass has independent hit target, single actual material and keyboard action": all(x in app for x in (
-                  "static let visualWidth: CGFloat = 12", "static let visualHeight: CGFloat = 48",
-                  "static let hitWidth: CGFloat = 44", "static let hitHeight: CGFloat = 60",
+                  "static let visualHeight: CGFloat = 48", "static let hitHeight: CGFloat = 60",
+                  "MoriComposerParkedEdge.visualWidth", "MoriComposerParkedEdge.hitWidth",
                   "dockGeometry.visualCenter(side: side, fraction: fraction)", "edgeGlassRect(side: side, fraction: composerDockFraction)",
                   "MoriComposerGlass(cornerRadius: radius, edgeAmount: edgeAmount", "let rim = ink.opacity(0.13 + 0.28 * edge)",
                   "MoriComposerLight(ink: composerInk, docked: true)", "canGuideComposerDock && draftMessage.isEmpty",
                   "guard !reduceMotion else {", "Button(action: dismissComposerKeyboard)", "mori.keyboard.dismiss",
                   "guard editor.resignFirstResponder(), !editor.isFirstResponder"))
                   and "MoriComposerDockGeometry.hitWidth" in app and "MoriComposerDockGeometry.hitHeight" in app
-                  and app.count("MoriComposerGlass(") == 1,
+                  and app.count("MoriComposerGlass(") == 1
+                  and all(x in chrome_geometry for x in ("static let visualWidth: CGFloat = 12",
+                      "static let hitWidth: CGFloat = 44", "static let edgeInset: CGFloat = 2")),
+              "Mirrored parked Mori glass owns its hit ahead of the existing edge-back detector": (
+                  "MoriComposerParkedEdge.hitCenterX(viewportWidth: viewport.width" in app
+                  and "MoriComposerParkedEdge.visualCenterX(hitCenterX: hit.x" in app
+                  and app.count(".frame(width: MoriComposerDockGeometry.edgeBackWidth)") == 1
+                  and app.index(".frame(width: MoriComposerDockGeometry.edgeBackWidth)")
+                      < app.index("            composerChromeOverlay\n        }")
+                  and "Button(action: restoreComposerFromEdge)" in app
+                  and "Host mirrored Mori composer edges:" in compact_host),
               "Mori reference-inspired broad soft ambient field, no chasing perimeter segments": all(x in app for x in (
                   "let glow = AngularGradient(", "let border = AngularGradient(", "let diffusion = AngularGradient(",
                   "shape.stroke(glow, lineWidth: docked ? 9.6 : 30)", "shape.stroke(border, lineWidth: docked ? 3.6 : 5.6)",
@@ -1075,7 +1085,10 @@ jobs:
           hit_width, hit_height = 44, 60
           visible_width, visible_height = 12, 48
           assert visible_height > visible_width and min(hit_width, hit_height) >= 44
-          assert all(x in app for x in ("viewport.width >= 168", "headerHeight + Self.hitHeight + 6", "28 + 2 + half", "(hitWidth - visualWidth) / 2"))
+          assert all(x in app for x in ("viewport.width >= 168", "headerHeight + Self.hitHeight + 6",
+              "static let edgeBackWidth: CGFloat = 28"))
+          assert all(x in chrome_geometry for x in ("let edgeDistance = edgeInset + half",
+              "leading ? edgeDistance : viewportWidth - edgeDistance", "(hitWidth - visualWidth) / 2"))
           dock_cases = 0
           for width, height in ((168, 300), (320, 580), (390, 760), (430, 870), (600, 500), (850, 420)):
               for composer, header in ((104, 136), (136, 164), (190, 180)):
@@ -1085,10 +1098,12 @@ jobs:
                   grip_y = max(0, height - composer + 22)
                   assert width / 2 - 22 >= max(62, width * .20)
                   for dx in (-width / 2, width / 2):
-                      x = 28 + 2 + hit_width / 2 if dx < 0 else width - 2 - hit_width / 2
+                      x = 2 + hit_width / 2 if dx < 0 else width - 2 - hit_width / 2
                       inset = (hit_width - visible_width) / 2
                       visible_x = x + (-inset if dx < 0 else inset)
-                      assert 28 <= x - hit_width / 2 and x + hit_width / 2 <= width
+                      assert 0 <= x - hit_width / 2 and x + hit_width / 2 <= width
+                      assert (visible_x if dx < 0 else width - visible_x) - visible_width / 2 == 2
+                      assert (x if dx < 0 else width - x) - hit_width / 2 == 2
                       assert x - hit_width / 2 <= visible_x - visible_width / 2
                       assert visible_x + visible_width / 2 <= x + hit_width / 2
                       for dy in (-2*height, -100, 0, height):

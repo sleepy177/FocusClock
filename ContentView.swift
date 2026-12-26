@@ -3041,13 +3041,13 @@ private struct MoriComposerDockGeometry {
 
     // Only the parked chrome turns vertical. The original bottom composer
     // and its native grip remain horizontal and share the same glass ID.
-    static let visualWidth: CGFloat = 12
+    static let visualWidth = MoriComposerParkedEdge.visualWidth
     static let visualHeight: CGFloat = 48
     static let indicatorWidth: CGFloat = 3
     static let indicatorHeight: CGFloat = 34
-    static let hitWidth: CGFloat = 44
+    static let hitWidth = MoriComposerParkedEdge.hitWidth
     static let hitHeight: CGFloat = 60
-    static var visualInset: CGFloat { (hitWidth - visualWidth) / 2 }
+    static let edgeBackWidth: CGFloat = 28
 
     var hasRoom: Bool {
         viewport.width >= 168 && viewport.height >= max(160, headerHeight + Self.hitHeight + 6)
@@ -3077,19 +3077,16 @@ private struct MoriComposerDockGeometry {
     }
 
     func center(side: MoriComposerDockSide, fraction: CGFloat) -> CGPoint {
-        // The hit frame must remain inside the viewport, with a separate
-        // 28pt leading edge-back reserve. The slim glass aligns outwards
-        // inside that generous frame instead of wasting the usable edge.
-        let half = Self.hitWidth / 2
-        let x = side == .leading ? 28 + 2 + half : viewport.width - 2 - half
-        return CGPoint(x: min(max(x, half), max(half, viewport.width - half)),
+        // The material and its full hit target mirror at both edges.
+        // The composer's foreground is above the edge-back detector.
+        let x = MoriComposerParkedEdge.hitCenterX(viewportWidth: viewport.width, leading: side == .leading)
+        return CGPoint(x: x,
                        y: min(safeBottom, max(safeTop, viewport.height * fraction)))
     }
 
     func visualCenter(side: MoriComposerDockSide, fraction: CGFloat) -> CGPoint {
         let hit = center(side: side, fraction: fraction)
-        let inset = Self.visualInset
-        return CGPoint(x: hit.x + (side == .leading ? -inset : inset), y: hit.y)
+        return CGPoint(x: MoriComposerParkedEdge.visualCenterX(hitCenterX: hit.x, leading: side == .leading), y: hit.y)
     }
 }
 
@@ -3520,6 +3517,23 @@ private struct MoriDetailSpaceView: View {
                             .onChange(of: measure.size.height) { _, height in moriHeaderHeight = height }
                     }
                 }
+        }
+        // Preserve edge-back except where the foremost composer owns its hit target.
+        .overlay(alignment: .leading) {
+            Color.clear
+                .frame(width: MoriComposerDockGeometry.edgeBackWidth)
+                .contentShape(Rectangle())
+                .gesture(
+                    DragGesture(minimumDistance: 26, coordinateSpace: .local)
+                        .onEnded { value in
+                            let dx = value.translation.width
+                            let dy = value.translation.height
+                            guard dx > 72, dx > abs(dy) * 1.35 else { return }
+                            onClose()
+                        }
+                )
+                .allowsHitTesting(liveChrome)
+                .accessibilityHidden(true)
         }
         // The enclosing ZStack respects the keyboard safe area. The floating
         // composer moves with that boundary while content can scroll below it.
@@ -5895,22 +5909,7 @@ struct ContentView: View {
             onClose: { closeMoriSpace() },
             draftMessage: $moriDraftMessage
         )
-        .overlay(alignment: .leading) {
-            Color.clear
-                .frame(width: 28)
-                .contentShape(Rectangle())
-                .gesture(
-                    DragGesture(minimumDistance: 26, coordinateSpace: .local)
-                        .onEnded { value in
-                            let dx = value.translation.width
-                            let dy = value.translation.height
-                            guard dx > 72, dx > abs(dy) * 1.35 else { return }
-                            closeMoriSpace()
-                        }
-                )
-                .allowsHitTesting(showMoriSpace && moriSpaceContentVisible)
-                .accessibilityHidden(true)
-        }
+
     }
 
     /// Bounded first-frame wait. A paused/suspended drawable must never trap

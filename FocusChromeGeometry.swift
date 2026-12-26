@@ -592,6 +592,25 @@ enum FocusMoriPortalSampling {
 }
 
 
+/// The physical parked pill and its transparent target mirror at both edges.
+enum MoriComposerParkedEdge {
+    static let visualWidth: CGFloat = 12
+    static let hitWidth: CGFloat = 44
+    static let edgeInset: CGFloat = 2
+
+    static func hitCenterX(viewportWidth: CGFloat, leading: Bool) -> CGFloat {
+        let half = hitWidth / 2
+        let edgeDistance = edgeInset + half
+        let x = leading ? edgeDistance : viewportWidth - edgeDistance
+        return min(max(x, half), max(half, viewportWidth - half))
+    }
+
+    static func visualCenterX(hitCenterX: CGFloat, leading: Bool) -> CGFloat {
+        let delta = (hitWidth - visualWidth) / 2
+        return hitCenterX + (leading ? -delta : delta)
+    }
+}
+
 /// Stable real material frame: one glass surface throughout a held gesture
 /// and its damped return. All dimensions remain inside the actual viewport.
 enum MoriSingleGlassGeometry {

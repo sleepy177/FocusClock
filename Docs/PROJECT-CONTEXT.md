@@ -2,15 +2,17 @@
 
 > 本文件是跨聊天接续工作的入口。每次开始工作先核对 GitHub 当前分支与 commit，再读取本文件；若本文件与代码冲突，以代码和最新用户明确要求为准，并立即修订本文件。不要仅凭聊天摘要推断代码现状。
 
-最后核对：2026-12-27（北京），#826 已实证交付，新增左侧停靠对称候选
+最后核对：2026-12-27（北京），#828 双任务已实证通过并交付
 档案创建提交：`e39747130c82322a7ad95bfae041cdd82bd0a869`（仅文档变更）  
 档案创建时分支 HEAD：`e39747130c82322a7ad95bfae041cdd82bd0a869`
 仓库：`sleepy177/FocusClock`  
 工作分支：`work/mori-life-system`  
-最近已验证设备编译源码 `3ffae3489f956f6e3e992599da9a6be25a09f7f2`（#826）
+最近已验证设备编译源码 `52edc3d03b4cc949122bdc9cbea31eb84b6b4e45`（#828）
 稳定分支：`main`（禁止擅自修改、合并或重置）
 
 ## 2026-12-27 · 最新真实构建与驻边对称修复
+
+- #828 run51977912451 真实两 job success，完整源码门槛、Foundation 宿主回归、双 BGE CPU、Swift UI parse、Metal、iPhoneOS SDK27.2 Release 与唯一IPA打包上传均成功。外ZIP SHA256 `ed9c6508f0f52b4c202da86ad2a954ebc90d886e2db8d8cb0bd33ad1f53b8724`；IPA 136373594B，SHA256 `f45c394256afe0f58dc2ddbc9978986d6b3867841600dc4ed64cc9fded5f3254`，App/Widget build828 ARM64/min17、双隐私、Metal114796B及双BGE权重，双CRC过。唯一artifact17923633831，Library `libfile_7f05b5cd4fbc8191bbf75057ccb4c0e2` 已交付，不重复发#826/#828。未运行模拟器；真机签名、视觉、Duo与正式上架均未确认。
 
 - #826 run51975483955 两 job 实际成功，唯一artifact17922889086，真实IPA 136374551B，SHA256 `4a2244df09e65c9ec01a44fedc8649df734a87cee5f5e1b87783ea7a7cfd7412`，App和Widget ARM64/SDK iPhoneOS27.2/min17，双隐私、Metal及双本地模型存在，unsigned；文件已交付。用户仍须真机验证视觉、签名及设备适配。
 - 新一轮仅修正原来左侧额外28pt边距与外层返回命中冲突：真实竖胶囊12×48，44×60命中，左右等2pt；原生同一玻璃保持连续物理轨迹，边缘返回移到真实composer前景下层，保留原返回阈值与右侧正常行为、键盘与发送，不新增常驻提示条。不因修本项删任何#826动效。追加9种pane尺寸、左右全命中与中心镜像严格回归。中间源提交 #827 因没有最终构建标记，两个任务均 skipped（不是编译失败）；此轮显式构建标记只执行一个完整Release。完整CI/真机未过之前不可说已完成。

@@ -10,6 +10,11 @@
 最近已验证设备编译源码 `52edc3d03b4cc949122bdc9cbea31eb84b6b4e45`（#828）
 稳定分支：`main`（禁止擅自修改、合并或重置）
 
+## 2026-12-27 02:03 · Mori 服务端响应防护独立候选（未部署）
+
+- 当前 #828 iOS 客户端及已交付 IPA 不变。实际旧源 `worker/src/index.ts`（blob c5a153e0ef4307d61f38122d02a59540c5ddf8e4）曾直接使用 upstream.json()，成功上游响应缺少服务端读取上界；限流 binding 抛错时未明确处理。新增独立审查 [候选 `review/mori-response-guard`](https://github.com/sleepy177/FocusClock/tree/review/mori-response-guard)，源 commit `32d558648f47b9d3d2cff314c045b5778fb61dc8`。逐字节原始源匹配后，实际通过 Node 24 的 Worker fetch 入口进行合成 mock 测试：52/52 实际通过，128 KiB 流式解码上界、12,000 UTF-16 单位正文上界、异常 JSON/UTF-8/非字符串、超长/假Content-Length、真实延迟流模拟取消/超时、限流错误/失败不调用上游、原输入验证和无缓存响应。未使用生产密钥、未联网调用外部模型，非真实 Cloudflare 运行。
+- **实际工作流边界：** `.github/workflows/deploy-mori-worker.yml` 在 `work/**` 的 worker/ 推送时自动部署、更新密钥并真实生产聊天 smoke test。因此候选故意只在 `review/` 分支保存，未提交到工作分支，已确认该候选没有 push workflow run；本次工作分支仅文档，不触发部署/IPA。未经单独生产上线授权不得合并/触发该流程。仍需全局费用/身份准入、生产保护与供应商真实留存政策，不能把此次限制当成所有上线阻断解除。
+
 ## 2026-12-27 · 最新真实构建与驻边对称修复
 
 - #828 run51977912451 真实两 job success，完整源码门槛、Foundation 宿主回归、双 BGE CPU、Swift UI parse、Metal、iPhoneOS SDK27.2 Release 与唯一IPA打包上传均成功。外ZIP SHA256 `ed9c6508f0f52b4c202da86ad2a954ebc90d886e2db8d8cb0bd33ad1f53b8724`；IPA 136373594B，SHA256 `f45c394256afe0f58dc2ddbc9978986d6b3867841600dc4ed64cc9fded5f3254`，App/Widget build828 ARM64/min17、双隐私、Metal114796B及双BGE权重，双CRC过。唯一artifact17923633831，Library `libfile_7f05b5cd4fbc8191bbf75057ccb4c0e2` 已交付，不重复发#826/#828。未运行模拟器；真机签名、视觉、Duo与正式上架均未确认。

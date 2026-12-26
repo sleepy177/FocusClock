@@ -2,6 +2,11 @@
 
 本文件依据 5ad1bcad / #781 实际源代码核查及本轮客户端改动，不代表已检查生产账户日志或已发布新的 Worker。正式隐私政策需要与实际部署及用户选择一致，不能把源代码的意图当成服务方的保留承诺。没有调用真实在线聊天、读取用户实际对话或访问任何 API 密钥。
 
+## 2026-12-27 02:03 · Mori 服务端响应防护独立候选（未部署）
+
+- 当前 #828 iOS 客户端及已交付 IPA 不变。实际旧源 `worker/src/index.ts`（blob c5a153e0ef4307d61f38122d02a59540c5ddf8e4）曾直接使用 upstream.json()，成功上游响应缺少服务端读取上界；限流 binding 抛错时未明确处理。新增独立审查 [候选 `review/mori-response-guard`](https://github.com/sleepy177/FocusClock/tree/review/mori-response-guard)，源 commit `32d558648f47b9d3d2cff314c045b5778fb61dc8`。逐字节原始源匹配后，实际通过 Node 24 的 Worker fetch 入口进行合成 mock 测试：52/52 实际通过，128 KiB 流式解码上界、12,000 UTF-16 单位正文上界、异常 JSON/UTF-8/非字符串、超长/假Content-Length、真实延迟流模拟取消/超时、限流错误/失败不调用上游、原输入验证和无缓存响应。未使用生产密钥、未联网调用外部模型，非真实 Cloudflare 运行。
+- **实际工作流边界：** `.github/workflows/deploy-mori-worker.yml` 在 `work/**` 的 worker/ 推送时自动部署、更新密钥并真实生产聊天 smoke test。因此候选故意只在 `review/` 分支保存，未提交到工作分支，已确认该候选没有 push workflow run；本次工作分支仅文档，不触发部署/IPA。未经单独生产上线授权不得合并/触发该流程。仍需全局费用/身份准入、生产保护与供应商真实留存政策，不能把此次限制当成所有上线阻断解除。
+
 ## 12 月 26 日 · 设备端真实CPU模型检查与私有对话事务（#804真实通过）
 
 - 本机仍只使用既有本地BGE中英文意图编码器及已授权/可用的专注行为统计，不上传本机消息、不读健康原始数据。新增验收仅用独立macOS CPU Host.app、原固定模型及合成语句，非用户设备推理或线上测试；未更换模型、源权重或服务。#804真实Mac CPU中文512维cosine1.0与英文384维cosine0.99999964、已知意图/域外/权限和私有文件54合成均过，设备Release及实包136109051 bytes核验通过。不得推断实际iPhone NE/GPU、生产服务或旧备份处理。

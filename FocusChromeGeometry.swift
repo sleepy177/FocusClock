@@ -602,6 +602,11 @@ enum MoriSingleGlassGeometry {
     }
 
     static func bounded(_ rect: CGRect, viewport: CGSize) -> CGRect {
+        // An already valid presentation frame must stay numerically
+        // identical, particularly when the user interrupts a live spring.
+        // Reconstructing its center and extents needlessly adds rounding.
+        if rect.width >= 1 && rect.height >= 1 && rect.minX >= 0 && rect.minY >= 0 &&
+            rect.maxX <= viewport.width && rect.maxY <= viewport.height { return rect }
         let w = min(max(1, rect.width), max(1, viewport.width))
         let h = min(max(1, rect.height), max(1, viewport.height))
         return CGRect(x: min(max(0, rect.midX - w / 2), max(0, viewport.width - w)),
@@ -682,6 +687,7 @@ struct MoriSingleGlassFlight {
 
     func sample(at time: Double) -> CGRect {
         let elapsed = max(0, time - start)
+        if elapsed == 0 { return MoriSingleGlassGeometry.bounded(from, viewport: viewport) }
         if elapsed >= Self.duration - 0.000_001 { return MoriSingleGlassGeometry.bounded(to, viewport: viewport) }
         let width = solve(from.width, to.width, velocity: 0, time: elapsed)
         let height = solve(from.height, to.height, velocity: 0, time: elapsed)

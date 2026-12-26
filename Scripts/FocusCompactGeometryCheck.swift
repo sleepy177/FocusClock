@@ -496,7 +496,11 @@ struct FocusCompactGeometryCheck {
             precondition(leftHit - halfHit == 2 && width - rightHit - halfHit == 2)
             precondition(leftGlass - halfGlass == 2 && width - rightGlass - halfGlass == 2)
             precondition(leftGlass + halfGlass <= leftHit + halfHit)
+            precondition(leftGlass - halfGlass >= leftHit - halfHit)
             precondition(rightGlass - halfGlass >= rightHit - halfHit)
+            precondition(rightGlass + halfGlass <= rightHit + halfHit)
+            // The two full hit rectangles and the visual centers are exact mirrors.
+            precondition(leftHit + rightHit == width && leftGlass + rightGlass == width)
         }
         print("Host mirrored Mori composer edges: \(localWidths.count) pane widths, equal 2pt glass insets and 44pt hit targets.")
     }

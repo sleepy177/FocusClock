@@ -2,15 +2,21 @@
 
 > 本文件是跨聊天接续工作的入口。每次开始工作先核对 GitHub 当前分支与 commit，再读取本文件；若本文件与代码冲突，以代码和最新用户明确要求为准，并立即修订本文件。不要仅凭聊天摘要推断代码现状。
 
-最后核对：2026-12-26 07:54（北京）
+最后核对：2026-12-26 08:05（北京）
 档案创建提交：`e39747130c82322a7ad95bfae041cdd82bd0a869`（仅文档变更）  
 档案创建时分支 HEAD：`e39747130c82322a7ad95bfae041cdd82bd0a869`
 仓库：`sleepy177/FocusClock`  
 工作分支：`work/mori-life-system`  
-最近已验证设备编译源码 `31d453aac62f06cc75b55b218745cd23354d17f0`
+最近已验证设备编译源码 `bbbf71d6fdc0244292975aeec765aab37bcc8c15`
 稳定分支：`main`（禁止擅自修改、合并或重置）
 
-## 12 月 26 日 07:54 · 发布候选有证据二审：Widget闲置计划绑定及Mori离线上下文边界（待真实设备CI）
+## 12 月 26 日 08:05 · #811 Widget闲置计划及Mori离线边界真实验包
+
+- Source `bbbf71d6fdc0244292975aeec765aab37bcc8c15`，[#811 run51867189958](https://github.com/sleepy177/FocusClock/actions/runs/51867189958) 真实两job success、58份实际本地source-only与Git逐blob一致，固定全静态通过。原Mac host31s（含新增实际独立合成UserDefaults计划、读回、token、A25/B60、后来到期/暂停owner拒绝、同一真实计划及fresh恢复的25例）；几何206/控件151/轮26另3s、在线67另6s、终止/前台声52另4s、File/ImageIO55另5s、健康59+50+23另4s；真实Mac CPU双模型与本地历史 **87例**（原54增加33）23s，独立原校准中512 cosine1.0/英384 0.99999964，真实词表相同96 IDs/mask而有未读尾句、94精确拟合/95截断、跨WordPiece和过长UNK、真实长问不做截断预测的实际回复、五App语言日韩俄不支持与长问诚实说明、原短中文英文意图/实际域外弃答/取消/原本机历史保护全部通过。Swift parse3s/XcodeGen实际过。Xcode26.6/iPhoneOS26.5 ARM64 Release **BUILD SUCCEEDED 247s**，无具体编译warning（仅xcodebuild多候选设备destination通告）。无模拟器、真网络、个人数据/健康、真实WidgetKit或用户UI。
+- [实际 artifact17880333871](https://github.com/sleepy177/FocusClock/actions/runs/51867189958/artifacts/17880333871) 外ZIP 135954449 bytes SHA `fe2b183ee961819938162ff2ad9c5b6346adab53ab008aaccfe57c5ae86d9228`，双CRC通过，唯一IPA136232042 bytes（136.23MB）SHA `9204602dc21846a781df92a85823a5cfe7b7af942fde74a77bb1ca6a1fa76caa`。真实两ARM64未签App & Widget 1.0/build811，双PrivacyInfo、15表135值、Metal93004 bytes、实际双BGE FP32权重ZH94110080/EN132366720及metadata512/384/28 prototypes、双MIT。App及Widget实际 `Metadata.appintents/extract.actionsdata` JSON只有4动作：新增StartDisplayedFocusWidgetIntent不可discover且仅`displayedPlanToken`空默认；原discoverable StartFocusWidgetIntent保持无参数，End/Toggle均保持隐藏；实际双Mach-O含新intent与逻辑门。十条五语（长问/不支持）实际只存在App二进制，Host合成字符串不入包，前轮全部在线/照片/健康/隐私及实际公开SwiftUI符号、ARM64 tagged Swift小字符串健康理由完整回验通过。两端iPhone/iPad仅arm64要求、无强制HealthKit/ATS例外或后台常驻；Library完整同一IPA已保存，**主Dot确认已实际交付用户**；不重复发旧版或#811。实际artifact到期2027-01-09T00:02:44Z。
+- 测试是实际源码/真实Mac存储与CPU模型、真正设备SDK及实包证明，不是假真机已签、实际Widget显示时延、物理交互/NE帧率或正式审核。旧安装无参数缓存需真实新timeline方有新绑定，明确无共享容器fallback及主动Shortcut保原current语义不伪签名。正式候选清单 [Release-Candidate-Plan.md](Release-Candidate-Plan.md) 已包含真实签名旧A25/新B60和长问尾句、五语实际验收；全部既定视觉、原用户数据保留。无账号/付款/公开政策发布/地区或旧健康历史迁移/Worker/main，正式提审门槛未改变；本轮停止无新实证的CI。
+
+## 12 月 26 日 07:54 · 发布候选有证据二审：Widget闲置计划绑定及Mori离线上下文边界（原源码实现，实证结果见上）
 
 - 在#810真实候选及发布清单后进行第二次源码审查，复查iPad/动态字号几何、原生单编辑器/键盘/发送/IME/停靠有效区、两Widget真实owner/阶段、Mori在线模式/接收方同意与有界响应、离线BGE。未发现足以无依据重做用户已确认的普通UI/动画的具体新证据；实际两处故障值得合并修正。
 - **真实根因一：** 两已签主屏Widget的闲置开始按钮原来都使用无参数 `StartFocusWidgetIntent()`。若缓存还显示任务A/25分钟，用户已在App改B/60，真实intent只见当前闲置就直接开始B，旧Start甚至可能先结束一个后来已到期的不同owner。现新隐藏timeline-only `StartDisplayedFocusWidgetIntent`，两真实Widget按实际展示snapshot编码schema1有限token（前轮sessionID、任务ID、mode、秒数、focus/rest、一次恢复/next plan的ID/模式/秒数），无标题/颜色/个人统计/健康或聊天。真实app-process `LiveActivityIntent` 首次从实际存储校验shared group、解码与同一闲置计划，必须先于到期/开始路径；失配、旧格式、空非法token或新活动owner只请求真实两端timeline刷新，不执行或结束任何其他owner，下一次新鲜实际计划的tap可用。颜色/语言/统计/同任务名称等无关更新不使同一个实际计划永久失效。旧discoverable主动Shortcut与明确无Group静态fallback的“当前”Start保原语义，无未经授权系统能力；旧安装尚未刷新旧无参数按钮不能回溯变为绑定，签名后要实际等到新timeline。依据 [Apple WidgetKit interactivity](https://developer.apple.com/documentation/WidgetKit/Adding-interactivity-to-widgets-and-Live-Activities)：交互的LiveActivityIntent在App进程执行，按钮完成会触发timeline更新，实际设备显示时间不在此静态证明。保原UI及owner提交、ActivityKit、末轮journal、前台/本机通知。

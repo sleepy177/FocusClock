@@ -3,7 +3,12 @@
 Date: 2026-12-25  
 Branch: `work/mori-life-system`
 
-## 12 月 26 日 07:54 · 候选二审的真实交互／离线限制（待真实Mac/设备编译）
+## 12 月 26 日 08:05 · #811 真实Mac Host、iPhoneOS和实包验收
+
+- #811真实双job success，实际旧全部Host保留、新Widget计划绑定25例与真实双BGE/本机历史87例均通过，真实设备ARM64 Release247s，136.23MB唯一未签IPA已由主Dot交付，双CRC/SHA与实际AppIntent两端meta、五语言10条本机限制文案逐值实证见 [接续档](PROJECT-CONTEXT.md)。仍要实际签名AppGroup/Widget缓存/刷新/设备UI和NE/滑动验收，不做模拟器或主动demo。旧安装legacy Start和主动Shortcut语义不能混称新绑定。
+- 视觉不变，下一步按[实际发布候选清单](Release-Candidate-Plan.md)验证两真实交互，除明确真实缺陷勿重复构建。
+
+## 12 月 26 日 07:54 · 候选二审的真实交互／离线限制（原源码实现，实证结果见上）
 
 - 两签名主屏Widget中缓存闲置A/25min但App实际B/60min的旧开始动作不能直接启动B、不能先结算别的活动/到期owner；更新真实timeline后可重新点击，绑定的控制token只含必要本机ID/数值，不含用户任务名称等。原快捷指令/签名无组的“当前”Start及诚实降级保持，不额外UI或远端；升级后的旧无参timeline必须更新才能新绑定。依据 [Apple interactivity](https://developer.apple.com/documentation/WidgetKit/Adding-interactivity-to-widgets-and-Live-Activities)，不保证跨设备实际刷新时延，真机按[发布清单](Release-Candidate-Plan.md)复现。
 - Mori本机原短中英文模型及真实思考/回复/键盘/健康吸入/原历史保留；长问超过完整96总token（94正文）或过长UNK片段，说明无法完整读取，不只看前缀出建议；不支持语言/长问说明跟当前五语App语言，拆短或本人主动线上且需原真实授权。真两词表及真实Mac CPU新回归待CI；不在模拟器、真实数据或线上验证。用户确定的原生视觉不改。

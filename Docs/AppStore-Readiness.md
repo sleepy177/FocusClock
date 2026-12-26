@@ -2,7 +2,11 @@
 
 这是一份提审前检查表，不代表已签名、已在 App Store Connect 创建记录或已提交审核。当前开发分支继续使用用户认可的 unsigned iPhoneOS Release IPA；正式上传由用户后续明确授权，main 不动。
 
-## 2026-12-26 05:04 · 当前真实候选与正式门槛
+## 2026-12-26 08:05 · #811 最新真实候选
+
+- 最新真实[#811](https://github.com/sleepy177/FocusClock/actions/runs/51867189958) source `bbbf71d6fdc0244292975aeec765aab37bcc8c15` 两job success、真实Mac新增针对已签Widget计划绑定的25合成存储回归及双CPU本机模型/历史87例，实际iPhoneOS ARM64 Release247s，唯一 [artifact17880333871](https://github.com/sleepy177/FocusClock/actions/runs/51867189958/artifacts/17880333871) 136232042 bytes未签两端1.0/build811已由主Dot交付、完整包内meta、双PrivacyInfo、15表135值、双模型/Metal/双MIT及新增五国语言10条本机限制文案只在App实证。实际两 `extract.actionsdata` 四动作，新增绑定Start仅hidden且无标题参数，原主动Shortcut可discover无参、Toggle/End仍隐藏。无真实用户/线上/HealthKit/WidgetKit/模拟器。实际物理设备签名同步/真实刷新及正式Apple审核尚未完成；旧安装缓存需新timeline。详见[接续档](PROJECT-CONTEXT.md)、[Release-Candidate-Plan.md](Release-Candidate-Plan.md)。签名、正式公开隐私/支持、服务、大陆、旧混合字段备份等P0仍然独立。
+
+## 2026-12-26 05:04 · #810真实候选与正式门槛
 
 - 最新实际[#810](https://github.com/sleepy177/FocusClock/actions/runs/51846051963) source `31d453aac62f06cc75b55b218745cd23354d17f0`，两job success、iPhoneOS ARM64 Release 280s、无编译warning；实际完整 [artifact17872766453](https://github.com/sleepy177/FocusClock/actions/runs/51846051963/artifacts/17872766453) 136199869 bytes 未签双目标1.0/build810；新增26普通轮门票及23五语结构理由合成Host、既有所有Host/真实Mac CPU两模型及实际二进制/两privacy/15表135值/五语理由逐核通过（实际英短字面由已编译ARM64 Swift small String原样重构）。主Dot已发用户；具体SHA和实证见[接续档](PROJECT-CONTEXT.md)。
 - **正式发布不是未签IPA。** 新增 [Release-Candidate-Plan.md](Release-Candidate-Plan.md) A-G真实门槛和10组可执行签名真机清单。实际主App/Widget bundle IDs、AppGroup、HealthKit、Live Activities 只是源码及实包声明；需要本人真实分发Team、标识和profiles，真机验收、distribution archive实际Validate、ASC记录、市场区/年龄/权利/支持和公开隐私URL。真实线上安全/滥用/费用、Cloudflare/DeepSeek生产模型IP/日志/留存及用户权利尚未验证；旧Health混合字段及既有备份不能保证迁移和删除，需本人决定，禁止自动修改。大陆需独立模型备案/授权、地方登记/适用评估/ICP，未决定地区，不得假称App Review即大陆可上架。

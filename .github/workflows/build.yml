@@ -747,7 +747,11 @@ jobs:
               "Actual recorded UI: date uses one system zoom and stable source, no second modern drag or extra tap flash": (
                   "pendingStatsSelection = day" in app and "completeStatsDayDismissal" in app and "legacyStatsEdgeReturn(surface)" in app
                   and ".presentationBackground { pageBackdrop }" in app and "cornerRadius: dayDiameter / 2" in app
-                  and app.count(".circularIconSurface(") >= 7 and "Glass.regular, in: Circle()" in app
+                  and app.count(".modifier(FocusNativeCircularButtonStyle(") == 6
+                  and "content.buttonStyle(.glass).buttonBorderShape(.circle)" in app
+                  and ".circularIconSurface(useLiquidGlass: false, colorScheme: colorScheme)" in app
+                  and ".circularIconSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, interactive: true)" in app
+                  and "Glass.regular, in: Circle()" in app
                   and "frostedRoundedFallback(shape: Circle()" in app and ".clipShape(Circle())" in app
                   and 'focusNavigationSource("task-create", in: taskEditorNamespace, enabled: !reduceMotion, cornerRadius: 20)' in tasks
                   and "self.matchedTransitionSource(id: id, in: namespace) {" in interaction

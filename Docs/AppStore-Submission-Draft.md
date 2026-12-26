@@ -1,6 +1,6 @@
 # 知序 · App Store 提审材料候选
 
-> 当前已核#814的未签设备候选（真实iPhoneOS27.2，Duo优化声明仍须真实签名设备验收）（非正式Archive）、签名真机验收、正式公开政策/支持、生产服务、旧健康混合字段与大陆独立准入门槛见 [Release-Candidate-Plan.md](Release-Candidate-Plan.md)。以下仍是提审草稿，不是已发布政策或已核服务事实；本人确认公开信息和实际地区/服务方前不得发布/代填。
+> 当前已核#819的未签设备候选（真实iPhoneOS27.2，Duo优化声明仍须真实签名设备验收）（非正式Archive）、签名真机验收、正式公开政策/支持、生产服务、旧健康混合字段与大陆独立准入门槛见 [Release-Candidate-Plan.md](Release-Candidate-Plan.md)。以下仍是提审草稿，不是已发布政策或已核服务事实；本人确认公开信息和实际地区/服务方前不得发布/代填。
 **2026-12-25，北京；未提交、未发布、待实际生产配置与签名复核。** 这份材料适用于当前 iOS 开发分支的功能，不是公开隐私政策或 Apple 审核通过证明。不得将未签名的 Sideloadly 安装包上传为正式 archive；不得将下述待确认项目填写成事实。
 
 ## 一、商品页候选
@@ -12,7 +12,7 @@
 | 推广文案 | 给专注留出一点从容。计时、任务和记录简单相连，了解自己的节奏，也允许自己休息。 | Make room for focus and rest. Connect timers, tasks and personal insights without losing your own rhythm. |
 | 主要类别 | Productivity（效率）候选 | Productivity |
 | 关键词 | 专注,计时,番茄钟,任务,学习,效率,复盘,时间管理,休息 | focus,timer,pomodoro,task,study,productivity,rest,insights |
-| 版本 | 当前实包 1.0（开发构建801）；正式市场版本/build number 在真实上传前核定 | Verified development 1.0 (801); distribution version/build TBD |
+| 版本 | 当前实包 1.0（开发构建819）；正式市场版本/build number 在真实上传前核定 | Verified development 1.0 (819); distribution version/build TBD |
 
 Apple [App information](https://developer.apple.com/help/app-store-connect/reference/app-information/app-information/) 与 [Platform version information](https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information/) 规定正式元数据。这里未创建 SKU、Apple ID、商品记录或占用名称。拟定 SKU `zhixu-ios` 仅供实际账号拥有者选择。价格、销售地区、年龄分级、商业身份、版权主体、支持及隐私链接待真实确定。没有订阅或账户系统的源码证据，不添加商业承诺。
 
@@ -23,7 +23,7 @@ Apple [App information](https://developer.apple.com/help/app-store-connect/refer
 - 专注和休息：查看到点状态，可选择经系统许可的本机结束提醒，也可按自己的需求暂停、继续与结束。
 - 任务和记录：设置专注计划及可选截止日期；任务与实际完成的专注一一关联，历史按记录保留。
 - 洞察：查看真实记录的用时和完成时段。
-- Mori：中英文设备端专注建议不需要把本地对话上传；联网对话可单独选择并在首次发送前明确同意实际接收方。
+- Mori：中英文设备端专注建议优先在本机处理。仅本机无法可靠回答时，且用户明确授权当前真实接收方的必要联网辅助，才可发送；无需手动选择模型。
 - 可选 Apple 健康：经明确同意后在本机读取相关趋势，为专注和休息提供一般建议；不授权也可使用计时、任务和记录。知序不是医疗诊断或治疗工具。
 - 支持系统小组件和实时活动（取决于设备、系统设置与实际分发签名）。
 
@@ -36,7 +36,7 @@ Zhixu is a focus companion for doing what matters at your own pace. Set a countd
 - Choose focus and rest sessions, pause, resume, or finish when you need. Optional local countdown reminders depend on your system permission and settings.
 - Organize tasks with optional deadlines and review their recorded focus time.
 - Explore daily, weekly and monthly records and time-of-completion insights.
-- Use Mori's on-device suggestions for Chinese and English focus questions, or explicitly approve an optional online conversation before sending to the chosen service.
+- Mori tries on-device Chinese or English focus suggestions first. If a question cannot be answered reliably, optional online assistance requires explicit permission for the actual recipient; no manual model selection.
 - Optionally allow Apple Health read access for on-device trends and general break suggestions. The main focus tools work without it. Zhixu does not provide medical diagnosis or treatment.
 - Use supported system widgets and Live Activities when available.
 
@@ -48,9 +48,9 @@ No app account is required for the core features. On a signed iPhone or iPad, op
 
 Open Mori from its entry. The health cards are visible even without permission. They only request Apple Health read access after the user opens the permission explanation and confirms at the system sheet. The app never writes Apple Health data. Declining or unavailable data does not prevent using timers or tasks.
 
-Mori has two modes. Select the on-device mode in the composer mode menu or Settings to exercise local focus suggestions without Internet chat (BGE semantic classification and local advice, not a general-purpose local generative language model). A fresh preferences store currently shows the online mode selection but no message is sent or consent presumed. An online send requires affirmative, endpoint-specific permission. Settings contains Privacy & data, a revoke-permission control, and an explicitly confirmed local Mori history clear; the latter does not claim deletion of previously transferred copies. Changing mode/recipient or withdrawing permission invalidates an incompatible in-flight reply. No health, focus or task records are automatically added to the online chat request.
+Mori tries the two bundled on-device BGE semantic encoders and honest local suggestions first; these are not a general-purpose local generative language model. A locally answerable request stays local even when online assistance has been approved. When local processing cannot reliably answer, a fresh installation may offer the actual recipient's privacy consent before any network transport. Prior manual online-mode consent alone is insufficient for this new automatic-assistance scope. Decline for local fallback; a previous explicit on-device-only choice or revocation remains local. The current user message is initially saved locally; only an affirmative exact-recipient automatic-assistance permission allows the exact latest record to be tagged and committed for online transport. Settings exposes the necessary Privacy & data permission and revoke controls, and explicitly confirmed local history clear; there is no model chooser. Changing recipient or withdrawing permission invalidates an incompatible in-flight reply. No health, focus, task data, files, local-only chat or other-recipient history are automatically attached.
 
-If online review is included in the submitted version, use an innocuous synthetic text after the consent dialog. The real default endpoint and service readiness must be verified before submission. A failed connection does not automatically switch to another service; users can use on-device mode. The current development artifact is unsigned; submit only the separately signed distribution archive. Verify exact signed build behavior and availability for every selected storefront.
+If online review is included in the submitted version, use an innocuous synthetic text after the consent dialog. The real default endpoint and service readiness must be verified before submission. A failed connection does not automatically switch to another service; available on-device suggestions remain available without online permission. The current development artifact is unsigned; submit only the separately signed distribution archive. Verify exact signed build behavior and availability for every selected storefront.
 
 **待填写后才能用于审核：** 真实审核联系人及联系方式、生产服务验证结果、是否需要实际审核环境或备用测试路径、正式隐私政策 URL/支持 URL。核心无登录，不伪造 demo account、API key、地区或审核通过记录；聊天在线不可用不是假称成功的理由。真实可审核的线上功能需保证审核期间可达、安全并合法；如最终选择另一候选版本，所有说明按其实际功能改写。
 
@@ -71,11 +71,11 @@ If online review is included in the submitted version, use an innocuous syntheti
 
 **谁提供服务：** 实际上架开发与数据处理主体、法律联系地址、支持/隐私请求渠道待核定。生效日待真实发布。
 
-**使用和选择：** 知序的专注计时、任务、历史、外观偏好保存在设备。小组件和实时活动使用设备系统提供的数据共享；相关个人标题和时间显示支持系统隐私选择。用户可自由选择或取消健康权限、选择本机建议或联网对话，并在设置随时查阅隐私事实、撤销线上授权与确认清除本机对话。关闭权限不会剥夺普通专注、任务、记录的功能。
+**使用和选择：** 知序的专注计时、任务、历史、外观偏好保存在设备。小组件和实时活动使用设备系统提供的数据共享；相关个人标题和时间显示支持系统隐私选择。用户可自由选择或取消健康权限、默认先在本机处理，可明确许可或拒绝确有必要的联网辅助，并在设置随时查阅隐私事实、撤销线上授权与确认清除本机对话。关闭权限不会剥夺普通专注、任务、记录的功能。
 
 **健康：** 只有本人经说明、主动申请后才请求 Apple Health 读取；涉及睡眠、静息心率、HRV、活动能量和可比较历史窗口。当前读取及推断仅在本机内存用于一般状态趋势、休息提示和角色实时表达，不进入新普通专注历史或普通偏好，不写入 Apple Health、不主动发在线服务。用户可在 Mori 健康卡片停止读取，或在 Apple Health 的应用访问设置撤回系统权限。以前版本可能保留粗略状态值或系统备份，既有历史不自动删除，无法核实或删除以前的系统备份；正式存量处理及政策需复核。
 
-**对话：** 不需要创建应用账户。本机模式使用本地模型识别和专注统计生成规则建议，不把本机对话自动交给网络。线上模式必须明确同意实际服务地址，才发送所选消息及同一服务近期上下文；默认代理经 Cloudflare Worker 将消息交给 DeepSeek。默认 Worker 使用来源 IP 限频；自定义服务的处理和后续共享由该服务决定，知序不能代为保证。不要输入不必要的敏感个人资料。换接收方重新授权，撤销阻止未来传送/本机不兼容在途结果，不能回收服务已收到的数据。
+**对话：** 不需要创建应用账户。Mori首先使用本地模型识别和专注统计生成规则建议，不把本机对话自动交给网络。仅本机确实无法可靠回答时，需明确同意实际地址的必要联网辅助新范围（不是旧手动模式选择的同意）；才发送本人主动提交的确切当前消息及同一服务近期已标记线上上下文；默认代理经 Cloudflare Worker 将消息交给 DeepSeek。默认 Worker 使用来源 IP 限频；自定义服务的处理和后续共享由该服务决定，知序不能代为保证。不要输入不必要的敏感个人资料。换接收方重新授权，撤销阻止未来传送/本机不兼容在途结果，不能回收服务已收到的数据。
 
 **保存和删除：** 专注与任务保留系统本机保护及备份机制，用户可逐条删除；精选背景图片由本人选取保存在本机，真实删除无法确认时保留可重试条目。新本机 Mori 聊天记录采用系统文件保护并设置排除系统备份；用户明确确认后清除本机消息和当前草稿；仅确认后的安全本机专属暂存删除，若空文件已提交仍无法确认其他副本，准确显示未完全清除。清除不影响其他功能、不删除以前的系统备份，也不是第三方服务的远程删除。记录/任务原件与潜在独有恢复暂存保留，普通有效canonical仅清完全相同安全冗余副本；设备不可读或删除失败保留既有可见记录并允许重试。本人可在设置主动导出已保存普通专注与任务JSON，包含个人自写名称/类别、时间与普通属性；不含健康或混合状态、认知负荷、Mori对话、照片、设置及恢复原件，不是完整备份。系统文件位置由本人选，选择云盘可能同步，知序不自动上传。
 
@@ -93,7 +93,7 @@ If online review is included in the submitted version, use an innocuous syntheti
 | 历史/任务跨页 | 只对合成任务改名、完成或删除，检查日/周/月，月时段按完成时间 | 记录仍有实际原任务归属和短秒；通知左滑、返回回弹、确认删除真实命中，不误切页。失败时不假消失。 |
 | 小组件/实时活动 | 真实签名添加两个主屏组件，开始/暂停/继续/结束，锁屏和灵动岛回到App；分别记录授权分发签名与免费签名可用性 | 通过 AppGroup 时真实同步，倒计时和记录一致；缺AppGroup 明确降级，不显示虚假总量/计时；无确认数据时无假Ready。 |
 | 锁屏隐私 | 只用合成任务名；改变系统锁屏隐私显示/Always-On设置、锁定和解锁 | 依系统选择隐去任务名/个人时间，正常可见场景仍保留计时与玻璃；须在设备观察而非从代码推断。 |
-| Mori local & consent | 开始设备端模式合成问句，不联网；选择联网但拒绝首次发送，保留草稿；生产端点确证后才发无个人信息的测试句；实际思考时取消、返回、换模式/撤回；换为故意无效的 URL（不向他方发送）再恢复默认 | 本机不向在线自动回退；没有明确同意不发送；不兼容的旧在途结果不落入新会话；失败/撤回清楚提示。实际健康吸入/思考44刻线/回收可观察。 |
+| Mori local & consent | 初次用明确本机可答合成问题，验证即使已获线上许可也不联网；再用真实超限/域外合成问题，拒绝首次必要联网、保已本地提交的消息及本机可用回复；生产端点确证后才明确授权新范围并发无个人信息合成测试；实际处理时取消、返回、撤回、变更然后恢复接收方。 | 旧手动许可不足，新精确范围明确授权才发；本机可答永不自动上云，过去本机/别方历史不传；不兼容晚回调不落新会话；失败/撤回诚实提示。真实健康吸入/实际思考44刻线/回收可观察。 |
 | 背景照片删除 | 仅系统picker新增一张合成测试图，快速取消/换图；选择、确认删除该测试图 | 无取消写入，正常视觉不变；真实删除成功才移除，暂不可读或异常保留可重试条目。不要删真实用户图片。 |
 | 可选系统提醒 | 仅测试设备本人选择开启并允许系统通知。以合成短倒计时验证锁屏/后台、暂停及恢复、结束取消、系统免打扰、Widget操作及正计时；再禁用 | 实际每个逻辑ID单次请求、重排/取消、禁用无新提醒、前台不重复系统提示，正常计时和前台声音保留。记录真实系统情况，不宣称系统精确必达。 |
 | 本机对话删除 | 仅测试聊天历史，打开设置清除确认，取消再确认；重启应用 | 明确确认才清本机测试记录和草稿，不动任务/设定；错误保留内容。真实备份排除通过签名测试设备检查。 |

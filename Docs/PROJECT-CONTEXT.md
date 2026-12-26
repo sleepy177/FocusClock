@@ -2,13 +2,19 @@
 
 > 本文件是跨聊天接续工作的入口。每次开始工作先核对 GitHub 当前分支与 commit，再读取本文件；若本文件与代码冲突，以代码和最新用户明确要求为准，并立即修订本文件。不要仅凭聊天摘要推断代码现状。
 
-最后核对：2026-12-26 17:10（北京）；最终合并候选待真实CI
+最后核对：2026-12-26 17:19（北京）；#819已真实设备编译、实包核验和交付
 档案创建提交：`e39747130c82322a7ad95bfae041cdd82bd0a869`（仅文档变更）  
 档案创建时分支 HEAD：`e39747130c82322a7ad95bfae041cdd82bd0a869`
 仓库：`sleepy177/FocusClock`  
 工作分支：`work/mori-life-system`  
-最近已验证设备编译源码 `b8f431e2b183810d3d7741ddd59a6bd0317d33d3`（#815，中间包未交付）
+最近已验证设备编译源码 `3a6416610b4eb05ea7a09b1a4325bd658b4a284f`（#819）
 稳定分支：`main`（禁止擅自修改、合并或重置）
+
+## 12 月 26 日 17:18 · #819 最终合并候选真实验收（不是签名或真机验收）
+
+- [#819](https://github.com/sleepy177/FocusClock/actions/runs/51926319118) `3a6416610b4eb05ea7a09b1a4325bd658b4a284f` 两真实job success；真实Apple Silicon Xcode27.2 build27B52/iPhoneOS27.2 ARM64 Release132s，source-only 51 Float uniforms及完整用户视觉/行为静态合同、真实Mac Foundation既有恢复/终止/任务/权限/轮盘/健康等宿主保留。新增336实际同源墙纸crop/scroll viewport/透明tile、423真实单玻璃手势速度/临界阻尼/连续反向含#817原严断言、4无空目标历史入口状态，79实际回复边界/自动路由及取消、115实际Mac CPU双BGE/前后台历史校准（中文512余弦1.0、英文384 0.99999964），ImageIO55/健康59+50+23、Activity52及已有其他宿主均通过。不调用实际用户数据/HealthKit/线上服务，不使用模拟器；Mac数学与实际设备编译不是GPU/真机渲染验收。
+- 唯一真实 [artifact17903278825](https://github.com/sleepy177/FocusClock/actions/runs/51926319118/artifacts/17903278825) 已实际下载，外ZIP136092845 bytes SHA256 `fa2e7c44cc69f617ea3644a957fbfdbc06e0801035a0f42a27fe812e3c90f2dd`，两级CRC通过，唯一IPA136375983 bytes SHA256 `7d8d6e0347fd01f826f9e7d6e028f41fa9470dbb35fa85340fc46f0c42d55ab5` 与CI一致，App+Widget ARM64无签名/profile、1.0/build819、实际SDK27.2/min17、iPhone/iPad支持、双PrivacyInfo源值、五语15表135值准确、2个FP32真实权重与原包逐字节一致、原固定模型manifest和两准确MIT许可（两编码器共享BGE版权，另原生DistortionWavesKit版权）；Metal93664 bytes实际四shader入口，实际App原生UITextView/MoriComposerGlass及同源physics符号可见。已保存Library `libfile_4a8f5d2af5f481918c6c4a810ccf2148`，主Dot已实际向用户发owner Library链接与GitHub备用（`Sentinel_17a03071aeac819197a6b2980affc9b2`；超过20MiB原生附件限制，链接交付非直接附件）；#815中间未发、#816旧合同与#817严几何失败无包、#818设备job排队cancelled无执行/IPA，勿重复发旧候选。
+- **物理设备验收待实测：** 58.867s及7.866s用户真实录屏未见版本号，针对源和视频的明确缺陷修正已编译。检查同一照片背景上下外侧真正连续、正文与Orb/Composer不重叠、键盘文字/发送/dismiss清晰、初入健康同时穹光过程中无黑矩形、真实卡片吸入、日期同一来源返回及R角、真实整栏长按→唯一竖玻璃→点回位、快速打断/滚动隔离与Reduce Motion；无空目标/无重复图标但独立删除/确认均保留。Mori本机可答始终本机，不提供手选模型；确需实际线上才经新范围/精准接收方明确授权，旧手动授权不足，拒绝保本机及历史；真实生产/隐私与正式AppGroup签名、设备Duo姿态、App Store gate独立，不能由IPA推定完成。
 
 ## 12 月 26 日 17:02 · 同一实际动作仅一个合适入口（源审计与有界修正）
 

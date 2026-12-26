@@ -2,13 +2,20 @@
 
 > 本文件是跨聊天接续工作的入口。每次开始工作先核对 GitHub 当前分支与 commit，再读取本文件；若本文件与代码冲突，以代码和最新用户明确要求为准，并立即修订本文件。不要仅凭聊天摘要推断代码现状。
 
-最后核对：2026-12-26 15:25（北京）
+最后核对：2026-12-26 15:36（北京）
 档案创建提交：`e39747130c82322a7ad95bfae041cdd82bd0a869`（仅文档变更）  
 档案创建时分支 HEAD：`e39747130c82322a7ad95bfae041cdd82bd0a869`
 仓库：`sleepy177/FocusClock`  
 工作分支：`work/mori-life-system`  
-最近已验证设备编译源码 `78b7d3deed2746e7f1d6c77731ec915054ded309`
+最近已验证设备编译源码 `18d410a70567c54d4cbcd63752f52027af07bf98`
 稳定分支：`main`（禁止擅自修改、合并或重置）
+
+## 12 月 26 日 15:36 · #814 真实统一SDK27.2、Duo本机源适配和物理边渐进模糊实证
+
+- Source `18d410a70567c54d4cbcd63752f52027af07bf98`，[#814 run51915587568](https://github.com/sleepy177/FocusClock/actions/runs/51915587568) 两实际job terminal success。真实标准 `xcode-27` runner **arm64**、正式 **Xcode27.2 build27B52、iPhoneOS27.2**，实际设备Release **BUILD SUCCEEDED 142s**（无具体编译warning，仅匹配destination通告）、真实打包两端Info SDK27.2/最低iOS17与新增iPhone左右横向声明逐值通过。58份完整本地source-only旧合同及新SDK/Duo/edge、真实Git逐blob一致；真Mac原恢复/隐私19s（#812原31 raw删除/30普通allowlist导出、#811计划25等）、原206几何/151控件/26轮/55真实五语CoreText及**新增114实际Foundation局部折缝/相机/重展/侧栏几何、14实际外边frost（键盘/停靠/side/返向覆盖）**4s，在线67另3s、终止/前台声52另2s、真实ImageIO55另3s、健康59+50+23另2s、两真实Apple Silicon Mac CPU BGE/私有历史101另10s、Swift parse2s/XcodeGen实际过。中512 cosine1.0、英384 0.99999964。无模拟器/录像、真实个人数据、网络服务或真实Duo hardware测试。
+- [实际 artifact17900165063](https://github.com/sleepy177/FocusClock/actions/runs/51915587568/artifacts/17900165063) 外ZIP136065219 bytes SHA `54f1eb7bae457b08e4ab9300bea523683c45de791b454e3fbad1abaafb7b9660`，双ZIP CRC、唯一IPA136347516 bytes（136.35MB）SHA `3c2ea215b5a9c6cef25a488db230773a8f9cf1fa2ccd03d376d11fcf7abb046c` 与实际CI log吻合。两真实ARM64无sign/profile、1.0/build814、实际 `DTSDKName=iphoneos27.2`/min17、iPhonePortrait+LandscapeLeft/Right及iPad原四方向、两端仅arm64必需/iPhone&iPad/无强制HealthKit/ATS exception/后台常驻。实际两PrivacyInfo逐值、15表135值、Metal93036并含实际`moriParticleVertex`/`moriParticleFragment`/`moriCardSuction`。双模型真实FP32 weights94110080/132366720与#813逐字节SHA**完全相同**（中`cd49feaf5edccdf2707fcfa5ec18e528701bff16baf0caacdd0d35a2b70cade4`、英`3f1453c62aeb8d5dcc06b1aa6c659cb2ea122c0f5027a8254323504301fc8e25`），512/384 metadata、28 prototypes、96 IDs/mask、原manifest/calibration/原型及双MIT与#813完全相同。实际两AppIntent四项绑定、前轮普通导出与五语权限/离线不足/删除提示保留；主App实际Mach-O新 `FocusDuoSceneContent`1、`toolbarVerticalEdge`5、`reservedRegions`2、`FocusVerticalDock`118、`displayScale`11、`scrollEdgeEffectHidden`10，旧 `MoriNativeComposer`300、`MoriParticleView`263、`MoriAppearance`267、`FocusFloatingChromeFrost`243、`FocusHourlyColumnsLayout`9、`privacySensitive`1775等，Widget不含App独占Duo编辑布局、Host-only合成fixture不入包。实际字串命中不等于调用数量或设备手感。
+- 本轮实际升级成功并加入iOS27.1+条件原生ReservedRegion（active occlusion/division）及真实系统toolbarEdge；平展无保留区用全可用范围，半折稳定单一交互pane避实际不可用区，背景贯穿/不用第二套状态，原普通底Dock保留、实际side edge才启用原生glass竖栏；具体为安全自适应（未声称双pane优化已完整，更未认证系统Bar controller实际手感）。实际永久动画源与NativeSwipeRow/任务共享转场/主题环/Mori同球材质/44刻线/健康吸入/单编辑器和正反停靠保留；渐进范围收窄至真实物理边界（不再整标题/Orb/Input/Dock覆盖），两真实Material渐层只需实际内容经过控制外边时出现；键盘无整height，实际外8pt及home；侧栏外用实际侧safe。签名真机普通iPhone/iOS17+、iPad与Duo外/内/书式桌式半折/分屏/旋转含动态实际计时、编辑、键盘、所有原动画及edge手感验收未完成；不可冒称真机Duo“完全适配”或发布Duo徽章。
+- 本轮同步两个设计参考（用户UX业务目标标题可推导原则、未完整读视频；Smooth Option Switcher真实README/SKILL/授权边界，不照搬），主任务以实际成功计时和自主恢复、可选健康/Mori为首，不默认追踪/线上。真实IPA已存Library，主Dot确认实际向用户交付一次；不重复发#813/#814。artifact实际到期2027-01-09T07:33:18Z。未改main/Worker、正式签名账号/生产/隐私公开政策/旧健康备份及大陆独立门槛仍待。
 
 ## 12 月 26 日 15:25 · 统一真实SDK、Duo原生边界适配及物理边缘渐进模糊（本轮源码，待实际CI）
 

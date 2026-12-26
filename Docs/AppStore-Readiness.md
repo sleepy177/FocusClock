@@ -2,7 +2,11 @@
 
 这是一份提审前检查表，不代表已签名、已在 App Store Connect 创建记录或已提交审核。当前开发分支继续使用用户认可的 unsigned iPhoneOS Release IPA；正式上传由用户后续明确授权，main 不动。
 
-## 2026-12-26 14:18 · #813 最新真实候选
+## 2026-12-26 15:36 · #814 最新真实候选（SDK升级与Duo适配源）
+
+- 真实[#814](https://github.com/sleepy177/FocusClock/actions/runs/51915587568) source `18d410a70567c54d4cbcd63752f52027af07bf98` 两job success，真实Apple Silicon Xcode27.2 27B52/iPhoneOS27.2 ARM64 Release142s、实际包min17及iPhone左右横/iPad四方向，新增114局部折缝相机/系统侧栏与14物理外边frost真Mac几何，原可靠性/隐私/导出/55字体及双CPU101全保。实际 [artifact17900165063](https://github.com/sleepy177/FocusClock/actions/runs/51915587568/artifacts/17900165063) 唯一IPA136347516 bytes未签1.0/build814已由主Dot实际交付一次；双CRC/SHA/双PrivacyInfo/15表135值/双BGE权重与原包完全相同/Mori真实Metal/许可、实际App-only新ReservedRegions/system bar edge和旧原生控件/Widget metadata已核。无模拟器/真实用户或生产。Duo真机各姿态与普通iPhone/iPad真实已签设备/原美术和动效体验未测，不得声称Duo完全优化、画面或上架通过。 [接续档](PROJECT-CONTEXT.md)和[真实签名验收清单](Release-Candidate-Plan.md)更新；正式签名/可访问性、公开政策、生产与旧健康备份/大陆独立门槛不变。
+
+## 2026-12-26 14:18 · #813 历史实际候选
 
 - 真实[#813](https://github.com/sleepy177/FocusClock/actions/runs/51906714598) source `78b7d3deed2746e7f1d6c77731ec915054ded309` 两job success，55真实Mac CoreText五语布局/历史阈值，完整#812本机删除/导出/隐私与101双CPU模型保留; iPhoneOS ARM64 Release340s，实际 [artifact17896680270](https://github.com/sleepy177/FocusClock/actions/runs/51906714598/artifacts/17896680270) 唯一IPA136286987 bytes未签1.0/build813已由主Dot交付一次。双CRC/SHA/双PrivacyInfo/15表135值/双BGE/Metal/许可、真实App-only布局/周AX/历史及前轮导出/Widget metadata回验通过，Mac字体实测非实际iPhoneUI。无模拟器/真实用户数据/生产服务。 [接续档](PROJECT-CONTEXT.md)与[11组签名设备验收](Release-Candidate-Plan.md)已同步。签名/实际可访问性、真实公开政策/支持、生产、旧Health混合字段与备份、大陆准入仍独立门槛，不称正式可提审。
 

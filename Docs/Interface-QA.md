@@ -3,6 +3,11 @@
 Date: 2026-12-25  
 Branch: `work/mori-life-system`
 
+## 12 月 26 日 15:36 · #814 真实27.2/Apple Silicon升级、Duo geometry及物理边缘IPA验收
+
+- 两真实job success、实际标准arm64 Xcode27.2 27B52/iPhoneOS27.2 Release142s、真实两端min17、普通iPhone左右横向与iPad原四方向已包内确核；新增114真实Mac Foundation当前局部折缝/相机/重展/侧栏几何与14真实物理边/IME键盘gap/parked/side/正反scroll覆盖，之前实际宿主/55五语字宽、存储/隐私与两真实Apple Silicon CPU BGE101全部过。136.35MB未签唯一IPA已由主Dot实际交付一次，双CRC/SHA、双PrivacyInfo/15表135值、原模型双权重与前包逐字节相同、Metal93036且真实原suction/particle shader符号；新App-only实际Duo/ReservedRegion/系统edge/renderer scale/scrollEdge material、原真实Mori/单编辑器/统计/任务和隐私保留，Host fixture不入包，详[接续档](PROJECT-CONTEXT.md)。
+- 真实SDK升级已完成，不同于真机Duo/普通设备动画验收。平展全可用空间、半折单一实际安全交互pane、普通原底Dock和真实系统edge竖栏保护UI，仍需实际签名设备验证真实折缝/相机/横竖、键盘和状态、物理模糊只外缘不盖正文；禁止模拟器/录像/主动demo。用户要求所有其他认可动画和动效不能少继续按签名真机逐项检查；不会凭实包符号或Host几何虚报完全优化、真实FPS/手感。正式提审gate不变。
+
 ## 12 月 26 日 15:25 · 用户Duo与渐进模糊精确边界（实际源更新，待真正27.2设备SDK）
 
 - 用户允许统一升级SDK但绝不能减少认可动画/动效，并明确顶部是状态栏以上、底部是输入框或Dock以下。实#813 Info.plist为iPhoneOS26.5且iPhone仅Portrait，按[Apple Duo兼容及设计](https://developer.apple.com/iphone-duo/prepare/)可运行但内外屏不完整，不称已适配。新标准GitHub `xcode-27` arm64 runner官方27.2公版SDK、仍iOS17+，实际CI待核。Duo使用真实系统 `toolbarVerticalEdge` 与实际active division/occlusion 本地frames（[原生ReservedRegion](https://developer.apple.com/documentation/swiftui/reservedregion)），平展/普通窗用全部可用面积，局部折缝/相机时稳定单一真实交互pane避开，背景贯穿不造第二编辑器/球，系统要求侧栏时才用真四导航原生glass、44pt按钮，极端窄可选择原生菜单；原普通UITabBar及硬切、原任务/洞察日期共享动画、通知glass、主题环/Mori吸入与44刻线、停靠色光不改。iPhone左右方向声明、真实renderer由当前layout displayScale驱动，不按型号/全局屏幕。

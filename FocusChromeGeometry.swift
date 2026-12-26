@@ -348,3 +348,175 @@ struct FocusIdleWheelPublicationGate: Equatable {
 
     static func anyWheelDragging(hours: Bool, minutes: Bool) -> Bool { hours || minutes }
 }
+
+
+/// Semantic edge supplied by the OS in contexts that use vertical bars.
+/// Never infer it from a particular phone model or aspect ratio.
+enum FocusVerticalDockEdge: Equatable {
+    case leading, trailing
+}
+
+enum FocusDockPlacementPolicy {
+    static func sideWidth(available: CGFloat, edge: FocusVerticalDockEdge?) -> CGFloat {
+        // Reserve one true 44pt target plus outer glass without starving the
+        // smallest usable content pane. An extremely narrow actual window
+        // retains every destination through the existing horizontal choice.
+        guard edge != nil, available.isFinite, available >= 204 else { return 0 }
+        return 60
+    }
+    static func usesCompactMenu(available: CGFloat) -> Bool {
+        !available.isFinite || available < 176
+    }
+}
+
+/// A single persistent interactive scene occupies a real safe pane when the
+/// fold/camera divides or covers its viewport. The background can span both
+/// regions. Fully open, ordinary phones and iPad use the whole usable view.
+/// Inputs are local, actual system reserved-region frames, not screen bounds.
+struct FocusReservedViewport: Equatable {
+    let viewport: CGRect
+    let pane: CGRect
+
+    var leading: CGFloat { max(0, pane.minX - viewport.minX) }
+    var trailing: CGFloat { max(0, viewport.maxX - pane.maxX) }
+    var top: CGFloat { max(0, pane.minY - viewport.minY) }
+    var bottom: CGFloat { max(0, viewport.maxY - pane.maxY) }
+    var isConstrained: Bool {
+        leading > 0 || trailing > 0 || top > 0 || bottom > 0
+    }
+
+    static func resolve(size: CGSize, divisions: [CGRect], occlusions: [CGRect],
+                        dockEdge: FocusVerticalDockEdge?) -> Self {
+        let width = size.width.isFinite ? max(0, size.width) : 0
+        let height = size.height.isFinite ? max(0, size.height) : 0
+        let bounds = CGRect(x: 0, y: 0, width: width, height: height)
+        guard width > 0, height > 0 else { return Self(viewport: bounds, pane: bounds) }
+
+        func valid(_ rect: CGRect) -> Bool {
+            rect.minX.isFinite && rect.minY.isFinite && rect.maxX.isFinite && rect.maxY.isFinite &&
+                !rect.isNull && !rect.isInfinite && rect.width >= 0 && rect.height >= 0
+        }
+        func area(_ rect: CGRect) -> CGFloat { rect.width * rect.height }
+        // Subtract an actual occlusion or division. Keeping the maximal
+        // candidates (rather than four nonoverlapping tiles) lets a corner
+        // camera leave the larger adjacent pane available.
+        func subtract(_ region: CGRect, from candidate: CGRect, division: Bool) -> [CGRect] {
+            let hit = candidate.intersection(region)
+            guard !hit.isNull else { return [candidate] }
+            if hit.width == 0 || hit.height == 0 {
+                guard division else { return [candidate] }
+                // An active zero-thickness division still separates contents.
+                if region.height >= region.width, region.minX > candidate.minX, region.minX < candidate.maxX,
+                   hit.height > 0 {
+                    return [CGRect(x: candidate.minX, y: candidate.minY, width: region.minX - candidate.minX, height: candidate.height),
+                            CGRect(x: region.minX, y: candidate.minY, width: candidate.maxX - region.minX, height: candidate.height)]
+                }
+                if region.width > region.height, region.minY > candidate.minY, region.minY < candidate.maxY,
+                   hit.width > 0 {
+                    return [CGRect(x: candidate.minX, y: candidate.minY, width: candidate.width, height: region.minY - candidate.minY),
+                            CGRect(x: candidate.minX, y: region.minY, width: candidate.width, height: candidate.maxY - region.minY)]
+                }
+                return [candidate]
+            }
+            let pieces = [
+                CGRect(x: candidate.minX, y: candidate.minY, width: hit.minX - candidate.minX, height: candidate.height),
+                CGRect(x: hit.maxX, y: candidate.minY, width: candidate.maxX - hit.maxX, height: candidate.height),
+                CGRect(x: candidate.minX, y: candidate.minY, width: candidate.width, height: hit.minY - candidate.minY),
+                CGRect(x: candidate.minX, y: hit.maxY, width: candidate.width, height: candidate.maxY - hit.maxY)
+            ]
+            return pieces.filter { $0.width > 0 && $0.height > 0 }
+        }
+
+        var panes = [bounds]
+        for (regions, isDivision) in [(divisions, true), (occlusions, false)] {
+            for region in regions where valid(region) {
+                let pieces = panes.flatMap { subtract(region.standardized, from: $0, division: isDivision) }
+                var maximal: [CGRect] = []
+                for candidate in pieces.sorted(by: { area($0) > area($1) }) {
+                    if !maximal.contains(where: { $0.contains(candidate) }) { maximal.append(candidate) }
+                }
+                panes = maximal
+            }
+        }
+        // If a real reported area occupies the entire viewport, keep state
+        // alive but grant no covered hit target until usable space returns.
+        guard let largest = panes.max(by: { area($0) < area($1) }) else {
+            return Self(viewport: bounds, pane: .zero)
+        }
+        // When the system presents a side bar, keep the pane touching that
+        // actual edge if it has real working room and comparable area.
+        let edgeAligned = panes.filter { candidate in
+            guard let dockEdge,
+                  candidate.width >= min(224, width * 0.32),
+                  candidate.height >= min(160, height),
+                  area(candidate) >= area(largest) * 0.70 else { return false }
+            return dockEdge == .leading ? candidate.minX <= bounds.minX + 0.5
+                : candidate.maxX >= bounds.maxX - 0.5
+        }
+        let chosen = edgeAligned.max(by: { area($0) < area($1) }) ?? largest
+        return Self(viewport: bounds, pane: chosen)
+    }
+}
+
+/// Exterior frost never expands across a title, input or navigation control.
+/// The only additional bottom space is the actual gap outside a composer.
+struct FocusPhysicalEdgeFrost: Equatable {
+    let top: CGFloat
+    let bottom: CGFloat
+    let side: CGFloat
+
+    static func resolve(topSafe: CGFloat, bottomSafe: CGFloat, leadingSafe: CGFloat = 0,
+                        trailingSafe: CGFloat = 0, verticalDock: FocusVerticalDockEdge? = nil,
+                        keyboardFocused: Bool, bottomControl: Bool, outsideGap: CGFloat = 0) -> Self {
+        func positive(_ value: CGFloat) -> CGFloat { value.isFinite ? max(0, value) : 0 }
+        let top = positive(topSafe)
+        let bottom = bottomControl && verticalDock == nil
+            ? FocusScrollEdgeCoverage.composerBottomInset(positive(bottomSafe), keyboardFocused: keyboardFocused) + positive(outsideGap)
+            : 0
+        let side: CGFloat
+        switch verticalDock {
+        case .leading?: side = positive(leadingSafe)
+        case .trailing?: side = positive(trailingSafe)
+        case nil: side = 0
+        }
+        return Self(top: top, bottom: bottom, side: side)
+    }
+}
+
+/// Native scroll coverage, rather than opacity based on time or the mere
+/// presence of a toolbar. At either resting edge no obscured content means
+/// no frost. Quantize only the short fade ramp to limit view rebuilds.
+struct FocusScrollEdgeCoverage: Equatable {
+    var top: CGFloat = 0
+    var bottom: CGFloat = 0
+    static let full = Self(top: 1, bottom: 1)
+    // A zero-coverage chrome effect should not exist in the view tree.
+    // Even an invisible overlay can obscure native accessibility hit tests.
+    var showsTopMaterial: Bool { top > 0 }
+    var showsBottomMaterial: Bool { bottom > 0 }
+
+    static func resolve(offset: CGFloat, contentHeight: CGFloat, viewportHeight: CGFloat,
+                        topInset: CGFloat, bottomInset: CGFloat,
+                        topClearance: CGFloat = 0, bottomClearance: CGFloat = 0) -> Self {
+        func amount(_ distance: CGFloat) -> CGFloat {
+            let t = min(1, max(0, distance / 24))
+            let eased = t * t * (3 - 2 * t)
+            return (eased * 32).rounded() / 32
+        }
+        // A scroll entering the foreground header/control chrome has not yet
+        // reached the exterior strip. Wait until it actually crosses that edge.
+        let topHidden = offset + topInset - max(0, topClearance)
+        let bottomHidden = contentHeight + bottomInset - (offset + viewportHeight) - max(0, bottomClearance)
+        return Self(top: amount(topHidden), bottom: amount(bottomHidden))
+    }
+
+    // Keyboard safe-area values can include the entire keyboard.
+    // Only the physical home-indicator inset belongs to the frost.
+    static func composerBottomInset(_ reportedInset: CGFloat, keyboardFocused: Bool) -> CGFloat {
+        keyboardFocused ? 0 : min(44, max(0, reportedInset))
+    }
+
+    static func feather(viewportHeight: CGFloat) -> CGFloat {
+        min(120, max(44, viewportHeight * 0.13))
+    }
+}

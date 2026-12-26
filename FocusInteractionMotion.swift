@@ -278,6 +278,8 @@ struct FocusChromeMargins: Equatable {
     var top: CGFloat = 0
     var bottom: CGFloat = 0
     var horizontal: CGFloat = 20
+    var topClearance: CGFloat = 0
+    var bottomClearance: CGFloat = 0
 }
 private struct FocusChromeMarginsKey: EnvironmentKey {
     static let defaultValue = FocusChromeMargins()
@@ -286,40 +288,6 @@ extension EnvironmentValues {
     var focusChromeMargins: FocusChromeMargins {
         get { self[FocusChromeMarginsKey.self] }
         set { self[FocusChromeMarginsKey.self] = newValue }
-    }
-}
-/// Native scroll coverage, rather than opacity based on time or the mere
-/// presence of a toolbar. At either resting edge no obscured content means
-/// no frost. Quantize only the short fade ramp to limit view rebuilds.
-struct FocusScrollEdgeCoverage: Equatable {
-    var top: CGFloat = 0
-    var bottom: CGFloat = 0
-    static let full = Self(top: 1, bottom: 1)
-    // A zero-coverage chrome effect should not exist in the view tree.
-    // Even an invisible overlay can obscure native accessibility hit tests.
-    var showsTopMaterial: Bool { top > 0 }
-    var showsBottomMaterial: Bool { bottom > 0 }
-
-    static func resolve(offset: CGFloat, contentHeight: CGFloat, viewportHeight: CGFloat,
-                        topInset: CGFloat, bottomInset: CGFloat) -> Self {
-        func amount(_ distance: CGFloat) -> CGFloat {
-            let t = min(1, max(0, distance / 24))
-            let eased = t * t * (3 - 2 * t)
-            return (eased * 32).rounded() / 32
-        }
-        let topHidden = offset + topInset
-        let bottomHidden = contentHeight + bottomInset - (offset + viewportHeight)
-        return Self(top: amount(topHidden), bottom: amount(bottomHidden))
-    }
-
-    // Keyboard safe-area values can include the entire keyboard.
-    // Only the physical home-indicator inset belongs to the frost.
-    static func composerBottomInset(_ reportedInset: CGFloat, keyboardFocused: Bool) -> CGFloat {
-        keyboardFocused ? 0 : min(44, max(0, reportedInset))
-    }
-
-    static func feather(viewportHeight: CGFloat) -> CGFloat {
-        min(120, max(44, viewportHeight * 0.13))
     }
 }
 
@@ -334,6 +302,8 @@ extension EnvironmentValues {
 }
 
 struct FocusScrollCoverageObserver: ViewModifier {
+    var topClearance: CGFloat = 0
+    var bottomClearance: CGFloat = 0
     let onChange: (FocusScrollEdgeCoverage) -> Void
 
     @ViewBuilder
@@ -344,7 +314,9 @@ struct FocusScrollCoverageObserver: ViewModifier {
                                                 contentHeight: geometry.contentSize.height,
                                                 viewportHeight: geometry.containerSize.height,
                                                 topInset: geometry.contentInsets.top,
-                                                bottomInset: geometry.contentInsets.bottom)
+                                                bottomInset: geometry.contentInsets.bottom,
+                                                topClearance: topClearance,
+                                                bottomClearance: bottomClearance)
             } action: { _, coverage in
                 onChange(coverage)
             }
@@ -364,7 +336,9 @@ private struct FocusMainScrollMargins: ViewModifier {
             content.contentMargins(.vertical, EdgeInsets(top: margins.top, leading: 0,
                                                          bottom: margins.bottom, trailing: 0),
                                    for: .scrollContent)
-                .modifier(FocusScrollCoverageObserver(onChange: onCoverage))
+                .modifier(FocusScrollCoverageObserver(topClearance: margins.topClearance,
+                    bottomClearance: margins.bottomClearance, onChange: onCoverage))
+                .focusExteriorScrollEdgesOnly()
         } else {
             content
         }
@@ -372,23 +346,53 @@ private struct FocusMainScrollMargins: ViewModifier {
 }
 extension View {
     func focusMainScrollMargins() -> some View { modifier(FocusMainScrollMargins()) }
+
+    // These pages own a measured exterior material overlay. Suppress any
+    // automatic scroll-edge material on those same vertical edges, otherwise a
+    // system navigation container could add a second blur across the text.
+    @ViewBuilder
+    func focusExteriorScrollEdgesOnly() -> some View {
+        if #available(iOS 26.0, *) {
+            self.scrollEdgeEffectHidden(true, for: .vertical)
+        } else {
+            self
+        }
+    }
 }
 
 /// Fixed, layered backdrop blur above real scrolling content. Unlike a
 /// viewport mask, it does not erase or cut off the rows; the title and
 /// tab controls are separate sharp foreground layers.
 struct FocusFloatingChromeFrost: View {
-    let top: Bool
+    enum Boundary { case top, bottom, leading, trailing }
+    let boundary: Boundary
     let coverage: CGFloat
 
     init(top: Bool, coverage: CGFloat = 1) {
-        self.top = top
+        self.init(boundary: top ? .top : .bottom, coverage: coverage)
+    }
+    init(boundary: Boundary, coverage: CGFloat = 1) {
+        self.boundary = boundary
         self.coverage = coverage
     }
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorScheme) private var scheme
-    private var edge: UnitPoint { top ? .top : .bottom }
-    private var inner: UnitPoint { top ? .bottom : .top }
+    private var edge: UnitPoint {
+        switch boundary {
+        case .top: return .top
+        case .bottom: return .bottom
+        case .leading: return .leading
+        case .trailing: return .trailing
+        }
+    }
+    private var inner: UnitPoint {
+        switch boundary {
+        case .top: return .bottom
+        case .bottom: return .top
+        case .leading: return .trailing
+        case .trailing: return .leading
+        }
+    }
 
     var body: some View {
         ZStack {

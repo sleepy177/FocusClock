@@ -12,6 +12,8 @@ struct FocusCompactGeometryCheck {
         checkCompactGeometryAndCadence()
         checkRemainingNativeControls()
         checkMeasuredChartTypography()
+        checkAdaptiveReservedViewport()
+        checkPhysicalEdgeFrost()
         checkIdleWheelPublication()
     }
 
@@ -255,6 +257,107 @@ struct FocusCompactGeometryCheck {
             }
         }
         print("Host measured chart typography and history row adaptation: \(samples) actual Mac CoreText and Foundation geometry cases; full localized values, equal column gaps, standard-fit non-scroll branch, compact/AX shared history threshold.")
+    }
+
+    // Synthetic hardware regions are local view geometry, not guessed
+    // device specifications, and no SDK simulator or UI is invoked.
+    private static func checkAdaptiveReservedViewport() {
+        var samples = 0
+        func verify(_ size: CGSize, divisions: [CGRect], occlusions: [CGRect],
+                    edge: FocusVerticalDockEdge?) -> FocusReservedViewport {
+            let layout = FocusReservedViewport.resolve(size: size, divisions: divisions, occlusions: occlusions, dockEdge: edge)
+            let pane = layout.pane
+            precondition(pane.width >= 0 && pane.height >= 0)
+            precondition(pane.minX >= 0 && pane.minY >= 0 && pane.maxX <= size.width && pane.maxY <= size.height)
+            for region in divisions + occlusions where region.width > 0 && region.height > 0 {
+                let hit = pane.intersection(region)
+                precondition(hit.isNull || hit.width == 0 || hit.height == 0, "interactive pane overlaps active reserved region")
+            }
+            if pane.width > 0 && pane.height > 0 {
+                precondition(abs(layout.leading + pane.width + layout.trailing - size.width) < 0.0001)
+                precondition(abs(layout.top + pane.height + layout.bottom - size.height) < 0.0001)
+            }
+            samples += 1
+            return layout
+        }
+
+        let sizes: [CGSize] = [CGSize(width: 320, height: 620), CGSize(width: 430, height: 840),
+            CGSize(width: 844, height: 390), CGSize(width: 800, height: 610),
+            CGSize(width: 300, height: 400), CGSize(width: 900, height: 1000)]
+        let edges: [FocusVerticalDockEdge?] = [nil, .leading, .trailing]
+        for size in sizes {
+            let vertical = CGRect(x: size.width / 2 - 5, y: 0, width: 10, height: size.height)
+            let horizontal = CGRect(x: 0, y: size.height / 2 - 4, width: size.width, height: 8)
+            let camera = CGRect(x: size.width - 70, y: -15, width: 80, height: 64)
+            for edge in edges {
+                let flat = verify(size, divisions: [], occlusions: [], edge: edge)
+                precondition(flat.pane == CGRect(origin: .zero, size: size) && !flat.isConstrained)
+                let book = verify(size, divisions: [vertical], occlusions: [], edge: edge)
+                precondition(book.pane.width == (size.width - 10) / 2 && book.pane.height == size.height)
+                if let edge, size.width >= 600 {
+                    precondition(edge == .leading ? book.pane.minX == 0 : book.pane.maxX == size.width)
+                }
+                let laptop = verify(size, divisions: [horizontal], occlusions: [], edge: edge)
+                precondition(laptop.pane.height == (size.height - 8) / 2 && laptop.pane.width == size.width)
+                _ = verify(size, divisions: [vertical], occlusions: [camera], edge: edge)
+                let cameraOnly = verify(size, divisions: [], occlusions: [camera], edge: edge)
+                precondition(cameraOnly.isConstrained && cameraOnly.pane.width > 0 && cameraOnly.pane.height > 0)
+                let fullyCovered = verify(size, divisions: [], occlusions: [CGRect(origin: .zero, size: size)], edge: edge)
+                precondition(fullyCovered.pane == .zero)
+            }
+        }
+        let size = CGSize(width: 800, height: 600)
+        let returnToFlat = verify(size, divisions: [], occlusions: [], edge: .trailing)
+        precondition(returnToFlat.pane.width == 800 && returnToFlat.pane.height == 600)
+        let dock = FocusDockPlacementPolicy.sideWidth(available: 204, edge: .trailing)
+        precondition(dock == 60 && 204 - dock == 144)
+        precondition(FocusDockPlacementPolicy.sideWidth(available: 203, edge: .leading) == 0)
+        precondition(FocusDockPlacementPolicy.sideWidth(available: 800, edge: nil) == 0)
+        precondition(FocusDockPlacementPolicy.usesCompactMenu(available: 175))
+        precondition(!FocusDockPlacementPolicy.usesCompactMenu(available: 176))
+        samples += 5
+        print("Host reserved viewport and vertical Dock: \(samples) actual Foundation local geometry cases, fold orientations/camera/full reopen/44pt rail; no simulator or hardware pose claim.")
+    }
+
+    private static func checkPhysicalEdgeFrost() {
+        var samples = 0
+        let base = FocusPhysicalEdgeFrost.resolve(topSafe: 59, bottomSafe: 34,
+            keyboardFocused: false, bottomControl: true)
+        precondition(base.top == 59 && base.bottom == 34 && base.side == 0)
+        let noInsets = FocusPhysicalEdgeFrost.resolve(topSafe: 0, bottomSafe: 0,
+            keyboardFocused: false, bottomControl: true)
+        precondition(noInsets.top == 0 && noInsets.bottom == 0)
+        let composer = FocusPhysicalEdgeFrost.resolve(topSafe: 59, bottomSafe: 34,
+            keyboardFocused: false, bottomControl: true, outsideGap: 8)
+        precondition(composer.top == 59 && composer.bottom == 42)
+        let keyboard = FocusPhysicalEdgeFrost.resolve(topSafe: 59, bottomSafe: 335,
+            keyboardFocused: true, bottomControl: true, outsideGap: 8)
+        precondition(keyboard.bottom == 8, "keep only the real outside gap above the keyboard")
+        let parked = FocusPhysicalEdgeFrost.resolve(topSafe: 59, bottomSafe: 34,
+            keyboardFocused: false, bottomControl: false)
+        precondition(parked.bottom == 0)
+        for edge in [FocusVerticalDockEdge.leading, .trailing] {
+            let side = FocusPhysicalEdgeFrost.resolve(topSafe: 0, bottomSafe: 34,
+                leadingSafe: 66, trailingSafe: 24, verticalDock: edge,
+                keyboardFocused: false, bottomControl: true)
+            precondition(side.bottom == 0 && side.side == (edge == .leading ? 66 : 24))
+            samples += 1
+        }
+        // Old coverage began below the title. Exterior-only coverage starts
+        // only after the full measured foreground has passed the outside edge.
+        func coverage(_ offset: CGFloat) -> FocusScrollEdgeCoverage {
+            FocusScrollEdgeCoverage.resolve(offset: offset, contentHeight: 800, viewportHeight: 600,
+                topInset: 100, bottomInset: 90, topClearance: 55, bottomClearance: 58)
+        }
+        precondition(!coverage(-100).showsTopMaterial && !coverage(-46).showsTopMaterial)
+        precondition(coverage(-45).top == 0 && coverage(-33).top > 0 && coverage(-33).top < 1)
+        precondition(coverage(-21).top == 1)
+        precondition(!coverage(290).showsBottomMaterial && !coverage(232).showsBottomMaterial)
+        precondition(coverage(220).bottom > 0 && coverage(220).bottom < 1)
+        precondition(coverage(208).bottom == 1)
+        precondition(!coverage(-46).showsTopMaterial, "reverse scroll retracts the outside frost")
+        samples += 12
+        print("Host physical exterior frost: \(samples) actual Foundation safe-area/keyboard/parked/side/reversible-scroll cases; material is not a rendered screenshot.")
     }
 
     private static func checkIdleWheelPublication() {

@@ -66,7 +66,11 @@ jobs:
     # Build only on a deliberate final marker or manual dispatch.
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build-ipa]')
     # Device Release builds only.
-    runs-on: macos-26-intel
+    # GitHub's supported native Apple Silicon Xcode 27 image. Pin the
+    # installed stable 27.2 SDK, not the RC or the runner's changing default.
+    runs-on: xcode-27
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -90,7 +94,10 @@ jobs:
         run: |
           echo "Runner architecture: $(uname -m)"
           sw_vers
-          test "$(uname -m)" = "x86_64"
+          test "$(uname -m)" = "arm64"
+          test -d "$DEVELOPER_DIR"
+          test "$(xcrun --sdk iphoneos --show-sdk-version)" = "27.2"
+          xcodebuild -version | grep -Fqx 'Xcode 27.2'
           python3 - <<'PY'
           import subprocess
 
@@ -250,7 +257,26 @@ jobs:
           chart = app.split("private func hourlyBarChartCard(availableWidth:", 1)[1].split("private func makeFocusDataExportDocument()", 1)[0]
           history_layout = app.split("private func statsRecordRows(date:", 1)[1].split("private func statsDayPresentation(date:", 1)[0]
           week_layout = app.split("private func statsWeekList(compact:", 1)[1].split("private func statsMonthCalendar(availableWidth:", 1)[0]
+          clock_app = pathlib.Path("FocusClockApp.swift").read_text()
           interaction_contracts = {
+              "Actual OS 27.1 vertical edge and reserved local regions keep existing interactive roots": (
+                  'iOS: "17.0"' in project
+                  and "UIInterfaceOrientationLandscapeLeft" in project.split("UISupportedInterfaceOrientations:", 1)[1].split("UISupportedInterfaceOrientations~ipad:", 1)[0]
+                  and "UIInterfaceOrientationLandscapeRight" in project.split("UISupportedInterfaceOrientations:", 1)[1].split("UISupportedInterfaceOrientations~ipad:", 1)[0]
+                  and "@Environment(\\.toolbarVerticalEdge)" in clock_app
+                  and "if #available(iOS 27.1, *)" in clock_app and "ContentView()" in clock_app
+                  and "geometry.reservedRegions(kind: .division)" in app
+                  and "geometry.reservedRegions(kind: .occlusion)" in app
+                  and "private var reservedViewportRoot" in app
+                  and "presentedRoot" in app and ".padding(.leading, layout.leading)" in app
+                  and ".padding(.trailing, layout.trailing)" in app
+                  and "FocusDockPlacementPolicy.sideWidth(available: outerGeo.size.width" in app
+                  and "FocusVerticalDock(selectedTab:" in app and "NativeLiquidTabBar(selectedTab:" in app
+                  and ".padding(.leading, leadingDock)" in app and ".padding(.trailing, trailingDock)" in app
+                  and "Host reserved viewport and vertical Dock" in compact_host
+                  and "@Environment(\\.displayScale)" in swift and "UIScreen.main" not in swift
+                  and "FocusPhysicalEdgeFrost" in chrome_geometry
+                  and "FocusVerticalDockEdge" in chrome_geometry),
               "Actual intrinsic chart measurement and readable history typography keep native row identity": (
                   "struct FocusHourlyChartGeometry: Equatable" in chrome_geometry
                   and "let minimumCell = max(accessibleFloor, measured + 2)" in chrome_geometry
@@ -452,7 +478,7 @@ jobs:
                   and "decoded?.error" not in ai_service and "error.localizedDescription" not in ai_service
                   and all(x in app for x in ("func moriOnlineError(_ error: MoriAIServiceError)",
                       "moriChatError = l10n.moriOnlineError((error as? MoriAIServiceError) ?? .invalidResponse)", "case .responseTooLarge:", "case 429:"))),
-              "Mori composer stays keyboard-safe over live scrolling content": "private var moriChromeHeader: some View" in app and ".contentMargins(.top, moriHeaderHeight, for: .scrollContent)" in app and ".contentMargins(.bottom, moriComposerHeight, for: .scrollContent)" in app and "FocusScrollEdgeCoverage.composerBottomInset(chrome.safeAreaInsets.bottom, keyboardFocused: chatInputFocused)" in app and "testComposerFrostDoesNotTreatKeyboardAsHomeIndicator" in interaction_tests and "chrome.safeAreaInsets.top" in app and "if !showingConversation {" in app and "Opening an empty composer must not put the first health title behind the orb." in visual_tests and "coverage: moriScrollCoverage.bottom" in app and ".focusSoftScrollEdges(top: 20, bottom: 28" not in app and "chatComposer" in app,
+              "Mori composer stays keyboard-safe over live scrolling content and exterior-only frost": "private var moriChromeHeader: some View" in app and ".contentMargins(.top, moriHeaderHeight + moriExteriorFrost.top, for: .scrollContent)" in app and ".contentMargins(.bottom, moriComposerHeight + moriContentBottomSafe, for: .scrollContent)" in app and "FocusScrollEdgeCoverage.composerBottomInset(physicalSafeArea.bottom, keyboardFocused: displayedChrome.keyboardFocused)" in app and "testComposerFrostDoesNotTreatKeyboardAsHomeIndicator" in interaction_tests and "physicalSafeArea: transitionGeometry.safeAreaInsets" in app and "if !showingConversation {" in app and "Opening an empty composer must not put the first health title behind the orb." in visual_tests and "coverage: moriScrollCoverage.bottom" in app and ".focusSoftScrollEdges(top: 20, bottom: 28" not in app and "chatComposer" in app,
               "Mori composer manually docks and returns with one native glass identity, real dragged pose and independent handoff": all(x in app for x in (
                   "private struct MoriComposerDockGeometry", "LongPressGesture(minimumDuration: 0.36", ".sequenced(before: DragGesture(minimumDistance: 0",
                   "composerDockSide = destination.0", "composerDrag = drag.translation", "dockGeometry.pose(composerDrag, contentWidth: composerVisualWidth)",
@@ -666,7 +692,7 @@ jobs:
               "Single quiet timer ring without extra waves": "FocusDialVisual(" in app and "animatesTick" in dial and "FocusDialWave" not in dial and "TimelineView(" not in dial and ".focusSurfacePulse(" not in app.split("private var actionButtons:", 1)[1].split("timer.primary", 1)[0],
               "Five editable fields follow keyboard focus instead of tap beams": app.count(".focusFieldOutline(") == 2 and app.count("MoriComposerFocusOutline(focused:") == 1 and tasks.count(".focusFieldOutline(") == 2 and "FocusTapBeam" not in interaction and ".focusTapBeam(" not in app + tasks and "testOnlyFocusedFieldShowsOutline" in interaction_tests,
               "explicit confirmation before deletion": ".confirmationDialog(Text(resolvedRowAccessibilityLabel)" in app and "privacyAccessibilityLabel : rowAccessibilityLabel" in app and "Button(role: .destructive)" in app and "onConfirmDelete()" in app and "confirming = true" in app,
-              "Floating chrome blurs actual scrolling content instead of clipping its viewport": "FocusFloatingChromeFrost" in app and "FocusChromeMargins" in app and app.count(".focusMainScrollMargins()") >= 4 and ".focusMainScrollMargins()" in tasks and "contentMargins(.vertical" in interaction and "FocusScrollEdgeCoverage.resolve" in interaction and "geometry.contentOffset.y" in interaction and "geometry.containerSize.height" in interaction and "coverage: coverage.bottom" in app and "if coverage.showsTopMaterial" in app and "if coverage.showsBottomMaterial" in app and "XCTAssertFalse(short.showsTopMaterial)" in interaction_tests,
+              "Floating chrome uses the physical exterior edge instead of masking content": "FocusFloatingChromeFrost" in app and "FocusChromeMargins" in app and app.count(".focusMainScrollMargins()") >= 4 and ".focusMainScrollMargins()" in tasks and "contentMargins(.vertical" in interaction and "FocusScrollEdgeCoverage.resolve" in interaction and "geometry.contentOffset.y" in interaction and "geometry.containerSize.height" in interaction and "coverage: coverage.bottom" in app and "if coverage.showsTopMaterial" in app and "if coverage.showsBottomMaterial" in app and "XCTAssertFalse(short.showsTopMaterial)" in interaction_tests and "topClearance: floatingHeaderHeight, bottomClearance: dockHeight" in app and ".frame(height: frost.top)" in app and ".frame(height: frost.bottom)" in app and ".frame(height: moriExteriorFrost.top)" in app and ".frame(height: moriExteriorFrost.bottom)" in app and "moriFrostFeather" not in app and "Host physical exterior frost" in compact_host and app.count(".focusExteriorScrollEdgesOnly()") == 2 and ".scrollEdgeEffectHidden(true, for: .vertical)" in interaction,
               "Date detail uses New Task's system zoom sheet with actual route identity": all(t in app for t in (".sheet(item: $statsDetailRoute)", ".focusNavigationDestination(route.id, in: statsDetailNamespace", "StatsDetailRoute(date: day)", ".background { pageBackdrop }", "insights.detail.records", "insights.detail.back")) and "FocusInsightMorphSurface(progress:" not in app and "statsDetailProgress" not in app,
               "Owner-approved direct Dock pages keep their identity and theme without a wave, fade or inherited animation": (
                   "FocusDirectDockState(initial: DockTab.timer)" in app and "withTransaction(transaction) { _ = dockSelection.select(tab) }" in app
@@ -1337,7 +1363,7 @@ jobs:
               --output-partial-info-plist "$RUNNER_TEMP/$MODEL-host.plist" --container bundle-resources
             test -d "$RES/$MODEL.mlmodelc"
           done
-          xcrun --sdk macosx swiftc -sdk "$SDK" -target x86_64-apple-macos14.0 -D DEBUG -parse-as-library -framework CoreML MoriOfflineCoach.swift MoriConversationStorage.swift Scripts/MoriOfflineModelCheck.swift -o "$HOST/Contents/MacOS/MoriOfflineHost"
+          xcrun --sdk macosx swiftc -sdk "$SDK" -target arm64-apple-macos14.0 -D DEBUG -parse-as-library -framework CoreML MoriOfflineCoach.swift MoriConversationStorage.swift Scripts/MoriOfflineModelCheck.swift -o "$HOST/Contents/MacOS/MoriOfflineHost"
           "$HOST/Contents/MacOS/MoriOfflineHost"
 
       - name: Parse UI sources
@@ -1396,6 +1422,11 @@ jobs:
           assert app_info["CFBundleVersion"] == widget_info["CFBundleVersion"] == expected_build
           assert app_info["CFBundleShortVersionString"] == widget_info["CFBundleShortVersionString"] == "1.0"
           print(f"App and Widget real Info.plist version 1.0 / build {expected_build} verified.")
+          for info in (app_info, widget_info):
+              assert info["DTSDKName"] == "iphoneos27.2" and info["MinimumOSVersion"] == "17.0", info
+              assert info["UIDeviceFamily"] == [1, 2] and info["UIRequiredDeviceCapabilities"] == ["arm64"], info
+          assert app_info["UISupportedInterfaceOrientations"] == ["UIInterfaceOrientationPortrait", "UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"]
+          print("Actual packaged App and Widget iPhoneOS 27.2 SDK, original iOS 17 target and iPhone landscape support verified.")
           assert "NSHealthShareUsageDescription" in app_info and "NSHealthUpdateUsageDescription" not in app_info
           for language in ("zh-Hans", "en", "ko", "ja", "ru"):
               subdir = language + ".lproj"

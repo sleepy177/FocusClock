@@ -2217,6 +2217,54 @@ private struct InlineDurationWheelCard: View {
 
 // MARK: - Frosted Dock
 
+/// Only the OS's vertical-bar context uses this rail. Same four real
+/// selections, native symbols, accessible names and glass press response;
+/// the owner's standard bottom UITabBar and direct page switching remain.
+private struct FocusVerticalDock: View {
+    @Binding var selectedTab: DockTab
+    let accentColor: Color
+    let colorScheme: ColorScheme
+    let useLiquidGlass: Bool
+    let l10n: L10n
+
+    private var items: some View {
+        VStack(spacing: 4) {
+            ForEach(DockTab.primaryTabs) { tab in
+                let selected = selectedTab.primaryDockTab == tab
+                Button {
+                    guard !selected else { return }
+                    selectedTab = tab
+                } label: {
+                    Image(systemName: selected ? tab.selectedIcon : tab.icon)
+                        .font(.system(size: 20, weight: selected ? .semibold : .regular))
+                        .foregroundStyle(selected ? focusReadableAccent(for: accentColor, colorScheme: colorScheme) : Color.primary)
+                        .frame(width: 44, height: 44)
+                        .background {
+                            if selected { Capsule().fill(accentColor.opacity(colorScheme == .dark ? 0.24 : 0.15)) }
+                        }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(SpringCapsuleStyle(pressedScale: 0.94))
+                .accessibilityLabel(l10n.tabTitle(tab))
+                .accessibilityAddTraits(selected ? .isSelected : [])
+                .accessibilityIdentifier("dock.\(tab.rawValue)")
+            }
+        }
+    }
+
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            items
+            ScrollView(.vertical, showsIndicators: false) { items }
+                .scrollBounceBehavior(.basedOnSize)
+        }
+        .padding(4)
+        .adaptiveCapsuleSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme)
+        .frame(width: 56)
+        .padding(.vertical, 4)
+    }
+}
+
 private struct FrostedEdgeDock: View {
     @Binding var selectedTab: DockTab
     let accentColor: Color
@@ -3152,6 +3200,7 @@ private struct MoriDetailSpaceView: View {
     let revealProgress: Double
     let portalSource: CGRect
     let portalViewport: CGRect
+    let physicalSafeArea: EdgeInsets
     let heroVisible: Bool
     let onHeroFrameReady: () -> Void
     let sessionCount: Int
@@ -3233,7 +3282,17 @@ private struct MoriDetailSpaceView: View {
         return composerDockSide == nil ? .rest : composerDeparturePose
     }
     @State private var moriScrollCoverage = FocusScrollEdgeCoverage()
-    private var moriFrostFeather: CGFloat { displayedChrome.keyboardFocused ? 48 : 104 }
+    // Only outside the real foreground controls: the status safe region
+    // and the eight-point gap below the resting glass plus the home inset.
+    private var moriExteriorFrost: FocusPhysicalEdgeFrost {
+        FocusPhysicalEdgeFrost.resolve(topSafe: physicalSafeArea.top, bottomSafe: physicalSafeArea.bottom,
+            keyboardFocused: displayedChrome.keyboardFocused,
+            bottomControl: composerDockSide == nil && (displayedChrome.expanded || displayedChrome.gripVisible),
+            outsideGap: displayedChrome.expanded ? 8 : 0)
+    }
+    private var moriContentBottomSafe: CGFloat {
+        FocusScrollEdgeCoverage.composerBottomInset(physicalSafeArea.bottom, keyboardFocused: displayedChrome.keyboardFocused)
+    }
     private var liveChrome: Bool { isPresented && !isClosing }
 
     /// Retain only the last real layout flags while the native wave exits.
@@ -3346,35 +3405,34 @@ private struct MoriDetailSpaceView: View {
         ZStack {
             conversationStage
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                // Only scroll content extends to the physical system edge,
+                // never the editor or the keyboard safe area.
+                .ignoresSafeArea(.container, edges: .vertical)
                 .modifier(MoriComponentReveal(progress: revealProgress, start: 0.22, end: 0.82, travel: 13))
             // Frost overlays actual moving messages, but temporarily removes
             // itself for the uninterrupted health-card suction trajectory.
             // Extend the material itself under the status/home safe areas,
             // not the foreground controls. Otherwise its opaque edge starts
             // exactly below the status bar and reads as a hard horizontal cut.
-            if moriScrollCoverage.showsTopMaterial {
-                GeometryReader { chrome in
-                    FocusFloatingChromeFrost(top: true, coverage: moriScrollCoverage.top)
-                        .frame(height: moriHeaderHeight + moriFrostFeather + chrome.safeAreaInsets.top)
-                        .frame(maxHeight: .infinity, alignment: .top)
-                        .ignoresSafeArea(.container, edges: .top)
-                }
-                .opacity(moriChromeFrostVisible ? 1 : 0)
-                .modifier(MoriComponentReveal(progress: revealProgress, start: 0.32, end: 0.90, travel: 0))
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
+            if moriScrollCoverage.showsTopMaterial && moriExteriorFrost.top > 0 {
+                FocusFloatingChromeFrost(top: true, coverage: moriScrollCoverage.top)
+                    .frame(height: moriExteriorFrost.top)
+                    .frame(maxHeight: .infinity, alignment: .top)
+                    .ignoresSafeArea(.container, edges: .top)
+                    .opacity(moriChromeFrostVisible ? 1 : 0)
+                    .modifier(MoriComponentReveal(progress: revealProgress, start: 0.32, end: 0.90, travel: 0))
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
             }
-            if moriScrollCoverage.showsBottomMaterial {
-                GeometryReader { chrome in
-                    FocusFloatingChromeFrost(top: false, coverage: moriScrollCoverage.bottom)
-                        .frame(height: moriComposerHeight + moriFrostFeather + FocusScrollEdgeCoverage.composerBottomInset(chrome.safeAreaInsets.bottom, keyboardFocused: chatInputFocused))
-                        .frame(maxHeight: .infinity, alignment: .bottom)
-                        .ignoresSafeArea(.container, edges: .bottom)
-                }
-                .opacity(moriChromeFrostVisible ? 1 : 0)
-                .modifier(MoriComponentReveal(progress: revealProgress, start: 0.32, end: 0.90, travel: 0))
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
+            if moriScrollCoverage.showsBottomMaterial && moriExteriorFrost.bottom > 0 {
+                FocusFloatingChromeFrost(top: false, coverage: moriScrollCoverage.bottom)
+                    .frame(height: moriExteriorFrost.bottom)
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+                    .ignoresSafeArea(.container, edges: .bottom)
+                    .opacity(moriChromeFrostVisible ? 1 : 0)
+                    .modifier(MoriComponentReveal(progress: revealProgress, start: 0.32, end: 0.90, travel: 0))
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -3553,9 +3611,12 @@ private struct MoriDetailSpaceView: View {
             .scrollDismissesKeyboard(.interactively)
             .scrollClipDisabled(preparingMessage)
             .scrollDisabled(isAbsorbingHealthCards)
-            .contentMargins(.top, moriHeaderHeight, for: .scrollContent)
-            .contentMargins(.bottom, moriComposerHeight, for: .scrollContent)
-            .modifier(FocusScrollCoverageObserver(onChange: { moriScrollCoverage = $0 }))
+            .contentMargins(.top, moriHeaderHeight + moriExteriorFrost.top, for: .scrollContent)
+            .contentMargins(.bottom, moriComposerHeight + moriContentBottomSafe, for: .scrollContent)
+            .modifier(FocusScrollCoverageObserver(topClearance: moriHeaderHeight,
+                bottomClearance: max(0, moriComposerHeight - (displayedChrome.expanded ? 8 : 0)),
+                onChange: { moriScrollCoverage = $0 }))
+            .focusExteriorScrollEdgesOnly()
             .modifier(MoriReadingScrollObserver(
                 onDelta: updateReadingScroll,
                 onEnd: { readingMotion.endScroll() }
@@ -4874,6 +4935,7 @@ private struct FocusHourlyColumnsLayout: Layout {
 struct ContentView: View {
     @Environment(\.colorScheme) private var systemColorScheme
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.focusVerticalDockEdge) private var focusVerticalDockEdge
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var accessibilityReduceMotion
     @Environment(\.redactionReasons) private var appRedactionReasons
@@ -5601,7 +5663,7 @@ struct ContentView: View {
         task?.cancel()
     }
 
-    private func moriDetailSpaceView(viewport: CGRect) -> some View {
+    private func moriDetailSpaceView(viewport: CGRect, physicalSafeArea: EdgeInsets) -> some View {
         let now = Date()
         return MoriDetailSpaceView(
             action: moriBehaviorFrame.action,
@@ -5619,6 +5681,7 @@ struct ContentView: View {
             revealProgress: moriRevealProgress,
             portalSource: moriSourceFrame,
             portalViewport: viewport,
+            physicalSafeArea: physicalSafeArea,
             heroVisible: moriSpaceContentVisible,
             onHeroFrameReady: {
                 if moriTargetPreparing { moriTargetFrameReady = true }
@@ -6044,6 +6107,39 @@ struct ContentView: View {
     }
 
     var body: some View {
+        if #available(iOS 27.1, *) {
+            reservedViewportRoot
+        } else {
+            presentedRoot
+        }
+    }
+
+    /// Use the current system's local active regions, not a phone model or
+    /// cached screen. This wrapper does not rebuild the interactive tree on
+    /// fold/unfold; only its padding changes. The same backdrop spans the
+    /// unused part of a divided display without duplicating any live controls.
+    @available(iOS 27.1, *)
+    private var reservedViewportRoot: some View {
+        GeometryReader { geometry in
+            let layout = FocusReservedViewport.resolve(size: geometry.size,
+                divisions: geometry.reservedRegions(kind: .division).filter(\.isActive).map(\.frame),
+                occlusions: geometry.reservedRegions(kind: .occlusion).filter(\.isActive).map(\.frame),
+                dockEdge: focusVerticalDockEdge)
+            ZStack {
+                if layout.isConstrained { pageBackdrop }
+                presentedRoot
+                    .padding(.top, layout.top)
+                    .padding(.bottom, layout.bottom)
+                    .padding(.leading, layout.leading)
+                    .padding(.trailing, layout.trailing)
+                    .allowsHitTesting(layout.pane.width > 0 && layout.pane.height > 0)
+                    .accessibilityHidden(layout.pane.width == 0 || layout.pane.height == 0)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    private var presentedRoot: some View {
         GeometryReader { transitionGeometry in
             ZStack {
             rootMainLifecycle
@@ -6082,7 +6178,8 @@ struct ContentView: View {
                         .ignoresSafeArea(.container)
                         .allowsHitTesting(false)
                         .zIndex(1)
-                    moriDetailSpaceView(viewport: transitionGeometry.frame(in: .global))
+                    moriDetailSpaceView(viewport: transitionGeometry.frame(in: .global),
+                                        physicalSafeArea: transitionGeometry.safeAreaInsets)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .allowsHitTesting(moriSpaceContentVisible && !moriWaveIsActive)
                         .accessibilityHidden(!moriSpaceContentVisible || moriWaveIsActive)
@@ -6258,9 +6355,19 @@ struct ContentView: View {
 
     private var mainContent: some View {
         GeometryReader { outerGeo in
-            let profile = DeviceLayoutProfile.resolve(width: outerGeo.size.width, height: outerGeo.size.height, hSize: horizontalSizeClass)
+            let sideWidth = FocusDockPlacementPolicy.sideWidth(available: outerGeo.size.width, edge: focusVerticalDockEdge)
+            let sideEdge = sideWidth > 0 ? focusVerticalDockEdge : nil
+            let leadingDock = sideEdge == .leading ? sideWidth : 0
+            let trailingDock = sideEdge == .trailing ? sideWidth : 0
+            let sideAlignment: Alignment = sideEdge == .leading ? .leading : .trailing
+            let profile = DeviceLayoutProfile.resolve(width: max(0, outerGeo.size.width - sideWidth),
+                                                       height: outerGeo.size.height, hSize: horizontalSizeClass)
             let coverage = dockScrollCoverage[selectedTab] ?? FocusScrollEdgeCoverage()
-            let feather = FocusScrollEdgeCoverage.feather(viewportHeight: outerGeo.size.height)
+            let dockHeight: CGFloat = sideEdge == nil ? floatingDockHeight : 0
+            let frost = FocusPhysicalEdgeFrost.resolve(topSafe: outerGeo.safeAreaInsets.top,
+                bottomSafe: outerGeo.safeAreaInsets.bottom, leadingSafe: outerGeo.safeAreaInsets.leading,
+                trailingSafe: outerGeo.safeAreaInsets.trailing, verticalDock: sideEdge,
+                keyboardFocused: mottoFocused || endpointFocused, bottomControl: sideEdge == nil)
             // The full scroll viewport is behind the floating chrome.
             // Only the initial/final content positions reserve its measured
             // height; a moving card can travel under the actual blur layer.
@@ -6269,20 +6376,22 @@ struct ContentView: View {
                     dockPages(profile: profile)
                         .environment(\.focusChromeMargins, FocusChromeMargins(
                             top: floatingHeaderHeight + outerGeo.safeAreaInsets.top,
-                            bottom: floatingDockHeight + outerGeo.safeAreaInsets.bottom,
-                            horizontal: profile.horizontalMargin))
+                            bottom: dockHeight + FocusScrollEdgeCoverage.composerBottomInset(outerGeo.safeAreaInsets.bottom,
+                                keyboardFocused: mottoFocused || endpointFocused),
+                            horizontal: profile.horizontalMargin,
+                            topClearance: floatingHeaderHeight, bottomClearance: dockHeight))
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .ignoresSafeArea(.container, edges: .vertical)
-                    if coverage.showsTopMaterial {
+                    if coverage.showsTopMaterial && frost.top > 0 {
                         FocusFloatingChromeFrost(top: true, coverage: coverage.top)
-                            .frame(height: floatingHeaderHeight + outerGeo.safeAreaInsets.top + feather)
+                            .frame(height: frost.top)
                             .frame(maxHeight: .infinity, alignment: .top)
                             .ignoresSafeArea(.container, edges: .top)
                             .allowsHitTesting(false)
                     }
-                    if coverage.showsBottomMaterial {
+                    if coverage.showsBottomMaterial && frost.bottom > 0 {
                         FocusFloatingChromeFrost(top: false, coverage: coverage.bottom)
-                            .frame(height: floatingDockHeight + outerGeo.safeAreaInsets.bottom + feather)
+                            .frame(height: frost.bottom)
                             .frame(maxHeight: .infinity, alignment: .bottom)
                             .ignoresSafeArea(.container, edges: .bottom)
                             .allowsHitTesting(false)
@@ -6303,14 +6412,40 @@ struct ContentView: View {
                             }
                     }
                     .overlay(alignment: .bottom) {
-                        bottomDock(profile: profile).id(useLiquidGlass)
-                            .background {
-                                GeometryReader { measure in
-                                    Color.clear
-                                        .onAppear { floatingDockHeight = measure.size.height }
-                                        .onChange(of: measure.size.height) { _, h in floatingDockHeight = h }
+                        if sideEdge == nil {
+                            bottomDock(profile: profile).id(useLiquidGlass)
+                                .background {
+                                    GeometryReader { measure in
+                                        Color.clear
+                                            .onAppear { floatingDockHeight = measure.size.height }
+                                            .onChange(of: measure.size.height) { _, h in floatingDockHeight = h }
+                                    }
                                 }
-                            }
+                        }
+                    }
+                    // The page tree is always mounted once. Only its available
+                    // width and measured chrome margin change when the OS
+                    // moves navigation to a side; no page transition is added.
+                    .padding(.leading, leadingDock)
+                    .padding(.trailing, trailingDock)
+                    .overlay(alignment: sideAlignment) {
+                        if let sideEdge, frost.side > 0 {
+                            FocusFloatingChromeFrost(boundary: sideEdge == .leading ? .leading : .trailing)
+                                .frame(width: frost.side)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: sideAlignment)
+                                .ignoresSafeArea(.container, edges: sideEdge == .leading ? .leading : .trailing)
+                                .allowsHitTesting(false)
+                                .accessibilityHidden(true)
+                        }
+                    }
+                    .overlay(alignment: sideAlignment) {
+                        if sideEdge != nil {
+                            FocusVerticalDock(selectedTab: Binding(get: { selectedTab.primaryDockTab }, set: { selectTab($0) }),
+                                              accentColor: accentColor, colorScheme: effectiveColorScheme,
+                                              useLiquidGlass: useLiquidGlass, l10n: l10n)
+                                .frame(width: sideWidth)
+                                .frame(maxHeight: .infinity, alignment: .center)
+                        }
                     }
                 .background { pageBackdrop }
                 .toolbar(.hidden, for: .navigationBar)
@@ -7588,24 +7723,31 @@ struct ContentView: View {
             let profile = DeviceLayoutProfile.resolve(width: geometry.size.width, height: geometry.size.height,
                                                       hSize: horizontalSizeClass)
             let headerHeight: CGFloat = timerTextSize.isAccessibilitySize ? 72 : 50
-            let feather = FocusScrollEdgeCoverage.feather(viewportHeight: geometry.size.height)
+            let frost = FocusPhysicalEdgeFrost.resolve(topSafe: geometry.safeAreaInsets.top,
+                bottomSafe: geometry.safeAreaInsets.bottom, keyboardFocused: false, bottomControl: true)
             ZStack {
                 statsDayDetailScreen(date: date, profile: profile)
                     .environment(\.focusChromeMargins, FocusChromeMargins(horizontal: profile.horizontalMargin))
-                    .contentMargins(.top, headerHeight + 16, for: .scrollContent)
-                    .modifier(FocusScrollCoverageObserver(onChange: { detailScrollCoverage = $0 }))
+                    .contentMargins(.top, headerHeight + 16 + frost.top, for: .scrollContent)
+                    .contentMargins(.bottom, frost.bottom, for: .scrollContent)
+                    .modifier(FocusScrollCoverageObserver(topClearance: headerHeight + 16,
+                        onChange: { detailScrollCoverage = $0 }))
+                    .focusExteriorScrollEdgesOnly()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                if detailScrollCoverage.showsTopMaterial {
+                    .ignoresSafeArea(.container, edges: .vertical)
+                if detailScrollCoverage.showsTopMaterial && frost.top > 0 {
                     FocusFloatingChromeFrost(top: true, coverage: detailScrollCoverage.top)
-                        .frame(height: headerHeight + feather)
+                        .frame(height: frost.top)
                         .frame(maxHeight: .infinity, alignment: .top)
+                        .ignoresSafeArea(.container, edges: .top)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
-                if detailScrollCoverage.showsBottomMaterial {
+                if detailScrollCoverage.showsBottomMaterial && frost.bottom > 0 {
                     FocusFloatingChromeFrost(top: false, coverage: detailScrollCoverage.bottom)
-                        .frame(height: feather)
+                        .frame(height: frost.bottom)
                         .frame(maxHeight: .infinity, alignment: .bottom)
+                        .ignoresSafeArea(.container, edges: .bottom)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
@@ -8304,7 +8446,25 @@ struct ContentView: View {
 
     @ViewBuilder
     private func bottomDock(profile: DeviceLayoutProfile) -> some View {
-        if useLiquidGlass {
+        if FocusDockPlacementPolicy.usesCompactMenu(available: profile.viewportWidth) {
+            // Exceptional narrow windows cannot fit four separate 44pt
+            // destinations. Native menu keeps every destination available.
+            Menu {
+                ForEach(DockTab.primaryTabs) { tab in
+                    Button { selectTab(tab) } label: {
+                        Label(l10n.tabTitle(tab), systemImage: selectedTab.primaryDockTab == tab ? "checkmark" : tab.icon)
+                    }
+                }
+            } label: {
+                Image(systemName: selectedTab.primaryDockTab.selectedIcon)
+                    .font(.system(size: 20, weight: .semibold))
+                    .frame(width: 44, height: 44)
+                    .adaptiveCapsuleSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, interactive: true)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel(l10n.tabTitle(selectedTab.primaryDockTab))
+            .frame(maxWidth: .infinity)
+        } else if useLiquidGlass {
 #if canImport(UIKit)
             NativeLiquidTabBar(selectedTab: Binding(get: { selectedTab.primaryDockTab }, set: { selectTab($0) }), tabs: DockTab.primaryTabs, accentColor: UIColor(accentColor), titles: DockTab.primaryTabs.map { l10n.tabTitle($0) }, forceCompactTraits: horizontalSizeClass != .regular)
                 .frame(maxWidth: .infinity).frame(height: 58)

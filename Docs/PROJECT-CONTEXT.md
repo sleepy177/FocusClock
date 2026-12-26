@@ -2,13 +2,35 @@
 
 > 本文件是跨聊天接续工作的入口。每次开始工作先核对 GitHub 当前分支与 commit，再读取本文件；若本文件与代码冲突，以代码和最新用户明确要求为准，并立即修订本文件。不要仅凭聊天摘要推断代码现状。
 
-最后核对：2026-12-26 14:18（北京）
+最后核对：2026-12-26 15:25（北京）
 档案创建提交：`e39747130c82322a7ad95bfae041cdd82bd0a869`（仅文档变更）  
 档案创建时分支 HEAD：`e39747130c82322a7ad95bfae041cdd82bd0a869`
 仓库：`sleepy177/FocusClock`  
 工作分支：`work/mori-life-system`  
 最近已验证设备编译源码 `78b7d3deed2746e7f1d6c77731ec915054ded309`
 稳定分支：`main`（禁止擅自修改、合并或重置）
+
+## 12 月 26 日 15:25 · 统一真实SDK、Duo原生边界适配及物理边缘渐进模糊（本轮源码，待实际CI）
+
+- 用户15:15问Duo适配，随后明确允许统一升级SDK但“动效动画啥的不能少”；15:18再次指定渐进模糊真正只在状态栏以上与输入框/Dock以下。真实已交付#813 IPA主App Info.plist实际 `DTSDKName=iphoneos26.5`、`DTXcode=2660`、min17、UIDeviceFamily[1,2]、iPhone仅Portrait/iPad四方向、无UIRequiresFullScreen。实核 [Apple Duo准备](https://developer.apple.com/iphone-duo/prepare/) 及[设计规范](https://developer.apple.com/design/human-interface-guidelines/designing-for-iphone-duo)：26 SDK包可运行，但外屏内容避开状态栏、内屏居中有留白；27 SDK动态扩展大部分内屏；27.1+才完整显示与系统纵向bars，横/竖及分屏/半折实际硬件保留区需适配，现#813绝不称已优化。
+- 真源36份非测试Swift静态：已有GeometryReader宽高、FocusVisualGrid宽度规则、窄/AX任务/历史/日历/时段、实际Mori键盘安全区/尺寸观察及停靠恢复、真实UIKit单编辑器与健康格；没有UIScreen.main.bounds、依据设备型号/屏幕orientation的布局判定，实有 `MoriParticleView`旧全局UIScreen scale fallback。真实主Dock原固定底部58pt、原chrome仅上下预留，Mori以整块矩形定位中心/停靠，未使用系统ReservedRegion。源视图和实际UIKit/App生命周期需保状态，非只换SDK字符串。
+- 已核[GitHub Xcode 27 GA公告](https://blog.github.com/changelog/2026-10-15-xcode-27-runner-image-generally-available/)、[标准arm64 runner清单](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md)（20261216.0451.1，公版 Xcode27.2 27B52 实列 `/Applications/Xcode_27.2.app` / iphoneos27.2，27.3仅RC不选）与[Apple Xcode要求](https://developer.apple.com/xcode/system-requirements/)确支持iOS15–27编译/17+设备。新CI只选正规standard `xcode-27` 原生Apple Silicon、明确公版路径与actual toolchain/arm64/27.2 assertion，原Intel runner用27不可行；Mac Host实际CPU改原生arm64，其余真实存储/隐私/双模型/Metal/XcodeGen已定hash/Release回归均保留，无Rosetta/模拟器。部署仍17.0、原Swift语言模式保持；实际包装验证DTSDKName与min17（待运行真实确认）。
+- 源更新 iPhone支持左右横向（iPad原四方向保留）；iOS27.1+使用系统公开 `toolbarVerticalEdge` 确认实际侧边，`GeometryProxy.reservedRegions(kind: .division/.occlusion)` 获取活跃折缝/遮挡本地frames（Apple已包含interactive margin，[ReservedRegion](https://developer.apple.com/documentation/swiftui/reservedregion)）。新纯Foundation `FocusReservedViewport` 从当前合法候选区域减真实障碍、选足够且与系统侧边协调的安全pane；平展/普通屏/无保留区域始终完整空间，半折维持一棵相同的真实交互/任务/聊天、padding而非替换root，背景延伸另一侧；非两套页面或双球、不假称丰富双pane完成。系统侧边要求时专用原生SwiftUI glass四真按钮/符号、44pt、同四Tab真实选择与直接切换，空间不足原生菜单/垂直滚；普通底部原生UITabBar、页状态/滚动、独立日期/新建任务与通知/计时环/Mori原动效保留。此为**实际系统edge引导的自有原生rail**，不是已真机认证系统Bar controller完全重现；实际所有姿态/相机/键盘/铰链仍待验证。Mori改当前window环境 `displayScale` 与现实trait回退，原shader/渲染器、帧回调、动画/吸入/停靠交互保留。
+- 渐进模糊真实旧#813为 `FocusFloatingChromeFrost` 两层原生Material渐变alpha、实际scroll coverage、无碰触或正文mask，旧位置却是顶部**整header+safeArea+44–120 feather**，Mori更包含整Orb header，底部整Dock/输入框+feather，因此与本次用户指定外侧范围不一致。现物理边缘纯政策：顶只当前实际status safe area，底为实际Dock下物理home区或真实底部composer下面8pt空隙+home区，键盘聚焦只8pt，不误把键盘335pt当home区；无下方控制/已贴边时不生成底带，系统要求侧Dock时只实际对应side safe area。不在正文、标题、球、输入和按钮上盖渐变。保同双真实Material渐隐，显式系统Reduce Transparency才无透明替代；真实scroll经过完整前景高度到达物理外侧才渐变、返回消失。主/洞察sheet/Mori使用同政策，真正滚动内容可扩展container系统safe area，前景仍独立键盘安全且保content margins，Mori真实健康吸入时原temporarily hidden frost不变。没有改角色光、glass拉丝、波/思考44线/选色、主Tab硬切/通知事务。
+- 新Mac纯几何实际测试覆盖局部相机/折缝两向/多宽/半折回平展/遮挡与side rail最低真实物理宽；真实边缘上/下/side、无safe、键盘、停靠及正反scroll外侧才出现；旧source合同与实际双模型/文件都继续。同一真实device Release、IPA内实际SDK需实证后才交付。当前#813已实际交付，不重发；此轮未模拟器/实际Duo/真实用户数据/Worker或main。不宣称新SDK已实际编译成功，也不凭宿主几何证明真机动画无退化；正式签名/真实Duo及普通机iOS17+验收待核。
+
+## 12 月 26 日 15:14 · UX「业务的命门」参考与知序首要目标（仅设计/验收同步）
+
+- 用户分享 [will聊AIUX《UX高手做设计先找到业务的命门》](https://b23.tv/hn7ET8y)，对应[B站原页](https://www.bilibili.com/video/BV1WuTi6tE78/)（2026-07-02）。主Dot实际仅检索到标题/作者/发布信息，LinkDigest免费额度已用尽，公开页没有可核课程总结，**未完整观看、未取得逐字稿**。以下是由标题出发，结合用户既定知序目标形成的项目自身设计判断，并非视频作者的具体课程观点或原文。
+- 知序首要业务价值是让用户毫不费力地开始真实有效专注，可靠地暂停/恢复/结束并看到真实记录，逐渐了解适合自己的节律；不是让停留时间、功能/动效数量、在线调用次数或健康授权率最大化。计时、恢复、真实任务归属、数据可控是基础；洞察与可选Mori/健康若能减轻用户决策负担、尊重自己的选择才有持续价值。保留用户明确认可的原生主题环、玻璃、自然展开和定稿Mori，动效用来表达真实操作/状态，不为追逐新参考做无根据重设计。
+- 将该业务标准落实为[Interface-QA](Interface-QA.md)和[签名真机发布验收](Release-Candidate-Plan.md)的主任务路径：实际首次打开且不授权健康/线上，能直接辨认并启动成功的真实计时、清楚时长和任务归属；后台/重启后可靠恢复，结束事实正确；无障碍及离线可用、用户能跳过/撤回非必需功能且不受惩罚；本人需要时从真实洞察/Mori选择适合的下一轮。仅在本人选择的合成真机测试或明确获准反馈中观察实际操作步骤、耗时和失败原因，不添加默认事件追踪、分析SDK、隐私数据上传、权限诱导或假成功。不声称这些真机验收已经通过。
+- 本轮只写必要共享文档，最近设备源仍 `78b7d3deed2746e7f1d6c77731ec915054ded309` #813（真实完整IPA此前已交付），不改变产品代码、权限、线上或数据，不触发构建/模拟器，不改main。原用户视觉、签名与正式提审门槛不变。
+
+### 15:14 · Smooth Option Switcher（原README/说明已查，合并同次文档更新）
+
+- 用户提供 [zhoulinhua0-star/smooth-option-switcher](https://github.com/zhoulinhua0-star/smooth-option-switcher)。主Dot实际核对仓库中文 [README](https://github.com/zhoulinhua0-star/smooth-option-switcher/blob/main/README.md)、[SKILL.md](https://github.com/zhoulinhua0-star/smooth-option-switcher/blob/main/SKILL.md) 与 [references/README.md](https://github.com/zhoulinhua0-star/smooth-option-switcher/blob/main/references/README.md)：真正互斥父组选项保持在场，等宽的指示器移动；快速反转中断应连续，子组选中值、文字、实际状态及层级同步；键盘、Reduced Motion、窄屏/长文字/快速反转要验证。示例Free/Premium→Monthly/Annual是嵌套组选项，不套到无层级关系的独立按钮。MIT覆盖作者原创，参考中视频还原/第三方CSS片段权利归原作者；只学习设计原理、不安装外部Skill、不复制素材/代码片段、不引入Web/CSS或第三方库。
+- 源码对照（实际Git `ContentView.swift` blob `53b5cfaee0c6285697ab84cd67076e0a1f925bc9`，产品仍#813）：专注正/倒计时 `modeSwitcher` 普通原生SwiftUI segmented；frosted fallback等宽两项常驻、所选Capsule同一`matchedGeometryEffect(id: "frostedModeThumb")`、最小44pt热区；窄/AX提供原生menu。真实 `switchMode` 先协调Widget owner及任务存储、拒运行/暂停时改模式或失败写入，随后已有0.28s snappy、Reduce Motion无显式动画，普通时长偏好保持。洞察日/周/月已用绑定同一个 `statsRange` 的原生segmented/menu；切换只更新真实范围/关闭失效日期详情，原实际 `statsAnchorDate` 不因该observer被重置；日/周/月的日期原生同源展开和用户喜欢的新建任务曲线保留。四主Dock真实 `Transaction(animation: nil)` + `disablesAnimations` 依用户要求硬切，无页面扫光。
+- 现未从这次静态审查找到足以证明普通互斥组选项必须重做的具体错误；动画快速中断、等宽视觉/真实文字、长标签/键盘/VoiceOver及系统Reduce Motion仍按签名真机路径查，而非假称原生系统动效完全与该参考一致。只有真实可证任务问题才后续修改；本次不改App代码、不构建或模拟器。
 
 ## 12 月 26 日 14:18 · #813 等差/等比参考后洞察排版真实回归与验包
 

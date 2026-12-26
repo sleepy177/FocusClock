@@ -3,6 +3,25 @@
 Date: 2026-12-25  
 Branch: `work/mori-life-system`
 
+## 12 月 26 日 15:25 · 用户Duo与渐进模糊精确边界（实际源更新，待真正27.2设备SDK）
+
+- 用户允许统一升级SDK但绝不能减少认可动画/动效，并明确顶部是状态栏以上、底部是输入框或Dock以下。实#813 Info.plist为iPhoneOS26.5且iPhone仅Portrait，按[Apple Duo兼容及设计](https://developer.apple.com/iphone-duo/prepare/)可运行但内外屏不完整，不称已适配。新标准GitHub `xcode-27` arm64 runner官方27.2公版SDK、仍iOS17+，实际CI待核。Duo使用真实系统 `toolbarVerticalEdge` 与实际active division/occlusion 本地frames（[原生ReservedRegion](https://developer.apple.com/documentation/swiftui/reservedregion)），平展/普通窗用全部可用面积，局部折缝/相机时稳定单一真实交互pane避开，背景贯穿不造第二编辑器/球，系统要求侧栏时才用真四导航原生glass、44pt按钮，极端窄可选择原生菜单；原普通UITabBar及硬切、原任务/洞察日期共享动画、通知glass、主题环/Mori吸入与44刻线、停靠色光不改。iPhone左右方向声明、真实renderer由当前layout displayScale驱动，不按型号/全局屏幕。
+- #813实际两层Material渐变，无正文mask/图案但旧顶部范围是header+safearea+feather、旧Mori还模糊整个Mori header，底部包含完整浮栏+feather，而用户现只要外侧。新范围：真实顶部状态safe区域；原普通Dock下真实home区域，Mori底栏的8pt外空隙+实home（键盘时只8pt、不对键盘背后刷膜），贴边/收起不在人为底部造整片，实际系统纵栏外侧safe区域。只能真实滚动经过完整控制边界到下方/上方边带才出现、返向消失；仍是真原生ultraThin+regular Material渐变，不纯色遮蔽（明确系统Reduce Transparency才对应实色）、不盖文本/控件/正文、不新增点击或AX遮挡。Mori吸入瞬间原不绘frost，滚动延伸系统container边缘仍保真实键盘安全及卡片初始位置。
+- 实际签名验证：普通竖/横与iPad分屏、Duo外屏compact/内regular平展/内屏横竖/书式及桌式半折/分屏和折叠瞬间真状态保持；侧栏沿真实系统edge无相机/铰链遮挡/四Tab硬切无白闪，所有原动画手势、实际计时不重置、一个UITextView/草稿/IME、健康卡真实吸入/思考、已定稿任务历史和日周月同源展开；渐进模糊只实际外边/侧边、键盘显示时不盖draft与收起键、正文不渐隐。纯Mac几何及设备SDK仅源码/实包证据，没运行模拟器、未做真Duo或真机画面FPS/手感。
+
+## 12 月 26 日 15:14 · UX业务目标优先（用户新参考，非视频课程总结）
+
+- [用户原链接：will聊AIUX《UX高手做设计先找到业务的命门》](https://b23.tv/hn7ET8y)；[B站原页](https://www.bilibili.com/video/BV1WuTi6tE78/)（2026-07-02）。主Dot实际只核到标题、作者、发布日期；LinkDigest免费额度已用尽，网页未提供可核完整内容，不能声称已观看完整视频或把下列原则归于作者。下列是标题启发结合知序原目标的**项目设计准则**。
+- 首要用户任务不是“欣赏动画”，而是尽快、有掌控感地开始真实有效专注，并在不被打扰的情况下维持自己的节律。评估时先走完整实际主路径（首次打开→理解计时和任务归属→实际开始→暂停/后台/恢复→真实结束/记录），看是否存在多余步骤、误触、遮挡、失败后失去状态或强迫授权。用户可自行选择是否使用任务、洞察、健康和Mori；无健康/无线上亦可正常完成计时，按自身节律修正下一轮；不把权限同意/在线次数/停留时间/动效数量当业务目标。
+- 设计仍遵守原用户定稿：主题环、通知同高玻璃拉丝、原生共享展开、四Dock直切、Mori同一实体和真实思考/健康吸入/键盘停靠、瑞士排版与等差间距/等比层级的可读性、足够触区及系统最大字号等。美术和动效服务于可见的真实状态，不做因新链接而无证据的功能/视觉重做。只在实际确认的失败节点修正；可靠性、VoiceOver/减少动态、五语言、拒绝或撤回权限后的独立可用性同为验收，用户自愿采用辅助功能才算价值，而不是“提高授权率”的压力。
+- 对上述主任务采用[发布候选清单](Release-Candidate-Plan.md)已有签名物理设备/合成数据验收，可人工记录步骤、首次成功计时耗时、可复现的阻断和真实失败恢复，不添加默认追踪、分析SDK、自动记录隐私行为/数据上传或真实网络请求。当前只是共享设计规则，未测用户转化或真实设备，也不构建、模拟器或演示。
+
+### Smooth Option Switcher · 用户15:14新动效参考（仓库内容实核，非强制照搬）
+
+- 用户分享 [smooth-option-switcher](https://github.com/zhoulinhua0-star/smooth-option-switcher)。主Dot实际读中文README、[SKILL.md](https://github.com/zhoulinhua0-star/smooth-option-switcher/blob/main/SKILL.md)与[参考说明](https://github.com/zhoulinhua0-star/smooth-option-switcher/blob/main/references/README.md)。可借鉴：同一个互斥组各选项真实常驻、连续等宽指示器，文字/子选项/真实反馈一致；快速反向选择可打断，独立选项不可伪造父子层级（例Free/Premium→Monthly/Annual确有嵌套）。MIT仅覆盖原创，第三方视频还原CSS片段权利另属原作者。仅设计原理，使用已有SwiftUI原生能力，不安装外部Skill、不直接嵌入代码或引用外部素材，不添加Web或第三方依赖。
+- 实际源对照：专注正/倒计时普通为原生segmented，frosted下同一`frostedModeThumb`共享几何/选项常驻、宽度等分与44pt实际触区；窄/AX保原native menu，实际 `switchMode` 先重查计时/任务持久化，再0.28s snappy（Reduce Motion无显式动画），运行或暂停不可换模式。洞察日周月同一`statsRange`的native segmented/menu及真实数据范围绑定；切换关闭失效日期详情，保锚点/原生日期展开和用户认可新建任务曲线。主四Dock仍依明确要求直接切换（禁动画Transaction）；不把组选中指示器参考扩大成跨页动画。
+- 后续签名真机实测：闲置正↔倒、日→月→周→日连续快速反转/中断，当前真实选中指示、文字/主题与实际内容/时长一致，切换失败不能假成功；五语长标签、窄分屏、Keyboard/VoiceOver、减少动态及已认可的日期/新建任务曲线和四主Tab无白闪。现有源码并无这次可证明需要立即重做的错误，不预设参考能保证实际系统手感。只同步验收文档，未启动新构建、模拟器或新依赖。
+
 ## 12 月 26 日 14:18 · #813实际Mac字体、Host与正常设备IPA
 
 - #813两真实job terminal success、58逐Git blob/native source-only、Mac 55 CoreText/几何（原所有可靠性/隐私/离线CPU101保留）、iPhoneOS ARM64 Release340s；实际10pt月图长时长宽41.44–58.18pt（原248pt内宽每列15.75pt不足），24pt实为92.03–125.81pt，新增12列自然宽度与等距/共同基线、短值足宽318pt不强制滚动，窄/AX历史同已对齐任务层级、周AX实际scaled fields，普通设计保留。新增实际App-only Layout/两周AX/历史/chart实符号，无Host fixture，双CRC/SHA/双隐私/15表135值/双模型/Metal全部真实核，136.29MB唯一未签IPA已由主Dot交付一次；具体[接续档](PROJECT-CONTEXT.md)。

@@ -152,6 +152,7 @@ struct MoriParticleView: UIViewRepresentable {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.displayScale) private var displayScale
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -189,7 +190,10 @@ struct MoriParticleView: UIViewRepresentable {
     @MainActor
     private func configureDrawableScale(_ view: MTKView) {
         let fullScreen = expansionBaseScale < 0.9 || expansionTargetScale < 0.9
-        let nativeScale = view.window?.screen.scale ?? UIScreen.main.scale
+        // SwiftUI's current window/display trait changes in place when the
+        // device folds, mirrors or moves to another display. No global screen.
+        let nativeScale = displayScale.isFinite && displayScale > 0 ? displayScale
+            : max(1, view.traitCollection.displayScale)
         #if targetEnvironment(simulator)
         let budget: CGFloat = 1.5
         #else

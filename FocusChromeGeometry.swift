@@ -297,7 +297,8 @@ enum MoriThinkingRingReference {
     static func sample(slot: Int, elapsed: Double, reducedMotion: Bool) -> (radius: Double, length: Double, alpha: Double) {
         let clock = reducedMotion ? 0 : elapsed
         let theta = Double(slot) * 2 * .pi / Double(count)
-        let breath = 0.5 + 0.5 * sin(theta * 2 - clock * 0.75)
+        let breath = 0.5 + 0.32 * sin(theta * 2 - clock * 1.68)
+            + 0.18 * sin(theta * 3 + clock * 1.12)
         let whole = 0.5 + 0.5 * sin(clock * 1.1)
         return (0.66 + 0.028 * whole + 0.012 * sin(theta * 3 + clock * 0.65),
                 0.060 + 0.014 * breath, 0.80 + 0.10 * breath)

@@ -326,7 +326,7 @@ private struct FocusViewportBlend: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let depth = min(28, max(0, geometry.size.height * 0.12))
+            let depth = min(48, max(0, geometry.size.height * 0.14))
             VStack(spacing: 0) {
                 if coverage.showsTopMaterial {
                     strip(top: true, amount: coverage.top, depth: depth)
@@ -445,14 +445,14 @@ struct FocusWallpaperSample {
     let userBlur: CGFloat
     var veil: Color? = nil
 
-    func layer(extraBlur: CGFloat) -> some View {
+    func layer(extraBlur: CGFloat, verticalEdge: Bool? = nil) -> some View {
         GeometryReader { geometry in
             let local = geometry.frame(in: .global)
             let radius = userBlur + extraBlur
             // Crop an overscanned source region *before* blurring, so a
             // narrow status/home strip does not allocate a second full
             // screen offscreen blur texture. Samples retain window origin.
-            let crop = FocusWallpaperGeometry.blurCrop(window: window, local: local, radius: radius)
+            let crop = FocusWallpaperGeometry.blurCrop(window: window, local: local, radius: radius + (verticalEdge == nil ? 0 : 9))
             let sample = FocusWallpaperGeometry.resolve(window: window, local: crop)
             ZStack {
                 ZStack {
@@ -465,11 +465,34 @@ struct FocusWallpaperSample {
                 .frame(width: crop.width, height: crop.height)
                 .clipped()
                 .blur(radius: radius, opaque: true)
+                .modifier(FocusVariableEdgeBlur(top: verticalEdge, startY: local.minY - crop.minY, height: local.height))
                 .position(x: crop.midX - local.minX, y: crop.midY - local.minY)
                 if let veil { veil }
             }
         }
         .clipped()
+    }
+}
+
+private struct FocusVariableEdgeBlur: ViewModifier {
+    let top: Bool?
+    let startY: CGFloat
+    let height: CGFloat
+
+    private func pass(top: Bool, horizontal: Bool) -> Shader {
+        ShaderLibrary.default.focusEdgeGaussian(
+            .float(Float(startY)), .float(Float(height)), .float(top ? 1 : 0),
+            .float(horizontal ? 1 : 0), .boundingRect)
+    }
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if let top, height > 0 {
+            content
+                .layerEffect(pass(top: top, horizontal: false), maxSampleOffset: CGSize(width: 0, height: 25))
+                .layerEffect(pass(top: top, horizontal: true), maxSampleOffset: CGSize(width: 25, height: 0))
+        } else {
+            content
+        }
     }
 }
 
@@ -527,23 +550,28 @@ struct FocusFloatingChromeFrost: View {
                     .mask(LinearGradient(colors: [.black, .black, .clear],
                                          startPoint: edge, endPoint: inner))
             } else if let wallpaper {
-                // Two real radii over identical pixels, with continuous
-                // zero-alpha inner edges. Only these decorative photo
-                // layers are masked, never the actual control/content.
-                wallpaper.layer(extraBlur: 7)
-                    .mask(LinearGradient(stops: [
-                        .init(color: .black, location: 0),
-                        .init(color: .black.opacity(0.68), location: 0.38),
-                        .init(color: .black.opacity(0.20), location: 0.77),
-                        .init(color: .clear, location: 1)
-                    ], startPoint: edge, endPoint: inner))
-                wallpaper.layer(extraBlur: 18)
-                    .mask(LinearGradient(stops: [
-                        .init(color: .black, location: 0),
-                        .init(color: .black.opacity(0.55), location: 0.32),
-                        .init(color: .clear, location: 0.84),
-                        .init(color: .clear, location: 1)
-                    ], startPoint: edge, endPoint: inner))
+                switch boundary {
+                case .top, .bottom:
+                    wallpaper.layer(extraBlur: 0, verticalEdge: boundary == .top)
+                case .leading, .trailing:
+                    // Two real radii over identical pixels, with continuous
+                    // zero-alpha inner edges. Only these decorative photo
+                    // layers are masked, never the actual control/content.
+                    wallpaper.layer(extraBlur: 7)
+                        .mask(LinearGradient(stops: [
+                            .init(color: .black, location: 0),
+                            .init(color: .black.opacity(0.68), location: 0.38),
+                            .init(color: .black.opacity(0.20), location: 0.77),
+                            .init(color: .clear, location: 1)
+                        ], startPoint: edge, endPoint: inner))
+                    wallpaper.layer(extraBlur: 18)
+                        .mask(LinearGradient(stops: [
+                            .init(color: .black, location: 0),
+                            .init(color: .black.opacity(0.55), location: 0.32),
+                            .init(color: .clear, location: 0.84),
+                            .init(color: .clear, location: 1)
+                        ], startPoint: edge, endPoint: inner))
+                }
             } else {
                 Rectangle().fill(.ultraThinMaterial)
                     .mask(LinearGradient(stops: [
@@ -561,7 +589,7 @@ struct FocusFloatingChromeFrost: View {
                     ], startPoint: edge, endPoint: inner))
             }
         }
-        .opacity(Double(min(1, max(wallpaper == nil ? 0 : 0.28, coverage))))
+        .opacity(wallpaper != nil && !reduceTransparency ? 1 : Double(min(1, max(wallpaper == nil ? 0 : 0.28, coverage))))
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }

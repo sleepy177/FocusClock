@@ -29,15 +29,13 @@ enum MoriSpaceCloseAction: Equatable {
 enum MoriWaveDesign {
     static var style: DistortionWaveStyle {
         var s = DistortionWaveStyle.center
-        // Liquid Glass Sweep-inspired restrained blue/violet dome.
-        // The existing native MIT DistortionWaves renderer remains the
-        // optical transition mechanism; no web view, emitted dot field,
-        // near-white hairline or extra fullscreen plate is introduced.
+        // Refraction, broad spectral wake and the reveal share one reversible front.
         s.palette = DistortionWavePalette(
-            colors: [DistortionWaveColor(82, 139, 190), DistortionWaveColor(126, 116, 190),
-                     DistortionWaveColor(159, 132, 184), DistortionWaveColor(94, 158, 183)],
-            ahead: DistortionWaveColor(128, 158, 205),
-            behind: DistortionWaveColor(111, 101, 174)
+            colors: [DistortionWaveColor(255, 78, 160), DistortionWaveColor(255, 165, 52),
+                     DistortionWaveColor(255, 248, 92), DistortionWaveColor(73, 250, 255),
+                     DistortionWaveColor(226, 139, 255)],
+            ahead: DistortionWaveColor(189, 74, 255),
+            behind: DistortionWaveColor(255, 87, 141)
         )
         s.anticipation = 0.08
         s.travel = 1.30
@@ -52,9 +50,9 @@ enum MoriWaveDesign {
         s.gatherGlow = 0.18
         s.gatherDots = 0
         s.strength = 0.44
-        s.rimStrength = 0.16
+        s.rimStrength = 0.32
         s.rimPulse = 0.10
-        s.rimWidth = 12
+        s.rimWidth = 28
         s.particleCount = 0
         s.lead = 74
         s.tail = 132
@@ -172,6 +170,19 @@ struct MoriWaveOverlay: View, Animatable {
             Color.clear
         } revealed: {
             Color.clear
+        }
+        .overlay {
+            GeometryReader { geo in
+                let p = min(1, max(0, progress))
+                let front = WaveFront(progress: p, source: source, size: geo.size, style: MoriWaveDesign.style)
+                let span = min(235, max(96, min(geo.size.width, geo.size.height) * 0.43))
+                if p > 0 && p < 1 && front.launched {
+                    Rectangle().fill(Color.white)
+                        .colorEffect(ShaderLibrary.default.moriPrismFront(
+                            .float2(front.origin), .float(Float(front.radius)),
+                            .float(Float(span)), .float(Float(p))))
+                }
+            }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)

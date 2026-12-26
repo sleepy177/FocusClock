@@ -608,10 +608,17 @@ struct MoriParticleView: UIViewRepresentable {
                                    particleBatch: ParticleBatch(buffer: buffer, count: values.count))
         }
 
+        // CPU retargeting and GPU drawing must sample the same spring age.
+        private func poseAge(at time: CFTimeInterval) -> Float {
+            let elapsed = Float(max(0, time - chatPhaseChangedAt))
+            let distance = abs(chatTargetPose.scatter - chatFromPose.scatter)
+            return elapsed / (1 + 0.82 * distance)
+        }
+
         private func interpolatedChatPose(at time: CFTimeInterval) -> ChatPose {
             // Keep the entire analytic spring in Float, matching the Metal uniforms.
             // Explicit constants prevent Swift from mixing Double/Float overloads.
-            let age: Float = Float(max(0.0, time - chatPhaseChangedAt))
+            let age: Float = poseAge(at: time)
             let omega: Float = sqrt(Float(170.0))
             let dampingRatio: Float = Float(18.0) / (Float(2.0) * omega)
             let dampedOmega: Float = omega * sqrt(
@@ -703,7 +710,7 @@ struct MoriParticleView: UIViewRepresentable {
                 targetY: expansionTarget.y,
                 viewportScale: 720 / max(1, Float(view.drawableSize.height)),
                 targetScale: expansionTargetScale,
-                chatElapsed: Float(max(0, frameTime - chatPhaseChangedAt)),
+                chatElapsed: poseAge(at: frameTime),
                 actionElapsed: Float(max(0, frameTime - actionChangedAt)),
                 chatScatterFrom: chatFromPose.scatter,
                 chatScatterTo: chatTargetPose.scatter,

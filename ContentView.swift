@@ -1512,6 +1512,7 @@ struct NativeSwipeRow<RowContent: View>: View {
                     .contentShape(Rectangle())
                 }
                 .accessibilityLabel(destructive && confirming ? l10n.confirmDelete : title)
+                .accessibilityAction(.escape) { close() }
                 .accessibilityIdentifier("swipe.\(identifier).\(rowKey)")
                 }
             }

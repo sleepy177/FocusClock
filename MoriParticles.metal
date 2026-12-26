@@ -147,6 +147,16 @@ vertex VertexOut moriParticleVertex(
     float cancelled = u.chat == 4.0 ? 1.0 : 0.0;
     float actionKick = reduceMotion ? 0.0 : exp(-4.8 * actionAge) * sin(actionAge * 13.0);
 
+    // The same epoch drives source, travelling orb and destination. A brief
+    // glance anticipates a slower lean, then the body catches up and settles.
+    float vitality = reduceMotion ? 0.0 : (0.46 + 0.54 * u.intensity)
+        * (1.0 - 0.48 * resting) * (1.0 - 0.72 * thoughtProgress);
+    float rhythm = t * 1.62 + 0.34 * sin(t * 0.69);
+    float attention = smoothstep(0.32, 0.85, sin(t * 0.97 + 0.48 * sin(t * 0.41)));
+    float follow = smoothstep(0.32, 0.85, sin(t * 0.97 - 0.25 + 0.48 * sin(t * 0.41)));
+    float direction = sin(t * 0.48 + 1.14);
+    float nod = vitality * (0.038 * sin(rhythm) + 0.016 * sin(t * 2.47 + 0.6)
+        + 0.030 * follow);
     float3 pos = base;
     // Soft-body deformation: low-frequency breathing, lateral sway and a
     // subtle travelling surface wave keep the single orb alive at rest.
@@ -166,7 +176,7 @@ vertex VertexOut moriParticleVertex(
         sin(t * 0.73 + phase * 1.3) * flow * packedFlow
     );
     // A small, smooth squash/stretch follows high energy and touch states.
-    float squash = 1.0 + active * 0.022 * sin(t * 1.8)
+    float squash = 1.0 - nod * 0.32 + active * 0.022 * sin(t * 1.8)
         + touched * (0.030 * sin(t * 4.2) + max(0.0, actionKick) * 0.028)
         + stretching * (0.020 + actionKick * 0.014)
         + bodyPulsePose * 0.34;
@@ -213,7 +223,7 @@ vertex VertexOut moriParticleVertex(
         // preserve two individually-shaped eyes, but morph their geometry
         // continuously for gaze, blink, curiosity, thinking and response.
         float blinkWave = reduceMotion ? 0.0 : max(
-            pow(max(0.0, sin(t * 0.78 + 1.35)), 28.0),
+            pow(max(0.0, sin(t * 1.22 + 0.62 * sin(t * 0.53) - 0.85)), 96.0),
             blinkingAction * pow(max(0.0, sin(t * 2.4)), 18.0)
         );
         float eyeSide = p.seed.y;
@@ -227,9 +237,9 @@ vertex VertexOut moriParticleVertex(
         float gazeDriftY = cos(t * 0.72 + eyeSide * 0.24) * 0.007;
         float flightGlance = localRenderer ? 0.0 : expansionExpression *
             (u.anchorX + u.targetX <= 1.0 ? 0.030 : -0.030);
-        float gazeX = gazeXPose + gazeDriftX + flightGlance
+        float gazeX = vitality * direction * attention * 0.069 + gazeXPose + gazeDriftX + flightGlance
             + observing * sin(t * 0.62) * 0.026;
-        float gazeY = gazeYPose + gazeDriftY
+        float gazeY = vitality * (0.026 * attention + 0.012 * sin(rhythm + 0.6)) + gazeYPose + gazeDriftY
             + observing * cos(t * 0.62) * 0.012;
         float curious = observing * (0.5 + 0.5 * sin(t * 0.9));
         float facePhase = t * 1.08 + eyeSide * 0.62;
@@ -248,7 +258,7 @@ vertex VertexOut moriParticleVertex(
         float rotatedEyeX = localX * cos(eyeRotation) - localY * sin(eyeRotation);
         float rotatedEyeY = localX * sin(eyeRotation) + localY * cos(eyeRotation);
         float eyeWidth = eyeWidthPose * (1.0 + curious * 0.13 + expansionExpression * 0.10);
-        float eyeHeight = eyeHeightPose
+        float eyeHeight = eyeHeightPose * (1.0 + 0.13 * vitality * attention)
             * (1.0 + eyeSide * eyeAsymmetryPose * 0.42)
             * (1.0 - blinkWave * 0.985);
         eyeHeight *= 1.0 - expansionExpression * 0.12;
@@ -264,15 +274,15 @@ vertex VertexOut moriParticleVertex(
     // A curious lean belongs to the same orb surface as the eyes. The shared
     // rotation/translation is applied after eye shaping so body and face never
     // drift apart as the pose spring moves between moods.
-    float bodyRoll = bodyRollPose + sin(t * 0.43) * 0.008 * u.intensity;
+    float bodyRoll = bodyRollPose - vitality * direction * follow * 0.105 + sin(t * 0.43) * 0.008 * u.intensity;
     float bodyCos = cos(bodyRoll);
     float bodySin = sin(bodyRoll);
     float2 posedBody = float2(
         pos.x * bodyCos - pos.y * bodySin,
         pos.x * bodySin + pos.y * bodyCos
     );
-    pos.x = posedBody.x + bodyLeanXPose;
-    pos.y = posedBody.y + bodyLeanYPose;
+    pos.x = posedBody.x + bodyLeanXPose + vitality * (0.019 * sin(t * 0.82) + 0.044 * follow * direction);
+    pos.y = posedBody.y + bodyLeanYPose + nod;
 
     float3 camera = float3(0, 0, 3.4);
     float depth = max(1.2, camera.z - pos.z);
@@ -319,11 +329,16 @@ vertex VertexOut moriParticleVertex(
     float theta = float(tick) * (6.2831853 / float(thoughtTicks));
     // No bright dot/chase. Two wide, shallow breathing lobes modulate short
     // tick lengths and tint while every slot stays visibly present.
-    float tickBreath = 0.5 + 0.5 * sin(theta * 2.0 - clock * 0.75);
+    float tickBreath = 0.5 + 0.32 * sin(theta * 2.0 - clock * 1.68)
+        + 0.18 * sin(theta * 3.0 + clock * 1.12);
     float wholeBreath = 0.5 + 0.5 * sin(clock * 1.1);
     float radiusOfRing = 0.66 + 0.028 * wholeBreath
         + 0.012 * sin(theta * 3.0 + clock * 0.65);
-    float2 radial = float2(cos(theta), sin(theta));
+    // Arc out and retrace the same path on reversal. Keep all 44 angular
+    // gaps equal, including when the two breathing waves meet.
+    float petalAngle = theta + 0.34 * sin(coalescence * 3.14159265)
+        + 0.070 * sin(clock * 1.12) * coalescence;
+    float2 radial = float2(cos(petalAngle), sin(petalAngle));
     if (localRenderer && coalescence > 0.0) {
         if (isEye) {
             // Same native oval-eye vertices and blink/gaze expression;
@@ -332,7 +347,10 @@ vertex VertexOut moriParticleVertex(
             centralEyes.y -= 0.105 * orbScale;
             orbPosition = mix(orbPosition, anchor + centralEyes / physical, coalescence);
         } else {
-            float2 thoughtPosition = anchor + radial * radiusOfRing * orbScale / physical;
+            float2 site = (orbPosition - anchor) * physical;
+            float2 outwardRay = site / max(0.001, length(site));
+            float2 path = tickLeader ? radial : mix(outwardRay, radial, smoothstep(0.32, 0.52, coalescence));
+            float2 thoughtPosition = anchor + path * radiusOfRing * orbScale / physical;
             orbPosition = mix(orbPosition, thoughtPosition, coalescence);
         }
     }
@@ -365,7 +383,7 @@ vertex VertexOut moriParticleVertex(
     float2 radialCoord = faceCoord / max(1.0, faceRadius);
     float3 viewNormal = normalize(float3(radialCoord,
         sqrt(max(0.0, 1.0 - dot(radialCoord, radialCoord)))) + float3(0.0, 0.0, 0.0001));
-    float3 softKey = normalize(float3(-0.46, 0.56, 0.78));
+    float3 softKey = normalize(float3(-0.46 + 0.20 * vitality * sin(t * 0.94), 0.56 + nod, 0.78));
     float diffuse = smoothstep(-0.25, 1.0, dot(viewNormal, softKey));
     float3 porcelain = mix(float3(0.59, 0.64, 0.74), float3(0.91, 0.93, 0.97), diffuse);
     float3 halfVector = normalize(softKey + float3(0.0, 0.0, 1.0));
@@ -413,9 +431,9 @@ vertex VertexOut moriParticleVertex(
     // only for the 44 fixed representatives. Followers converge to their
     // own slot and hand off; eyes stay fully visible.
     float tickRadius = mix(0.060, 0.074, tickBreath) * orbScale;
-    float tickPresence = tickLeader ? smoothstep(0.12, 0.90, coalescence) : 0.0;
+    float tickPresence = tickLeader ? smoothstep(0.045, 0.72, coalescence) : 0.0;
     float radius = max(0.48 * 2.0 / drawableHeight, mix(packedRadius, tickRadius, tickPresence));
-    float trailAngle = -theta;
+    float trailAngle = -petalAngle;
     float handoffEnd = mix(0.32, 0.52, fract(phase * 0.6180339));
     float residual = 1.0 - smoothstep(0.0, handoffEnd, coalescence);
     float coverage = residual * residual;
@@ -568,4 +586,57 @@ inline half4 moriOpticalSample(SwiftUI::Layer layer, float2 point, float2 lo, fl
     half3 tint = mix(half3(0.42, 0.62, 0.86), half3(0.63, 0.49, 0.76), half(smoothstep(-0.7, 0.8, n.x))) * middle.a;
     half edge = half(exp(-band * band * 1.8) * energy * 0.12);
     return half4(min(mix(refracted, tint, edge), half3(middle.a)), middle.a);
+}
+
+// Premultiplied optical emission locked to the same front as the page lens.
+// Signed distance keeps the cyan/yellow wake inside the moving white crest.
+[[ stitchable ]] half4 moriPrismFront(float2 position, half4 sourceColor,
+    float2 origin, float radius, float span, float progress) {
+    float2 delta = position - origin;
+    float d = length(delta);
+    float x = (d - radius) / max(1.0, span);
+    if (x < -1.65 || x > 0.68) return half4(0.0h);
+    float envelope = smoothstep(0.0, 0.14, progress)
+        * (1.0 - smoothstep(0.66, 0.995, progress))
+        * smoothstep(0.0, 0.88, radius / span);
+    float2 axis = delta / max(1.0, d);
+    float variation = sin(5.0 * axis.x + 2.6 * axis.y + progress * 6.0);
+    x += variation * 0.026;
+    float core = exp(-x*x*220.0);
+    float cyan = exp(-((x + 0.15) * (x + 0.15)) * 48.0);
+    float gold = exp(-((x + 0.39 + 0.045 * variation) * (x + 0.39 + 0.045 * variation)) * 14.0);
+    float rose = exp(-((x + 0.76) * (x + 0.76)) * 5.0);
+    float violet = exp(-((x - 0.085) * (x - 0.085)) * 22.0);
+    float3 ink = float3(0.95, 0.12, 0.53);
+    ink = mix(ink, float3(1.0, 0.54, 0.14), smoothstep(-0.94, -0.43, x));
+    ink = mix(ink, float3(1.0, 0.98, 0.25), gold);
+    ink = mix(ink, float3(0.08, 1.0, 1.0), smoothstep(-0.34, -0.14, x));
+    ink = mix(ink, float3(0.76, 0.22, 1.0), smoothstep(-0.05, 0.12, x));
+    ink = mix(ink, float3(1.0, 0.995, 1.0), min(1.0, 1.24 * core));
+    float alpha = min(0.975, core + 0.86 * cyan + 0.72 * gold + 0.36 * rose + 0.50 * violet);
+    alpha *= envelope * float(sourceColor.a);
+    return half4(half3(ink * alpha), half(alpha));
+}
+
+// Sample the overscanned photo, never the controls. The second pass
+// runs along lines of constant radius, preserving the first pass.
+[[ stitchable ]] half4 focusEdgeGaussian(float2 pos, SwiftUI::Layer layer,
+    float startY, float height, float top, float horizontal, float4 bounds) {
+    float v = clamp((pos.y - startY) / max(1.0, height), 0.0, 1.0);
+    float amount = smoothstep(0.0, 1.0, top > 0.5 ? 1.0 - v : v);
+    if (amount < 0.001) return layer.sample(pos);
+    float2 axis = horizontal > 0.5 ? float2(1,0) : float2(0,1);
+    float2 stepVector = axis * (amount * 3.0);
+    float2 lo = bounds.xy + 0.5;
+    float2 hi = max(lo, bounds.xy + bounds.zw - 0.5);
+    float4 sum = float4(layer.sample(pos));
+    float norm = 1.0;
+    for (int k = 1; k <= 8; ++k) {
+        float weight = exp(-float(k*k) / 24.5);
+        float2 offset = float(k) * stepVector;
+        sum += weight * (float4(layer.sample(clamp(pos + offset, lo, hi)))
+                      + float4(layer.sample(clamp(pos - offset, lo, hi))));
+        norm += 2.0 * weight;
+    }
+    return half4(sum / norm);
 }

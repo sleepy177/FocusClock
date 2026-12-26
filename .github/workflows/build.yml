@@ -375,7 +375,8 @@ jobs:
                   and all(x in rail for x in ("private var notificationGlassNamespace", 'destructive ? "notification-delete" : "notification-',
                       '.adaptiveGlassID("notification-card", in: notificationGlassNamespace', "RoundedRectangle(cornerRadius: layout.corner, style: .continuous)",
                       "if slot.exposed", ".opacity(slot.symbol)", ".allowsHitTesting(enabled)", ".accessibilityHidden(!enabled)",
-                      "startDistance = layout.limit - dx", "close(velocity: velocity)", "Button(action: close)"))
+                      "startDistance = layout.limit - dx", "close(velocity: velocity)", ".accessibilityAction(.escape) { close() }", "Button(l10n.cancel, action: close)"))
+                  and "Button(action: close)" not in rail
                   and rail.count("cornerRadius: layout.corner, interactive: true") == 2
                   and rail.count(".contentShape(rowShape)") == 2
                   and all(x not in rail for x in (".clipShape(", ".mask(", ".opacity(slot.visibility)", ".adaptiveCapsuleSurface("))
@@ -395,10 +396,11 @@ jobs:
                   "float scatter = localRenderer ? max(chatScatter, u.actionRelease * 0.12) : 0.0"))
                   and all(x not in metal for x in ("travellingField", "0.754877666", "float bloom", "recapture field"))
                   and "MoriPortalFlightReference" in chrome_geometry,
-              "Mori uses a genuine restrained native dome sweep with zero emitted dots, independent of direct Dock pages": all(x in wave for x in (
+              "Mori uses a broad spectral native sweep with zero emitted dots, independent of direct Dock pages": all(x in wave for x in (
                   "DistortionWavePalette(", "s.particleCount = 0", "s.gatherDots = 0", "s.hairlineOpacity = 0", "s.strength = 0.44",
                   "MoriWaveMask: View, Animatable", "MoriWaveOverlay: View, Animatable", "ShaderLibrary.default.moriPortalLens("))
                   and all(x in metal for x in ("float band = (r - radius) / 64.0", "half4 softA = moriOpticalSample", "float pulse = exp(-band * band) * energy"))
+                  and "ShaderLibrary.default.moriPrismFront(" in wave and "half4 moriPrismFront(" in metal
                   and "guard moriOverlayFrameReady, moriTargetFrame != .zero else" in app and "guard reversing || moriOverlayFrameReady else" in app,
               "assistant Markdown regression": "testAssistantMarkdownPreservesChineseAndReadableBullets" in video_tests and "MoriMarkdownDisplay.formatted" in app,
 
@@ -703,6 +705,8 @@ jobs:
                       "mix(0.32, 0.52, fract(phase * 0.6180339))", "(isEye || tickLeader) ? 1.0 : coverage * coverage",
                       "float tickRadius = mix(0.060, 0.074, tickBreath)", "out.tickShape = tickPresence", "float capsuleR = length",
                       "float r = mix(length(local), capsuleR, in.tickShape)", "u.reducedMotion > 0.5 ? 0.0 : t", "thoughtEyeInk", "alpha < 0.005"))
+                  and "float petalAngle" in metal and "float attention" in metal and "float follow" in metal
+                  and "chatElapsed: poseAge(at: frameTime)" in swift and "let age: Float = poseAge(at: time)" in swift
                   and "static let thoughtTickCount = MoriThinkingRingReference.count" in swift
                   and "static let count = 44" in chrome_geometry and "reducedMotion: reduceMotion ? 1 : 0" in swift
                   and all(x not in metal for x in ("thoughtGroups = 60", "thoughtDot", "beadPresence"))
@@ -737,6 +741,8 @@ jobs:
                       ".environment(\\.focusWallpaperSample, detailWallpaperSample)", ".presentationBackground { pageBackdrop }"))
                   and all(x in interaction for x in ("struct FocusWallpaperSample", "wallpaper.layer(extraBlur: 7)",
                       "wallpaper.layer(extraBlur: 18)", "FocusWallpaperGeometry.resolve(window: window, local:", ".blur(radius: radius, opaque: true)", "FocusWallpaperGeometry.blurCrop(window: window, local: local, radius: radius)"))
+                  and "focusEdgeGaussian(" in metal and "ShaderLibrary.default.focusEdgeGaussian(" in interaction
+                  and "verticalEdge: boundary == .top" in interaction
                   and "same absolute crop across safe region" in compact_host),
               "Actual recorded UI: finite health tiles use transparent overscan and no edge-clamp replication": (
                   "transparentTile: true" in health_tile and "FocusMoriPortalSampling.tileOverscan" in wave
@@ -1255,7 +1261,7 @@ jobs:
               theta=2*math.pi*slot/44
               for n in range(121):
                   t=n/10
-                  breath=.5+.5*math.sin(theta*2-t*.75)
+                  breath=.5+.32*math.sin(theta*2-t*1.68)+.18*math.sin(theta*3+t*1.12)
                   whole=.5+.5*math.sin(t*1.1)
                   radius=.66+.028*whole+.012*math.sin(theta*3+t*.65)
                   length=.060+.014*breath

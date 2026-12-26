@@ -10,6 +10,11 @@
 最近已验证设备编译源码 `52edc3d03b4cc949122bdc9cbea31eb84b6b4e45`（#828）
 稳定分支：`main`（禁止擅自修改、合并或重置）
 
+## 2026-12-27 02:30 · 线上数据最小化与请求上传边界（独立候选，未部署）
+
+- 当前 iOS 实际 `MoriAIService.swift` 的 `WireMessage` 只编码 role/content。原 Worker 对合法 role/content 对象直接展开入上游，若变更客户端意外携带附加设备、健康、工具参数等字段，会一并转发。已在同一独立 [review/mori-response-guard](https://github.com/sleepy177/FocusClock/tree/review/mori-response-guard) 追加源 `9a7e5d8a5f97b5c50d1a378c8f0232257e05a120`，重建有明确白名单的 role/content 对象（正文用户自愿输入不被默默删除）；现有 iOS 请求合同不变。请求读取另外设实际 UTF-8 20,000 字节及10秒上传上界、取消逾期流；超时/异常不访问模型。原响应限幅与限流异常安全503保留。
+- Node24调用真实Worker入口、合成流及mock provider 69/69通过，验证额外字段没发出、精确字节边界、无长度/短假长度、分段UTF-8、异常字段与恶意长度、停滞的上传和上游响应主动取消。无真实网络/真实密钥/用户数据。该非work审查分支实际push runs为空；正式部署需独立明确授权。#828仍是最新已交付设备包。
+
 ## 2026-12-27 02:03 · Mori 服务端响应防护独立候选（未部署）
 
 - 当前 #828 iOS 客户端及已交付 IPA 不变。实际旧源 `worker/src/index.ts`（blob c5a153e0ef4307d61f38122d02a59540c5ddf8e4）曾直接使用 upstream.json()，成功上游响应缺少服务端读取上界；限流 binding 抛错时未明确处理。新增独立审查 [候选 `review/mori-response-guard`](https://github.com/sleepy177/FocusClock/tree/review/mori-response-guard)，源 commit `32d558648f47b9d3d2cff314c045b5778fb61dc8`。逐字节原始源匹配后，实际通过 Node 24 的 Worker fetch 入口进行合成 mock 测试：52/52 实际通过，128 KiB 流式解码上界、12,000 UTF-16 单位正文上界、异常 JSON/UTF-8/非字符串、超长/假Content-Length、真实延迟流模拟取消/超时、限流错误/失败不调用上游、原输入验证和无缓存响应。未使用生产密钥、未联网调用外部模型，非真实 Cloudflare 运行。

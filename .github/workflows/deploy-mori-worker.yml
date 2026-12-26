@@ -2,17 +2,45 @@ name: Deploy Mori AI Worker
 
 on:
   workflow_dispatch:
-  push:
-    branches: ['work/**']
-    paths:
-      - 'worker/**'
-      - '.github/workflows/deploy-mori-worker.yml'
+    inputs:
+      confirm_production_deploy:
+        description: 'Explicitly authorize production deployment and paid smoke test'
+        required: true
+        type: boolean
+        default: false
+      expected_sha:
+        description: 'Exact reviewed 40-character commit SHA'
+        required: true
+        type: string
+
+# No push-triggered production deployment. The repository owner must separately
+# configure and verify the mori-production environment's protection policies.
+concurrency:
+  group: mori-worker-production
+  cancel-in-progress: false
 
 permissions:
   contents: read
 
 jobs:
+  verify_candidate:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.confirm_production_deploy == true && inputs.expected_sha == github.sha }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Test candidate using synthetic requests only
+        run: node --experimental-strip-types --test worker/tests/response-guard.test.mjs
+
   deploy:
+    needs: verify_candidate
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.confirm_production_deploy == true && inputs.expected_sha == github.sha && needs.verify_candidate.result == 'success' }}
+    environment: mori-production
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:

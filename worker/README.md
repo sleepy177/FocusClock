@@ -12,7 +12,7 @@ node --experimental-strip-types --test worker/tests/response-guard.test.mjs
 
 测试以合成请求及本地 mock upstream 调用实际 Worker fetch 入口，不使用真实密钥/网络。检查请求实际流式最多20,000字节、10秒上传截止、只投递现有客户端WireMessage的role/content两字段（额外健康/设备/工具字段不转发），流式解码响应最多128 KiB、返回字符串最多12,000个UTF-16码元、严格UTF-8、JSON结构、超限/断流/超时取消和限流不可用时禁止访问上游。
 
-仓库工作分支 `work/**` 的 worker 变更会触发现有自动部署和生产聊天 smoke test。本源码候选仅位于独立审查分支；上线批准前不要合并到该分支、执行部署或生产测试。本地回归不证明实际 Cloudflare/DeepSeek、身份准入或全局配额。
+仓库工作分支 `work/**` 的 worker 变更会触发现有自动部署和生产聊天 smoke test。本源码候选仅位于独立审查分支；上线批准前不要合并到该分支、执行部署或生产测试。审查分支另备候选手动部署门槛：不监听push，只有明确手动确认且填写精确已审核commit SHA，独立无secret合成测试成功后才允许进入mori-production环境。该环境需账号持有人实际配置保护与密钥，不能将候选YAML误当成已配置审批。本地回归不证明实际 Cloudflare/DeepSeek、身份准入或全局配额。
 
 ## 部署
 

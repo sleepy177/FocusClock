@@ -861,7 +861,7 @@ jobs:
                   and chat_stage.index("conversationMessages") > chat_stage.index("LazyVStack(spacing: 20)")
                   and chat_stage.count("proxy.scrollTo(last.id, anchor: .top)") == 2
                   and ".scrollDismissesKeyboard(.interactively)" in chat_stage
-                  and ".scrollClipDisabled(isAbsorbingHealthCards)" in chat_stage and ".scrollDisabled(isAbsorbingHealthCards)" in chat_stage
+                  and ".scrollClipDisabled(isAbsorbingHealthCards)" in chat_stage and ".scrollDisabled(isAbsorbingHealthCards || composerGripActive || composerDockGestureActive || composerDockSettling)" in chat_stage
                   and "withAnimation(.easeOut" not in chat_stage
                   and all(x in chat_messages for x in ("ForEach(conversation)", ".id(message.id)", ".equatable()", "reduceMotion: reduceMotion", "textSize: moriTextSize", "privacyRedacted: moriRedactionReasons.contains(.privacy)", ".animation(reduceMotion ? nil : .spring"))
                   and all(x in chat_bubble for x in ("MoriChatBubble: View, Equatable", "let message: MoriChatMessage", "let accentColor: Color", "let colorScheme: ColorScheme", "let reduceMotion: Bool", "let textSize: DynamicTypeSize", "let privacyRedacted: Bool", "MoriMarkdownDisplay.formatted(message.content)", ".textSelection(.enabled)", ".transition(reduceMotion ? .identity", ".privacySensitive()", ".accessibilityHidden(privacyRedacted)"))

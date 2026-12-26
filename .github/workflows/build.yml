@@ -711,6 +711,18 @@ jobs:
               "Five editable fields follow keyboard focus instead of tap beams": app.count(".focusFieldOutline(") == 2 and app.count("MoriComposerFocusOutline(focused:") == 1 and tasks.count(".focusFieldOutline(") == 2 and "FocusTapBeam" not in interaction and ".focusTapBeam(" not in app + tasks and "testOnlyFocusedFieldShowsOutline" in interaction_tests,
               "explicit confirmation before deletion": ".confirmationDialog(Text(resolvedRowAccessibilityLabel)" in app and "privacyAccessibilityLabel : rowAccessibilityLabel" in app and "Button(role: .destructive)" in app and "onConfirmDelete()" in app and "confirming = true" in app,
               "Floating chrome uses the physical exterior edge instead of masking content": "FocusFloatingChromeFrost" in app and "FocusChromeMargins" in app and app.count(".focusMainScrollMargins()") >= 4 and ".focusMainScrollMargins()" in tasks and "contentMargins(.vertical" in interaction and "FocusScrollEdgeCoverage.resolve" in interaction and "geometry.contentOffset.y" in interaction and "geometry.containerSize.height" in interaction and "coverage: coverage.bottom" in app and "if (coverage.showsTopMaterial || currentWallpaperSample != nil)" in app and "if (coverage.showsBottomMaterial || currentWallpaperSample != nil)" in app and "XCTAssertFalse(short.showsTopMaterial)" in interaction_tests and ".padding(.top, floatingHeaderHeight)" in app and ".padding(.bottom, dockHeight)" in app and ".frame(height: frost.top)" in app and ".frame(height: frost.bottom)" in app and ".frame(height: moriExteriorFrost.top)" in app and ".frame(height: moriExteriorFrost.bottom)" in app and "moriFrostFeather" not in app and "Host physical exterior frost" in compact_host and app.count(".focusExteriorScrollEdgesOnly()") == 2 and ".scrollEdgeEffectHidden(true, for: .vertical)" in interaction,
+              "Owner's singular action chrome preserves real deletion and task creation while removing redundant graphics": (
+                  "FocusMoriHistoryControl.isVisible(hasHistory: !conversation.isEmpty, showingConversation: showingConversation)" in app
+                  and "Host minimal Mori history chrome" in compact_host
+                  and app.count("Text(l10n.moriHistoryHint)") == 1
+                  and "Text(l10n.saved).font(.caption.weight(.semibold))" in app
+                  and "Image(systemName: \"checklist\")" not in app[app.index("private func taskInsightsCard"):app.index("private func taskInsightsCard")+800]
+                  and "Image(systemName: \"plus\")" in tasks[tasks.index("var body: some View {"):tasks.index("if !storageReady")]
+                  and "Image(systemName: \"chevron.right\")" not in tasks[tasks.index("var body: some View {"):tasks.index("if !storageReady")]
+                  and "focusNavigationSource(\"task-create\"" in tasks and "focusNavigationDestination(\"task-create\"" in tasks
+                  and "onConfirmDelete: { onDeleteTask(task.id) }" in tasks and "onConfirmDelete: { deleteRecord(rec.id) }" in app
+                  and "Button(l10n.moriHistoryClear, role: .destructive)" in app
+                  and "Button { handleBgDeleteTap(item) }" in app and "Button(action: unlinkIdleTask)" in app),
               "Actual recorded UI: separate glass-only composition and one reachable editor, no normal chat overflow": (all(x in app for x in (
                   "MoriComposerSurfacePreference", ".backgroundPreferenceValue(MoriComposerSurfacePreference.self)", "private func composerMaterialLayer(",
                   "displayedChrome.expanded ? [.bottom: $0] : [:]", ".opacity(displayedChrome.expanded ? 1 : 0)", "MoriSingleGlassGeometry.held",

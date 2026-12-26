@@ -697,3 +697,13 @@ struct MoriSingleGlassFlight {
             width: width, height: height), viewport: viewport)
     }
 }
+
+
+enum FocusMoriHistoryControl {
+    /// There is exactly one alternate destination when a history exists,
+    /// or when the actual conversation is currently displayed. An empty
+    /// initial health page has no redundant scroll-to-itself control.
+    static func isVisible(hasHistory: Bool, showingConversation: Bool) -> Bool {
+        hasHistory || showingConversation
+    }
+}

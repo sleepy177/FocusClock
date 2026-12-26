@@ -16,6 +16,7 @@ struct FocusCompactGeometryCheck {
         checkPhysicalEdgeFrost()
         checkRecordedChromeGeometry()
         checkSingleGlassPhysics()
+        checkMoriHistoryControl()
         checkIdleWheelPublication()
     }
 
@@ -476,6 +477,14 @@ struct FocusCompactGeometryCheck {
         check(velocity.release(at: 1.06) == release, "duplicate end location does not erase release velocity")
         check(velocity.release(at: 1.3) == .zero, "stale stopped finger has zero velocity")
         print("Host single physical composer glass: \(cases) actual geometry/gesture velocity/critical spring/reversal cases, no GPU or simulator rendering.")
+    }
+
+    private static func checkMoriHistoryControl() {
+        precondition(!FocusMoriHistoryControl.isVisible(hasHistory: false, showingConversation: false))
+        precondition(FocusMoriHistoryControl.isVisible(hasHistory: true, showingConversation: false))
+        precondition(FocusMoriHistoryControl.isVisible(hasHistory: false, showingConversation: true))
+        precondition(FocusMoriHistoryControl.isVisible(hasHistory: true, showingConversation: true))
+        print("Host minimal Mori history chrome: four actual local state combinations, no duplicate empty-destination control.")
     }
 
     private static func checkIdleWheelPublication() {

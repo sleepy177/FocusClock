@@ -3421,30 +3421,34 @@ private struct MoriDetailSpaceView: View {
         moriHero
             .frame(maxWidth: moriGrid.contentMaxWidth)
             .overlay(alignment: .topLeading) {
-                Button {
-                    dismissComposerKeyboard()
-                    if composerDockSide != nil { restoreComposerFromEdge() }
-                    if !conversation.isEmpty || showingConversation {
+                // A health-only first presentation with no history has no
+                // second destination. Do not show a button that only scrolls
+                // the already visible health cards. Overlay geometry is
+                // independent, so a later real history does not shift the orb.
+                if FocusMoriHistoryControl.isVisible(hasHistory: !conversation.isEmpty, showingConversation: showingConversation) {
+                    Button {
+                        dismissComposerKeyboard()
+                        if composerDockSide != nil { restoreComposerFromEdge() }
                         showingConversation.toggle()
+                        healthScrollRequest += 1
+                    } label: {
+                        Image(systemName: showingConversation ? "heart.text.square" : "bubble.left.and.bubble.right")
+                            .font(.system(size: 17, weight: .medium))
+                            .foregroundStyle(.primary)
+                            .frame(width: 40, height: 40)
+                            .adaptiveConcentricControl(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
                     }
-                    healthScrollRequest += 1
-                } label: {
-                    Image(systemName: showingConversation || conversation.isEmpty ? "heart.text.square" : "bubble.left.and.bubble.right")
-                        .font(.system(size: 17, weight: .medium))
-                        .foregroundStyle(.primary)
-                        .frame(width: 40, height: 40)
-                        .adaptiveConcentricControl(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme)
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
+                    .buttonStyle(SpringCapsuleStyle(shape: Rectangle(), pressedScale: 0.94))
+                    .disabled(chatBusy)
+                    .accessibilityLabel(showingConversation
+                        ? localized(zh: "健康数据", en: "Health metrics", ko: "건강 데이터", ja: "健康データ", ru: "Данные здоровья")
+                        : localized(zh: "对话记录", en: "Conversation history", ko: "대화 기록", ja: "会話履歴", ru: "История диалога"))
+                    .accessibilityIdentifier(showingConversation ? "mori.health.show" : "mori.history.show")
+                    .padding(.leading, moriGrid.horizontalMargin)
+                    .modifier(MoriLiveChromeReveal(settled: liveChrome, progress: revealProgress, start: 0.23, end: 0.69, travel: 5))
                 }
-                .buttonStyle(SpringCapsuleStyle(shape: Rectangle(), pressedScale: 0.94))
-                .disabled(chatBusy)
-                .accessibilityLabel(showingConversation || conversation.isEmpty
-                    ? localized(zh: "健康数据", en: "Health metrics", ko: "건강 데이터", ja: "健康データ", ru: "Данные здоровья")
-                    : localized(zh: "对话记录", en: "Conversation history", ko: "대화 기록", ja: "会話履歴", ru: "История диалога"))
-                .accessibilityIdentifier(showingConversation || conversation.isEmpty ? "mori.health.show" : "mori.history.show")
-                .padding(.leading, moriGrid.horizontalMargin)
-                .modifier(MoriLiveChromeReveal(settled: liveChrome, progress: revealProgress, start: 0.23, end: 0.69, travel: 5))
             }
             .overlay(alignment: .topTrailing) {
                 if isPresented && !isClosing {
@@ -7455,9 +7459,6 @@ struct ContentView: View {
                 Text(l10n.taskInsightsTitle)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.primary)
-                Image(systemName: "checklist")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(focusReadableAccent(for: accentColor, colorScheme: effectiveColorScheme))
                 Spacer()
             }
 
@@ -8220,7 +8221,8 @@ struct ContentView: View {
                 } else {
                     Text(l10n.moriInvalidEndpoint)
                 }
-                Text(l10n.moriHistoryHint)
+                // The same complete history-scope text is already next
+                // to the actual clear control in this Settings section.
                 Text(l10n.healthPermissionIntroMessage)
                 Text(l10n.privacyHealthControl)
                 FocusDataExportControl(l10n: l10n,
@@ -8433,7 +8435,7 @@ struct ContentView: View {
                         Text(l10n.mottoSection).font(.subheadline.weight(.semibold))
                         Spacer()
                         if mottoJustSaved {
-                            Label(l10n.saved, systemImage: "checkmark.circle.fill").font(.caption.weight(.semibold)).foregroundStyle(.green).transition(.opacity)
+                            Text(l10n.saved).font(.caption.weight(.semibold)).foregroundStyle(.green).transition(.opacity)
                         }
                     }
                     TextField(l10n.mottoPlaceholder, text: $mottoDraft).font(.subheadline).focused($mottoFocused).submitLabel(.done)

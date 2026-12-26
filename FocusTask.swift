@@ -179,10 +179,9 @@ struct TaskBoardView: View {
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(.primary)
                         }
+                        // Plus and the actual title already identify the
+                        // singular create action; no second arrow is needed.
                         Spacer()
-                        Image(systemName: "chevron.right")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.tertiary)
                     }
                     .padding(16)
                     .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))

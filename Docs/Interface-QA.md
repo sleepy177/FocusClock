@@ -3,6 +3,12 @@
 Date: 2026-12-25  
 Branch: `work/mori-life-system`
 
+## 12 月 26 日 13:55 · 等差间距、等比层级与可读布局（用户新参考，实际源审查）
+
+- 用户分享 [will聊AIUX《UI设计中的等差与等比思维》](https://b23.tv/hmHZEVm)。主Dot实际看公开预览前约30秒：14、18、20字号增量不稳定，约25%等比用于拉开层级并对照留白；后约35秒登录限制，未读完整。把它作为现有瑞士风格排版纪律的补充：同类间距可以4pt等差为参考，组内/组间留白明确、字号约1.25逐级可参考，优先系统Dynamic Type、可阅读性、字重与不同语言实际字宽，内外嵌套R角依据实际inset/连续轮廓、实际44pt触区不得缩水。勿机械替换所有非4倍数/字号/曲率，更不去重做计时/通知玻璃/Mori与用户认可任务动画。现普通自适应 `FocusVisualGrid` 20/22/28、内部16等、底部公开 `ConcentricRectangle`、同实际行高的通知玻璃和原生扩展仍保留。
+- 源审查确认月内完成时段图实际上12列/2h，旧普通320pt示例内宽248、每列仅15.75pt。真实五语“12小时59分 / 12h 59m / 12시간 59분 / 12時間59分 / 12 ч 59 мин”在标准10pt也可能超过。现在 `LayoutSubview` 以实际文本自然宽度（不字体压缩）按同尺寸排齐，真实 `ViewThatFits` 选择普通整张或只必要的横向滚动；保原颜色、12个时段/真实完成值、柱形、共同基线和VoiceOver。窄窗/AX历史行与已适配的任务同实际250pt阈值纵向层级，四内容不脱隐私标记及原NativeSwipeRow的实测高度、等高玻璃轨、确认/失败恢复，非硬切二级动画仍相同；周七列仍原横向柱，AX日期/时长现在放大、普通10/11pt不变。依据 [Apple ViewThatFits](https://developer.apple.com/documentation/SwiftUI/ViewThatFits) 与 [LayoutSubview ideal proposal](https://developer.apple.com/documentation/swiftui/layoutsubview/sizethatfits%28_%3A%29)。
+- 本次只修改这两有证据位置及周AX，不因单纯参考链接换整个设计。正常大宽度短数值仍可完整显示全图；长数值可横滑读取，不删除时间段或用缩小字来掩盖。实际签名设备验收：五语言时长短/长，320/常见iPhone/宽或iPad分屏/最大Dynamic Type；整图恰好能放则不滚、太长可横滑仍正常垂直页面滚动、同柱宽和基线、两历史长标题/归属/日期和时长不重叠、往返通知实测等高与二次确认，主题、R角和已认可交互无回退。真实Mac字宽/几何和device SDK/实际IPA待本轮CI，不模拟器或自动demo，不冒称视觉/真机验收。
+
 ## 12 月 26 日 12:10 · #812 实际Mac/设备与整包
 
 - #812实际两job成功，新增31真实history removal raw-owner/重新打开与30真实普通导出/安全重复清理用例；实际双模型/私有历史101例、原所有几何/状态/健康/网络纯宿主保留，ARM64 iPhoneOS Release334s。136.27MB唯一未签IPA已由主Dot实际交付，双CRC/SHA、实际公开fileExporter及五语导出/删除失败/清空后残留文案只App实证，双隐私/15表135值/双模型/Metal/上一实际Widget控制元数据保留；详情[接续档](PROJECT-CONTEXT.md)。

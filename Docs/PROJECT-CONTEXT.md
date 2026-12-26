@@ -2,13 +2,20 @@
 
 > 本文件是跨聊天接续工作的入口。每次开始工作先核对 GitHub 当前分支与 commit，再读取本文件；若本文件与代码冲突，以代码和最新用户明确要求为准，并立即修订本文件。不要仅凭聊天摘要推断代码现状。
 
-最后核对：2026-12-26 12:10（北京）
+最后核对：2026-12-26 14:02（北京）
 档案创建提交：`e39747130c82322a7ad95bfae041cdd82bd0a869`（仅文档变更）  
 档案创建时分支 HEAD：`e39747130c82322a7ad95bfae041cdd82bd0a869`
 仓库：`sleepy177/FocusClock`  
 工作分支：`work/mori-life-system`  
 最近已验证设备编译源码 `227892b56cc31ec547a59eca6fb6065f3acb127d`
 稳定分支：`main`（禁止擅自修改、合并或重置）
+
+## 12 月 26 日 14:02 · 新设计参考与洞察真实可读性审查（源码实现，待实际CI）
+
+- 用户13:55分享 [will聊AIUX《UI设计中的等差与等比思维》](https://b23.tv/hmHZEVm)。主Dot实际查看公开B站预览前约30秒：14/18/20的增量不稳定，25%等比扩展作为拉开字号层级的例子，对照间距及留白；后约35秒有登录限制，未核完整内容。结合原瑞士网格与R角、层级、自主阅读原则：间距在同类栅格用稳定等差（4pt步进是可选基准，而非所有现存值必须整除）；字号可参考约1.25的视觉层级比例，但优先使用系统Dynamic Type、光学字号/字重/语言与可用宽度；内外嵌套的R角依实际inset及同一轮廓关系，44pt实际触区不缩水。不是套机械数学/改用户认可美术。原FocusVisualGrid 20/22/28及520/560/640宽度按容器自适应，Settings、Task、洞察、Mori既有边距/圆角层级，底部Composer公开ConcentricRectangle与同势轮廓，通知行实测高度/等高Glass、原生共享展开、计时主题环、Mori真实44刻线与穹光/吸入/竖条柔光保留。本轮不凭来源标题假装读完整、不截图、不强行量化每个已有半径。
+- 具体真实源码发现：洞察月内完成时段分布为12个2小时区间，旧普通宽度只有内宽<240或AX才横向滚动；320pt窄机减两侧20pt与Card 16pt后248pt，旧5pt列间距/2pt内边距后每列仅15.75pt（(248−59)/12），多语长时长在普通图实际被迫缩小/截断。现原生SwiftUI `FocusHourlyColumnsLayout` 以 `LayoutSubview.sizeThatFits(.unspecified)` 测量**当前真实文本的自然宽度**，同等列宽/共同底基线、原5pt间隙、2pt边缘及原数据/柱形、主题色、真实完整时长/12条VoiceOver身份不变；仅 `ViewThatFits(in: .horizontal)` 判断自然宽度装不下采用已有横向ScrollView，够宽时保持原完整图，不按某设备名盲目强制滚动。不把文字缩成同形但不可读；AX保原宽裕下限与系统字体。依据 [Apple LayoutSubview.sizeThatFits](https://developer.apple.com/documentation/swiftui/layoutsubview/sizethatfits%28_%3A%29)、[Layout ideal size](https://developer.apple.com/documentation/swiftui/proposedviewsize/unspecified)、[ViewThatFits](https://developer.apple.com/documentation/SwiftUI/ViewThatFits)。
+- 具体另一处：洞察日/日详情中的历史行原始HStack在窄宽/大字号仍强制title/日期/归属/时长单行且时长优先；同版用户认可任务已在实际row width<250或AX采用垂直层级。现历史两入口同一原NativeSwipeRow、同一真实row ID/删除事务、四内容隐私标记/AX真实完整标签，只有该条件采用可换行的纵向日期/标题/时长分层，普通宽保持原位置、色条及边距；测量实际行高继续驱动同高玻璃Delete，不另造贴图或缩触区。周7条横向柱及日月共享转场不变；AX日期/时长固定10/11旧字体改系统ScaledMetric且紧凑列可换行，普通10/11不动。
+- 回归保原完整source-only与Foundation恢复、隐私删除/导出/BGE/模型；新增真实Mac CoreText五语10/24pt合成字体宽及12列同轴边界、短标签足宽不强滚/窄标签不截/AX与非有限输入、历史与任务250pt门槛。未运行模拟器、渲染UI或真实用户数据，Mac真实字体仅宿主度量，真实iPhone SwiftUI布局需按签名物理设备验证（窄/常规/宽/iPad分屏、五语/最大Dynamic Type、月图指针/横纵滚、两历史等高的通知往返及确认、完好原普通下原生交互、深浅主题/R角）。仅此有实际源缺陷合并一次正常device Release，待真Mac/设备SDK与实际IPA；#812已发不重发，main/Worker/账号/生产及正式提审门槛不动。
 
 ## 12 月 26 日 12:10 · #812 本机数据控制、真实raw删除及恢复证据验包
 

@@ -247,7 +247,36 @@ jobs:
           print("Five locale system privacy and widget metadata tables verified (source only).")
 
           mode_surface = app.split("private func modeSwitcher(profile:", 1)[1].split("private var rhythmSuggestionMinutes:", 1)[0]
+          chart = app.split("private func hourlyBarChartCard(availableWidth:", 1)[1].split("private func makeFocusDataExportDocument()", 1)[0]
+          history_layout = app.split("private func statsRecordRows(date:", 1)[1].split("private func statsDayPresentation(date:", 1)[0]
+          week_layout = app.split("private func statsWeekList(compact:", 1)[1].split("private func statsMonthCalendar(availableWidth:", 1)[0]
           interaction_contracts = {
+              "Actual intrinsic chart measurement and readable history typography keep native row identity": (
+                  "struct FocusHourlyChartGeometry: Equatable" in chrome_geometry
+                  and "let minimumCell = max(accessibleFloor, measured + 2)" in chrome_geometry
+                  and "struct FocusHourlyColumnsLayout: Layout" in app
+                  and "subviews.map { $0.sizeThatFits(.unspecified).width }" in app
+                  and "let cell = ProposedViewSize(width: layout.columnWidth, height: nil)" in app
+                  and "layout.centerX(for: index)" in app
+                  and "ViewThatFits(in: .horizontal)" in chart
+                  and chart.index("ViewThatFits(in: .horizontal)") < chart.index("ScrollView(.horizontal")
+                  and chart.count("hourlyChartColumns(bins: bins, maxSeconds: maxSeconds, labelSize: labelSize, compact: compact)") == 2
+                  and chart.count(".fixedSize(horizontal: true, vertical: false)") == 2
+                  and "ForEach(bins, id: \\.hour)" in chart
+                  and "accessibilityValue(l10n.formatExactDuration(bin.seconds))" in chart
+                  and "hourlyChartWidth" not in app
+                  and "FocusCompactGeometry.compactControls(width: rowAvailableWidth" in history_layout
+                  and "accessibilityText: timerTextSize.isAccessibilitySize, minimum: 250" in history_layout
+                  and "rowAvailableWidth < 250 || taskTextSize.isAccessibilitySize" in tasks
+                  and history_layout.count(".lineLimit(stacked ? nil : 1)") == 4
+                  and history_layout.count(".privacySensitive()") == 4
+                  and "NativeSwipeRow(" in history_layout and "onConfirmDelete: { deleteRecord(rec.id) }" in history_layout
+                  and "statsRecordRows(date: statsAnchorDate, rowAvailableWidth: profile.visibleContentWidth)" in app
+                  and "statsRecordRows(date: date, rowAvailableWidth: profile.visibleContentWidth)" in app
+                  and "timerTextSize.isAccessibilitySize ? weeklyAccessibleDateSize : 10" in week_layout
+                  and "timerTextSize.isAccessibilitySize ? weeklyAccessibleDurationSize : 11" in week_layout
+                  and "Host measured chart typography and history row adaptation" in compact_host
+                  and "CTLineGetTypographicBounds" in compact_host),
               "Real native mode, wheel, photo and chart layouts adapt actual measured width with accessible selection": (
                   "let width = min(248, profile.visibleContentWidth)" in mode_surface
                   and "FocusCompactGeometry.compactControls(width: width" in mode_surface
@@ -265,8 +294,10 @@ jobs:
                   and "accessibleColorName(for: hex)" in tasks and "backgroundPhotoCell(item, index: index" in app
                   and "FocusCompactGeometry.photoColumns(available: usable" in app and "compactSeparate = cellWidth < 88" in app
                   and "backgroundPhotoDelete(item, index: index, separate: true)" in app
-                  and "FocusCompactGeometry.hourlyChartWidth(available: availableWidth" in app
-                  and ".frame(width: chartWidth)" in app and "private func statsDetailHeader" in app
+                  and "FocusCompactGeometry.hourlyChartGeometry(available: available" in app
+                  and "FocusHourlyColumnsLayout(labelSize: labelSize, compact: compact)" in app
+                  and "subviews.map { $0.sizeThatFits(.unspecified).width }" in app
+                  and "private func statsDetailHeader" in app
                   and "previewLayout {" in app and "let previewSize = min(84, innerWidth)" in app
                   and "Host native control layout and adjustable wheels" in compact_host),
               "Real install build identity appears in settings and both targets use the same project version": (

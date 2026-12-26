@@ -4840,6 +4840,37 @@ private struct ActionHapticsModifier: ViewModifier {
 
 // MARK: - Main View
 
+/// The chart's ideal width is measured from its real, localized SwiftUI
+/// subviews. ViewThatFits can therefore choose the ordinary full-width chart
+/// when all twelve columns fit, or its existing horizontal scroll otherwise.
+/// No scaling of the labels or arbitrary device-size breakpoint hides data.
+private struct FocusHourlyColumnsLayout: Layout {
+    let labelSize: CGFloat
+    let compact: Bool
+
+    private func geometry(available: CGFloat, subviews: Subviews) -> FocusHourlyChartGeometry {
+        FocusCompactGeometry.hourlyChartGeometry(available: available,
+            measuredWidths: subviews.map { $0.sizeThatFits(.unspecified).width },
+            labelSize: labelSize, compact: compact)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let layout = geometry(available: proposal.width ?? 0, subviews: subviews)
+        let cell = ProposedViewSize(width: layout.columnWidth, height: nil)
+        let height = subviews.map { $0.sizeThatFits(cell).height }.max() ?? 0
+        return CGSize(width: layout.width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let layout = geometry(available: bounds.width, subviews: subviews)
+        let cell = ProposedViewSize(width: layout.columnWidth, height: nil)
+        for (index, subview) in subviews.enumerated() {
+            subview.place(at: CGPoint(x: bounds.minX + layout.centerX(for: index), y: bounds.maxY),
+                          anchor: .bottom, proposal: cell)
+        }
+    }
+}
+
 struct ContentView: View {
     @Environment(\.colorScheme) private var systemColorScheme
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -4849,6 +4880,8 @@ struct ContentView: View {
     @Environment(\.dynamicTypeSize) private var timerTextSize
     @ScaledMetric(relativeTo: .caption) private var calendarDigitSize: CGFloat = 13
     @ScaledMetric(relativeTo: .caption2) private var hourlyAccessibleLabelSize: CGFloat = 10
+    @ScaledMetric(relativeTo: .caption2) private var weeklyAccessibleDateSize: CGFloat = 10
+    @ScaledMetric(relativeTo: .caption) private var weeklyAccessibleDurationSize: CGFloat = 11
 
     @AppStorage("zilvzhong.v7.glassAppearance") private var glassAppearanceRaw: String = GlassAppearance.osDefault.rawValue
     @AppStorage("zilvzhong.v7.language") private var languageRaw: String = AppLanguage.zhHans.rawValue
@@ -7221,7 +7254,7 @@ struct ContentView: View {
             }
 
             if statsRange == .day && !rangeRecords.isEmpty {
-                statsRecordRows(date: statsAnchorDate)
+                statsRecordRows(date: statsAnchorDate, rowAvailableWidth: profile.visibleContentWidth)
             }
 
             Section {
@@ -7337,9 +7370,11 @@ struct ContentView: View {
                                 .foregroundStyle(selected ? focusReadableAccent(for: accentColor, colorScheme: effectiveColorScheme) : Color.secondary)
                                 .lineLimit(compact ? nil : 1)
                             Text(date.formatted(.dateTime.month(.twoDigits).day(.twoDigits).locale(currentLocale)))
-                                .font(.system(size: 10, weight: .medium, design: .rounded))
+                                .font(.system(size: timerTextSize.isAccessibilitySize ? weeklyAccessibleDateSize : 10,
+                                              weight: .medium, design: .rounded))
                                 .monospacedDigit()
                                 .foregroundStyle(.tertiary)
+                                .lineLimit(compact ? nil : 1)
                         }
                         .frame(width: compact ? nil : 52, alignment: .leading)
 
@@ -7349,12 +7384,13 @@ struct ContentView: View {
                             .frame(height: 20)
 
                         Text(total > 0 ? l10n.formatShortDuration(total) : "—")
-                            .font(.system(size: 11, weight: .semibold, design: .rounded))
+                            .font(.system(size: timerTextSize.isAccessibilitySize ? weeklyAccessibleDurationSize : 11,
+                                          weight: .semibold, design: .rounded))
                             .monospacedDigit()
                             .foregroundStyle(total > 0 ? focusReadableAccent(for: accentColor, colorScheme: effectiveColorScheme) : Color.secondary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.75)
-                            .frame(width: compact ? nil : 58, alignment: .trailing)
+                            .lineLimit(compact ? nil : 1)
+                            .minimumScaleFactor(compact ? 1 : 0.75)
+                            .frame(width: compact ? nil : 58, alignment: compact ? .leading : .trailing)
                     }
                     .padding(.horizontal, 10)
                     .padding(.vertical, 9)
@@ -7474,7 +7510,15 @@ struct ContentView: View {
     }
 
     @ViewBuilder
-    private func statsRecordRows(date: Date) -> some View {
+    private func statsRecordRows(date: Date, rowAvailableWidth: CGFloat) -> some View {
+        // Same adaptive row breakpoint as the existing task board. Normal
+        // rows retain their positions; a constrained title/date/duration gets
+        // its own vertical space instead of being squeezed under the time.
+        let stacked = FocusCompactGeometry.compactControls(width: rowAvailableWidth,
+            accessibilityText: timerTextSize.isAccessibilitySize, minimum: 250)
+        let summaryLayout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 10))
         ForEach(records(on: date)) { rec in
             Section {
                 let linkedTask = rec.taskTitleSnapshot ?? tasks.first(where: { $0.id == rec.taskID })?.title
@@ -7499,32 +7543,35 @@ struct ContentView: View {
                         RoundedRectangle(cornerRadius: 2)
                             .fill(Color(hex: rec.colorHex) ?? accentColor)
                             .frame(width: 4, height: 38)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(rec.title)
-                                .privacySensitive()
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.primary)
-                                .lineLimit(1)
-                            Text("\(rec.completedAt.formatted(.dateTime.hour().minute().locale(currentLocale))) · \(l10n.modeLabel(rec.mode))")
-                                .privacySensitive()
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                            if let taskName = rec.taskTitleSnapshot ?? tasks.first(where: { $0.id == rec.taskID })?.title, taskName != rec.title {
-                                Text(taskName)
+                        summaryLayout {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(rec.title)
                                     .privacySensitive()
-                                    .font(.caption2)
-                                    .foregroundStyle(focusReadableAccent(for: accentColor, colorScheme: effectiveColorScheme))
-                                    .lineLimit(1)
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(.primary)
+                                    .lineLimit(stacked ? nil : 1)
+                                Text("\(rec.completedAt.formatted(.dateTime.hour().minute().locale(currentLocale))) · \(l10n.modeLabel(rec.mode))")
+                                    .privacySensitive()
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(stacked ? nil : 1)
+                                if let taskName = rec.taskTitleSnapshot ?? tasks.first(where: { $0.id == rec.taskID })?.title, taskName != rec.title {
+                                    Text(taskName)
+                                        .privacySensitive()
+                                        .font(.caption2)
+                                        .foregroundStyle(focusReadableAccent(for: accentColor, colorScheme: effectiveColorScheme))
+                                        .lineLimit(stacked ? nil : 1)
+                                }
                             }
+                            if !stacked { Spacer() }
+                            Text(l10n.formatShortDuration(rec.durationSeconds))
+                                .privacySensitive()
+                                .font(.subheadline.weight(.semibold).monospacedDigit())
+                                .foregroundStyle(focusReadableAccent(for: accentColor, colorScheme: effectiveColorScheme))
+                                .lineLimit(stacked ? nil : 1)
+                                .layoutPriority(1)
                         }
-                        Spacer()
-                        Text(l10n.formatShortDuration(rec.durationSeconds))
-                            .privacySensitive()
-                            .font(.subheadline.weight(.semibold).monospacedDigit())
-                            .foregroundStyle(focusReadableAccent(for: accentColor, colorScheme: effectiveColorScheme))
-                            .lineLimit(1)
-                            .layoutPriority(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 12)
@@ -7674,7 +7721,7 @@ struct ContentView: View {
                         .focusListCell()
                 }
             } else {
-                statsRecordRows(date: date)
+                statsRecordRows(date: date, rowAvailableWidth: profile.visibleContentWidth)
             }
         }
         .focusCardList(maxWidth: profile.contentMaxWidth)
@@ -7691,8 +7738,6 @@ struct ContentView: View {
         let heading = compact ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
             : AnyLayout(HStackLayout(spacing: 8))
         let labelSize: CGFloat = timerTextSize.isAccessibilitySize ? hourlyAccessibleLabelSize : 10
-        let chartWidth = FocusCompactGeometry.hourlyChartWidth(available: availableWidth,
-            bins: bins.count, labelSize: labelSize, compact: compact)
         return VStack(alignment: .leading, spacing: 14) {
             heading {
                 Text(l10n.statsHourlyTitle)
@@ -7709,13 +7754,14 @@ struct ContentView: View {
             }
 
             if hasData {
-                if compact {
+                // SwiftUI tests the measured intrinsic twelve-column chart
+                // first. Only actual overflow chooses the existing scroll.
+                ViewThatFits(in: .horizontal) {
+                    hourlyChartColumns(bins: bins, maxSeconds: maxSeconds, labelSize: labelSize, compact: compact)
                     ScrollView(.horizontal, showsIndicators: false) {
-                        hourlyChartColumns(bins: bins, maxSeconds: maxSeconds, labelSize: labelSize)
-                            .frame(width: chartWidth)
+                        hourlyChartColumns(bins: bins, maxSeconds: maxSeconds, labelSize: labelSize, compact: compact)
                     }
-                } else {
-                    hourlyChartColumns(bins: bins, maxSeconds: maxSeconds, labelSize: labelSize)
+                    .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
                 }
                 HStack {
                     Spacer()
@@ -7741,8 +7787,9 @@ struct ContentView: View {
         .focusContentSurface(colorScheme: effectiveColorScheme, cornerRadius: AppRadius.card)
     }
 
-    private func hourlyChartColumns(bins: [FocusCompletionHourBin], maxSeconds: Int, labelSize: CGFloat) -> some View {
-        HStack(alignment: .bottom, spacing: 5) {
+    private func hourlyChartColumns(bins: [FocusCompletionHourBin], maxSeconds: Int,
+                                    labelSize: CGFloat, compact: Bool) -> some View {
+        FocusHourlyColumnsLayout(labelSize: labelSize, compact: compact) {
                 ForEach(bins, id: \.hour) { bin in
                     let ratio = Double(bin.seconds) / Double(maxSeconds)
                     let isPeak = bin.seconds > 0 && bin.seconds == maxSeconds
@@ -7752,16 +7799,17 @@ struct ContentView: View {
                             .monospacedDigit()
                             .foregroundStyle(isPeak ? focusReadableAccent(for: accentColor, colorScheme: effectiveColorScheme) : Color.secondary)
                             .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                            .frame(height: max(14, labelSize * 1.35))
+                            .fixedSize(horizontal: true, vertical: false)
+                            .frame(minHeight: max(14, labelSize * 1.35))
                         FocusInsightBar(ratio: ratio, direction: .vertical,
                                         tint: isPeak ? accentColor : accentColor.opacity(0.42))
                             .frame(maxWidth: 20).frame(height: 112)
                         Text(l10n.statsHourLabel(bin.hour))
                             .font(.system(size: labelSize, weight: .medium))
+                            .monospacedDigit()
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
-                            .minimumScaleFactor(0.70)
+                            .fixedSize(horizontal: true, vertical: false)
                     }
                     .frame(maxWidth: .infinity)
                     .accessibilityElement(children: .ignore)
@@ -7770,7 +7818,6 @@ struct ContentView: View {
                 }
             }
             .padding(.vertical, 4)
-            .padding(.horizontal, 2)
     }
 
     private func makeFocusDataExportDocument() throws -> FocusDataExportDocument {

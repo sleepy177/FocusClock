@@ -1,14 +1,17 @@
 import Foundation
 import CoreGraphics
+import CoreText
 
 /// Standalone source-only host regression. Compile actual layout arithmetic
 /// rather than adding more generic/type inference to the large recovery main.
-/// No UIKit/Metal or graphics runtime invoked.
+/// No UIKit/Metal, simulator or graphics rendering invoked. CoreText only
+/// measures synthetic localized strings alongside pure geometry checks.
 @main
 struct FocusCompactGeometryCheck {
     static func main() {
         checkCompactGeometryAndCadence()
         checkRemainingNativeControls()
+        checkMeasuredChartTypography()
         checkIdleWheelPublication()
     }
 
@@ -128,14 +131,19 @@ struct FocusCompactGeometryCheck {
                 if columns > 1 { precondition(cell >= CGFloat(88) - CGFloat(0.0001)) }
                 if width >= 382 && !accessible { precondition(columns == 4) }
                 let labelSize: CGFloat = accessible ? 24 : 10
-                let chart = FocusCompactGeometry.hourlyChartWidth(available: width, bins: 12,
-                    labelSize: labelSize, compact: compact)
-                precondition(chart >= width)
+                let measured = Array(repeating: CGFloat(18), count: 12)
+                let chart = FocusCompactGeometry.hourlyChartGeometry(available: width,
+                    measuredWidths: measured, labelSize: labelSize, compact: compact)
+                precondition(chart.width >= width)
+                precondition(chart.columnWidth >= 20 - CGFloat(0.0001))
                 if compact {
-                    let cellWidth: CGFloat = (chart - CGFloat(59)) / CGFloat(12)
                     let expectedWidth: CGFloat = max(32, labelSize * CGFloat(3.3))
-                    precondition(cellWidth >= expectedWidth - CGFloat(0.0001))
-                } else { precondition(chart == width) }
+                    precondition(chart.columnWidth >= expectedWidth - CGFloat(0.0001))
+                } else {
+                    precondition(chart.width == max(width, CGFloat(299)))
+                }
+                precondition(abs(chart.centerX(for: 0) - chart.columnWidth * 0.5 - 2) < 0.0001)
+                precondition(abs(chart.width - chart.centerX(for: 11) - chart.columnWidth * 0.5 - 2) < 0.0001)
                 samples += 1
             }
         }
@@ -171,6 +179,83 @@ struct FocusCompactGeometryCheck {
     }
 
 
+
+    /// Use genuine native font metrics from five synthetic localizations.
+    /// They are not the user's records or proof of iPhone font rendering.
+    /// The app obtains its exact current widths via LayoutSubview instead.
+    private static func checkMeasuredChartTypography() {
+        let examples: [(String, String)] = [
+            ("22点", "12小时59分"), ("22h", "12h 59m"), ("22시", "12시간 59분"),
+            ("22時", "12時間59分"), ("22ч", "12 ч 59 мин")
+        ]
+        var samples = 0
+        for fontSize in [CGFloat(10), CGFloat(24)] {
+            guard let font = CTFontCreateUIFontForLanguage(.system, fontSize, nil) else {
+                preconditionFailure("Missing Mac system font")
+            }
+            func width(_ string: String) -> CGFloat {
+                let key = NSAttributedString.Key(kCTFontAttributeName as String)
+                let text = NSAttributedString(string: string, attributes: [key: font])
+                let line = CTLineCreateWithAttributedString(text as CFAttributedString)
+                return CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
+            }
+            for (hours, duration) in examples {
+                let hourWidth = width(hours)
+                let durationWidth = width(duration)
+                precondition(hourWidth > 0 && durationWidth > hourWidth)
+                var widths = Array(repeating: hourWidth, count: 12)
+                widths[6] = max(hourWidth, durationWidth)
+                let full = FocusCompactGeometry.hourlyChartGeometry(available: 0,
+                    measuredWidths: widths, labelSize: fontSize, compact: fontSize > 10)
+                // Former 320pt iPhone example: inner chart 248pt, 15.75pt
+                // per cell, even before trying to read these actual strings.
+                let narrow = FocusCompactGeometry.hourlyChartGeometry(available: 248,
+                    measuredWidths: widths, labelSize: fontSize, compact: fontSize > 10)
+                precondition(narrow.width > 248 && narrow == full)
+                precondition(narrow.columnWidth >= durationWidth + 2 - 0.0001)
+                let atBoundary = FocusCompactGeometry.hourlyChartGeometry(available: full.width,
+                    measuredWidths: widths, labelSize: fontSize, compact: fontSize > 10)
+                precondition(atBoundary == full)
+                let wide = FocusCompactGeometry.hourlyChartGeometry(available: full.width + 120,
+                    measuredWidths: widths, labelSize: fontSize, compact: fontSize > 10)
+                precondition(wide.width == full.width + 120)
+                precondition(wide.columnWidth > full.columnWidth)
+                for index in 0..<12 {
+                    precondition(wide.centerX(for: index) - wide.columnWidth * 0.5 >= 2 - 0.0001)
+                    precondition(wide.centerX(for: index) + wide.columnWidth * 0.5 <= wide.width - 2 + 0.0001)
+                    if index > 0 {
+                        let gap = wide.centerX(for: index) - wide.centerX(for: index - 1) - wide.columnWidth
+                        precondition(abs(gap - 5) < 0.0001)
+                    }
+                }
+                print("Host chart font metrics \(Int(fontSize))pt \(hours): \(String(format: "%.2f", hourWidth))pt; \(duration): \(String(format: "%.2f", durationWidth))pt; full width \(String(format: "%.2f", full.width))pt.")
+                samples += 4
+            }
+        }
+        // Short labels in a sufficiently wide ordinary viewport must not be
+        // forced into a horizontal scroll. Test exact widths and edge cases.
+        let short = FocusCompactGeometry.hourlyChartGeometry(available: 318,
+            measuredWidths: Array(repeating: 18, count: 12), labelSize: 10, compact: false)
+        precondition(short.width == 318 && short.columnWidth > 20)
+        let empty = FocusCompactGeometry.hourlyChartGeometry(available: 248,
+            measuredWidths: [], labelSize: 10, compact: false)
+        precondition(empty.width == 248 && empty.columnWidth == 0)
+        let finite = FocusCompactGeometry.hourlyChartGeometry(available: .infinity,
+            measuredWidths: [.nan, 21, -1], labelSize: .nan, compact: false)
+        precondition(finite.width.isFinite && finite.columnWidth >= 23)
+        samples += 3
+
+        // History shares the task board's actual 250pt breakpoint, not
+        // the hourly chart's content-driven width or the screen name.
+        for viewport in [CGFloat(128), 249, 250, 251, 375, 640] {
+            for accessibility in [false, true] {
+                precondition(FocusCompactGeometry.compactControls(width: viewport,
+                    accessibilityText: accessibility, minimum: 250) == (viewport < 250 || accessibility))
+                samples += 1
+            }
+        }
+        print("Host measured chart typography and history row adaptation: \(samples) actual Mac CoreText and Foundation geometry cases; full localized values, equal column gaps, standard-fit non-scroll branch, compact/AX shared history threshold.")
+    }
 
     private static func checkIdleWheelPublication() {
         var checks = 0

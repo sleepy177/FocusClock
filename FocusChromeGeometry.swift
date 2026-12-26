@@ -66,6 +66,19 @@ struct FocusVisualGrid: Equatable {
     }
 }
 
+/// Equal chart cells share the same bottom baseline. Size arithmetic is
+/// platform-independent; actual intrinsic text measurement belongs to SwiftUI.
+struct FocusHourlyChartGeometry: Equatable {
+    static let spacing: CGFloat = 5
+    static let inset: CGFloat = 2
+    let width: CGFloat
+    let columnWidth: CGFloat
+
+    func centerX(for index: Int) -> CGFloat {
+        Self.inset + columnWidth * 0.5 + CGFloat(index) * (columnWidth + Self.spacing)
+    }
+}
+
 /// Measured compact layouts: do not manufacture a minimum dial or hide
 /// native controls when the actual parent is smaller than normal.
 enum FocusCompactGeometry {
@@ -102,11 +115,21 @@ enum FocusCompactGeometry {
         return max(0, (available - CGFloat(count - 1) * CGFloat(10)) / CGFloat(count))
     }
 
-    static func hourlyChartWidth(available: CGFloat, bins: Int, labelSize: CGFloat, compact: Bool) -> CGFloat {
-        guard compact, bins > 0 else { return available }
-        let cell: CGFloat = max(32, labelSize * CGFloat(3.3))
-        let minimum: CGFloat = CGFloat(bins) * cell + CGFloat(bins - 1) * CGFloat(5) + CGFloat(4)
-        return max(available, minimum)
+    /// A chart column is sized from the actual intrinsic localized text, not
+    /// simply the phone's size class. Keep the established 5pt spacing and
+    /// 2pt edge insets. Accessible layouts still reserve their old roomy
+    /// minimum; otherwise, a short label uses only the width it needs.
+    static func hourlyChartGeometry(available: CGFloat, measuredWidths: [CGFloat],
+                                    labelSize: CGFloat, compact: Bool) -> FocusHourlyChartGeometry {
+        let viewport = available.isFinite ? max(0, available) : 0
+        guard !measuredWidths.isEmpty else { return .init(width: viewport, columnWidth: 0) }
+        let measured = measuredWidths.filter { $0.isFinite && $0 >= 0 }.max() ?? 0
+        let accessibleFloor = compact ? max(32, (labelSize.isFinite ? max(0, labelSize) : 0) * 3.3) : 16
+        let minimumCell = max(accessibleFloor, measured + 2)
+        let count = CGFloat(measuredWidths.count)
+        let gutters = (count - 1) * FocusHourlyChartGeometry.spacing + 2 * FocusHourlyChartGeometry.inset
+        let width = max(viewport, count * minimumCell + gutters)
+        return .init(width: width, columnWidth: (width - gutters) / count)
     }
 
     static func adjustedWheelValue(_ current: Int, step: Int, range: ClosedRange<Int>) -> Int {

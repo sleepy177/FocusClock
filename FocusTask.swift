@@ -189,7 +189,7 @@ struct TaskBoardView: View {
                 }
                 .buttonStyle(.plain)
                 .focusSurfacePulse(accent: accentColor, cornerRadius: 20)
-                .focusNavigationSource("task-create", in: taskEditorNamespace, enabled: !reduceMotion)
+                .focusNavigationSource("task-create", in: taskEditorNamespace, enabled: !reduceMotion, cornerRadius: 20)
                 .accessibilityIdentifier("task.new")
                 .disabled(!storageReady)
                 .focusListCell()

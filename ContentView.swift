@@ -1095,16 +1095,16 @@ extension View {
             else { self }
         } else { self }
     }
-    /// A real nested shape resolves its corners against the system-provided
-    /// sheet/screen container, rather than assuming every edge control is
-    /// a separately drawn circle. The press remains a restrained spring.
+    // Alignment belongs to the enclosing frame. A local icon must not
+    // inherit the sheet's changing corner radii during presentation.
     @ViewBuilder
-    func adaptiveConcentricControl(useLiquidGlass: Bool, colorScheme: ColorScheme) -> some View {
+    func circularIconSurface(useLiquidGlass: Bool, colorScheme: ColorScheme, interactive: Bool = false) -> some View {
         if useLiquidGlass, #available(iOS 26.0, macOS 26.0, *) {
-            self.glassEffect(.regular, in: ConcentricRectangle(corners: .concentric(minimum: .fixed(12)), isUniform: false))
+            self.glassEffect(interactive ? Glass.regular.interactive() : Glass.regular, in: Circle())
+                .clipShape(Circle())
         } else {
-            self.adaptiveRoundedSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme,
-                                        cornerRadius: 16, interactive: false)
+            self.frostedRoundedFallback(shape: Circle(), tint: nil, colorScheme: colorScheme)
+                .clipShape(Circle())
         }
     }
 
@@ -2780,7 +2780,7 @@ private struct MoriCloseControl: View {
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(.primary)
                 .frame(width: 40, height: 40)
-                .adaptiveConcentricControl(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme)
+                .circularIconSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme)
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
@@ -3436,7 +3436,7 @@ private struct MoriDetailSpaceView: View {
                             .font(.system(size: 17, weight: .medium))
                             .foregroundStyle(.primary)
                             .frame(width: 40, height: 40)
-                            .adaptiveConcentricControl(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme)
+                            .circularIconSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme)
                             .frame(width: 44, height: 44)
                             .contentShape(Rectangle())
                     }
@@ -3669,7 +3669,7 @@ private struct MoriDetailSpaceView: View {
             .scrollDisabled(isAbsorbingHealthCards || composerGripActive || composerDockGestureActive || composerDockSettling)
             .contentMargins(.top, 8, for: .scrollContent)
             .contentMargins(.bottom, 12, for: .scrollContent)
-            .modifier(FocusScrollCoverageObserver(onChange: { moriScrollCoverage = $0 }))
+            .modifier(FocusScrollCoverageObserver(enabled: !isAbsorbingHealthCards && moriChromeFrostVisible, onChange: { moriScrollCoverage = $0 }))
             .focusExteriorScrollEdgesOnly()
             .onAppear { proxy.scrollTo("mori-health-top", anchor: .top) }
             .onChange(of: isPresented) { _, presented in
@@ -6285,6 +6285,7 @@ struct ContentView: View {
             .accessibilityHidden(true)
         }
         .background { pageBackdrop }
+        .environment(\.focusEdgeCanvas, themeCanvas)
         .environment(\.focusWallpaperSample, currentWallpaperSample)
     }
 
@@ -6577,9 +6578,8 @@ struct ContentView: View {
                 bottomSafe: outerGeo.safeAreaInsets.bottom, leadingSafe: outerGeo.safeAreaInsets.leading,
                 trailingSafe: outerGeo.safeAreaInsets.trailing, verticalDock: sideEdge,
                 keyboardFocused: mottoFocused || endpointFocused, bottomControl: sideEdge == nil)
-            // The full scroll viewport is behind the floating chrome.
-            // Only the initial/final content positions reserve its measured
-            // height; a moving card can travel under the actual blur layer.
+            // The scroll observer feathers each real viewport inside the
+            // reserved chrome. Exterior frost still owns the safe areas.
             NavigationStack(path: $timelinePath) {
                 ZStack {
                     dockPages(profile: profile)
@@ -6921,12 +6921,12 @@ struct ContentView: View {
         }
     }
 
-    private var themeCanvas: some View {
+    private var themeCanvas: Color {
         // Preserve an explicitly chosen background color. The default canvas
         // is quiet and neutral: accent color belongs to actions and data, and
         // a dark charcoal canvas lets the pure-black Mori silhouette exist.
-        if let custom = Color(hex: bgHex), !bgHex.isEmpty { custom }
-        else { effectiveColorScheme == .dark ? Color(white: 0.115) : Color(white: 0.985) }
+        if let custom = Color(hex: bgHex), !bgHex.isEmpty { return custom }
+        return effectiveColorScheme == .dark ? Color(white: 0.115) : Color(white: 0.985)
     }
 
     private var headerBar: some View {
@@ -6939,12 +6939,7 @@ struct ContentView: View {
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(.primary)
                         .frame(width: 44, height: 44)
-                        .adaptiveRoundedSurface(
-                            useLiquidGlass: useLiquidGlass,
-                            colorScheme: effectiveColorScheme,
-                            cornerRadius: 22,
-                            interactive: true
-                        )
+                        .circularIconSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, interactive: true)
                         .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
@@ -7663,7 +7658,7 @@ struct ContentView: View {
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.primary)
                     .frame(width: 34, height: 34)
-                    .adaptiveConcentricControl(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme)
+                    .circularIconSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme)
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
@@ -7674,7 +7669,7 @@ struct ContentView: View {
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(Color.primary.opacity(canShiftStatsForward ? 1.0 : 0.3))
                     .frame(width: 34, height: 34)
-                    .adaptiveConcentricControl(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme)
+                    .circularIconSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme)
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
@@ -8012,7 +8007,7 @@ struct ContentView: View {
                 .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(.primary)
                 .frame(width: 40, height: 40)
-                .adaptiveConcentricControl(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme)
+                .circularIconSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme)
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
@@ -8689,7 +8684,7 @@ struct ContentView: View {
                 Image(systemName: selectedTab.primaryDockTab.selectedIcon)
                     .font(.system(size: 20, weight: .semibold))
                     .frame(width: 44, height: 44)
-                    .adaptiveCapsuleSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, interactive: true)
+                    .circularIconSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, interactive: true)
                     .contentShape(Rectangle())
             }
             .accessibilityLabel(l10n.tabTitle(selectedTab.primaryDockTab))

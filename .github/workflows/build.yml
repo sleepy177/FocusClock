@@ -747,7 +747,13 @@ jobs:
               "Actual recorded UI: date uses one system zoom and stable source, no second modern drag or extra tap flash": (
                   "pendingStatsSelection = day" in app and "completeStatsDayDismissal" in app and "legacyStatsEdgeReturn(surface)" in app
                   and ".presentationBackground { pageBackdrop }" in app and "cornerRadius: dayDiameter / 2" in app
-                  and "adaptiveConcentricControl" in app and "ConcentricRectangle(corners: .concentric(minimum: .fixed(12))" in app
+                  and app.count(".circularIconSurface(") >= 7 and "Glass.regular, in: Circle()" in app
+                  and "frostedRoundedFallback(shape: Circle()" in app and ".clipShape(Circle())" in app
+                  and 'focusNavigationSource("task-create", in: taskEditorNamespace, enabled: !reduceMotion, cornerRadius: 20)' in tasks
+                  and "self.matchedTransitionSource(id: id, in: namespace) {" in interaction
+                  and interaction.count(".clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))") >= 2
+                  and "FocusViewportBlend(coverage: visible)" in interaction and "visible = coverage" in interaction
+                  and "enabled: !isAbsorbingHealthCards && moriChromeFrostVisible" in app
                   and "if #available(iOS 18.0, *)" in app[app.index("private func legacyStatsEdgeReturn"):app.index("private func statsDayPresentation")]
                   and ".clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))" in interaction),
               "Actual recorded UI: useful local follow-up without online fallback or fabricated task action": (

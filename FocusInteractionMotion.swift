@@ -48,8 +48,12 @@ extension View {
     }
 
     @ViewBuilder
-    func focusNavigationSource<ID: Hashable>(_ id: ID, in namespace: Namespace.ID, enabled: Bool = true) -> some View {
-        if #available(iOS 18.0, *), enabled { self.matchedTransitionSource(id: id, in: namespace) }
+    func focusNavigationSource<ID: Hashable>(_ id: ID, in namespace: Namespace.ID, enabled: Bool = true, cornerRadius: CGFloat) -> some View {
+        if #available(iOS 18.0, *), enabled {
+            self.matchedTransitionSource(id: id, in: namespace) {
+                $0.clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            }
+        }
         else { self }
     }
 
@@ -160,7 +164,7 @@ private struct FocusSurfacePulse: ViewModifier {
                             let radius = reduceMotion ? end : end * CGFloat(0.08 + 0.92 * (1 - pow(1 - t, 3)))
                             let alpha = 0.22 * pow(1 - t, 1.5)
                             let shape = Path(roundedRect: CGRect(origin: .zero, size: size),
-                                cornerRadius: cornerRadius ?? min(size.width, size.height) / 2)
+                                cornerRadius: cornerRadius ?? min(size.width, size.height) / 2, style: .continuous)
                             context.fill(shape, with: .radialGradient(
                                 Gradient(colors: [accent.opacity(alpha), accent.opacity(alpha * 0.35), .clear]),
                                 center: origin, startRadius: 0, endRadius: radius))
@@ -301,7 +305,76 @@ extension EnvironmentValues {
     }
 }
 
+private struct FocusEdgeCanvasKey: EnvironmentKey {
+    static let defaultValue = Color.clear
+}
+extension EnvironmentValues {
+    var focusEdgeCanvas: Color {
+        get { self[FocusEdgeCanvasKey.self] }
+        set { self[FocusEdgeCanvasKey.self] = newValue }
+    }
+}
+
+// The physical safe-area strip cannot sample a List clipped below the
+// header. Sample live pixels on the inside of that List, then resolve
+// the final few points to the same canvas as the other side of the cut.
+private struct FocusViewportBlend: View {
+    let coverage: FocusScrollEdgeCoverage
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.focusWallpaperSample) private var wallpaper
+    @Environment(\.focusEdgeCanvas) private var canvas
+
+    var body: some View {
+        GeometryReader { geometry in
+            let depth = min(28, max(0, geometry.size.height * 0.12))
+            VStack(spacing: 0) {
+                if coverage.showsTopMaterial {
+                    strip(top: true, amount: coverage.top, depth: depth)
+                }
+                Spacer(minLength: 0)
+                if coverage.showsBottomMaterial {
+                    strip(top: false, amount: coverage.bottom, depth: depth)
+                }
+            }
+            .frame(width: geometry.size.width, height: geometry.size.height)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func strip(top: Bool, amount: CGFloat, depth: CGFloat) -> some View {
+        let edge: UnitPoint = top ? .top : .bottom
+        let inside: UnitPoint = top ? .bottom : .top
+        return ZStack {
+            if !reduceTransparency {
+                Rectangle().fill(.ultraThinMaterial)
+                    .mask(LinearGradient(colors: [.black, .black.opacity(0.65), .clear],
+                                         startPoint: edge, endPoint: inside))
+                Rectangle().fill(.regularMaterial)
+                    .mask(LinearGradient(stops: [
+                        .init(color: .black, location: 0),
+                        .init(color: .black.opacity(0.55), location: 0.28),
+                        .init(color: .clear, location: 0.74)
+                    ], startPoint: edge, endPoint: inside))
+            }
+            Group {
+                if let wallpaper { wallpaper.layer(extraBlur: 0) }
+                else { canvas }
+            }
+            .mask(LinearGradient(stops: [
+                .init(color: .black, location: 0),
+                .init(color: .black, location: 0.06),
+                .init(color: .clear, location: reduceTransparency ? 1 : 0.46)
+            ], startPoint: edge, endPoint: inside))
+        }
+        .frame(height: depth)
+        .opacity(Double(amount))
+    }
+}
+
 struct FocusScrollCoverageObserver: ViewModifier {
+    var enabled: Bool = true
+    @State private var visible = FocusScrollEdgeCoverage()
     var topClearance: CGFloat = 0
     var bottomClearance: CGFloat = 0
     let onChange: (FocusScrollEdgeCoverage) -> Void
@@ -318,7 +391,11 @@ struct FocusScrollCoverageObserver: ViewModifier {
                                                 topClearance: topClearance,
                                                 bottomClearance: bottomClearance)
             } action: { _, coverage in
+                visible = coverage
                 onChange(coverage)
+            }
+            .overlay {
+                if enabled { FocusViewportBlend(coverage: visible) }
             }
         } else {
             // iOS 17 has no public SwiftUI scroll geometry callback.

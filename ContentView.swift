@@ -2756,6 +2756,20 @@ private struct MoriHealthMetric: Identifiable {
 
 /// Both phases use the same visible, explicit native interaction shape.
 /// Accessibility identity excludes external alignment padding.
+private struct FocusNativeCircularButtonStyle: ViewModifier {
+    let useLiquidGlass: Bool
+    let colorScheme: ColorScheme
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if useLiquidGlass, #available(iOS 26.0, macOS 26.0, *) {
+            content.buttonStyle(.glass).buttonBorderShape(.circle)
+        } else {
+            content.buttonStyle(.plain)
+                .circularIconSurface(useLiquidGlass: false, colorScheme: colorScheme)
+        }
+    }
+}
+
 private struct MoriCloseControl: View {
     let l10n: L10n
     let useLiquidGlass: Bool
@@ -2767,12 +2781,10 @@ private struct MoriCloseControl: View {
             Image(systemName: "xmark")
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(.primary)
-                .frame(width: 40, height: 40)
-                .circularIconSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme)
                 .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
+            .contentShape(Circle())
         }
-        .buttonStyle(SpringCapsuleStyle(shape: Rectangle(), pressedScale: 0.94))
+        .modifier(FocusNativeCircularButtonStyle(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme))
         .accessibilityLabel(l10n.moriCloseLabel)
         .accessibilityIdentifier("mori.close")
     }
@@ -3423,12 +3435,10 @@ private struct MoriDetailSpaceView: View {
                         Image(systemName: showingConversation ? "heart.text.square" : "bubble.left.and.bubble.right")
                             .font(.system(size: 17, weight: .medium))
                             .foregroundStyle(.primary)
-                            .frame(width: 40, height: 40)
-                            .circularIconSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme)
                             .frame(width: 44, height: 44)
-                            .contentShape(Rectangle())
+                        .contentShape(Circle())
                     }
-                    .buttonStyle(SpringCapsuleStyle(shape: Rectangle(), pressedScale: 0.94))
+                    .modifier(FocusNativeCircularButtonStyle(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme))
                     .disabled(chatBusy)
                     .accessibilityLabel(showingConversation
                         ? localized(zh: "健康数据", en: "Health metrics", ko: "건강 데이터", ja: "健康データ", ru: "Данные здоровья")
@@ -6927,10 +6937,9 @@ struct ContentView: View {
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(.primary)
                         .frame(width: 44, height: 44)
-                        .circularIconSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, interactive: true)
-                        .contentShape(Circle())
+                    .contentShape(Circle())
                 }
-                .buttonStyle(.plain)
+                .modifier(FocusNativeCircularButtonStyle(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme))
                 .accessibilityLabel(l10n.secondaryBackLabel)
             }
             Text(selectedTab == .timer ? homeHeaderTitle : l10n.tabTitle(selectedTab))
@@ -7645,23 +7654,19 @@ struct ContentView: View {
                 Image(systemName: "chevron.left")
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.primary)
-                    .frame(width: 34, height: 34)
-                    .circularIconSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme)
                     .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
+                .contentShape(Circle())
             }
-            .buttonStyle(.plain)
+            .modifier(FocusNativeCircularButtonStyle(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme))
             .accessibilityLabel(l10n.previousPeriod)
             Button { shiftStatsAnchor(1) } label: {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(Color.primary.opacity(canShiftStatsForward ? 1.0 : 0.3))
-                    .frame(width: 34, height: 34)
-                    .circularIconSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme)
                     .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
+                .contentShape(Circle())
             }
-            .buttonStyle(.plain)
+            .modifier(FocusNativeCircularButtonStyle(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme))
             .accessibilityLabel(l10n.nextPeriod)
             .disabled(!canShiftStatsForward)
             }
@@ -7994,12 +7999,10 @@ struct ContentView: View {
             Image(systemName: "chevron.left")
                 .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(.primary)
-                .frame(width: 40, height: 40)
-                .circularIconSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme)
                 .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
+            .contentShape(Circle())
         }
-        .buttonStyle(SpringCapsuleStyle(shape: Rectangle(), pressedScale: 0.94))
+        .modifier(FocusNativeCircularButtonStyle(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme))
         .accessibilityLabel(l10n.secondaryBackLabel)
         .accessibilityIdentifier("insights.detail.back")
     }

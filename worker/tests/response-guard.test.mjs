@@ -147,6 +147,45 @@ test('Mori actual Worker fetch entry: response / quota / request boundaries', as
   await t.test('invalid role still rejected',()=>run({input:request({messages:[{role:'system',content:'x'}]}),status:400,verify:0}));
   await t.test('oversized client message still rejected',()=>run({input:request({messages:[{role:'user',content:'x'.repeat(2001)}]}),status:400,verify:0}));
   await t.test('bad request length still rejected',()=>run({input:request(valid,{'Content-Length':'20001'}),status:413,verify:0}));
+  await t.test('request extra message fields never forwarded upstream',()=>run({
+    input:request({messages:[{...valid.messages[0],health:{heartRate:'PROVIDER_PRIVATE_MARKER'},deviceId:'PROVIDER_PRIVATE_MARKER',tool_calls:[{secret:'PROVIDER_PRIVATE_MARKER'}],name:'PROVIDER_PRIVATE_MARKER',roleId:'PROVIDER_PRIVATE_MARKER'}], metadata:{private:'PROVIDER_PRIVATE_MARKER'}}),
+    upstream:new Response(body('ok')),status:200,reply:'ok',verify:1
+  }));
+  for (const invalid of [null,[],1,'bad',{role:'user',content:['x']}]) {
+    await t.test('non-wire message rejects '+JSON.stringify(invalid),()=>run({input:request({messages:[invalid]}),status:400,verify:0}));
+  }
+  function streamRequest(stream,headers={}) {
+    return new Request('https://example.invalid/chat',{method:'POST',body:stream,duplex:'half',headers});
+  }
+  await t.test('client body fragmented at every byte',async()=>{
+    const bytes=utf8.encode(JSON.stringify(valid));
+    const stream=chunked(bytes,Array.from({length:bytes.length},()=>1)).body;
+    await run({input:streamRequest(stream),upstream:new Response(body('ok')),status:200,reply:'ok',verify:1});
+  });
+  await t.test('request exactly 20k UTF8 bytes',async()=>{
+    const normalized=JSON.stringify(valid);
+    const bytes=utf8.encode(normalized+' '.repeat(20000-utf8.encode(normalized).length));
+    await run({input:streamRequest(chunked(bytes,[10000]).body),upstream:new Response(body('ok')),status:200,reply:'ok',verify:1});
+  });
+  await t.test('streaming request above cap cannot reach provider',async()=>{
+    let cancelled=false;const bytes=utf8.encode(JSON.stringify(valid)+' '.repeat(20000));
+    await run({input:streamRequest(chunked(bytes,[10000,10000,1],()=>{cancelled=true}).body,{'Content-Length':'1'}),status:413,verify:0});
+    assert.equal(cancelled,true);
+  });
+  await t.test('malformed client UTF8 never reaches provider',()=>run({input:streamRequest(new Response(new Uint8Array([255,0,128])).body),status:400,verify:0}));
+  for(const bad of ['','1e2','1.5','-1','NaN','9999999999999999999999999'])
+    await t.test('invalid client declared length '+bad,()=>run({input:request(valid,{'Content-Length':bad}),status:400,verify:0}));
+  await t.test('stalled upload times out and cancels before upstream network',async()=>{
+    const originalTimeout=AbortSignal.timeout;
+    AbortSignal.timeout=()=>originalTimeout.call(AbortSignal,30);
+    let cancelled=false;
+    const hold=setTimeout(()=>{},300);
+    try {
+      const stream=new ReadableStream({start(c){c.enqueue(utf8.encode('{"messages":'));},pull(){return new Promise(()=>{});},cancel(){cancelled=true;}});
+      await run({input:streamRequest(stream),status:408,verify:0});
+      assert.equal(cancelled,true);
+    } finally {clearTimeout(hold);AbortSignal.timeout=originalTimeout;}
+  });
   await t.test('route mismatch no fetch',()=>run({input:request(valid,{},'https://example.invalid/other'),status:404,verify:0}));
   await t.test('health response unchanged no fetch',async()=>{
     const prior=globalThis.fetch; globalThis.fetch=()=>{throw Error('unexpected');};

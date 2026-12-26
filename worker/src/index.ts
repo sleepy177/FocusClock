@@ -114,7 +114,7 @@ export default {
     const contentLengthHeader = request.headers.get("Content-Length");
     if (contentLengthHeader !== null) {
       const declaredLength = Number(contentLengthHeader);
-      if (!Number.isFinite(declaredLength) || declaredLength < 0) {
+      if (!/^\d+$/.test(contentLengthHeader) || !Number.isSafeInteger(declaredLength) || declaredLength < 0) {
         return json({ error: "Invalid Content-Length." }, 400);
       }
       if (declaredLength > 20_000) {
@@ -122,31 +122,42 @@ export default {
       }
     }
 
-    // Enforce the byte limit while reading; Content-Length may be absent or invalid.
+    // Bound actual streamed bytes and the upload time, independently of
+    // Content-Length. Cancel a stalled/oversized body without waiting on
+    // the remote sender; it must never lead to an upstream model request.
     let rawBody: string;
+    const uploadTimeout = AbortSignal.timeout(10_000);
     try {
       if (!request.body) return json({ error: "Request body is required." }, 400);
       const reader = request.body.getReader();
-      const chunks: Uint8Array[] = [];
-      let byteLength = 0;
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        byteLength += value.byteLength;
-        if (byteLength > 20_000) {
-          await reader.cancel();
-          return json({ error: "请求内容过长。" }, 413);
+      const stopReading = () => { void reader.cancel(uploadTimeout.reason).catch(() => {}); };
+      uploadTimeout.addEventListener("abort", stopReading, { once: true });
+      try {
+        const decoder = new TextDecoder("utf-8", { fatal: true });
+        let byteLength = 0;
+        let text = "";
+        while (true) {
+          uploadTimeout.throwIfAborted();
+          const { done, value } = await reader.read();
+          uploadTimeout.throwIfAborted();
+          if (done) break;
+          byteLength += value.byteLength;
+          if (byteLength > 20_000) {
+            void reader.cancel().catch(() => {});
+            return json({ error: "请求内容过长。" }, 413);
+          }
+          text += decoder.decode(value, { stream: true });
         }
-        chunks.push(value);
+        rawBody = text + decoder.decode();
+      } catch (error) {
+        void reader.cancel().catch(() => {});
+        throw error;
+      } finally {
+        uploadTimeout.removeEventListener("abort", stopReading);
+        reader.releaseLock();
       }
-      const bytes = new Uint8Array(byteLength);
-      let offset = 0;
-      for (const chunk of chunks) {
-        bytes.set(chunk, offset);
-        offset += chunk.byteLength;
-      }
-      rawBody = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
     } catch {
+      if (uploadTimeout.aborted) return json({ error: "请求上传超时，请稍后重试。" }, 408);
       return json({ error: "Invalid request body." }, 400);
     }
 
@@ -166,15 +177,21 @@ export default {
     }
 
     let totalChars = 0;
+    const wireMessages: ChatMessage[] = [];
     for (const message of messages) {
-      if (!message || !["user", "assistant"].includes(message.role) ||
+      if (!message || typeof message !== "object" || Array.isArray(message) ||
+          (message.role !== "user" && message.role !== "assistant") ||
           typeof message.content !== "string" || message.content.trim().length === 0 ||
           message.content.length > 2_000) {
         return json({ error: "消息格式无效或单条消息过长。" }, 400);
       }
       totalChars += message.content.length;
+      // The native app's WireMessage contains only these two fields. Never
+      // forward arbitrary client fields (metadata, identifiers, health data,
+      // tool arguments) even if an older or modified client includes them.
+      wireMessages.push({ role: message.role, content: message.content });
     }
-    if (totalChars > 10_000 || messages[messages.length - 1].role !== "user") {
+    if (totalChars > 10_000 || wireMessages[wireMessages.length - 1].role !== "user") {
       return json({ error: "对话内容过长或格式无效。" }, 400);
     }
 
@@ -189,7 +206,7 @@ export default {
         body: JSON.stringify({
           model: "deepseek-flash",
           thinking: { type: "disabled" },
-          messages: [{ role: "system", content: SYSTEM_PROMPT }, ...messages],
+          messages: [{ role: "system", content: SYSTEM_PROMPT }, ...wireMessages],
           stream: false,
           temperature: 0.7,
           max_tokens: 700,

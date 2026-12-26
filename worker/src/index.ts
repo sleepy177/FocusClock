@@ -10,6 +10,62 @@ interface ChatMessage {
   content: string;
 }
 
+// Match the iOS client ceilings. Bound the decoded provider stream even
+// when Content-Length is missing or represents a compressed response.
+const MAX_UPSTREAM_BYTES = 128 * 1024;
+const MAX_REPLY_UTF16 = 12_000;
+
+function cancelBody(body: ReadableStream<Uint8Array> | null): void {
+  if (body) void body.cancel().catch(() => {});
+}
+
+async function readBoundedUpstreamJSON(response: Response, signal: AbortSignal): Promise<unknown> {
+  const length = response.headers.get("Content-Length");
+  if (length !== null && (!/^\d+$/.test(length) || Number(length) > MAX_UPSTREAM_BYTES)) {
+    cancelBody(response.body);
+    throw new Error("Invalid upstream length");
+  }
+  if (!response.body) throw new Error("Missing upstream body");
+  const reader = response.body.getReader();
+  const stopReading = () => { void reader.cancel(signal.reason).catch(() => {}); };
+  signal.addEventListener("abort", stopReading, { once: true });
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  let received = 0;
+  let text = "";
+  try {
+    while (true) {
+      signal.throwIfAborted();
+      const { done, value } = await reader.read();
+      signal.throwIfAborted();
+      if (done) break;
+      received += value.byteLength;
+      if (received > MAX_UPSTREAM_BYTES) throw new Error("Upstream exceeds byte limit");
+      text += decoder.decode(value, { stream: true });
+    }
+    text += decoder.decode();
+    return JSON.parse(text);
+  } catch (error) {
+    // Cancellation must not prolong the error path if the remote source stalls.
+    void reader.cancel().catch(() => {});
+    throw error;
+  } finally {
+    signal.removeEventListener("abort", stopReading);
+    reader.releaseLock();
+  }
+}
+
+function getBoundedReply(value: unknown): string | null {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
+  const choices = (value as { choices?: unknown }).choices;
+  if (!Array.isArray(choices) || choices.length === 0) return null;
+  const message = choices[0]?.message;
+  if (message === null || typeof message !== "object" || Array.isArray(message)) return null;
+  const content: unknown = message.content;
+  if (typeof content !== "string" || content.length > MAX_REPLY_UTF16) return null;
+  const reply = content.trim();
+  return reply.length > 0 ? reply : null;
+}
+
 const SYSTEM_PROMPT = `你是沐芽，知序（FocusClock）里的长期专注伙伴。你的表达安静、温暖、清晰，有生命感，像一位默契可靠的伙伴，而不是监工、客服或机械语音助手。
 
 行为原则：
@@ -46,9 +102,13 @@ export default {
     }
 
     const ip = request.headers.get("CF-Connecting-IP") || "unknown";
-    const rate = await env.CHAT_LIMITER.limit({ key: ip });
-    if (!rate.success) {
-      return json({ error: "请求过于频繁，请稍后再试。" }, 429);
+    try {
+      const rate = await env.CHAT_LIMITER.limit({ key: ip });
+      if (rate?.success === false) return json({ error: "请求过于频繁，请稍后再试。" }, 429);
+      if (rate?.success !== true) return json({ error: "AI 服务暂时不可用，请稍后重试。" }, 503);
+    } catch {
+      // Fail closed: a missing/unavailable rate limiter must never send paid requests.
+      return json({ error: "AI 服务暂时不可用，请稍后重试。" }, 503);
     }
 
     const contentLengthHeader = request.headers.get("Content-Length");
@@ -118,6 +178,7 @@ export default {
       return json({ error: "对话内容过长或格式无效。" }, 400);
     }
 
+    const timeout = AbortSignal.timeout(35_000);
     try {
       const upstream = await fetch("https://api.deepseek.com/chat/completions", {
         method: "POST",
@@ -134,25 +195,24 @@ export default {
           max_tokens: 700,
         }),
         // Bound provider latency so the app never waits indefinitely.
-        signal: AbortSignal.timeout(35_000),
+        signal: timeout,
       });
 
       if (!upstream.ok) {
         // Expose only the upstream status, never the provider response body or credentials.
         console.error("DeepSeek upstream returned HTTP", upstream.status);
+        cancelBody(upstream.body);
         return json({
           error: `模型服务暂时不可用（上游 HTTP ${upstream.status}）。请检查 DeepSeek API 凭据与账户状态。`,
         }, 502);
       }
 
-      const result = await upstream.json() as {
-        choices?: Array<{ message?: { content?: string } }>;
-      };
-      const reply = result.choices?.[0]?.message?.content?.trim();
+      const result = await readBoundedUpstreamJSON(upstream, timeout);
+      const reply = getBoundedReply(result);
       if (!reply) return json({ error: "模型暂时没有生成回复。" }, 502);
       return json({ reply });
     } catch (error) {
-      if (error instanceof Error && error.name === "TimeoutError") {
+      if (timeout.aborted || (error instanceof Error && error.name === "TimeoutError")) {
         return json({ error: "模型服务响应超时，请稍后重试。" }, 504);
       }
       return json({ error: "连接模型服务失败，请检查服务配置后重试。" }, 502);

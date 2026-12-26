@@ -2,6 +2,18 @@
 
 iOS 客户端不保存 DeepSeek API Key。请求通过 Cloudflare Worker 转发，密钥只保存在 Worker Secret 中。
 
+## 本地源码回归（不部署、不访问外部模型）
+
+在仓库根目录使用 Node.js 24（或支持 TypeScript type stripping 的 Node.js 22.13+）：
+
+```sh
+node --experimental-strip-types --test worker/tests/response-guard.test.mjs
+```
+
+测试以合成请求及本地 mock upstream 调用实际 Worker fetch 入口，不使用真实密钥/网络。检查流式解码响应最多128 KiB、返回字符串最多12,000个UTF-16码元、严格UTF-8、JSON结构、超限/断流/超时取消和限流不可用时禁止访问上游。
+
+仓库工作分支 `work/**` 的 worker 变更会触发现有自动部署和生产聊天 smoke test。本源码候选仅位于独立审查分支；上线批准前不要合并到该分支、执行部署或生产测试。本地回归不证明实际 Cloudflare/DeepSeek、身份准入或全局配额。
+
 ## 部署
 
 1. 安装 Node.js 与 Wrangler：`npm install -g wrangler`
@@ -15,8 +27,8 @@ iOS 客户端不保存 DeepSeek API Key。请求通过 Cloudflare Worker 转发�
 
 ## 安全与数据处理
 
-- Worker 使用 Cloudflare Rate Limiting：每个来源 IP 每分钟最多 10 次请求。
-- 单条消息最多 2,000 字符；单次最多 20 条对话消息、总计最多 10,000 字符；模型输出最多 700 tokens。
+- Worker 使用 Cloudflare Rate Limiting：每个来源 IP 每分钟最多 10 次请求。限流拒绝返回429，绑定异常或结果无效返回503，不调用付费上游。
+- 单条消息最多 2,000 字符；单次最多 20 条对话消息、总计最多 10,000 字符；模型输出最多 700 tokens；候选 Worker 对解码上游响应限制128 KiB、正文字符串最多12,000个UTF-16码元。
 - Worker 不写入对话日志，也不将请求体写入响应或分析事件。
 - 对话消息会被发送到 DeepSeek API 以生成回复。不要向模型发送密码、支付信息或其他不必要的敏感信息。DeepSeek 仍会按其服务条款和隐私政策处理请求数据。
 - Rate Limit 是基础滥用防护，不等同于用户身份认证。正式商业发布前，应进一步加入 Apple App Attest/DeviceCheck 等客户端证明和服务端配额监控。

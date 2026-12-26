@@ -64,6 +64,7 @@ struct FocusRecordStore {
     enum StorageError: Error {
         case invalidText
         case cannotVerifyWrite
+        case incompleteExport
     }
 
     init(directory: URL, defaults: UserDefaults = .standard, manager: FileManager = .default,
@@ -95,14 +96,40 @@ struct FocusRecordStore {
 
     func load<Element: Codable & Identifiable>(_ type: Element.Type) throws
         -> (values: [Element], damaged: String?) {
+        try load(type, cleanRedundantStaging: true)
+    }
+
+    /// The actual user-triggered export is read-only. Do not export a
+    /// partially recovered collection as a complete saved data copy, and
+    /// do not migrate a legacy preference or clean files while preparing it.
+    func verifiedValuesForExport<Element: Codable & Identifiable>(_ type: Element.Type) throws -> [Element] {
+        let result = try load(type, cleanRedundantStaging: false)
+        guard result.damaged == nil else { throw StorageError.incompleteExport }
+        return result.values
+    }
+
+    private func load<Element: Codable & Identifiable>(_ type: Element.Type, cleanRedundantStaging: Bool) throws
+        -> (values: [Element], damaged: String?) {
         let source: String
+        var canonical: Data? = nil
         do {
+            if !cleanRedundantStaging {
+                // Export must not follow an ambiguous replacement path. A
+                // genuine missing file may still use its existing preference.
+                let folder = try directory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+                guard folder.isDirectory == true, folder.isSymbolicLink != true else { throw StorageError.invalidText }
+                let properties = try fileURL.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+                guard properties.isRegularFile == true, properties.isSymbolicLink != true else { throw StorageError.invalidText }
+            }
             let bytes = try Data(contentsOf: fileURL)
             guard let text = String(data: bytes, encoding: .utf8) else { throw StorageError.invalidText }
             source = text
+            canonical = bytes
         } catch {
             let ns = error as NSError
-            guard ns.domain == NSCocoaErrorDomain && ns.code == CocoaError.Code.fileReadNoSuchFile.rawValue else { throw error }
+            guard ns.domain == NSCocoaErrorDomain &&
+                  (ns.code == CocoaError.Code.fileReadNoSuchFile.rawValue ||
+                   ns.code == CocoaError.Code.fileNoSuchFile.rawValue) else { throw error }
             if let legacy = defaults.object(forKey: legacyPreferenceKey) {
                 guard let text = legacy as? String else { throw StorageError.invalidText }
                 source = text
@@ -112,7 +139,11 @@ struct FocusRecordStore {
         }
         // A partially damaged UTF-8 collection is recoverable, but the
         // original must be preserved verbatim before any future replacement.
-        return FocusCollectionStorage.read(type, from: source)
+        let result = FocusCollectionStorage.read(type, from: source)
+        if cleanRedundantStaging, result.damaged == nil, let canonical {
+            removeRedundantStagingCopies(canonical: canonical)
+        }
+        return result
     }
 
     func save<Element: Codable & Identifiable>(_ values: [Element], preserving damaged: String?) throws {
@@ -124,6 +155,39 @@ struct FocusRecordStore {
         // The committed file now owns history. Do not keep a second legacy
         // preference which might resurrect deleted history on a later launch.
         defaults.removeObject(forKey: legacyPreferenceKey)
+        // New history is already committed. Never make a successful
+        // write look failed because optional duplicate cleanup is blocked.
+        removeRedundantStagingCopies(canonical: bytes)
+    }
+
+    /// A previous process may have left its own atomic staging files.
+    /// Delete only an exact byte-identical redundant copy of the current
+    /// authoritative file, not a different potential recovery, malformed
+    /// original, arbitrary filename, symlink or a directory.
+    private func removeRedundantStagingCopies(canonical: Data) {
+        guard let directoryProperties = try? directory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
+              directoryProperties.isDirectory == true, directoryProperties.isSymbolicLink != true,
+              let properties = try? fileURL.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
+              properties.isRegularFile == true, properties.isSymbolicLink != true,
+              let current = try? Data(contentsOf: fileURL), current == canonical,
+              let files = try? manager.contentsOfDirectory(at: directory,
+                  includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]) else { return }
+        let prefix = ".pending-"
+        for candidate in files {
+            let name = candidate.lastPathComponent
+            guard name.hasPrefix(prefix),
+                  UUID(uuidString: String(name.dropFirst(prefix.count))) != nil,
+                  let properties = try? candidate.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]),
+                  properties.isRegularFile == true, properties.isSymbolicLink != true,
+                  properties.fileSize == canonical.count,
+                  let bytes = try? Data(contentsOf: candidate), bytes == canonical else { continue }
+            // This path is owned solely by the app's serialized collection
+            // writer; the Widget reads a different shared snapshot.
+#if canImport(Darwin)
+            // A path changed to a directory cannot recursively remove it.
+            _ = candidate.path.withCString { Darwin.unlink($0) }
+#endif
+        }
     }
 
     private func preserveOriginal(_ bytes: Data) throws {
@@ -173,5 +237,53 @@ struct FocusRecordStore {
         try manager.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
                                   ofItemAtPath: url.path)
 #endif
+    }
+}
+
+
+/// An explicitly scoped, portable copy rather than a restorable full
+/// backup. Its allowlist deliberately contains no stateRaw/readiness,
+/// HealthKit, cognitive estimate, chat, photos, settings or service details.
+/// The task/record text is user-created and is disclosed separately.
+struct FocusPortableDataExport: Encodable {
+    struct Session: Codable, Identifiable {
+        let id: UUID
+        let title: String
+        let mode: String
+        let durationSeconds: Int
+        let colorHex: String
+        let completedAt: Date
+        let plannedSeconds: Int?
+        let wasInterrupted: Bool?
+        let taskID: UUID?
+        let taskTitleSnapshot: String?
+    }
+
+    struct Task: Codable, Identifiable {
+        let id: UUID
+        let title: String
+        // Older saved tasks may genuinely omit these properties. Preserve
+        // absence instead of inventing e.g. a new createdAt on export.
+        let category: String?
+        let priority: String?
+        let estimatedMinutes: Int?
+        let dueDate: Date?
+        let isCompleted: Bool?
+        let createdAt: Date?
+        let mode: String?
+        let colorHex: String?
+    }
+
+    let schemaVersion = 1
+    let dateEncoding = "unixMilliseconds"
+    let exportedAt: Date
+    let focusRecords: [Session]
+    let tasks: [Task]
+
+    func encoded() throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        encoder.dateEncodingStrategy = .millisecondsSince1970
+        return try encoder.encode(self)
     }
 }

@@ -2,13 +2,21 @@
 
 > 本文件是跨聊天接续工作的入口。每次开始工作先核对 GitHub 当前分支与 commit，再读取本文件；若本文件与代码冲突，以代码和最新用户明确要求为准，并立即修订本文件。不要仅凭聊天摘要推断代码现状。
 
-最后核对：2026-12-26 08:05（北京）
+最后核对：2026-12-26 11:59（北京）
 档案创建提交：`e39747130c82322a7ad95bfae041cdd82bd0a869`（仅文档变更）  
 档案创建时分支 HEAD：`e39747130c82322a7ad95bfae041cdd82bd0a869`
 仓库：`sleepy177/FocusClock`  
 工作分支：`work/mori-life-system`  
 最近已验证设备编译源码 `bbbf71d6fdc0244292975aeec765aab37bcc8c15`
 稳定分支：`main`（禁止擅自修改、合并或重置）
+
+## 12 月 26 日 11:59 · 发布候选用户数据自主权与实际删除边界（待真实设备CI）
+
+- 用户11:37明确「不用6.3，继续开发」，当前正常可用模型继续，取消旧6.3优先/重置重试要求；不尝试绕限或冒充不可用模型，同分支单线写。此前#811真实候选已交付。本轮实际审查了本机历史/任务/对话/图片存储、原子写、共享raw与有效owner、显式清除、旧备份风险及现有设置隐私入口：不访问任何真实用户数据，不调用线上服务/Worker、不改main或签名/发布。
+- **真正删除竞态**：原洞察删除先ack对应journal，但shared readForMutation可能因该journal显示effective idle，而真实raw仍是相同ID active/paused或旧未restage end。若历史已写、第二次idle写失败，用户删除时先清journal再清canonical，重启会让相同旧计时/记录复活。现显式记录删除先正常handleWidgetCommand协调，检查本机同ID pending/blocked状态；新的 `acknowledgeForHistoryRemoval` 必须实际读raw字节、证明真实raw相同ID已完整restaged（非active/paused且真实结束）、或不同ID/合法缺失，且旧队列可解码；再ack相同ID，再验实际raw与legacy，最后才真正保存删除列表，失败保原行和仍必要的journal。不同活动owner原字节不改、不能借删除结束别的计时；用户失败反馈为五语原因+重试同步后**再次确认**而不是自动删除。现有来回原生通知融球/二次确认及删除失败动画回位保留。新增真实Mac Foundation合成实际存储/重开状态、raw写失败、不同owner、旧结束、损坏/不可读与真实canonical留存/删除回归，待实际CI。
+- **数据可携性**：此前只有逐条删除与Mori本机清除，没有出文件的普通专注/任务权利入口。现只在设置已展开的「隐私与数据」新增一个可访问44pt原生按钮，五语明确范围。实际 `FocusRecordStore.verifiedValuesForExport` 读取本机已保存canonical（真实合法缺失才可读旧偏好）、导出专用allowlist直接解码，拒不完整/重复/不可读或symlink/目录路径；导出不迁移、不改原文件/偏好或清理暂存。保ID、个人自写名称/类别、实际时长/日期、任务归属与普通属性，旧缺字段不造Date/默认值；排除所有stateRaw、健康读取/推断、思考负荷、Mori消息、照片、设置、恢复原件或服务凭证。清楚说非完整备份/恢复，自己填写的文字可能含私人信息；JSON schema1和Unix毫秒日期。按 [Apple SwiftUI fileExporter](https://developer.apple.com/documentation/swiftui/view/fileexporter(ispresented:document:contenttypes:defaultfilename:oncompletion:oncancellation:)-34bd6) 官方实际iOS/iPadOS17+ availability，App只提供内存FileDocument，系统文件选择器由用户明确选位置；选择云位置可能由提供方同步，不自动联网或落内部导出文件，取消释放内存，无成功假提示；失败/成功五语真实结果。实际用户数据未知/未读取，未授权发送或迁移，新增Mac合成真JSON及失败/旧值/不写文件测试待CI。
+- **保恢复证据及主控清除**：记录/任务原.atomic写在进程异常时会留 .pending；原Mori普通load/save对所有前缀不比对内容即删除，可能失去独有恢复证据且可能递归误删。现两本机存储普通完整canonical实际读回相同字节、UUID自有普通文件、非symlink/目录、完全逐字节相等时才清完全冗余暂存，Darwin非递归unlink。不同/未核/损坏原件、旧健康字段与正常备份保留，不能自动删、不能伪称回溯清除。导出只读不执行该cleanup。只有用户明确确认Mori本机清除时才预检所有预留名并尝试移除属于本store的真实UUID暂存；非UUID、symlink、目录、不能确认/删除或前置失败保原canonical, 明确失败。实际空canonical成功后若有晚到不同暂存/旧偏好未确认，返回独立cleanupUnconfirmed，UI清可见已确认历史/草稿、使旧AI请求失效，不回写旧内容，明确五语“未核全部旧副本”及可再次确认。原权威空文件防迁移复活/第三方及旧备份限制不变，普通清理不触及Mori其他域。实际照片导入tmp已具UUID/普通文件清理，Gallery真实删除保索引、无新问题不改。
+- Apple [App Review 5.1.3(ii)](https://developer.apple.com/app-store/review/guidelines/) 健康个人信息iCloud限制及 [backup exclusion](https://developer.apple.com/documentation/foundation/optimizing-your-app-s-data-for-icloud-backup) 先前实核，当前新Health读取/推断只在本机内存，旧混合历史/偏好/旧系统备份门槛仍需用户单独批准迁移，不能通过此导出/单条删除/备份标签伪称已经解决。不读取或更改真实健康、旧数据/备份或普通备份默认；披露任务/专注备份、未核恢复原件、背景图副本、对话仅新文件排除指示、实际选云文件责任的区别。保原所有固定视觉；本地完整静态合同/YAML实际已过，一次正常iPhoneOS Release及真实Mac合成/IPA待验证。
 
 ## 12 月 26 日 08:05 · #811 Widget闲置计划及Mori离线边界真实验包
 

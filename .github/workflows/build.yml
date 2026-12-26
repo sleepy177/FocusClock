@@ -397,13 +397,21 @@ jobs:
                   "This message has no reply yet. You can try again.", ".frame(minWidth: 44, minHeight: 44)"))
                   and "moriChatError = error.localizedDescription" not in app
                   and all(x in mori_storage for x in ("synchronizeReplacement ?? Self.synchronizeFile",
-                      "try synchronizeReplacement(temporary)", "try handle.synchronize()", "try? removeAbandonedStagingCopies()",
-                      "try removeAbandonedStagingCopies()", "file.lastPathComponent.hasPrefix"))
+                      "try synchronizeReplacement(temporary)", "try handle.synchronize()", "removeRedundantStagingCopies(canonical: canonical)",
+                      "removeRedundantStagingCopies(canonical: bytes)", "func verifiedStagingForClear()", "current == canonical",
+                      "bytes == canonical", "UUID(uuidString: String(name.dropFirst(prefix.count))) != nil", "Darwin.unlink($0)",
+                      "staging.allSatisfy({ isOwnedRegularStaging($0) })", "properties.isSymbolicLink != true"))
                   and mori_storage.index("try synchronizeReplacement(temporary)") < mori_storage.index("Darwin.rename")
-                  and mori_storage.index("try protect(fileURL)") < mori_storage.index("try? removeAbandonedStagingCopies()")
+                  and mori_storage.index("try protect(fileURL)") < mori_storage.index("removeRedundantStagingCopies(canonical: canonical)")
+                  and mori_storage.index("let staging = try verifiedStagingForClear()") < mori_storage.index("try removeStaging(file)") < mori_storage.index("try save([])") < mori_storage.index("return .cleanupUnconfirmed")
+                  and "moriHistoryClearResidue = cleared == .cleanupUnconfirmed" in app
+                  and app.index("let cleared = try MoriConversationStore.live().clear()") < app.index("moriConversation = []", app.index("let cleared = try MoriConversationStore.live().clear()"))
                   and all(x in offline_host for x in ("failed read preserves staging evidence",
                       "failed synchronization preserves canonical bytes", "failed synchronization does not delete legacy duplicate",
-                      "successful commit cleans abandoned staging", "old preference cannot resurrect a confirmed clear"))),
+                      "successful commit preserves distinct staging", "ordinary load removes only exact duplicate",
+                      "failed preflight preserves canonical and distinct contents", "real explicit remove failure is surfaced",
+                      "late distinct staging is honest incomplete cleanup", "committed empty history stays empty despite unconfirmed residue",
+                      "old preference cannot resurrect a confirmed clear"))),
               "online requests avoid implicit session state and remote error text": (all(x in ai_service for x in (
                   "configuration.httpShouldSetCookies = false", "configuration.httpCookieAcceptPolicy = .never",
                   "configuration.httpCookieStorage = nil", "configuration.urlCredentialStorage = nil",
@@ -674,6 +682,41 @@ jobs:
                   "fileReadNoSuchFile.rawValue", "guard let text = String(data: bytes, encoding: .utf8)", "try protect(temporary)",
                   "Data(contentsOf: temporary) == bytes", "try handle.synchronize()", "Darwin.rename(source, target)",
                   "defaults.removeObject(forKey: legacyPreferenceKey)", "records-unreadable-v1")) and "checkAtomicFocusRecords(root: root, defaults: defaults)" in recovery_host,
+              "Explicit history removal cannot destroy the last terminal proof while raw same-ID owner is live": (
+                  all(x in widget_snapshot for x in ("func mayRemoveHistory(_ id: UUID)", "JSONDecoder().decode(FocusWidgetSnapshot.self, from: originalData)",
+                      "guard raw.sessionID == id else { return true }", "raw.restagedAfterCompletion == true",
+                      "before.mayRemoveHistory(id), readableLegacyQueue(in: defaults)", "acknowledgeForHistoryRemoval(_ id: UUID",
+                      "readForMutation(in: defaults)?.mayRemoveHistory(id) == true", "func readableLegacyQueue"))
+                  and widget_snapshot.index("before.mayRemoveHistory(id), readableLegacyQueue(in: defaults)") < widget_snapshot.index("guard acknowledgePendingCompletions([id]", widget_snapshot.index("func acknowledgeForHistoryRemoval(_ id: UUID, in defaults"))
+                  and app.index("handleWidgetCommand()", app.index("private func deleteRecord(_ id: UUID)")) < app.index("FocusWidgetSharedStore.acknowledgeForHistoryRemoval(id)") < app.index("guard saveRecords(updated)", app.index("private func deleteRecord(_ id: UUID)"))
+                  and "pendingIdlePublication?.id != id, blockedLocalCompletion?.id != id" in app
+                  and "onConfirmDelete: { deleteRecord(rec.id) }" in app and "acknowledgePendingCompletions([rec.id])" not in app
+                  and "reportRecordRemovalBlocked()" in app and "recordRemovalBlockedMessage" in app
+                  and all(x in recovery_host for x in ("effective idle hides still-active raw", "sole terminal journal retained",
+                      "restart cannot remove terminal proof", "after deletion raw remains terminal", "different live owner exact bytes unchanged",
+                      "legacy un-restaged end remains blocked", "malformed legacy queue is not known absent"))),
+              "User initiated ordinary data export is allowlisted, read-only and system destination controlled": (
+                  all(x in app for x in ("private struct FocusDataExportDocument: FileDocument",
+                      "private struct FocusDataExportControl: View", "settings.data.export.records-tasks",
+                      "let sessions = try FocusRecordStore.live().verifiedValuesForExport(FocusPortableDataExport.Session.self)",
+                      "let taskRows = try FocusRecordStore.taskBoard().verifiedValuesForExport(FocusPortableDataExport.Task.self)",
+                      "FileWrapper(regularFileWithContents: bytes)", "document = try prepare()", "showingExporter = true",
+                      ".fileExporter(isPresented: $showingExporter, document: document", "contentTypes: [.json]",
+                      'defaultFilename: "Zhixu-Focus-Tasks"', "onCancellation: {", "dataExportScope",
+                      "Text(l10n.privacyRecoveryCopies)", "privacyDataDisclosure(ownsPage: ownsPage)"))
+                  and "fileImporter" not in app
+                  and all(x in record_storage for x in ("func verifiedValuesForExport", "cleanRedundantStaging: false", "result.damaged == nil",
+                      "struct FocusPortableDataExport: Encodable", "struct Session: Codable, Identifiable", "struct Task: Codable, Identifiable",
+                      "let createdAt: Date?", 'let dateEncoding = "unixMilliseconds"', "encoder.dateEncodingStrategy = .millisecondsSince1970"))
+                  and all(x in record_storage for x in ("properties.isRegularFile == true, properties.isSymbolicLink != true",
+                      "folder.isDirectory == true, folder.isSymbolicLink != true", "current == canonical", "bytes == canonical", "Darwin.unlink($0)"))
+                  and "let stateRaw:" not in record_storage[record_storage.index("struct FocusPortableDataExport: Encodable"):]
+                  and "let cognitiveLoad:" not in record_storage[record_storage.index("struct FocusPortableDataExport: Encodable"):]
+                  and all(x in recovery_host for x in ("exact ordinary focus field allowlist", "exact ordinary task field allowlist",
+                      "old missing data never fabricated", "actual legacy mixed and subjective fields absent from export",
+                      "export reads only, does not re-encode real history", "exact canonical duplicate staging cleaned",
+                      "distinct, recovery and non-UUID copies preserved", "partial canonical never justifies cleanup",
+                      "export refused linked target and left it unchanged", "valid legacy export reads without migration or deletion"))),
               "Task board owns verified mutations independently, and failed editor or history swipe remains visible":
                   all(x in record_storage for x in ("FocusPrivateTasks", 'fileStem: "tasks-v1"', 'damagedStem: "tasks-unreadable-v1"', 'Self.taskLegacyKey'))
                   and all(x in app for x in ("try FocusRecordStore.taskBoard().save(proposed, preserving: damagedTaskSource)", "tasks = proposed",

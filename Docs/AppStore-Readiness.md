@@ -2,6 +2,11 @@
 
 这是一份提审前检查表，不代表已签名、已在 App Store Connect 创建记录或已提交审核。当前开发分支继续使用用户认可的 unsigned iPhoneOS Release IPA；正式上传由用户后续明确授权，main 不动。
 
+## 2026-12-26 11:59 · 用户数据控制源修（待真实设备CI）
+
+- 实际发现历史删除可能先清同ID仅effective idle所需journal再清canonical而导致raw重启复活，新增实际raw可证终止/不同owner并严格旧队列先查、ack后再查、再保存删除，失败保持可见行/重试并保旧终止证据；真实存储/reopened合成回归待CI。
+- 新本人主动设置普通专注/任务可读JSON导出，实际读取允许字段、不造旧缺值、拒不完整/损坏及链接异常路径、不改变原数据，iOS17公开系统File exporter明确范围及用户选择位置/取消，无自动上传、非完整备份；健康/stateRaw/认知负荷/其他域与恢复原件均排除。普通记录/任务/Mori仅清完全同字节安全UUID冗余暂存，潜在独有和旧恢复原件保留；Mori显式清除安全预检和真实空提交后残留不确定独立UI。新11组[Release-Candidate-Plan.md](Release-Candidate-Plan.md)物理候选测试待签名。过去混合Health与备份、真实服务、公开URL、大陆、正式账号/签名均未因此解决，未迁移/部署或访问实际用户数据。
+
 ## 2026-12-26 08:05 · #811 最新真实候选
 
 - 最新真实[#811](https://github.com/sleepy177/FocusClock/actions/runs/51867189958) source `bbbf71d6fdc0244292975aeec765aab37bcc8c15` 两job success、真实Mac新增针对已签Widget计划绑定的25合成存储回归及双CPU本机模型/历史87例，实际iPhoneOS ARM64 Release247s，唯一 [artifact17880333871](https://github.com/sleepy177/FocusClock/actions/runs/51867189958/artifacts/17880333871) 136232042 bytes未签两端1.0/build811已由主Dot交付、完整包内meta、双PrivacyInfo、15表135值、双模型/Metal/双MIT及新增五国语言10条本机限制文案只在App实证。实际两 `extract.actionsdata` 四动作，新增绑定Start仅hidden且无标题参数，原主动Shortcut可discover无参、Toggle/End仍隐藏。无真实用户/线上/HealthKit/WidgetKit/模拟器。实际物理设备签名同步/真实刷新及正式Apple审核尚未完成；旧安装缓存需新timeline。详见[接续档](PROJECT-CONTEXT.md)、[Release-Candidate-Plan.md](Release-Candidate-Plan.md)。签名、正式公开隐私/支持、服务、大陆、旧混合字段备份等P0仍然独立。

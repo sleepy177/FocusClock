@@ -15,7 +15,7 @@ struct MoriOfflineModelCheck {
         let embedding: [Float]
     }
 
-    enum InjectedFailure: Error { case synchronize }
+    enum InjectedFailure: Error { case synchronize, remove }
 
     static func require(_ result: Bool, _ detail: String) {
         precondition(result, detail)
@@ -94,18 +94,34 @@ struct MoriOfflineModelCheck {
         let originalBytes = try Data(contentsOf: store.fileURL)
         require(try store.load() == old, "real synchronized canonical history round trip")
 
-        let stale = folder.appendingPathComponent(".pending-synthetic")
+        let duplicate = folder.appendingPathComponent(".pending-" + UUID().uuidString)
+        let distinct = folder.appendingPathComponent(".pending-" + UUID().uuidString)
+        let unknown = folder.appendingPathComponent(".pending-manual")
         let unrelated = folder.appendingPathComponent("unrelated-marker")
-        try Data("synthetic stale copy".utf8).write(to: stale)
+        let link = folder.appendingPathComponent(".pending-" + UUID().uuidString)
+        let unsafeFolder = folder.appendingPathComponent(".pending-" + UUID().uuidString, isDirectory: true)
+        let unique = Data("synthetic potentially unique copy".utf8)
+        try originalBytes.write(to: duplicate)
+        try unique.write(to: distinct)
+        try originalBytes.write(to: unknown)
         try Data("unrelated synthetic marker".utf8).write(to: unrelated)
-        require(manager.fileExists(atPath: stale.path), "abandoned staging fixture exists")
+        try manager.createSymbolicLink(at: link, withDestinationURL: unrelated)
+        try manager.createDirectory(at: unsafeFolder, withIntermediateDirectories: false)
+        require(manager.fileExists(atPath: duplicate.path), "exact duplicate fixture exists")
         require(try store.load() == old, "valid canonical remains authority during cleanup")
-        require(!manager.fileExists(atPath: stale.path) && manager.fileExists(atPath: unrelated.path),
-                "successful authoritative load removes only abandoned staging")
+        require(!manager.fileExists(atPath: duplicate.path), "ordinary load removes only exact duplicate")
+        let distinctAfterLoad = try Data(contentsOf: distinct)
+        let unknownAfterLoad = try Data(contentsOf: unknown)
+        require(distinctAfterLoad == unique && unknownAfterLoad == originalBytes &&
+                manager.fileExists(atPath: unrelated.path), "ordinary load preserves potentially unique and non-owned evidence")
+        let linkProperties = try link.resourceValues(forKeys: [.isSymbolicLinkKey])
+        let folderProperties = try unsafeFolder.resourceValues(forKeys: [.isDirectoryKey])
+        require(linkProperties.isSymbolicLink == true && folderProperties.isDirectory == true,
+                "ordinary load never removes symlink or directory")
 
         // A corrupt canonical file must neither read an old duplicate nor
         // erase a potentially informative staging copy.
-        try Data("synthetic stale copy".utf8).write(to: stale)
+        try originalBytes.write(to: duplicate)
         let corrupt = Data("not valid JSON".utf8)
         try corrupt.write(to: store.fileURL)
         let legacy = try JSONEncoder().encode(old)
@@ -115,12 +131,14 @@ struct MoriOfflineModelCheck {
             preconditionFailure("corrupt canonical file was silently accepted")
         } catch {}
         require(try Data(contentsOf: store.fileURL) == corrupt, "corrupt canonical remains untouched")
-        require(manager.fileExists(atPath: stale.path), "failed read preserves staging evidence")
+        require(manager.fileExists(atPath: duplicate.path) && manager.fileExists(atPath: distinct.path),
+                "failed read preserves staging evidence")
         require(defaults.object(forKey: MoriConversationStore.legacyKey) != nil, "failed read preserves legacy evidence")
 
         // Restore the synthetic old canonical to isolate an injected failure
         // at the exact product file-synchronization boundary, before rename.
         try originalBytes.write(to: store.fileURL)
+        let pendingBefore = Set(try manager.contentsOfDirectory(atPath: folder.path).filter { $0.hasPrefix(".pending-") })
         var attemptedSync = false
         let failingStore = MoriConversationStore(directory: folder, defaults: defaults, manager: manager,
                                                  synchronizeReplacement: { replacement in
@@ -140,24 +158,81 @@ struct MoriOfflineModelCheck {
         require(try Data(contentsOf: store.fileURL) == originalBytes, "failed synchronization preserves canonical bytes")
         require(defaults.object(forKey: MoriConversationStore.legacyKey) != nil,
                 "failed synchronization does not delete legacy duplicate")
-        let pending = try manager.contentsOfDirectory(atPath: folder.path).filter { $0.hasPrefix(".pending-") }
-        require(pending == [stale.lastPathComponent], "failed save removes only its own new temp; older copy remains")
+        let pendingAfter = Set(try manager.contentsOfDirectory(atPath: folder.path).filter { $0.hasPrefix(".pending-") })
+        require(pendingAfter == pendingBefore, "failed save removes only its own new temp; older evidence remains")
 
         try store.save(next)
+        let newCanonical = try Data(contentsOf: store.fileURL)
         require(try store.load() == next, "real synchronized replacement commits complete history")
-        require(!manager.fileExists(atPath: stale.path) && manager.fileExists(atPath: unrelated.path),
-                "successful commit cleans abandoned staging, not unrelated data")
+        let oldAfterSave = try Data(contentsOf: duplicate)
+        let distinctAfterSave = try Data(contentsOf: distinct)
+        require(oldAfterSave == originalBytes && distinctAfterSave == unique &&
+                manager.fileExists(atPath: unrelated.path), "successful commit preserves distinct staging, not just unrelated data")
         require(defaults.object(forKey: MoriConversationStore.legacyKey) == nil,
                 "legacy duplicate removed only after successful commit")
-        try Data("synthetic stale copy for clear".utf8).write(to: stale)
-        try store.clear()
-        require(try store.load().isEmpty, "explicit clear commits authoritative empty history")
-        require(!manager.fileExists(atPath: stale.path) && manager.fileExists(atPath: unrelated.path),
-                "clear removes abandoned private copies, not other files")
+        let newDuplicate = folder.appendingPathComponent(".pending-" + UUID().uuidString)
+        try newCanonical.write(to: newDuplicate)
+        let afterDuplicateLoad = try store.load()
+        require(afterDuplicateLoad == next && !manager.fileExists(atPath: newDuplicate.path),
+                "new exact canonical duplicate is the only added cleanup candidate")
+
+        // Only explicit confirmation can remove distinct safe app copies.
+        // An unverified reserved entry blocks the whole preflight before
+        // deleting any valid staging or replacing authoritative history.
+        do { _ = try store.clear(); preconditionFailure("unknown staging allowed clear") }
+        catch MoriConversationStore.StorageError.cannotVerifyStaging { require(true, "non-UUID or unsafe staging blocks clear") }
+        let canonicalAfterPreflight = try Data(contentsOf: store.fileURL)
+        let distinctAfterPreflight = try Data(contentsOf: distinct)
+        require(canonicalAfterPreflight == newCanonical && distinctAfterPreflight == unique &&
+                manager.fileExists(atPath: unknown.path), "failed preflight preserves canonical and distinct contents")
+        try manager.removeItem(at: unknown)
+        do { _ = try store.clear(); preconditionFailure("unsafe link allowed clear") }
+        catch MoriConversationStore.StorageError.cannotVerifyStaging { require(true, "unsafe symlink rejected") }
+        require(try Data(contentsOf: unrelated) == Data("unrelated synthetic marker".utf8), "symlink target never touched")
+        try manager.removeItem(at: link)
+        do { _ = try store.clear(); preconditionFailure("unsafe directory allowed clear") }
+        catch MoriConversationStore.StorageError.cannotVerifyStaging { require(true, "unsafe directory rejected") }
+        require(manager.fileExists(atPath: unsafeFolder.path) && manager.fileExists(atPath: distinct.path),
+                "no recursive deletion or partial removal on unsafe preflight")
+        try manager.removeItem(at: unsafeFolder)
+        let failingRemoval = MoriConversationStore(directory: folder, defaults: defaults, manager: manager,
+            removeStaging: { _ in throw InjectedFailure.remove })
+        do { _ = try failingRemoval.clear(); preconditionFailure("blocked staging removal allowed clear") }
+        catch InjectedFailure.remove { require(true, "real explicit remove failure is surfaced") }
+        let canonicalAfterRemovalFailure = try Data(contentsOf: store.fileURL)
+        let distinctAfterRemovalFailure = try Data(contentsOf: distinct)
+        require(canonicalAfterRemovalFailure == newCanonical && distinctAfterRemovalFailure == unique,
+                "failed staging removal does not replace canonical")
+
+        let cleared = try store.clear()
+        let emptyAfterClear = try store.load()
+        require(cleared == .complete && emptyAfterClear.isEmpty, "explicit clear commits authoritative empty history")
+        require(!manager.fileExists(atPath: distinct.path) && !manager.fileExists(atPath: duplicate.path) &&
+                manager.fileExists(atPath: unrelated.path), "clear removes verified own distinct copies, not other files")
         defaults.set(String(decoding: legacy, as: UTF8.self), forKey: MoriConversationStore.legacyKey)
         require(try store.load().isEmpty, "old preference cannot resurrect a confirmed clear")
         require(defaults.object(forKey: MoriConversationStore.legacyKey) == nil,
                 "authoritative cleared file wins over interrupted old preference")
+
+        // Model a late new distinct staging file at the real synchronization
+        // boundary even though the explicit clear preflight saw none.
+        try store.save(next)
+        let lateCopy = folder.appendingPathComponent(".pending-" + UUID().uuidString)
+        let lateStore = MoriConversationStore(directory: folder, defaults: defaults, manager: manager,
+            synchronizeReplacement: { replacement in
+                try unique.write(to: lateCopy)
+                let handle = try FileHandle(forWritingTo: replacement)
+                try handle.synchronize()
+                try handle.close()
+            })
+        let lateClear = try lateStore.clear()
+        require(lateClear == .cleanupUnconfirmed, "late distinct staging is honest incomplete cleanup")
+        let emptyAfterLateClear = try store.load()
+        let remainingLateCopy = try Data(contentsOf: lateCopy)
+        require(emptyAfterLateClear.isEmpty && remainingLateCopy == unique,
+                "committed empty history stays empty despite unconfirmed residue")
+        let retried = try store.clear()
+        require(retried == .complete && !manager.fileExists(atPath: lateCopy.path), "explicit retry confirms late residue removed")
     }
 
     static func main() async throws {

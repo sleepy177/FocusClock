@@ -5,6 +5,268 @@ import CoreGraphics
 /// simulator, real container, or personal records are accessed.
 @main
 struct FocusSessionRecoveryCheck {
+    static func checkHistoryRemovalGate(at now: Date) throws {
+        struct Item: Codable, Identifiable, Equatable { let id: UUID; let title: String }
+        let manager = FileManager.default
+        let suite = "focusclock.synthetic.history-removal." + UUID().uuidString
+        let root = manager.temporaryDirectory.appendingPathComponent(suite, isDirectory: true)
+        guard let defaults = UserDefaults(suiteName: suite) else { preconditionFailure("synthetic removal suite") }
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? manager.removeItem(at: root)
+        }
+        var checks = 0
+        func require(_ value: Bool, _ detail: String) {
+            precondition(value, detail)
+            checks += 1
+        }
+        let store = FocusRecordStore(directory: root, defaults: defaults)
+        var active = FocusWidgetSnapshot.idle
+        active.start(at: now)
+        let id = active.sessionID!
+        let row = Item(id: id, title: "synthetic removable history")
+        let first = FocusWidgetSharedStore.readForMutation(in: defaults)!
+        require(FocusWidgetSharedStore.commit(active, basedOn: first, in: defaults), "real raw active owner committed")
+        let raw = defaults.data(forKey: FocusWidgetSharedStore.snapshotKey)!
+        var ended = active
+        let natural = ended.finish(at: now.addingTimeInterval(45))
+        let event = FocusWidgetPendingCompletion(snapshot: ended, completedNaturally: natural)
+        require(FocusWidgetSharedStore.enqueuePendingCompletion(event, in: defaults) != nil, "exact termination journal accepted")
+        try store.save([row], preserving: nil)
+        let originalHistory = try Data(contentsOf: store.fileURL)
+        let effective = FocusWidgetSharedStore.readForMutation(in: defaults)!
+        require(effective.knownIdle && effective.snapshot.sessionID == id, "effective idle hides still-active raw")
+        require(!effective.mayRemoveHistory(id), "effective idle is not a durable raw retirement")
+        require(!FocusWidgetSharedStore.acknowledgeForHistoryRemoval(id, in: defaults), "refuse delete before idle write")
+        require(defaults.data(forKey: FocusWidgetSharedStore.snapshotKey) == raw, "stale raw owner unchanged")
+        require(FocusWidgetSharedStore.pendingCompletion(for: id, in: defaults)?.id == id, "sole terminal journal retained")
+        require(try Data(contentsOf: store.fileURL) == originalHistory, "user history preserved before actual retirement")
+
+        // Re-open the actual shared preferences and canonical file as a
+        // fresh process would, with no in-memory pending local event.
+        let reopened = UserDefaults(suiteName: suite)!
+        let reopenedStore = FocusRecordStore(directory: root, defaults: reopened)
+        require(try reopenedStore.load(Item.self).values == [row], "restart retains real user row")
+        require(FocusWidgetSharedStore.readForMutation(in: reopened)?.knownIdle == true &&
+                !FocusWidgetSharedStore.acknowledgeForHistoryRemoval(id, in: reopened), "restart cannot remove terminal proof")
+        let recovered = FocusWidgetSharedStore.readForMutation(in: reopened)!
+        require(FocusWidgetSharedStore.commit(event.snapshot.idleAfterOneTimeFocus(), basedOn: recovered, in: reopened),
+                "real raw idle retirement commits before removal")
+        require(FocusWidgetSharedStore.acknowledgeForHistoryRemoval(id, in: reopened), "now exact user deletion is permitted")
+        require(FocusWidgetSharedStore.pendingCompletion(for: id, in: reopened) == nil, "only retired journal removed")
+        try reopenedStore.save([Item](), preserving: nil)
+        require(try reopenedStore.load(Item.self).values.isEmpty, "canonical history deletion commits")
+        let after = FocusWidgetSharedStore.readForMutation(in: reopened)!
+        require(after.knownIdle && after.snapshot.restagedAfterCompletion == true && after.snapshot.sessionID == id,
+                "after deletion raw remains terminal; no resurrected timer")
+
+        // A separate new live owner remains untouched by deleting old A.
+        var newer = after.snapshot
+        newer.start(at: now.addingTimeInterval(50))
+        let newID = newer.sessionID!
+        require(newID != id && FocusWidgetSharedStore.commit(newer, basedOn: after, in: reopened), "new actual owner stored")
+        require(FocusWidgetSharedStore.enqueuePendingCompletion(event, in: reopened) != nil, "older independent journal fixture")
+        let newRaw = reopened.data(forKey: FocusWidgetSharedStore.snapshotKey)!
+        require(FocusWidgetSharedStore.acknowledgeForHistoryRemoval(id, in: reopened), "old record removal allowed under different real owner")
+        require(reopened.data(forKey: FocusWidgetSharedStore.snapshotKey) == newRaw &&
+                FocusWidgetSharedStore.readForMutation(in: reopened)?.snapshot.sessionID == newID, "different live owner exact bytes unchanged")
+        require(!FocusWidgetSharedStore.acknowledgeForHistoryRemoval(newID, in: reopened), "same active raw cannot be erased even without a journal")
+
+        // Same-ID legacy raw end has not yet been restaged. A bare hint
+        // could still recreate the record, so it must not be treated idle.
+        require(FocusWidgetSharedStore.save(ended, in: reopened), "legacy exact ended raw fixture")
+        require(!FocusWidgetSharedStore.acknowledgeForHistoryRemoval(id, in: reopened), "legacy un-restaged end remains blocked")
+        require(FocusWidgetSharedStore.save(ended.idleAfterOneTimeFocus(), in: reopened), "legacy exact restaged raw fixture")
+        require(FocusWidgetSharedStore.acknowledgeForHistoryRemoval(id, in: reopened), "legacy restaged deletion allowed")
+
+        // Neither corruption nor a malformed legacy queue is a known
+        // absence. Preserve the evidence rather than infer a safe deletion.
+        let corrupt = Data([0xff, 0x00])
+        require(FocusWidgetSharedStore.enqueuePendingCompletion(event, in: reopened) != nil, "journal before corrupt raw")
+        reopened.set(corrupt, forKey: FocusWidgetSharedStore.snapshotKey)
+        require(!FocusWidgetSharedStore.acknowledgeForHistoryRemoval(id, in: reopened), "corrupt raw blocks deletion")
+        require(reopened.data(forKey: FocusWidgetSharedStore.snapshotKey) == corrupt &&
+                FocusWidgetSharedStore.pendingCompletion(for: id, in: reopened) != nil, "corrupt raw and terminal proof retained")
+        reopened.removeObject(forKey: FocusWidgetSharedStore.snapshotKey)
+        reopened.set(corrupt, forKey: FocusWidgetSharedStore.pendingCompletionsKey)
+        require(!FocusWidgetSharedStore.acknowledgeForHistoryRemoval(id, in: reopened), "malformed legacy queue is not known absent")
+        require(reopened.data(forKey: FocusWidgetSharedStore.pendingCompletionsKey) == corrupt &&
+                FocusWidgetSharedStore.pendingCompletion(for: id, in: reopened) != nil, "unreadable old queue and exact new journal retained")
+        reopened.removeObject(forKey: FocusWidgetSharedStore.pendingCompletionsKey)
+        require(FocusWidgetSharedStore.acknowledgeForHistoryRemoval(id, in: reopened), "legitimate missing raw with known queue allows deletion")
+        require(!FocusWidgetSharedStore.acknowledgeForHistoryRemoval(id, in: nil), "unavailable shared store never proves deletion")
+        print("Host history removal raw-owner gate: \(checks) real Foundation storage/reopened-state checks, interrupted idle, distinct owner, legacy and corrupt evidence; no user data.")
+    }
+
+    static func checkPortableDataAndRedundantStaging(at now: Date) throws {
+        struct RecordFixture: Codable, Identifiable {
+            let id: UUID; let title: String; let mode: String
+            let durationSeconds: Int; let colorHex: String; let completedAt: Date
+            let plannedSeconds: Int?; let wasInterrupted: Bool?
+            let taskID: UUID?; let taskTitleSnapshot: String?
+            let stateRaw: String; let healthCanary: String
+        }
+        struct TaskFixture: Codable, Identifiable {
+            let id: UUID; let title: String
+            let category: String?; let priority: String?; let estimatedMinutes: Int?
+            let dueDate: Date?; let isCompleted: Bool?; let createdAt: Date?
+            let mode: String?; let colorHex: String?; let cognitiveLoad: String?
+        }
+        let manager = FileManager.default
+        let name = "focusclock.synthetic.portable." + UUID().uuidString
+        let root = manager.temporaryDirectory.appendingPathComponent(name, isDirectory: true)
+        guard let defaults = UserDefaults(suiteName: name) else { preconditionFailure("synthetic portable suite") }
+        defer {
+            defaults.removePersistentDomain(forName: name)
+            try? manager.removeItem(at: root)
+        }
+        var checks = 0
+        func require(_ value: Bool, _ detail: String) {
+            precondition(value, detail)
+            checks += 1
+        }
+        let recordDirectory = root.appendingPathComponent("records", isDirectory: true)
+        let taskDirectory = root.appendingPathComponent("tasks", isDirectory: true)
+        let recordStore = FocusRecordStore(directory: recordDirectory, defaults: defaults)
+        let taskStore = FocusRecordStore(directory: taskDirectory, defaults: defaults,
+            legacyPreferenceKey: FocusRecordStore.taskLegacyKey, fileStem: "tasks-v1", damagedStem: "tasks-unreadable-v1")
+        let taskID = UUID()
+        let session = RecordFixture(id: UUID(), title: "synthetic 专注 / focus", mode: "countdown", durationSeconds: 900,
+            colorHex: "123456", completedAt: now, plannedSeconds: 1500, wasInterrupted: true,
+            taskID: taskID, taskTitleSnapshot: "synthetic task", stateRaw: "synthetic-mixed-state-secret",
+            healthCanary: "synthetic-health-secret")
+        let modern = TaskFixture(id: taskID, title: "synthetic task", category: "synthetic category", priority: "high",
+            estimatedMinutes: 25, dueDate: now.addingTimeInterval(60), isCompleted: false, createdAt: now,
+            mode: "countdown", colorHex: "123456", cognitiveLoad: "synthetic-cognitive-secret")
+        let legacy = TaskFixture(id: UUID(), title: "synthetic legacy task", category: nil, priority: nil,
+            estimatedMinutes: nil, dueDate: nil, isCompleted: nil, createdAt: nil, mode: nil, colorHex: nil, cognitiveLoad: nil)
+        try recordStore.save([session], preserving: nil)
+        try taskStore.save([modern, legacy], preserving: nil)
+        let recordBytes = try Data(contentsOf: recordStore.fileURL)
+        let taskBytes = try Data(contentsOf: taskStore.fileURL)
+        require(String(decoding: recordBytes, as: UTF8.self).contains("synthetic-mixed-state-secret"), "legacy mixed source actual fixture")
+        require(String(decoding: taskBytes, as: UTF8.self).contains("synthetic-cognitive-secret"), "excluded task property actual fixture")
+
+        let redundant = recordDirectory.appendingPathComponent(".pending-" + UUID().uuidString)
+        let distinct = recordDirectory.appendingPathComponent(".pending-" + UUID().uuidString)
+        let manual = recordDirectory.appendingPathComponent(".pending-manual")
+        let original = recordDirectory.appendingPathComponent("records-unreadable-v1.json")
+        let symlink = recordDirectory.appendingPathComponent(".pending-" + UUID().uuidString)
+        let folder = recordDirectory.appendingPathComponent(".pending-" + UUID().uuidString, isDirectory: true)
+        let unique = Data("synthetic distinct recovery evidence".utf8)
+        try recordBytes.write(to: redundant)
+        try unique.write(to: distinct)
+        try recordBytes.write(to: manual)
+        try recordBytes.write(to: original)
+        try manager.createSymbolicLink(at: symlink, withDestinationURL: original)
+        try manager.createDirectory(at: folder, withIntermediateDirectories: false)
+        // Decode the production allowlisted types directly from stored
+        // bytes, not from model properties that might invent a legacy date.
+        let exportedSessions = try recordStore.verifiedValuesForExport(FocusPortableDataExport.Session.self)
+        let exportedTasks = try taskStore.verifiedValuesForExport(FocusPortableDataExport.Task.self)
+        require(exportedSessions.count == 1 && exportedSessions[0].id == session.id, "actual saved focus identity")
+        require(exportedTasks.count == 2 && exportedTasks[0].id == taskID, "all actual modern and legacy tasks included")
+        require(exportedTasks[1].createdAt == nil && exportedTasks[1].estimatedMinutes == nil &&
+                exportedTasks[1].isCompleted == nil, "old missing data never fabricated")
+        let portable = FocusPortableDataExport(exportedAt: now, focusRecords: exportedSessions, tasks: exportedTasks)
+        let bytes = try portable.encoded()
+        let json = try JSONSerialization.jsonObject(with: bytes) as! [String: Any]
+        require(Set(json.keys) == Set(["schemaVersion", "dateEncoding", "exportedAt", "focusRecords", "tasks"]),
+                "portable schema has only explicit top-level keys")
+        require(json["schemaVersion"] as? Int == 1 && json["dateEncoding"] as? String == "unixMilliseconds", "versioned unambiguous timestamp encoding")
+        let records = json["focusRecords"] as! [[String: Any]]
+        let tasks = json["tasks"] as! [[String: Any]]
+        require(Set(records[0].keys) == Set(["id","title","mode","durationSeconds","colorHex","completedAt",
+            "plannedSeconds","wasInterrupted","taskID","taskTitleSnapshot"]), "exact ordinary focus field allowlist")
+        require(Set(tasks[0].keys) == Set(["id","title","category","priority","estimatedMinutes","dueDate",
+            "isCompleted","createdAt","mode","colorHex"]), "exact ordinary task field allowlist")
+        require(Set(tasks[1].keys) == Set(["id","title"]), "legacy absent metadata stays absent")
+        require(records[0]["title"] as? String == session.title && tasks[0]["category"] as? String == modern.category,
+                "disclosed user-authored Unicode text preserved")
+        let stamp = (records[0]["completedAt"] as! NSNumber).doubleValue
+        require(abs(stamp - now.timeIntervalSince1970 * 1000) < 0.01, "actual timestamp preserved in Unix milliseconds")
+        let output = String(decoding: bytes, as: UTF8.self)
+        require(!output.contains("synthetic-mixed-state-secret") && !output.contains("synthetic-health-secret") &&
+                !output.contains("synthetic-cognitive-secret"), "actual legacy mixed and subjective fields absent from export")
+        let recordsAfterExport = try Data(contentsOf: recordStore.fileURL)
+        let tasksAfterExport = try Data(contentsOf: taskStore.fileURL)
+        require(recordsAfterExport == recordBytes && tasksAfterExport == taskBytes,
+                "export reads only, does not re-encode real history")
+        require(manager.fileExists(atPath: redundant.path), "export preparation never cleans or stages a file")
+        require(!manager.fileExists(atPath: root.appendingPathComponent("Zhixu-Focus-Tasks.json").path),
+                "portable encoding produces bytes only, no user file")
+
+        // Ordinary complete canonical load may remove only the demonstrably
+        // identical own staging copy, not recovery originals or unique data.
+        _ = try recordStore.load(RecordFixture.self)
+        require(!manager.fileExists(atPath: redundant.path), "exact canonical duplicate staging cleaned")
+        let distinctBytes = try Data(contentsOf: distinct)
+        let preservedOriginal = try Data(contentsOf: original)
+        let preservedManual = try Data(contentsOf: manual)
+        require(distinctBytes == unique && preservedOriginal == recordBytes && preservedManual == recordBytes,
+                "distinct, recovery and non-UUID copies preserved")
+        let linkValues = try symlink.resourceValues(forKeys: [.isSymbolicLinkKey])
+        let folderValues = try folder.resourceValues(forKeys: [.isDirectoryKey])
+        require(linkValues.isSymbolicLink == true && folderValues.isDirectory == true, "symlink and directory staging untouched")
+
+        let partial = Data("[null]".utf8)
+        try partial.write(to: recordStore.fileURL)
+        let damagedStaging = recordDirectory.appendingPathComponent(".pending-" + UUID().uuidString)
+        try partial.write(to: damagedStaging)
+        let partialLoad = try recordStore.load(RecordFixture.self)
+        require(partialLoad.damaged != nil && manager.fileExists(atPath: damagedStaging.path),
+                "partial canonical never justifies cleanup")
+        do {
+            _ = try recordStore.verifiedValuesForExport(FocusPortableDataExport.Session.self)
+            preconditionFailure("partial export accepted")
+        } catch FocusRecordStore.StorageError.incompleteExport { checks += 1 }
+        let partialAfterExport = try Data(contentsOf: recordStore.fileURL)
+        let stagingAfterExport = try Data(contentsOf: damagedStaging)
+        require(partialAfterExport == partial && stagingAfterExport == partial,
+                "failed export keeps malformed source and staging")
+
+        defaults.set(String(decoding: recordBytes, as: UTF8.self), forKey: FocusRecordStore.legacyKey)
+        let corrupted = Data([0xff, 0xfe])
+        try corrupted.write(to: recordStore.fileURL)
+        do {
+            _ = try recordStore.verifiedValuesForExport(FocusPortableDataExport.Session.self)
+            preconditionFailure("corrupt canonical export fell back to old preference")
+        } catch FocusRecordStore.StorageError.invalidText { checks += 1 }
+        require(try Data(contentsOf: recordStore.fileURL) == corrupted, "corrupt canonical preserved")
+
+        // An ambiguous replacement path must not be opened as an export.
+        // The synthetic target is valid JSON and the legitimate legacy
+        // preference also exists; neither justifies following the link.
+        try manager.removeItem(at: recordStore.fileURL)
+        let linkedTarget = root.appendingPathComponent("synthetic-export-link-target.json")
+        try recordBytes.write(to: linkedTarget)
+        try manager.createSymbolicLink(at: recordStore.fileURL, withDestinationURL: linkedTarget)
+        do {
+            _ = try recordStore.verifiedValuesForExport(FocusPortableDataExport.Session.self)
+            preconditionFailure("linked canonical export accepted")
+        } catch FocusRecordStore.StorageError.invalidText { checks += 1 }
+        require(try Data(contentsOf: linkedTarget) == recordBytes, "export refused linked target and left it unchanged")
+        try manager.removeItem(at: recordStore.fileURL)
+        try manager.createDirectory(at: recordStore.fileURL, withIntermediateDirectories: false)
+        do {
+            _ = try recordStore.verifiedValuesForExport(FocusPortableDataExport.Session.self)
+            preconditionFailure("directory canonical export accepted")
+        } catch FocusRecordStore.StorageError.invalidText { checks += 1 }
+        require(try recordStore.fileURL.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true,
+                "export refused directory and left it unchanged")
+        let legacyDirectory = root.appendingPathComponent("legacy-export", isDirectory: true)
+        let legacyStore = FocusRecordStore(directory: legacyDirectory, defaults: defaults)
+        let legacyExport = try legacyStore.verifiedValuesForExport(FocusPortableDataExport.Session.self)
+        require(legacyExport.first?.id == session.id &&
+                !manager.fileExists(atPath: legacyStore.fileURL.path) &&
+                defaults.string(forKey: FocusRecordStore.legacyKey) == String(decoding: recordBytes, as: UTF8.self),
+                "valid legacy export reads without migration or deletion")
+        defaults.removeObject(forKey: FocusRecordStore.legacyKey)
+        require(try legacyStore.verifiedValuesForExport(FocusPortableDataExport.Session.self).isEmpty,
+                "legitimate missing canonical and legacy exports an empty collection")
+        print("Host portable data and exact duplicate staging: \(checks) actual allowlisted JSON, read-only legacy/corrupt handling, private exclusions and independently proven redundant-file checks.")
+    }
+
     static func checkDisplayedWidgetStart(at now: Date) throws {
         let suite = "focusclock.synthetic.widget-start." + UUID().uuidString
         guard let defaults = UserDefaults(suiteName: suite) else { preconditionFailure("synthetic start suite") }
@@ -994,6 +1256,8 @@ struct FocusSessionRecoveryCheck {
             let suite = "focusclock-history-host-" + UUID().uuidString
             guard let defaults = UserDefaults(suiteName: suite) else { preconditionFailure("test defaults unavailable") }
             defer { defaults.removePersistentDomain(forName: suite) }
+            try checkHistoryRemovalGate(at: now)
+            try checkPortableDataAndRedundantStaging(at: now)
             try checkDisplayedWidgetStart(at: now)
             try checkIndependentPlans(at: now, defaults: defaults)
             try checkCompletionJournal(at: now, defaults: defaults)
@@ -1030,11 +1294,12 @@ struct FocusSessionRecoveryCheck {
             precondition(defaults.object(forKey: MoriConversationStore.legacyKey) == nil)
             // Explicit clear must remove abandoned private staging copies
             // and commit an authoritative empty file; unrelated app files stay.
-            let pending = store.fileURL.deletingLastPathComponent().appendingPathComponent(".pending-synthetic")
+            let pending = store.fileURL.deletingLastPathComponent().appendingPathComponent(".pending-" + UUID().uuidString)
             let unrelated = store.fileURL.deletingLastPathComponent().appendingPathComponent("unrelated-test-marker")
             try Data("temporary synthetic".utf8).write(to: pending)
             try Data("not history".utf8).write(to: unrelated)
-            try store.clear()
+            let clearOutcome = try store.clear()
+            precondition(clearOutcome == .complete)
             precondition(!fm.fileExists(atPath: pending.path) && fm.fileExists(atPath: unrelated.path))
             defaults.set(legacy, forKey: MoriConversationStore.legacyKey)
             let cleared = try store.load()

@@ -409,6 +409,19 @@ struct FocusWidgetMutationRead {
     }
 
     var knownIdle: Bool { wasStored && !snapshot.isRunning && !snapshot.isPaused }
+
+    /// Effective idle may exist only because a pending journal hides the
+    /// still-active raw clock. Deleting history must not remove that last
+    /// evidence of the terminal ID before raw storage has truly retired it.
+    func mayRemoveHistory(_ id: UUID) -> Bool {
+        guard let originalData else { return true } // a verified first-use absence
+        guard let raw = try? JSONDecoder().decode(FocusWidgetSnapshot.self, from: originalData),
+              raw.hasUsableClock else { return false }
+        guard raw.sessionID == id else { return true }
+        return !raw.isRunning && !raw.isPaused && raw.sessionCompletedAt != nil
+            && raw.restagedAfterCompletion == true
+    }
+
     func mayRetireActivity(_ id: UUID) -> Bool {
         guard wasStored else { return false }
         if snapshot.isRunning || snapshot.isPaused {
@@ -582,6 +595,32 @@ enum FocusWidgetSharedStore {
             .flatMap { try? JSONDecoder().decode([FocusWidgetPendingCompletion].self, from: $0) } ?? []
         return ids.allSatisfy { defaults.object(forKey: pendingCompletionKeyPrefix + $0.uuidString) == nil }
             && legacyRemaining.allSatisfy { !ids.contains($0.id) }
+    }
+
+    /// The user is explicitly deleting an already committed history row.
+    /// Do not drop its journal while the same raw timer can still resurrect
+    /// after process exit. An unknown old queue is not verified absent.
+    @discardableResult
+    static func acknowledgeForHistoryRemoval(_ id: UUID) -> Bool {
+        acknowledgeForHistoryRemoval(id, in: storageDefaults)
+    }
+
+    @discardableResult
+    static func acknowledgeForHistoryRemoval(_ id: UUID, in defaults: UserDefaults?) -> Bool {
+        guard let defaults, let before = readForMutation(in: defaults),
+              before.mayRemoveHistory(id), readableLegacyQueue(in: defaults) else { return false }
+        guard acknowledgePendingCompletions([id], in: defaults) else { return false }
+        // Even if acknowledgement succeeded, retain the real history row
+        // if a later read no longer proves the raw owner is retired.
+        return readForMutation(in: defaults)?.mayRemoveHistory(id) == true
+            && readableLegacyQueue(in: defaults)
+    }
+
+    private static func readableLegacyQueue(in defaults: UserDefaults) -> Bool {
+        guard let stored = defaults.object(forKey: pendingCompletionsKey) else { return true }
+        guard let data = stored as? Data,
+              (try? JSONDecoder().decode([FocusWidgetPendingCompletion].self, from: data)) != nil else { return false }
+        return true
     }
 
     static func clearPendingCompletions() {

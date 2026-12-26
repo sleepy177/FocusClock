@@ -2,6 +2,7 @@ import SwiftUI
 import Combine
 import PhotosUI
 import WidgetKit
+import UniformTypeIdentifiers
 
 #if canImport(UIKit)
 import UIKit
@@ -191,6 +192,14 @@ struct L10n {
     var confirmEnd: String { t(zh: "确认结束", en: "Confirm", ko: "종료 확인", ja: "終了を確認", ru: "Точно?") }
     var recordStorageWarning: String { t(zh: "知序数据暂时无法保存", en: "Zhixu data temporarily unavailable", ko: "집중 데이터를 일시적으로 저장할 수 없습니다", ja: "集中データを一時的に保存できません", ru: "Данные фокуса временно недоступны") }
     var recordStorageMessage: String { t(zh: "原有任务与记录不会被覆盖。开始、暂停或继续只有保存成功后才生效；存储恢复后可再次操作。若本次结束还未保存，请先保留应用并重试。", en: "Existing tasks and records will not be overwritten. Start, pause or resume takes effect only after saving succeeds; retry when storage is available. If this session's end is not yet saved, keep the app open and retry.", ko: "기존 기록은 덮어쓰지 않습니다. 시작, 일시 정지 또는 재개는 저장이 성공한 뒤에만 반영됩니다. 저장소가 복구되면 다시 시도하세요. 종료 기록을 저장하지 못했다면 앱을 열어 둔 채 재시도하세요.", ja: "既存の記録は上書きされません。開始・一時停止・再開は保存に成功してから反映されます。保存領域が回復したら再試行してください。終了記録が未保存の場合はアプリを開いたまま再試行してください。", ru: "Существующие записи не будут перезаписаны. Запуск, пауза и возобновление вступают в силу только после сохранения. Повторите попытку, когда хранилище станет доступно. Если завершение сеанса ещё не сохранено, оставьте приложение открытым и повторите попытку.") }
+    var recordRemovalBlockedTitle: String { t(zh: "未能确认删除记录", en: "Record deletion not confirmed", ko: "기록 삭제를 확인하지 못했습니다", ja: "記録の削除を確認できません", ru: "Удаление записи не подтверждено") }
+    var recordRemovalBlockedMessage: String { t(
+        zh: "旧计时的结束或记录保存还未得到确认。为避免删除的记录重新出现，知序保留了这条记录。请先重试同步，再次选择删除。",
+        en: "The earlier timer's end or the record write could not be verified. To prevent a deleted record from returning, Zhixu kept this record. Retry synchronization, then choose Delete again.",
+        ko: "이전 타이머 종료 또는 기록 저장을 확인하지 못했습니다. 삭제된 기록이 다시 나타나지 않도록 이 기록을 유지했습니다. 동기화를 재시도한 뒤 삭제를 다시 선택하세요.",
+        ja: "以前のタイマーの終了または記録の保存を確認できませんでした。削除した記録が復活しないように、この記録を保持しました。同期を再試行してから、もう一度削除を選んでください。",
+        ru: "Не удалось подтвердить завершение прежнего таймера или сохранение записи. Чтобы удалённая запись не появилась снова, Zhixu сохранил её. Повторите синхронизацию, затем снова выберите удаление."
+    ) }
     var recordStorageRetry: String { t(zh: "重试", en: "Retry", ko: "다시 시도", ja: "再試行", ru: "Повторить") }
     var adjustDuration: String { t(zh: "调节倒计时时长", en: "Adjust Duration", ko: "시간 조절", ja: "時間を調整", ru: "Длительность") }
     var done: String { t(zh: "完成", en: "Done", ko: "완료", ja: "完了", ru: "Готово") }
@@ -452,6 +461,36 @@ struct L10n {
         ja: "集中記録、タスク、設定は端末内に保存されます。タスク名やタイマーはシステムのウィジェットとライブアクティビティに表示される場合があり、機密情報はシステムのプライバシー設定に従います。Moriはこれらの記録をオンラインサービスへ自動送信しません。集中とタスクの記録はシステムのバックアップ方式を維持し、個別に削除できます。",
         ru: "Записи фокуса, задачи и настройки хранятся на устройстве. Названия задач и таймеры могут отображаться в системных виджетах и Live Activities; чувствительные сведения следуют системным настройкам приватности. Mori не отправляет эти записи в сетевые сервисы автоматически. Записи фокуса и задач используют системное резервное копирование; отдельные задачи и сеансы можно удалить."
     ) }
+    var privacyRecoveryCopies: String { t(
+        zh: "为避免丢失旧数据，无法核实的恢复原件会保留在本机。逐条删除不会删除这些恢复原件或以前的系统备份。背景照片是本机处理后的副本，也可能随系统备份保存。",
+        en: "Unverified recovery originals stay on this device to avoid losing older data. Deleting an individual record does not erase those originals or earlier system backups. Local background photo copies may also be included in system backups.",
+        ko: "이전 데이터 손실을 막기 위해 확인되지 않은 복구 원본은 기기에 보관합니다. 개별 기록을 삭제해도 이 원본이나 이전 시스템 백업은 지워지지 않습니다. 기기 내 배경 사진 사본도 시스템 백업에 포함될 수 있습니다.",
+        ja: "古いデータの消失を防ぐため、確認できない復旧用の原本は端末内に保持します。個別の記録を削除しても、その原本や過去のバックアップは削除されません。端末内の背景写真のコピーもシステムバックアップに含まれる場合があります。",
+        ru: "Непроверенные исходники восстановления остаются на устройстве, чтобы не потерять старые данные. Удаление отдельной записи не стирает эти исходники или прежние резервные копии. Локальные копии фоновых фотографий также могут входить в резервные копии системы."
+    ) }
+    var dataExportTitle: String { t(zh: "导出专注记录与任务", en: "Export focus records and tasks", ko: "집중 기록 및 작업 내보내기", ja: "集中記録とタスクをエクスポート", ru: "Экспорт записей фокуса и задач") }
+    var dataExportScope: String { t(
+        zh: "导出当前已保存的专注记录、任务名称与分类、时间及普通任务属性（JSON）。不包含健康数据、状态或思考负荷值、Mori 对话、照片、设置和恢复原件。这不是完整备份。你填写的文字可能含有私人信息；保存位置由你选择，如选择云盘可能同步，知序不会自动上传。",
+        en: "Export saved focus records, task names and categories, times and ordinary task details as JSON. Health data, readiness and cognitive-load values, Mori chats, photos, settings and recovery originals are excluded. This is not a full backup. Your own text may be private; you choose where to save it, and a cloud location may sync it. Zhixu does not upload it automatically.",
+        ko: "저장된 집중 기록, 작업 이름과 분류, 시간 및 일반 작업 속성을 JSON으로 내보냅니다. 건강 데이터, 상태 및 인지 부하 값, Mori 대화, 사진, 설정과 복구 원본은 제외됩니다. 전체 백업이 아닙니다. 직접 입력한 글에는 개인 정보가 있을 수 있습니다. 저장 위치를 직접 선택하며 클라우드를 선택하면 동기화될 수 있습니다. Zhixu는 자동으로 업로드하지 않습니다.",
+        ja: "保存済みの集中記録、タスク名と分類、時間および通常のタスク属性をJSONで書き出します。健康データ、状態・思考負荷の値、Moriの会話、写真、設定、復旧用原本は含みません。完全なバックアップではありません。入力した文章に個人情報が含まれる場合があります。保存先は自分で選び、クラウドを選ぶと同期される場合があります。知序は自動アップロードしません。",
+        ru: "Экспорт сохранённых записей фокуса, названий и категорий задач, времени и обычных свойств задач в JSON. Данные здоровья, оценки состояния и нагрузки, чаты Mori, фото, настройки и исходники восстановления исключены. Это не полная резервная копия. Введённый вами текст может быть личным; вы выбираете место сохранения. Облачное хранилище может синхронизировать файл. Zhixu не загружает его автоматически."
+    ) }
+    var dataExportUnavailable: String { t(
+        zh: "暂时无法完整读取已保存的数据，未准备导出。原记录保留，请稍后重试。",
+        en: "Saved data could not be read in full, so no export was prepared. Your records are retained. Try again later.",
+        ko: "저장된 데이터를 모두 읽지 못해 내보내기를 준비하지 않았습니다. 기록은 유지됩니다. 잠시 후 다시 시도하세요.",
+        ja: "保存済みのデータを完全に読み込めなかったため、書き出しを準備しませんでした。記録は保持されています。後で再試行してください。",
+        ru: "Не удалось полностью прочитать сохранённые данные, поэтому экспорт не подготовлен. Записи сохранены. Повторите позже."
+    ) }
+    var dataExportFailed: String { t(
+        zh: "系统未确认文件保存成功。原记录不受影响，可重新选择位置。",
+        en: "The system did not confirm that the file was saved. Your records are unchanged; you can choose a location again.",
+        ko: "시스템에서 파일 저장 성공을 확인하지 못했습니다. 기존 기록은 변경되지 않았으며 저장 위치를 다시 선택할 수 있습니다.",
+        ja: "ファイルの保存成功をシステムが確認できませんでした。元の記録に変更はありません。保存先を再選択できます。",
+        ru: "Система не подтвердила сохранение файла. Записи не изменены, можно снова выбрать место."
+    ) }
+    var dataExportSaved: String { t(zh: "已保存导出副本", en: "Export copy saved", ko: "내보내기 사본 저장됨", ja: "書き出したコピーを保存しました", ru: "Экспортная копия сохранена") }
     var privacyHealthControl: String { t(
         zh: "你可以在 Mori 健康卡片停止知序读取，也可在 Apple 健康的应用访问设置撤销系统权限。知序不删除 Apple 健康中的原始记录；不授权不影响专注、任务和记录。当前健康读取及其推断不再写入新的专注记录或普通偏好。较早版本可能保留粗略状态值或早期备份，现有历史不会被自动删除；知序无法确认或删除以前的系统备份。",
         en: "Stop Zhixu from reading Health in Mori's health cards, or revoke system access in Apple Health's app access settings. Zhixu does not delete original Apple Health records. Declining does not block focus, tasks or records. Current Health readings and estimates are not added to new focus records or ordinary preferences. Earlier versions may have stored a coarse readiness value or included it in backups. Existing history is not erased automatically; Zhixu cannot verify or remove earlier system backups.",
@@ -461,13 +500,20 @@ struct L10n {
     ) }
     var moriInvalidEndpoint: String { t(zh: "请先填写有效的 HTTPS 服务地址。", en: "Enter a valid HTTPS service URL first.", ko: "유효한 HTTPS 서비스 주소를 입력하세요.", ja: "有効な HTTPS サービスURLを入力してください。", ru: "Сначала введите действительный HTTPS-адрес сервиса.") }
     var moriHistoryTitle: String { t(zh: "本机对话记录", en: "Local conversation history", ko: "기기 내 대화 기록", ja: "端末内の会話履歴", ru: "Локальная история") }
-    var moriHistoryHint: String { t(zh: "本机记录使用系统文件保护，新记录设置为不进入系统备份。已发送到服务的内容或之前存在的备份不会随本机清除而删除。", en: "Local history uses system file protection; new records are marked to be excluded from system backups. Clearing this device does not erase sent content or earlier backups.", ko: "기기 내 기록은 시스템 파일 보호를 사용하며 새 기록은 시스템 백업에서 제외됩니다. 이미 전송된 내용이나 이전 백업은 삭제되지 않습니다.", ja: "端末内履歴はシステムのファイル保護を使用し、新規記録はバックアップ対象外に設定します。送信済み内容や古いバックアップは端末の削除では消えません。", ru: "Локальная история использует системную защиту файлов; новые записи исключаются из резервных копий. Очистка устройства не удаляет отправленные данные и прежние копии.") }
+    var moriHistoryHint: String { t(zh: "本机记录使用系统文件保护，新记录设置为不进入系统备份。可能独有的旧暂存会保留，只有你确认清除时才尝试删除安全的本机副本。已发送到服务的内容或之前存在的备份不会随本机清除而删除。", en: "Local history uses system file protection; new records are marked to be excluded from system backups. Potentially unique staging copies are retained unless you confirm local clearing. Clearing this device does not erase sent content or earlier backups.", ko: "기기 내 기록은 시스템 파일 보호를 사용하며 새 기록은 시스템 백업에서 제외되도록 설정됩니다. 고유 데이터일 수 있는 임시 사본은 기기 내 삭제를 확인하기 전까지 유지합니다. 전송된 내용이나 이전 백업은 삭제되지 않습니다.", ja: "端末内履歴はシステムのファイル保護を使用し、新規記録はバックアップ対象外に設定します。固有のデータを含む可能性がある一時コピーは、端末内の削除を確認するまで保持します。送信済み内容や古いバックアップは削除されません。", ru: "Локальная история использует системную защиту файлов; новые записи помечены для исключения из резервных копий. Возможно уникальные временные копии сохраняются до вашего подтверждения очистки. Очистка устройства не удаляет отправленные данные и прежние копии.") }
     var moriHistoryClear: String { t(zh: "清除本机对话", en: "Clear local history", ko: "기기 내 대화 삭제", ja: "端末内履歴を削除", ru: "Очистить историю") }
     var moriHistoryClearTitle: String { t(zh: "清除本机 Mori 对话？", en: "Clear Mori history on this device?", ko: "이 기기의 Mori 대화를 삭제할까요?", ja: "この端末の Mori 履歴を削除しますか？", ru: "Очистить историю Mori на устройстве?") }
     var moriHistoryClearMessage: String { t(zh: "删除本机已保存的 Mori 消息和当前未发送草稿，不能撤销。不会影响专注记录、任务、健康数据、角色颜色或在线授权，也不会删除服务端已有内容及以前的系统备份。", en: "Permanently remove Mori messages saved here and the unsent draft. Focus records, tasks, Health data, avatar color and online permission stay unchanged. This cannot erase service-side copies or earlier system backups.", ko: "기기에 저장된 Mori 메시지와 미전송 초안을 복구할 수 없게 삭제합니다. 집중·과제·건강·캐릭터 색상과 온라인 권한은 유지되며 서버 복사본과 이전 백업은 삭제되지 않습니다.", ja: "この端末の Mori メッセージと未送信の下書きを元に戻せない形で削除します。集中記録、タスク、健康データ、色、オンライン許可は変わりません。サーバー上の内容や以前のバックアップは削除されません。", ru: "Безвозвратно удалить сохранённые здесь сообщения Mori и черновик. Записи фокуса, задачи, здоровье, цвет и онлайн-разрешение сохранятся. Серверные копии и прежние резервные копии не удаляются.") }
     var moriHistoryUnavailable: String { t(zh: "本机对话暂时无法读取，原记录未覆盖；请重试。", en: "Local history is temporarily unreadable. Existing records were not overwritten; retry.", ko: "기록을 읽을 수 없습니다. 기존 기록은 유지됩니다. 다시 시도하세요.", ja: "端末内履歴を読み込めません。既存記録は上書きしていません。再試行してください。", ru: "История временно недоступна. Прежние записи не перезаписаны; повторите попытку.") }
     var moriHistorySaveFailed: String { t(zh: "本机对话暂未保存，请重试；当前内容仍保留。", en: "Local history has not been saved yet; retry. Current contents are retained.", ko: "기록이 아직 저장되지 않았습니다. 현재 내용은 유지됩니다. 다시 시도하세요.", ja: "端末内に保存できていません。現在の内容は保持しています。再試行してください。", ru: "История пока не сохранена; повторите попытку. Текущее содержимое сохранено в памяти.") }
     var moriHistoryClearFailed: String { t(zh: "未能确认本机清除，请重试；当前记录未主动抹去。", en: "Local deletion was not confirmed. Retry; current records have not been deliberately discarded.", ko: "로컬 삭제를 확인하지 못했습니다. 다시 시도하세요. 현재 기록은 의도적으로 지워지지 않았습니다.", ja: "端末内の削除を確認できませんでした。再試行してください。現在の記録を意図的に消去していません。", ru: "Локальное удаление не подтверждено. Повторите попытку; текущие записи не были намеренно отброшены.") }
+    var moriHistoryClearResidue: String { t(
+        zh: "此前确认的本机对话已清空，但未能确认旧暂存副本已全部清除。可再次确认清除；知序不会自动恢复已清空的消息。",
+        en: "The previously confirmed local history was cleared, but removal of every staging copy could not be confirmed. You can confirm clearing again; Zhixu will not restore the cleared messages automatically.",
+        ko: "이전에 삭제를 확인한 기기 내 기록은 지웠지만 모든 임시 사본 삭제를 확인하지 못했습니다. 삭제를 다시 확인할 수 있으며 지운 메시지를 자동으로 복원하지 않습니다.",
+        ja: "以前に確認した端末内の履歴は削除しましたが、すべての一時コピーが削除されたか確認できませんでした。もう一度削除を確認できます。消去したメッセージを自動復元することはありません。",
+        ru: "Ранее подтверждённая локальная история очищена, но удаление всех временных копий не подтверждено. Можно снова подтвердить очистку; сообщения автоматически не восстановятся."
+    ) }
     var moriHistoryRetry: String { t(zh: "重试", en: "Retry", ko: "다시 시도", ja: "再試行", ru: "Повторить") }
     var moriHistoryEmpty: String { t(zh: "暂无本机对话记录", en: "No local conversation history", ko: "기기 내 대화 기록 없음", ja: "端末内の会話履歴なし", ru: "Локальная история пуста") }
     var moriAIConsentAgree: String { t(zh: "同意并发送", en: "Allow and send", ko: "허용하고 보내기", ja: "許可して送信", ru: "Разрешить и отправить") }
@@ -776,6 +822,94 @@ struct SessionRecord: Identifiable, Codable, Equatable {
         stateRaw = try c.decodeIfPresent(String.self, forKey: .stateRaw)
         taskID = try c.decodeIfPresent(UUID.self, forKey: .taskID)
         taskTitleSnapshot = try c.decodeIfPresent(String.self, forKey: .taskTitleSnapshot)
+    }
+}
+
+/// An in-memory export document, not an import/migration or internal file.
+/// SwiftUI supplies the system Files destination only after a user's choice.
+private struct FocusDataExportDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [.json] }
+    let bytes: Data
+
+    init(bytes: Data) { self.bytes = bytes }
+
+    init(configuration: ReadConfiguration) throws {
+        // No import entry point or restoration is promised by this export.
+        throw CocoaError(.fileReadUnknown)
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: bytes)
+    }
+}
+
+private struct FocusDataExportControl: View {
+    let l10n: L10n
+    let active: Bool
+    let prepare: () throws -> FocusDataExportDocument
+    @State private var document: FocusDataExportDocument?
+    @State private var showingExporter = false
+    @State private var outcome: Outcome?
+
+    private enum Outcome { case unavailable, failed, saved }
+
+    private var outcomeText: String? {
+        switch outcome {
+        case .unavailable: return l10n.dataExportUnavailable
+        case .failed: return l10n.dataExportFailed
+        case .saved: return l10n.dataExportSaved
+        case nil: return nil
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            Text(l10n.dataExportScope)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Button {
+                guard active, document == nil, !showingExporter else { return }
+                outcome = nil
+                do {
+                    document = try prepare()
+                    showingExporter = true
+                } catch {
+                    document = nil
+                    outcome = .unavailable
+                }
+            } label: {
+                Label(l10n.dataExportTitle, systemImage: "square.and.arrow.up")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.primary)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!active || showingExporter || document != nil)
+            .accessibilityIdentifier("settings.data.export.records-tasks")
+            .accessibilityHint(l10n.dataExportScope)
+            if let outcomeText {
+                Text(outcomeText)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        // This API explicitly supports cancellation from iOS/iPadOS 17.
+        // The app only supplies memory; it never stages a private export
+        // file itself, guesses a destination or sends it to an AI service.
+        .fileExporter(isPresented: $showingExporter, document: document,
+                      contentTypes: [.json], defaultFilename: "Zhixu-Focus-Tasks") { result in
+            document = nil
+            switch result {
+            case .success: outcome = .saved
+            case .failure: outcome = .failed
+            }
+        } onCancellation: {
+            document = nil
+            outcome = nil
+        }
     }
 }
 
@@ -4745,6 +4879,7 @@ struct ContentView: View {
     @State private var focusRecordsReady = false
     @State private var recordWarningPresented = false
     @State private var showRecordStorageWarning = false
+    @State private var recordRemovalAwaitingSync = false
     @State private var nextRecordRetryAt = Date.distantPast
     // Only a failure of both history and its independent journal blocks
     // completion. Freeze the original event, not a later clock reading.
@@ -4857,6 +4992,7 @@ struct ContentView: View {
     @State private var moriPersistedConversation: [MoriChatMessage]? = nil
     @State private var showMoriHistoryClearConfirmation = false
     @State private var moriHistoryClearFailed = false
+    @State private var moriHistoryClearResidue = false
     @State private var moriDraftMessage = ""
     @State private var moriChatPhase: MoriChatPhase = .idle
     @State private var moriChatError: String? = nil
@@ -5312,8 +5448,9 @@ struct ContentView: View {
         // this function, even if a frozen Dock layer remains on screen.
         guard scenePhase == .active, selectedTab == .settings, !showMoriSpace, !moriWaveIsActive else { return }
         do {
-            try MoriConversationStore.live().clear()
-            // The device-local empty record has been committed. A late
+            let cleared = try MoriConversationStore.live().clear()
+            // The device-local empty record has been committed, even if
+            // final staging cleanup is separately unconfirmed. A late
             // asynchronous reply must never resurrect cleared content.
             let task = activeChatTask
             activeChatRequestID = nil
@@ -5328,6 +5465,7 @@ struct ContentView: View {
             moriHistoryReady = true
             moriHistoryIssue = false
             moriHistoryClearFailed = false
+            moriHistoryClearResidue = cleared == .cleanupUnconfirmed
         } catch {
             // Keep the current records and draft when the actual clear
             // could not commit. The user can explicitly try again.
@@ -6008,11 +6146,12 @@ struct ContentView: View {
         } message: {
             Text(bgPhotoIssueMessage)
         }
-        .alert(l10n.recordStorageWarning, isPresented: $showRecordStorageWarning) {
+        .alert(recordRemovalAwaitingSync ? l10n.recordRemovalBlockedTitle : l10n.recordStorageWarning,
+               isPresented: $showRecordStorageWarning) {
             Button(l10n.recordStorageRetry) { retryRecordPersistence() }
             Button(l10n.cancel, role: .cancel) {}
         } message: {
-            Text(l10n.recordStorageMessage)
+            Text(recordRemovalAwaitingSync ? l10n.recordRemovalBlockedMessage : l10n.recordStorageMessage)
         }
         .alert(
             Text(l10n.healthPermissionIntroTitle),
@@ -7354,19 +7493,7 @@ struct ContentView: View {
                     onComplete: nil,
                     onEdit: nil,
                     completeTitle: l10n.done,
-                    onConfirmDelete: {
-                        // A durable prior row may still own a pending
-                        // widget acknowledgement. Settle it before deleting
-                        // the row so an old event does not revive it.
-                        guard FocusWidgetSharedStore.acknowledgePendingCompletions([rec.id]) else {
-                            reportRecordStorageIssue()
-                            return false
-                        }
-                        let updated = records.filter { $0.id != rec.id }
-                        guard saveRecords(updated) else { return false }
-                        syncHomeWidget()
-                        return true
-                    }
+                    onConfirmDelete: { deleteRecord(rec.id) }
                 ) {
                     HStack(spacing: 10) {
                         RoundedRectangle(cornerRadius: 2)
@@ -7646,10 +7773,28 @@ struct ContentView: View {
             .padding(.horizontal, 2)
     }
 
-    private var privacyDataDisclosure: some View {
+    private func makeFocusDataExportDocument() throws -> FocusDataExportDocument {
+        guard scenePhase == .active, selectedTab == .settings, !showMoriSpace, !moriWaveIsActive else {
+            throw FocusRecordStore.StorageError.incompleteExport
+        }
+        // Read the actual saved collections on the serialized app process;
+        // a partial/unreadable source is not an empty or complete export.
+        // Neither load migrates nor cleans any files for this export.
+        // Decode only the portable allowlisted fields directly from the
+        // actual saved bytes. In particular, do not decode the mixed legacy
+        // stateRaw, an optional old task's missing createdAt, or other
+        // private domains just to construct an export.
+        let sessions = try FocusRecordStore.live().verifiedValuesForExport(FocusPortableDataExport.Session.self)
+        let taskRows = try FocusRecordStore.taskBoard().verifiedValuesForExport(FocusPortableDataExport.Task.self)
+        let portable = FocusPortableDataExport(exportedAt: Date(), focusRecords: sessions, tasks: taskRows)
+        return FocusDataExportDocument(bytes: try portable.encoded())
+    }
+
+    private func privacyDataDisclosure(ownsPage: Bool) -> some View {
         DisclosureGroup {
             VStack(alignment: .leading, spacing: 12) {
                 Text(l10n.privacyLocalRecords)
+                Text(l10n.privacyRecoveryCopies)
                 Text(l10n.moriOfflineHint)
                 if let recipient = try? MoriAIService.normalizedChatURL(endpoint: resolvedMoriAIEndpoint) {
                     Text(l10n.moriAIConsentDialogMessage(endpoint: recipient.absoluteString))
@@ -7659,6 +7804,9 @@ struct ContentView: View {
                 Text(l10n.moriHistoryHint)
                 Text(l10n.healthPermissionIntroMessage)
                 Text(l10n.privacyHealthControl)
+                FocusDataExportControl(l10n: l10n,
+                    active: ownsPage && scenePhase == .active && selectedTab == .settings && !showMoriSpace && !moriWaveIsActive,
+                    prepare: makeFocusDataExportDocument)
             }
             .font(.footnote)
             .foregroundStyle(.secondary)
@@ -7942,7 +8090,7 @@ struct ContentView: View {
                         .font(.caption2)
                         .foregroundStyle(.tertiary)
                         .fixedSize(horizontal: false, vertical: true)
-                    privacyDataDisclosure
+                    privacyDataDisclosure(ownsPage: ownsPage)
                     Divider()
                     Text(l10n.moriHistoryTitle).font(.subheadline.weight(.semibold))
                     Text(l10n.moriHistoryHint)
@@ -7951,6 +8099,9 @@ struct ContentView: View {
                         .fixedSize(horizontal: false, vertical: true)
                     if moriHistoryClearFailed {
                         Text(l10n.moriHistoryClearFailed).font(.caption).foregroundStyle(.secondary)
+                    }
+                    if moriHistoryClearResidue {
+                        Text(l10n.moriHistoryClearResidue).font(.caption).foregroundStyle(.secondary)
                     }
                     if moriHistoryIssue || !moriHistoryReady {
                         HStack {
@@ -9079,8 +9230,16 @@ struct ContentView: View {
     private func reportRecordStorageIssue() {
         if scenePhase == .active && !recordWarningPresented {
             recordWarningPresented = true
+            recordRemovalAwaitingSync = false
             showRecordStorageWarning = true
         }
+    }
+
+    private func reportRecordRemovalBlocked() {
+        guard scenePhase == .active else { return }
+        recordWarningPresented = true
+        recordRemovalAwaitingSync = true
+        showRecordStorageWarning = true
     }
 
     private func loadRecordHistoryIfNeeded() {
@@ -9104,6 +9263,7 @@ struct ContentView: View {
         nextRecordRetryAt = .distantPast
         nextTaskRetryAt = .distantPast
         recordWarningPresented = false
+        recordRemovalAwaitingSync = false
         loadTaskBoardIfNeeded()
         _ = commitPendingTimerTaskDuration()
         if let blocked = blockedLocalCompletion {
@@ -9132,6 +9292,25 @@ struct ContentView: View {
             reportRecordStorageIssue()
             return false
         }
+    }
+
+    /// A committed row may be the only durable proof of a terminal
+    /// timer while a raw idle publication is still being retried. The
+    /// user's delete must not destroy both that proof and its journal.
+    private func deleteRecord(_ id: UUID) -> Bool {
+        guard focusRecordsReady else { reportRecordRemovalBlocked(); return false }
+        handleWidgetCommand()
+        guard records.contains(where: { $0.id == id }) else { return true }
+        guard pendingIdlePublication?.id != id, blockedLocalCompletion?.id != id,
+              FocusWidgetSharedStore.acknowledgeForHistoryRemoval(id) else {
+            reportRecordRemovalBlocked()
+            return false
+        }
+        let updated = records.filter { $0.id != id }
+        guard saveRecords(updated) else { reportRecordRemovalBlocked(); return false }
+        pendingLocalRecordDetails.removeValue(forKey: id)
+        syncHomeWidget()
+        return true
     }
 
     private func syncSelectedTaskAfterTaskMutation(previous: [FocusTask]) {

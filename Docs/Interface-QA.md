@@ -3,6 +3,12 @@
 Date: 2026-12-25  
 Branch: `work/mori-life-system`
 
+## 12 月 26 日 11:59 · 用户数据权利与真实删除退回（待Mac/设备CI）
+
+- 保留原已验#811普通视觉，洞察历史真实确认删除前先证明其同ID raw不会因仅effective idle/移除journal而复活；未终止或不可验证保本条、journal、打断动画恢复原行，五语明确同步重试后本人再确认。任务/历史原通知等高玻璃拉丝与所有定稿不改。
+- 只在既有设置「隐私与数据」展开内新增一个44pt原生File export入口和必要五语范围/成功失败文本，无新外部服务、默认不导出、系统本人选择位置、取消不保内部文件。只用已存普通记录/任务JSON schema1，旧字段缺失保持缺失、排除混合健康/stateRaw/认知负荷/聊天照片设置/恢复原件，不作完整备份；自己文字可能个人信息且选云可能同步。另普通各记录/任务/Mori仅清证明完全冗余安全UUID暂存，独有/损坏/不明保留；Mori明确确认后真实安全清、前置失败保旧可见、空canonical成功后仍有迟到副本则显示未核清理且不复活。签名真机系统文件选择器/VoiceOver、实际删除和存储保护待测。用户11:37说不用6.3，遵照最新要求，仍禁模拟器/自动demo。
+- 本轮实际源码/完整静态通过，详[接续档](PROJECT-CONTEXT.md)，待真实Mac合成及正常单次Release。
+
 ## 12 月 26 日 08:05 · #811 真实Mac Host、iPhoneOS和实包验收
 
 - #811真实双job success，实际旧全部Host保留、新Widget计划绑定25例与真实双BGE/本机历史87例均通过，真实设备ARM64 Release247s，136.23MB唯一未签IPA已由主Dot交付，双CRC/SHA与实际AppIntent两端meta、五语言10条本机限制文案逐值实证见 [接续档](PROJECT-CONTEXT.md)。仍要实际签名AppGroup/Widget缓存/刷新/设备UI和NE/滑动验收，不做模拟器或主动demo。旧安装legacy Start和主动Shortcut语义不能混称新绑定。

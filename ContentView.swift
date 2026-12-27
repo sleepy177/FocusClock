@@ -9995,6 +9995,8 @@ struct ContentView: View {
 
 }
 
+// Build verification marker: repaired Claude button sizing implementation.
+
 // MARK: - Preview
 struct ContentView_Previews: PreviewProvider {
     static var previews: some View { ContentView() }

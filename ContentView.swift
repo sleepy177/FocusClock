@@ -997,8 +997,7 @@ private enum BackgroundGalleryStore {
         let filename = "zilvzhong_bg_\(id).jpg"
         guard let url = fileURL(for: filename) else { return nil }
         do {
-            try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-            return SavedBgImageItem(id: id, filename: filename)
+            try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])            return SavedBgImageItem(id: id, filename: filename)
         } catch { return nil }
     }
 
@@ -1997,8 +1996,7 @@ struct LiveScrollWheel: View {
                                     onLiveChange(value)
                                     UISounds.wheelGearTick()
                                     // A deliberate tap has already chosen a
-                                    // value; moving the viewport must not
-                                    // write every intermediate row back.
+                                    // value; moving the viewport must not                                    // write every intermediate row back.
                                     wheelGate.align(to: selection)
                                     internalSelection = selection
                                     withAnimation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.82)) {
@@ -2769,13 +2767,11 @@ private struct FocusNativeCircularButtonStyle: ViewModifier {
     let useLiquidGlass: Bool
     let colorScheme: ColorScheme
 
-    @ViewBuilder func body(content: Content) -> some View {
-        if useLiquidGlass, #available(iOS 26.0, macOS 26.0, *) {
-            content.buttonStyle(.glass).buttonBorderShape(.circle)
-        } else {
-            content.buttonStyle(.plain)
-                .circularIconSurface(useLiquidGlass: false, colorScheme: colorScheme)
-        }
+    // The label is already 44x44. `.buttonStyle(.glass)` adds its own padding
+    // around that (about 58pt on screen), so draw the glass on the label size.
+    func body(content: Content) -> some View {
+        content.buttonStyle(.plain)
+            .circularIconSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, interactive: true)
     }
 }
 
@@ -3000,7 +2996,6 @@ private struct MoriNativeComposer: UIViewRepresentable {
             parent.composing = false
             parent.focused = false
         }
-
         func textViewDidChange(_ textView: UITextView) {
             guard parent.input.editor === textView else { return }
             parent.composing = textView.markedTextRange != nil
@@ -3999,8 +3994,7 @@ private struct MoriDetailSpaceView: View {
             // End on precisely the sampled terminal geometry. Only the
             // real control fades back; the glass already arrived.
             withAnimation(.easeOut(duration: 0.14)) {
-                composerDockSettling = false
-                composerHandoffInFlight = false
+                composerDockSettling = false                composerHandoffInFlight = false
                 composerMarginAtEdge = parked
                 composerGlassFlight = nil
                 composerDragReservedHeight = nil
@@ -4403,13 +4397,12 @@ private struct MoriDetailSpaceView: View {
                         Button(action: onRequestHealthAccess) {
                             Text(healthRequesting ? localized(zh: "请求中", en: "Requesting", ko: "요청 중", ja: "リクエスト中", ru: "Запрос") :
                                 localized(zh: "授予权限", en: "Grant access", ko: "권한 허용", ja: "アクセスを許可", ru: "Разрешить"))
-                                .font(.caption.weight(.semibold))
+                                .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(focusContrastForeground(for: accentColor, colorScheme: colorScheme))
-                                .padding(.horizontal, 15)
-                                .padding(.vertical, 8)
+                                .padding(.horizontal, 24)
+                                .frame(minWidth: 120, minHeight: 44)
                                 .background(Capsule().fill(accentColor))
-                                .frame(minWidth: 44, minHeight: 44)
-                                .contentShape(Rectangle())
+                                .contentShape(Capsule())
                         }
                         .buttonStyle(.plain)
                         .disabled(healthRequesting)
@@ -5000,8 +4993,7 @@ struct ContentView: View {
     @Environment(\.focusVerticalDockEdge) private var focusVerticalDockEdge
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var accessibilityReduceMotion
-    @Environment(\.redactionReasons) private var appRedactionReasons
-    @Environment(\.dynamicTypeSize) private var timerTextSize
+    @Environment(\.redactionReasons) private var appRedactionReasons    @Environment(\.dynamicTypeSize) private var timerTextSize
     @ScaledMetric(relativeTo: .caption) private var calendarDigitSize: CGFloat = 13
     @ScaledMetric(relativeTo: .caption2) private var hourlyAccessibleLabelSize: CGFloat = 10
     @ScaledMetric(relativeTo: .caption2) private var weeklyAccessibleDateSize: CGFloat = 10
@@ -6000,8 +5992,7 @@ struct ContentView: View {
         if action == .dismissUnrevealed {
             finishMoriClose()
             return
-        }
-        let reversing = action == .reverseVisible
+        }        let reversing = action == .reverseVisible
         moriTransitionDirection = .closing
         moriTargetPreparing = false
         moriSourceFrameReady = false
@@ -7000,8 +6991,7 @@ struct ContentView: View {
                                 }
                                 .frame(minHeight: 44)
                                 .contentShape(Rectangle())
-                        }.buttonStyle(SpringCapsuleStyle(pressedScale: 0.97))
-                        .accessibilityAddTraits(selected ? .isSelected : [])
+                        }.buttonStyle(SpringCapsuleStyle(pressedScale: 0.97))                        .accessibilityAddTraits(selected ? .isSelected : [])
                     }
                 }
                 .padding(.horizontal, 2.5).frame(width: width, height: 44)
@@ -8000,7 +7990,6 @@ struct ContentView: View {
         .tint(accentColor)
         return legacyStatsEdgeReturn(surface)
     }
-
     private func statsDetailBackControl() -> some View {
         Button { statsDetailRoute = nil } label: {
             Image(systemName: "chevron.left")
@@ -9000,8 +8989,7 @@ struct ContentView: View {
             // Legacy timer: persist its logical identity before publishing
             // an Activity. The Activity must never have an invented ID.
             snapshot.sessionID = UUID()
-            guard FocusWidgetSharedStore.commit(snapshot, basedOn: observed) else {
-                reportRecordStorageIssue()
+            guard FocusWidgetSharedStore.commit(snapshot, basedOn: observed) else {                reportRecordStorageIssue()
                 return
             }
         }
@@ -10001,7 +9989,6 @@ struct ContentView: View {
 }
 
 // MARK: - Preview
-
 struct ContentView_Previews: PreviewProvider {
     static var previews: some View { ContentView() }
 }

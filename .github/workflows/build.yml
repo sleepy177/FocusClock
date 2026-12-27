@@ -997,7 +997,8 @@ jobs:
                   and "FocusWidgetSharedStore.readForMutation()" in widget_intents and "observed.matches(expected)" in widget_intents,
               "Start and pause resume persist exact owner before visible or behavior changes":
                   foreground_start.index("guard FocusWidgetSharedStore.commit(proposed, basedOn: observed)") <
-                  foreground_start.index("activeSessionIdentity = proposed.sessionID") <                  foreground_start.index("applyMoriEvent(.focusStarted)")
+                  foreground_start.index("activeSessionIdentity = proposed.sessionID") <
+                  foreground_start.index("applyMoriEvent(.focusStarted)")
                   and foreground_start.index("guard FocusWidgetSharedStore.commit(proposed, basedOn: observed)") < foreground_start.index("withAnimation(")
                   and foreground_toggle.index("FocusWidgetSharedStore.commit(proposed, basedOn: observed)") <
                   foreground_toggle.index("applyMoriEvent(expectedPaused ? .focusResumed : .focusPaused)") <

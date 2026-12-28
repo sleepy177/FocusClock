@@ -17,6 +17,13 @@ struct FocusLiveActivityWidget: Widget {
         } dynamicIsland: { context in
             let state = context.state
             let tint = accentColor(for: state)
+            let compactSymbol = Image(systemName: statusIcon(for: state))
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(focusReadableAccent(for: tint, colorScheme: .dark))
+            let compactTimer = FocusIslandTimerText(state: state, font: .system(size: 13, weight: .semibold, design: .rounded))
+                .foregroundStyle(state.isPaused ? .secondary : tint)
+                .frame(width: 54, alignment: .trailing)
+                .padding(.trailing, 2)
 
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
@@ -62,19 +69,21 @@ struct FocusLiveActivityWidget: Widget {
                     .padding(.bottom, 5)
                 }
             } compactLeading: {
-                Image(systemName: statusIcon(for: state))
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(focusReadableAccent(for: tint, colorScheme: .dark))
-                    .padding(.leading, 2)
+                if #available(iOS 27.0, *) {
+                    FocusIslandWidthAdaptation(regular: compactSymbol.padding(.leading, 2), limited: compactSymbol)
+                } else {
+                    compactSymbol.padding(.leading, 2)
+                }
             } compactTrailing: {
-                FocusIslandTimerText(state: state, font: .system(size: 13, weight: .semibold, design: .rounded))
-                    .foregroundStyle(state.isPaused ? .secondary : tint)
-                    .frame(width: 54, alignment: .trailing)
-                    .padding(.trailing, 2)
+                if #available(iOS 27.0, *) {
+                    // iPhone 18 Pro can show two compact activities side by side.
+                    // Let the system remove the trailing region when it has less room.
+                    FocusIslandWidthAdaptation(regular: compactTimer, limited: EmptyView())
+                } else {
+                    compactTimer
+                }
             } minimal: {
-                Image(systemName: statusIcon(for: state))
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(focusReadableAccent(for: tint, colorScheme: .dark))
+                compactSymbol
             }
             .keylineTint(tint)
         }
@@ -88,6 +97,21 @@ struct FocusLiveActivityWidget: Widget {
         if state.isCompleted { return "checkmark.circle.fill" }
         if state.isPaused { return "pause.fill" }
         return state.modeRaw == "countdown" ? "timer" : "stopwatch"
+    }
+}
+
+@available(iOS 27.0, *)
+private struct FocusIslandWidthAdaptation<Regular: View, Limited: View>: View {
+    @Environment(\.isDynamicIslandLimitedInWidth) private var limitedWidth
+    let regular: Regular
+    let limited: Limited
+
+    var body: some View {
+        if limitedWidth {
+            limited
+        } else {
+            regular
+        }
     }
 }
 

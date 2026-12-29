@@ -1,5 +1,11 @@
 # FocusClock / 知序 — 项目接续档案
 
+> **当前接续入口（work/visual-native-repair，2026-12-30 北京）**：先核实际分支 HEAD，优先读 [短当前状态](Current-Release-State.md)，只按需读以下完整历史及相应 Interface-QA/Release-Candidate-Plan。下列旧档案原样保留，历史 #828、work/mori-life-system 等不是本分支当前状态。
+>
+> **#835 真实状态**：源码 `e38a2380fc3a8acf0eb6f8c87b610b06cd2f86cc`，run [52600133753](https://github.com/sleepy177/FocusClock/actions/runs/52600133753) 双任务 success、iPhoneOS27.2 Release unsigned、唯一 artifact 18177999762。内 IPA SHA256 `7b71f9b40c101a077d991ddbc2a5d09bc612849aa0fe7435fa7d729319ba3b2a`，完整双 CRC 验证；正式签名、真机视觉/安装和 App Store 提审仍独立待验。文档更新不得重复触发构建。详见当前短页。
+
+--- 以下为保留的历史档案（其中的“当前”均指记录当时） ---
+
 > 本文件是跨聊天接续工作的入口。每次开始工作先核对 GitHub 当前分支与 commit，再读取本文件；若本文件与代码冲突，以代码和最新用户明确要求为准，并立即修订本文件。不要仅凭聊天摘要推断代码现状。
 
 最后核对：2026-12-27（北京），#828 双任务已实证通过并交付

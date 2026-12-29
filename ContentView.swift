@@ -1216,7 +1216,6 @@ private struct StandByClockDigits: View {
     var compact = false
     var body: some View {
         Text(text)
-            .privacySensitive()
             .font(.system(size: text.count > 5 ? 44 : 60, weight: .bold, design: .rounded))
             .monospacedDigit()
             .foregroundStyle(.primary)
@@ -2013,6 +2012,7 @@ struct LiveScrollWheel: View {
                 }
                 .scrollTargetBehavior(.viewAligned)
                 .scrollBounceBehavior(.basedOnSize)
+                .focusExteriorScrollEdgesOnly()
                 .modifier(LiveScrollTrackingModifier(
                     rowHeight: rowHeight,
                     range: range,
@@ -2275,9 +2275,10 @@ private struct FrostedEdgeDock: View {
     let colorScheme: ColorScheme
     let l10n: L10n
     let maxWidth: CGFloat
+    let nativeFrost: Bool
     var body: some View {
         VStack(spacing: 0) {
-            Rectangle().fill(Color.primary.opacity(0.14)).frame(height: 0.5)
+            Rectangle().fill(nativeFrost ? Color.clear : Color.primary.opacity(0.14)).frame(height: 0.5)
             HStack(spacing: 0) {
                 ForEach(DockTab.primaryTabs) { tab in
                     let isSelected = tab == selectedTab.primaryDockTab
@@ -2300,9 +2301,11 @@ private struct FrostedEdgeDock: View {
             .frame(maxWidth: maxWidth).frame(maxWidth: .infinity)
         }
         .background(alignment: .bottom) {
-            Rectangle().fill(.ultraThinMaterial)
-                .overlay((colorScheme == .dark ? Color.black : Color.white).opacity(0.32))
-                .ignoresSafeArea(edges: .bottom)
+            if !nativeFrost {
+                Rectangle().fill(.ultraThinMaterial)
+                    .overlay((colorScheme == .dark ? Color.black : Color.white).opacity(0.32))
+                    .ignoresSafeArea(edges: .bottom)
+            }
         }
     }
 }
@@ -3467,6 +3470,10 @@ private struct MoriDetailSpaceView: View {
         !preparingMessage
     }
 
+    private var moriNativeFrost: Bool {
+        focusUsesNativeScrollFrost(wallpaper: moriWallpaperSample)
+    }
+
     var body: some View {
         ZStack {
             conversationStage
@@ -3475,15 +3482,15 @@ private struct MoriDetailSpaceView: View {
                 // sharp orb/header and the actual keyboard-safe control.
                 // The health-only suction has a narrowly scoped overflow
                 // permission inside conversationStage, not ordinary chat.
-                .padding(.top, moriViewportLayout.top)
-                .padding(.bottom, moriViewportLayout.bottom)
+                .focusReservedVerticalChrome(top: moriViewportLayout.top,
+                    bottom: moriViewportLayout.bottom, native: moriNativeFrost)
                 .modifier(MoriComponentReveal(progress: revealProgress, start: 0.22, end: 0.82, travel: 13))
             // Frost overlays actual moving messages, but temporarily removes
             // itself for the uninterrupted health-card suction trajectory.
             // Extend the material itself under the status/home safe areas,
             // not the foreground controls. Otherwise its opaque edge starts
             // exactly below the status bar and reads as a hard horizontal cut.
-            if (moriScrollCoverage.showsTopMaterial || moriWallpaperSample != nil) && moriExteriorFrost.top > 0 {
+            if !moriNativeFrost && (moriScrollCoverage.showsTopMaterial || moriWallpaperSample != nil) && moriExteriorFrost.top > 0 {
                 FocusFloatingChromeFrost(top: true, coverage: moriScrollCoverage.top)
                     .frame(height: moriExteriorFrost.top)
                     .frame(maxHeight: .infinity, alignment: .top)
@@ -3493,7 +3500,7 @@ private struct MoriDetailSpaceView: View {
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
-            if (moriScrollCoverage.showsBottomMaterial || moriWallpaperSample != nil) && moriExteriorFrost.bottom > 0 {
+            if !moriNativeFrost && (moriScrollCoverage.showsBottomMaterial || moriWallpaperSample != nil) && moriExteriorFrost.bottom > 0 {
                 FocusFloatingChromeFrost(top: false, coverage: moriScrollCoverage.bottom)
                     .frame(height: moriExteriorFrost.bottom)
                     .frame(maxHeight: .infinity, alignment: .bottom)
@@ -3684,8 +3691,12 @@ private struct MoriDetailSpaceView: View {
             .scrollDisabled(isAbsorbingHealthCards || composerGripActive || composerDockGestureActive || composerDockSettling)
             .contentMargins(.top, 8, for: .scrollContent)
             .contentMargins(.bottom, 12, for: .scrollContent)
-            .modifier(FocusScrollCoverageObserver(enabled: !isAbsorbingHealthCards && moriChromeFrostVisible, onChange: { moriScrollCoverage = $0 }))
-            .focusExteriorScrollEdgesOnly()
+            .modifier(FocusScrollCoverageObserver(enabled: !moriNativeFrost && !isAbsorbingHealthCards && moriChromeFrostVisible,
+                onChange: { moriScrollCoverage = $0 }))
+            .focusExteriorScrollEdgesOnly(native: moriNativeFrost,
+                showsTop: !isAbsorbingHealthCards && moriChromeFrostVisible,
+                showsBottom: !isAbsorbingHealthCards && moriChromeFrostVisible &&
+                    displayedChrome.expanded && moriViewportLayout.bottom > 0)
             .onAppear { proxy.scrollTo("mori-health-top", anchor: .top) }
             .onChange(of: isPresented) { _, presented in
                 if presented { proxy.scrollTo("mori-health-top", anchor: .top) }
@@ -5127,7 +5138,7 @@ struct ContentView: View {
     // Keep the source appearance unchanged until the system has completed
     // its actual return to that date (including an interrupted dismissal).
     @State private var pendingStatsSelection: Date?
-    private var timelineDetailActive: Bool { statsDetailRoute != nil || !timelinePath.isEmpty }
+    private var timelineDetailActive: Bool { statsDetailRoute != nil || pendingStatsSelection != nil || !timelinePath.isEmpty }
     @State private var confirmDeleteBgID: String? = nil
     @State private var bgGalleryReady = false
     @State private var showBgPhotoIssue = false
@@ -6575,6 +6586,7 @@ struct ContentView: View {
                                                        height: outerGeo.size.height, hSize: horizontalSizeClass)
             let coverage = dockScrollCoverage[selectedTab] ?? FocusScrollEdgeCoverage()
             let dockHeight: CGFloat = sideEdge == nil ? floatingDockHeight : 0
+            let nativeFrost = focusUsesNativeScrollFrost(wallpaper: currentWallpaperSample)
             let frost = FocusPhysicalEdgeFrost.resolve(topSafe: outerGeo.safeAreaInsets.top,
                 bottomSafe: outerGeo.safeAreaInsets.bottom, leadingSafe: outerGeo.safeAreaInsets.leading,
                 trailingSafe: outerGeo.safeAreaInsets.trailing, verticalDock: sideEdge,
@@ -6587,21 +6599,18 @@ struct ContentView: View {
                         .environment(\.focusChromeMargins, FocusChromeMargins(
                             top: 8, bottom: 8,
                             horizontal: profile.horizontalMargin,
-                            topClearance: 0, bottomClearance: 0))
+                            topClearance: 0, bottomClearance: 0,
+                            nativeVerticalEdges: nativeFrost, hasBottomControl: sideEdge == nil))
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        // A margin inside a ScrollView does not reserve the
-                        // actual foreground control while it is scrolled.
-                        // Give the content its own unobstructed viewport.
-                        .padding(.top, floatingHeaderHeight)
-                        .padding(.bottom, dockHeight)
-                    if (coverage.showsTopMaterial || currentWallpaperSample != nil) && frost.top > 0 {
+                        .focusReservedVerticalChrome(top: floatingHeaderHeight, bottom: dockHeight, native: nativeFrost)
+                    if !nativeFrost && (coverage.showsTopMaterial || currentWallpaperSample != nil) && frost.top > 0 {
                         FocusFloatingChromeFrost(top: true, coverage: coverage.top)
                             .frame(height: frost.top)
                             .frame(maxHeight: .infinity, alignment: .top)
                             .ignoresSafeArea(.container, edges: .top)
                             .allowsHitTesting(false)
                     }
-                    if (coverage.showsBottomMaterial || currentWallpaperSample != nil) && frost.bottom > 0 {
+                    if !nativeFrost && (coverage.showsBottomMaterial || currentWallpaperSample != nil) && frost.bottom > 0 {
                         FocusFloatingChromeFrost(top: false, coverage: coverage.bottom)
                             .frame(height: frost.bottom)
                             .frame(maxHeight: .infinity, alignment: .bottom)
@@ -6626,7 +6635,7 @@ struct ContentView: View {
                     }
                     .overlay(alignment: .bottom) {
                         if sideEdge == nil {
-                            bottomDock(profile: profile).id(useLiquidGlass)
+                            bottomDock(profile: profile, nativeFrost: nativeFrost).id(useLiquidGlass)
                                 .background {
                                     GeometryReader { measure in
                                         Color.clear
@@ -7953,20 +7962,27 @@ struct ContentView: View {
                                                       hSize: horizontalSizeClass)
             let frost = FocusPhysicalEdgeFrost.resolve(topSafe: geometry.safeAreaInsets.top,
                 bottomSafe: geometry.safeAreaInsets.bottom, keyboardFocused: false, bottomControl: true)
+            let nativeFrost = focusUsesNativeScrollFrost(wallpaper: currentWallpaperSample)
+            let header = statsDetailHeader(date: date, profile: profile)
+                .equalChromeInsets(profile.horizontalMargin, column: profile.contentMaxWidth)
+                .fixedSize(horizontal: false, vertical: true)
+            let detail = statsDayDetailScreen(date: date, profile: profile)
+                .environment(\.focusChromeMargins, FocusChromeMargins(horizontal: profile.horizontalMargin))
+                .contentMargins(.top, 12, for: .scrollContent)
+                .contentMargins(.bottom, 8, for: .scrollContent)
+                .modifier(FocusScrollCoverageObserver(enabled: !nativeFrost, onChange: { detailScrollCoverage = $0 }))
+                .focusExteriorScrollEdgesOnly(native: nativeFrost)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             ZStack {
-                VStack(spacing: 0) {
-                    statsDetailHeader(date: date, profile: profile)
-                        .equalChromeInsets(profile.horizontalMargin, column: profile.contentMaxWidth)
-                        .fixedSize(horizontal: false, vertical: true)
-                    statsDayDetailScreen(date: date, profile: profile)
-                        .environment(\.focusChromeMargins, FocusChromeMargins(horizontal: profile.horizontalMargin))
-                        .contentMargins(.top, 12, for: .scrollContent)
-                        .contentMargins(.bottom, 8, for: .scrollContent)
-                        .modifier(FocusScrollCoverageObserver(onChange: { detailScrollCoverage = $0 }))
-                        .focusExteriorScrollEdgesOnly()
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                if #available(iOS 26.0, *), nativeFrost {
+                    detail.safeAreaBar(edge: .top, spacing: 0) { header }
+                } else {
+                    VStack(spacing: 0) {
+                        header
+                        detail
+                    }
                 }
-                if (detailScrollCoverage.showsTopMaterial || currentWallpaperSample != nil) && frost.top > 0 {
+                if !nativeFrost && (detailScrollCoverage.showsTopMaterial || currentWallpaperSample != nil) && frost.top > 0 {
                     FocusFloatingChromeFrost(top: true, coverage: detailScrollCoverage.top)
                         .frame(height: frost.top)
                         .frame(maxHeight: .infinity, alignment: .top)
@@ -7974,7 +7990,7 @@ struct ContentView: View {
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
-                if (detailScrollCoverage.showsBottomMaterial || currentWallpaperSample != nil) && frost.bottom > 0 {
+                if !nativeFrost && (detailScrollCoverage.showsBottomMaterial || currentWallpaperSample != nil) && frost.bottom > 0 {
                     FocusFloatingChromeFrost(top: false, coverage: detailScrollCoverage.bottom)
                         .frame(height: frost.bottom)
                         .frame(maxHeight: .infinity, alignment: .bottom)
@@ -8657,7 +8673,7 @@ struct ContentView: View {
     }
 
     @ViewBuilder
-    private func bottomDock(profile: DeviceLayoutProfile) -> some View {
+    private func bottomDock(profile: DeviceLayoutProfile, nativeFrost: Bool) -> some View {
         if FocusDockPlacementPolicy.usesCompactMenu(available: profile.viewportWidth) {
             // Exceptional narrow windows cannot fit four separate 44pt
             // destinations. Native menu keeps every destination available.
@@ -8681,10 +8697,10 @@ struct ContentView: View {
             NativeLiquidTabBar(selectedTab: Binding(get: { selectedTab.primaryDockTab }, set: { selectTab($0) }), tabs: DockTab.primaryTabs, accentColor: UIColor(accentColor), titles: DockTab.primaryTabs.map { l10n.tabTitle($0) }, forceCompactTraits: horizontalSizeClass != .regular)
                 .frame(maxWidth: .infinity).frame(height: 58)
 #else
-            FrostedEdgeDock(selectedTab: Binding(get: { selectedTab.primaryDockTab }, set: { selectTab($0) }), accentColor: accentColor, colorScheme: effectiveColorScheme, l10n: l10n, maxWidth: profile.dockMaxWidth)
+            FrostedEdgeDock(selectedTab: Binding(get: { selectedTab.primaryDockTab }, set: { selectTab($0) }), accentColor: accentColor, colorScheme: effectiveColorScheme, l10n: l10n, maxWidth: profile.dockMaxWidth, nativeFrost: nativeFrost)
 #endif
         } else {
-            FrostedEdgeDock(selectedTab: Binding(get: { selectedTab.primaryDockTab }, set: { selectTab($0) }), accentColor: accentColor, colorScheme: effectiveColorScheme, l10n: l10n, maxWidth: profile.dockMaxWidth)
+            FrostedEdgeDock(selectedTab: Binding(get: { selectedTab.primaryDockTab }, set: { selectTab($0) }), accentColor: accentColor, colorScheme: effectiveColorScheme, l10n: l10n, maxWidth: profile.dockMaxWidth, nativeFrost: nativeFrost)
         }
     }
 

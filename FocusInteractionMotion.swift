@@ -262,13 +262,12 @@ private struct FocusSoftScrollEdges: ViewModifier {
 }
 
 extension View {
-    /// Custom native material fallback works on iOS 17 and later, drawing
-    /// no extra strip over a toolbar and never intercepting touch or scroll.
+    /// Use the public system effect once; keep the older material fallback.
     @ViewBuilder
     func focusSoftScrollEdges(top: CGFloat = 24, bottom: CGFloat = 32, enabled: Bool = true) -> some View {
         if #available(iOS 26.0, *) {
-            self.scrollEdgeEffectHidden(enabled, for: .vertical)
-                .modifier(FocusSoftScrollEdges(top: top, bottom: bottom, enabled: enabled))
+            self.scrollEdgeEffectStyle(.soft, for: .vertical)
+                .scrollEdgeEffectHidden(!enabled, for: .vertical)
         } else {
             modifier(FocusSoftScrollEdges(top: top, bottom: bottom, enabled: enabled))
         }
@@ -284,6 +283,8 @@ struct FocusChromeMargins: Equatable {
     var horizontal: CGFloat = 20
     var topClearance: CGFloat = 0
     var bottomClearance: CGFloat = 0
+    var nativeVerticalEdges = false
+    var hasBottomControl = true
 }
 private struct FocusChromeMarginsKey: EnvironmentKey {
     static let defaultValue = FocusChromeMargins()
@@ -407,32 +408,63 @@ struct FocusScrollCoverageObserver: ViewModifier {
 private struct FocusMainScrollMargins: ViewModifier {
     @Environment(\.focusChromeMargins) private var margins
     @Environment(\.focusScrollCoverageSink) private var onCoverage
+    @Environment(\.focusDockLayerOwner) private var ownsPage
     @ViewBuilder
     func body(content: Content) -> some View {
         if margins.top > 0 || margins.bottom > 0 {
             content.contentMargins(.vertical, EdgeInsets(top: margins.top, leading: 0,
                                                          bottom: margins.bottom, trailing: 0),
                                    for: .scrollContent)
-                .modifier(FocusScrollCoverageObserver(topClearance: margins.topClearance,
-                    bottomClearance: margins.bottomClearance, onChange: onCoverage))
-                .focusExteriorScrollEdgesOnly()
+                .modifier(FocusScrollCoverageObserver(enabled: !margins.nativeVerticalEdges,
+                    topClearance: margins.topClearance, bottomClearance: margins.bottomClearance,
+                    onChange: onCoverage))
+                .focusExteriorScrollEdgesOnly(native: margins.nativeVerticalEdges && ownsPage,
+                                               showsBottom: margins.hasBottomControl)
         } else {
             content
         }
     }
 }
+
+// Preserve the real photo's sampled Gaussian blur and the pre-iOS 26 layout.
+func focusUsesNativeScrollFrost(wallpaper: FocusWallpaperSample?) -> Bool {
+    if #available(iOS 26.0, *) { return wallpaper == nil }
+    return false
+}
+
 extension View {
     func focusMainScrollMargins() -> some View { modifier(FocusMainScrollMargins()) }
 
-    // These pages own a measured exterior material overlay. Suppress any
-    // automatic scroll-edge material on those same vertical edges, otherwise a
-    // system navigation container could add a second blur across the text.
     @ViewBuilder
-    func focusExteriorScrollEdgesOnly() -> some View {
+    func focusExteriorScrollEdgesOnly(native: Bool = false, showsTop: Bool = true,
+                                      showsBottom: Bool = true) -> some View {
         if #available(iOS 26.0, *) {
-            self.scrollEdgeEffectHidden(true, for: .vertical)
+            self.scrollEdgeEffectStyle(.soft, for: .vertical)
+                .scrollEdgeEffectHidden(!native || !showsTop, for: .top)
+                .scrollEdgeEffectHidden(!native || !showsBottom, for: .bottom)
         } else {
             self
+        }
+    }
+
+    // The actual measured controls stay exactly once in their outer overlay.
+    // Native safe-area bars reserve that same space without clipping the
+    // scroll's backdrop. A zero-height bar retains the photo fallback layout.
+    @ViewBuilder
+    func focusReservedVerticalChrome(top: CGFloat, bottom: CGFloat, native: Bool) -> some View {
+        if #available(iOS 26.0, *) {
+            self.safeAreaBar(edge: .top, spacing: 0) {
+                Color.clear.frame(height: native ? top : 0)
+                    .allowsHitTesting(false).accessibilityHidden(true)
+            }
+            .safeAreaBar(edge: .bottom, spacing: 0) {
+                Color.clear.frame(height: native ? bottom : 0)
+                    .allowsHitTesting(false).accessibilityHidden(true)
+            }
+            .padding(.top, native ? 0 : top)
+            .padding(.bottom, native ? 0 : bottom)
+        } else {
+            self.padding(.top, top).padding(.bottom, bottom)
         }
     }
 }

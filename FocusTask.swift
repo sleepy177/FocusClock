@@ -271,6 +271,7 @@ struct TaskBoardView: View {
             ) { saved in
                 onSaveTask(saved, route.task != nil)
             }
+            .focusExteriorScrollEdgesOnly()
             .focusNavigationDestination("task-create", in: taskEditorNamespace, enabled: route.task == nil && !reduceMotion)
         }
     }

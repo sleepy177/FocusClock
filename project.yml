@@ -16,6 +16,7 @@ targets:
       - FocusTask.swift
       - FocusActivityAttributes.swift
       - Assets.xcassets
+      - AppIcon.icon
       - path: FocusBuddyLow.webp
         buildPhase: resources
       - path: FocusBuddyBalanced.webp

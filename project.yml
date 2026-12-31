@@ -75,6 +75,7 @@ targets:
       - path: Vendor/DistortionWavesKit/LICENSE
         buildPhase: resources
       - Assets.xcassets
+      - AppIcon.icon
       - path: PermissionLocalizations
         buildPhase: resources
       - path: SharedSystemLocalizations

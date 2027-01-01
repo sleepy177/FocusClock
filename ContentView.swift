@@ -2776,13 +2776,13 @@ private struct FocusNativeCircularButtonStyle: ViewModifier {
     func body(content: Content) -> some View {
         if useLiquidGlass, #available(iOS 26.0, macOS 26.0, *) {
             content.buttonStyle(.glass)
-                .buttonBorderShape(.capsule)
+                .buttonBorderShape(.circle)
                 .controlSize(.small)
                 .tint(.primary)
                 .frame(minWidth: 44, minHeight: 44)
         } else {
             content.buttonStyle(.bordered)
-                .buttonBorderShape(.capsule)
+                .buttonBorderShape(.circle)
                 .controlSize(.small)
                 .frame(minWidth: 44, minHeight: 44)
         }

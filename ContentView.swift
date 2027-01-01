@@ -6637,6 +6637,9 @@ struct ContentView: View {
                     .overlay(alignment: .bottom) {
                         if sideEdge == nil {
                             bottomDock(profile: profile, nativeFrost: nativeFrost).id(useLiquidGlass)
+                                // Give the native tab bar the physical bottom safe-area space,
+                                // rather than floating its entire host above the home indicator.
+                                .padding(.bottom, useLiquidGlass && !FocusDockPlacementPolicy.usesCompactMenu(available: profile.viewportWidth) ? -outerGeo.safeAreaInsets.bottom : 0)
                                 .background {
                                     GeometryReader { measure in
                                         Color.clear
@@ -8697,6 +8700,8 @@ struct ContentView: View {
 #if canImport(UIKit)
             NativeLiquidTabBar(selectedTab: Binding(get: { selectedTab.primaryDockTab }, set: { selectTab($0) }), tabs: DockTab.primaryTabs, accentColor: UIColor(accentColor), titles: DockTab.primaryTabs.map { l10n.tabTitle($0) }, forceCompactTraits: horizontalSizeClass != .regular)
                 .frame(maxWidth: .infinity).frame(height: 58)
+                .safeAreaPadding(.bottom, 0)
+                .ignoresSafeArea(.container, edges: .bottom)
 #else
             FrostedEdgeDock(selectedTab: Binding(get: { selectedTab.primaryDockTab }, set: { selectTab($0) }), accentColor: accentColor, colorScheme: effectiveColorScheme, l10n: l10n, maxWidth: profile.dockMaxWidth, nativeFrost: nativeFrost)
 #endif

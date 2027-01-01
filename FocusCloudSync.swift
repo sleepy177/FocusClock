@@ -128,3 +128,57 @@ enum FocusCloudHistoryMerge {
         }
     }
 }
+
+
+/// Durable deletion intent, scoped to the verified iCloud account.
+/// The caller must retain intents until the cloud acknowledges them.
+struct FocusCloudDeletionJournal {
+    private let defaults: UserDefaults
+    private let key: String
+
+    init(accountID: String, defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        self.key = "focus.cloud.history.deletions.v1." + accountID
+    }
+
+    func pending() -> Set<UUID> {
+        Set((defaults.stringArray(forKey: key) ?? []).compactMap { UUID(uuidString: $0) })
+    }
+
+    func enqueue(_ id: UUID) {
+        var ids = pending()
+        ids.insert(id)
+        defaults.set(ids.map { $0.uuidString }.sorted(), forKey: key)
+    }
+
+    func acknowledge(_ id: UUID) {
+        var ids = pending()
+        ids.remove(id)
+        defaults.set(ids.map { $0.uuidString }.sorted(), forKey: key)
+    }
+}
+
+extension FocusCloudSync {
+    func accountIdentifier() async throws -> String {
+        guard try await accountAvailable() else { throw SyncError.accountUnavailable }
+        return try await container.userRecordID().recordName
+    }
+
+    /// Reconcile an explicit local snapshot, with deletion taking priority.
+    /// UI must merge the returned snapshot against its latest local state,
+    /// and commit through FocusRecordStore before publishing statistics.
+    func reconcileHistory(local: [HistoryPayload], pendingDeletions: Set<UUID>,
+                          expectedAccount: String) async throws
+        -> (rows: [HistoryPayload], deleted: Set<UUID>) {
+        guard try await accountIdentifier() == expectedAccount else { throw SyncError.accountUnavailable }
+        for id in pendingDeletions {
+            try await deleteHistory(id)
+        }
+        for row in local where !pendingDeletions.contains(row.id) {
+            try await uploadHistory(row)
+        }
+        let result = try await fetchHistory()
+        guard try await accountIdentifier() == expectedAccount else { throw SyncError.accountUnavailable }
+        return result
+    }
+}

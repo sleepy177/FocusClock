@@ -2845,6 +2845,8 @@ private struct MoriNativeComposer: UIViewRepresentable {
     let accentColor: Color
     let colorScheme: ColorScheme
     let onSubmit: () -> Void
+    let onDismissKeyboard: () -> Void
+    let keyboardDismissLabel: String
     let onDockStart: () -> Bool
     let onDockChange: (CGSize) -> Void
     let onDockEnd: (CGSize) -> Void
@@ -2873,6 +2875,14 @@ private struct MoriNativeComposer: UIViewRepresentable {
         view.setContentHuggingPriority(.defaultLow, for: .horizontal)
         view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         view.delegate = context.coordinator
+        let accessory = UIToolbar(frame: CGRect(x: 0, y: 0, width: 320, height: 44))
+        let dismiss = UIBarButtonItem(image: UIImage(systemName: "keyboard.chevron.compact.down"), style: .plain, target: context.coordinator, action: #selector(Coordinator.dismissKeyboard))
+        dismiss.accessibilityLabel = keyboardDismissLabel
+        dismiss.accessibilityIdentifier = "mori.keyboard.dismiss"
+        accessory.items = [UIBarButtonItem(systemItem: .flexibleSpace), dismiss]
+        accessory.autoresizingMask = [.flexibleWidth]
+        accessory.sizeToFit()
+        view.inputAccessoryView = accessory
         // Text taps/selection stay UIKit's own. Only a deliberate hold
         // on the actual inactive editor can claim a docking gesture.
         let dock = UILongPressGestureRecognizer(target: context.coordinator,
@@ -2902,6 +2912,7 @@ private struct MoriNativeComposer: UIViewRepresentable {
 
     func updateUIView(_ view: UITextView, context: Context) {
         context.coordinator.parent = self
+        (view.inputAccessoryView as? UIToolbar)?.items?.last?.accessibilityLabel = keyboardDismissLabel
         // Retain the native selection and identity during both docking and
         // reading. A hidden editor must not intercept touches or VoiceOver.
         if available, input.editor !== view { input.editor = view }
@@ -2976,6 +2987,8 @@ private struct MoriNativeComposer: UIViewRepresentable {
             default: break
             }
         }
+
+        @objc func dismissKeyboard() { parent.onDismissKeyboard() }
 
         @objc func dockLeft() -> Bool {
             guard parent.dockAllowed else { return false }
@@ -4233,6 +4246,8 @@ private struct MoriDetailSpaceView: View {
                     accentColor: accentColor,
                     colorScheme: colorScheme,
                     onSubmit: sendMessage,
+                    onDismissKeyboard: dismissComposerKeyboard,
+                    keyboardDismissLabel: localized(zh: "收起键盘", en: "Dismiss keyboard", ko: "키보드 닫기", ja: "キーボードを閉じる", ru: "Скрыть клавиатуру"),
                     onDockStart: beginComposerDrag,
                     onDockChange: updateComposerDrag,
                     onDockEnd: finishComposerDrag,
@@ -4256,20 +4271,6 @@ private struct MoriDetailSpaceView: View {
                 }
 
                 HStack(spacing: 10) {
-                if displayedChrome.keyboardFocused {
-                    Button(action: dismissComposerKeyboard) {
-                        Image(systemName: "keyboard.chevron.compact.down")
-                            .font(.system(size: 18, weight: .medium))
-                            .foregroundStyle(.primary)
-                            .frame(width: 44, height: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .modifier(MoriKeyboardDismissButtonStyle())
-                    .accessibilityLabel(localized(zh: "收起键盘", en: "Dismiss keyboard", ko: "키보드 닫기",
-                                                  ja: "キーボードを閉じる", ru: "Скрыть клавиатуру"))
-                    .accessibilityIdentifier("mori.keyboard.dismiss")
-                }
-
                 if displayedChrome.phase == .thinking {
                     // A scroll-disabled health grid or a long history must never
                     // put the only stop control beyond the user's reach.
@@ -10016,14 +10017,4 @@ struct ContentView: View {
 // MARK: - Preview
 struct ContentView_Previews: PreviewProvider {
     static var previews: some View { ContentView() }
-}
-
-private struct MoriKeyboardDismissButtonStyle: ViewModifier {
-    @ViewBuilder func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
-            content.buttonStyle(.glass).buttonBorderShape(.capsule).tint(.primary)
-        } else {
-            content.buttonStyle(.bordered).buttonBorderShape(.capsule).tint(.primary)
-        }
-    }
 }

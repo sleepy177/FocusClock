@@ -660,7 +660,9 @@ jobs:
                   "dockGeometry.visualCenter(side: side, fraction: fraction)", "edgeGlassRect(side: side, fraction: composerDockFraction)",
                   "MoriComposerGlass(cornerRadius: radius, edgeAmount: edgeAmount", "let rim = ink.opacity(0.13 + 0.28 * edge)",
                   "MoriComposerLight(ink: composerInk, docked: true)", "canGuideComposerDock && draftMessage.isEmpty",
-                  "guard !reduceMotion else {", "Button(action: dismissComposerKeyboard)", "mori.keyboard.dismiss",
+                  "guard !reduceMotion else {", "onDismissKeyboard: dismissComposerKeyboard",
+                  "action: #selector(Coordinator.dismissKeyboard)", "parent.onDismissKeyboard()",
+                  "view.inputAccessoryView = accessory", "mori.keyboard.dismiss",
                   "guard editor.resignFirstResponder(), !editor.isFirstResponder"))
                   and "MoriComposerDockGeometry.hitWidth" in app and "MoriComposerDockGeometry.hitHeight" in app
                   and app.count("MoriComposerGlass(") == 1

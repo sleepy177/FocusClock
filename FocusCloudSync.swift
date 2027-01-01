@@ -49,24 +49,48 @@ actor FocusCloudSync {
         }
     }
 
+    /// Tombstones retain the UUID so an offline device cannot resurrect a deletion.
+    func deleteHistory(_ id: UUID) async throws {
+        guard try await accountAvailable() else { throw SyncError.accountUnavailable }
+        let db = container.privateCloudDatabase
+        let key = CKRecord.ID(recordName: "history-" + id.uuidString.lowercased())
+        for _ in 0..<3 {
+            let row: CKRecord
+            do { row = try await db.record(for: key) }
+            catch let error as CKError where error.code == .unknownItem {
+                row = CKRecord(recordType: "FocusHistory", recordID: key)
+            }
+            row["deleted"] = NSNumber(value: true)
+            row["payload"] = nil
+            do { _ = try await db.save(row); return }
+            catch let error as CKError where error.code == .serverRecordChanged { continue }
+        }
+        throw SyncError.invalidPayload
+    }
+
     /// Fetch all pages. A failed row aborts the fetch rather than silently
     /// treating incomplete cloud history as an empty collection.
-    func fetchHistory() async throws -> [HistoryPayload] {
+    func fetchHistory() async throws -> (rows: [HistoryPayload], deleted: Set<UUID>) {
         guard try await accountAvailable() else { throw SyncError.accountUnavailable }
         let db = container.privateCloudDatabase
         let query = CKQuery(recordType: "FocusHistory", predicate: NSPredicate(value: true))
         var page = try await db.records(matching: query)
         var rows: [HistoryPayload] = []
+        var deleted = Set<UUID>()
         while true {
             for (_, result) in page.matchResults {
                 let record = try result.get()
-                if (record["deleted"] as? NSNumber)?.boolValue == true { continue }
+                if (record["deleted"] as? NSNumber)?.boolValue == true {
+                    guard let id = UUID(uuidString: String(record.recordID.recordName.dropFirst("history-".count))) else { throw SyncError.invalidPayload }
+                    deleted.insert(id)
+                    continue
+                }
                 guard let data = record["payload"] as? Data else { throw SyncError.invalidPayload }
                 rows.append(try JSONDecoder().decode(HistoryPayload.self, from: data))
             }
             guard let cursor = page.queryCursor else { break }
             page = try await db.records(continuingMatchFrom: cursor)
         }
-        return rows
+        return (rows, deleted)
     }
 }

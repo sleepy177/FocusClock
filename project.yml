@@ -35,6 +35,7 @@ targets:
       - ContentView.swift
       - FocusTask.swift
       - FocusCollectionStorage.swift
+      - FocusCloudSync.swift
       - FocusInsightsPolicy.swift
       - FocusBackgroundFileStorage.swift
       - FocusBackgroundImageCodec.swift

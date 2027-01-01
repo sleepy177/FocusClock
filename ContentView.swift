@@ -4264,7 +4264,7 @@ private struct MoriDetailSpaceView: View {
                             .frame(width: 44, height: 44)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .modifier(MoriKeyboardDismissButtonStyle())
                     .accessibilityLabel(localized(zh: "收起键盘", en: "Dismiss keyboard", ko: "키보드 닫기",
                                                   ja: "キーボードを閉じる", ru: "Скрыть клавиатуру"))
                     .accessibilityIdentifier("mori.keyboard.dismiss")
@@ -10016,4 +10016,14 @@ struct ContentView: View {
 // MARK: - Preview
 struct ContentView_Previews: PreviewProvider {
     static var previews: some View { ContentView() }
+}
+
+private struct MoriKeyboardDismissButtonStyle: ViewModifier {
+    @ViewBuilder func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content.buttonStyle(.glass).buttonBorderShape(.capsule).tint(.primary)
+        } else {
+            content.buttonStyle(.bordered).buttonBorderShape(.capsule).tint(.primary)
+        }
+    }
 }

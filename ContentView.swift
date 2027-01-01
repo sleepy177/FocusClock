@@ -2772,11 +2772,20 @@ private struct FocusNativeCircularButtonStyle: ViewModifier {
     let useLiquidGlass: Bool
     let colorScheme: ColorScheme
 
-    // The label is already 44x44. `.buttonStyle(.glass)` adds its own padding
-    // around that (about 58pt on screen), so draw the glass on the label size.
+    @ViewBuilder
     func body(content: Content) -> some View {
-        content.buttonStyle(.plain)
-            .circularIconSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, interactive: true)
+        if useLiquidGlass, #available(iOS 26.0, macOS 26.0, *) {
+            content.buttonStyle(.glass)
+                .buttonBorderShape(.capsule)
+                .controlSize(.small)
+                .tint(.primary)
+                .frame(minWidth: 44, minHeight: 44)
+        } else {
+            content.buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .controlSize(.small)
+                .frame(minWidth: 44, minHeight: 44)
+        }
     }
 }
 
@@ -2791,7 +2800,7 @@ private struct MoriCloseControl: View {
             Image(systemName: "xmark")
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(.primary)
-                .frame(width: 44, height: 44)
+                .frame(width: 18, height: 18)
             .contentShape(Circle())
         }
         .modifier(FocusNativeCircularButtonStyle(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme))
@@ -3454,7 +3463,7 @@ private struct MoriDetailSpaceView: View {
                         Image(systemName: showingConversation ? "heart.text.square" : "bubble.left.and.bubble.right")
                             .font(.system(size: 17, weight: .medium))
                             .foregroundStyle(.primary)
-                            .frame(width: 44, height: 44)
+                            .frame(width: 18, height: 18)
                         .contentShape(Circle())
                     }
                     .modifier(FocusNativeCircularButtonStyle(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme))
@@ -6953,7 +6962,7 @@ struct ContentView: View {
                     Image(systemName: "chevron.left")
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(.primary)
-                        .frame(width: 44, height: 44)
+                        .frame(width: 18, height: 18)
                     .contentShape(Circle())
                 }
                 .modifier(FocusNativeCircularButtonStyle(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme))
@@ -7671,7 +7680,7 @@ struct ContentView: View {
                 Image(systemName: "chevron.left")
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.primary)
-                    .frame(width: 44, height: 44)
+                    .frame(width: 18, height: 18)
                 .contentShape(Circle())
             }
             .modifier(FocusNativeCircularButtonStyle(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme))
@@ -7680,7 +7689,7 @@ struct ContentView: View {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(Color.primary.opacity(canShiftStatsForward ? 1.0 : 0.3))
-                    .frame(width: 44, height: 44)
+                    .frame(width: 18, height: 18)
                 .contentShape(Circle())
             }
             .modifier(FocusNativeCircularButtonStyle(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme))
@@ -8021,7 +8030,7 @@ struct ContentView: View {
             Image(systemName: "chevron.left")
                 .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(.primary)
-                .frame(width: 44, height: 44)
+                .frame(width: 18, height: 18)
             .contentShape(Circle())
         }
         .modifier(FocusNativeCircularButtonStyle(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme))

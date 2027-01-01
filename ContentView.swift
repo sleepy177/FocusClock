@@ -6646,9 +6646,8 @@ struct ContentView: View {
                     .overlay(alignment: .bottom) {
                         if sideEdge == nil {
                             bottomDock(profile: profile, nativeFrost: nativeFrost).id(useLiquidGlass)
-                                // Give the native tab bar the physical bottom safe-area space,
-                                // rather than floating its entire host above the home indicator.
-                                .padding(.bottom, useLiquidGlass && !FocusDockPlacementPolicy.usesCompactMenu(available: profile.viewportWidth) ? -outerGeo.safeAreaInsets.bottom : 0)
+                                // The native bar owns its container safe area; do not
+                                // subtract the same inset again from the overlay.
                                 .background {
                                     GeometryReader { measure in
                                         Color.clear
@@ -8708,9 +8707,10 @@ struct ContentView: View {
         } else if useLiquidGlass {
 #if canImport(UIKit)
             NativeLiquidTabBar(selectedTab: Binding(get: { selectedTab.primaryDockTab }, set: { selectTab($0) }), tabs: DockTab.primaryTabs, accentColor: UIColor(accentColor), titles: DockTab.primaryTabs.map { l10n.tabTitle($0) }, forceCompactTraits: horizontalSizeClass != .regular)
-                .frame(maxWidth: .infinity).frame(height: 58)
-                .safeAreaPadding(.bottom, 0)
+                .frame(width: FocusDockPlacementPolicy.nativeWidth(available: profile.viewportWidth,
+                    maximum: profile.dockMaxWidth, margin: profile.horizontalMargin), height: 58)
                 .ignoresSafeArea(.container, edges: .bottom)
+                .frame(maxWidth: .infinity, alignment: .center)
 #else
             FrostedEdgeDock(selectedTab: Binding(get: { selectedTab.primaryDockTab }, set: { selectTab($0) }), accentColor: accentColor, colorScheme: effectiveColorScheme, l10n: l10n, maxWidth: profile.dockMaxWidth, nativeFrost: nativeFrost)
 #endif

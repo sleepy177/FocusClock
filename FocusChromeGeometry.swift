@@ -358,6 +358,14 @@ enum FocusVerticalDockEdge: Equatable {
 }
 
 enum FocusDockPlacementPolicy {
+    // Bound the native host, not the system's internal selection capsule.
+    // Keep four 44pt destinations when the viewport permits them.
+    static func nativeWidth(available: CGFloat, maximum: CGFloat, margin: CGFloat) -> CGFloat {
+        guard available.isFinite, maximum.isFinite, margin.isFinite, available > 0 else { return 0 }
+        let inset = min(max(0, margin), max(0, (available - 176) / 2))
+        return min(available, max(min(176, available), min(maximum, available - 2 * inset)))
+    }
+
     static func sideWidth(available: CGFloat, edge: FocusVerticalDockEdge?) -> CGFloat {
         // Reserve one true 44pt target plus outer glass without starving the
         // smallest usable content pane. An extremely narrow actual window

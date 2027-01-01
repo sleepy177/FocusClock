@@ -319,6 +319,11 @@ struct FocusCompactGeometryCheck {
         precondition(FocusDockPlacementPolicy.sideWidth(available: 800, edge: nil) == 0)
         precondition(FocusDockPlacementPolicy.usesCompactMenu(available: 175))
         precondition(!FocusDockPlacementPolicy.usesCompactMenu(available: 176))
+        precondition(FocusDockPlacementPolicy.nativeWidth(available: 390, maximum: 400, margin: 20) == 350)
+        precondition(FocusDockPlacementPolicy.nativeWidth(available: 1024, maximum: 460, margin: 28) == 460)
+        precondition(FocusDockPlacementPolicy.nativeWidth(available: 190, maximum: 400, margin: 20) == 176)
+        precondition(FocusDockPlacementPolicy.nativeWidth(available: 176, maximum: 400, margin: 20) == 176)
+        precondition(FocusDockPlacementPolicy.nativeWidth(available: .infinity, maximum: 400, margin: 20) == 0)
         samples += 5
         print("Host reserved viewport and vertical Dock: \(samples) actual Foundation local geometry cases, fold orientations/camera/full reopen/44pt rail; no simulator or hardware pose claim.")
     }

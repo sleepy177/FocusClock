@@ -785,8 +785,9 @@ jobs:
                   "pendingStatsSelection = day" in app and "completeStatsDayDismissal" in app and "legacyStatsEdgeReturn(surface)" in app
                   and ".presentationBackground { pageBackdrop }" in app and "cornerRadius: dayDiameter / 2" in app
                   and app.count(".modifier(FocusNativeCircularButtonStyle(") == 6
-                  and "content.buttonStyle(.glass)" not in app
-                  and ".circularIconSurface(useLiquidGlass: useLiquidGlass, colorScheme: colorScheme, interactive: true)" in app
+                  and all(x in app.split("struct FocusNativeCircularButtonStyle: ViewModifier",1)[1].split("private struct MoriCloseControl",1)[0] for x in (
+                      "content.buttonStyle(.glass)", "content.buttonStyle(.bordered)", ".buttonBorderShape(.capsule)",
+                      ".controlSize(.small)", ".frame(minWidth: 44, minHeight: 44)"))
                   and ".circularIconSurface(useLiquidGlass: useLiquidGlass, colorScheme: effectiveColorScheme, interactive: true)" in app
                   and "Glass.regular, in: Circle()" in app
                   and "frostedRoundedFallback(shape: Circle()" in app and ".clipShape(Circle())" in app

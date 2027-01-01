@@ -94,3 +94,37 @@ actor FocusCloudSync {
         return (rows, deleted)
     }
 }
+
+ 
+/// Pure merge policy, independent of network and UI. Local health context
+/// remains local; remote history is reconstructed from the explicit allowlist.
+enum FocusCloudHistoryMerge {
+    static func payload(_ row: SessionRecord) -> FocusCloudSync.HistoryPayload {
+        .init(id: row.id, title: row.title, mode: row.mode.rawValue,
+              durationSeconds: row.durationSeconds, colorHex: row.colorHex,
+              completedAt: row.completedAt, plannedSeconds: row.plannedSeconds,
+              wasInterrupted: row.wasInterrupted, taskID: row.taskID,
+              taskTitleSnapshot: row.taskTitleSnapshot)
+    }
+
+    static func merge(local: [SessionRecord], remote: [FocusCloudSync.HistoryPayload],
+                      deleted: Set<UUID>) throws -> [SessionRecord] {
+        var seen = Set<UUID>()
+        var result = local.filter { !deleted.contains($0.id) && seen.insert($0.id).inserted }
+        for row in remote where !deleted.contains(row.id) && !seen.contains(row.id) {
+            guard let mode = ClockMode(rawValue: row.mode), row.durationSeconds >= 0 else {
+                throw FocusCloudSync.SyncError.invalidPayload
+            }
+            seen.insert(row.id)
+            result.append(SessionRecord(id: row.id, title: row.title, mode: mode,
+                durationSeconds: row.durationSeconds, colorHex: row.colorHex,
+                completedAt: row.completedAt, plannedSeconds: row.plannedSeconds,
+                wasInterrupted: row.wasInterrupted, stateRaw: nil,
+                taskID: row.taskID, taskTitleSnapshot: row.taskTitleSnapshot))
+        }
+        return result.sorted {
+            if $0.completedAt == $1.completedAt { return $0.id.uuidString < $1.id.uuidString }
+            return $0.completedAt > $1.completedAt
+        }
+    }
+}

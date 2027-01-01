@@ -426,9 +426,10 @@ private struct FocusMainScrollMargins: ViewModifier {
     }
 }
 
-// Preserve the real photo's sampled Gaussian blur and the pre-iOS 26 layout.
-func focusUsesNativeScrollFrost(wallpaper: FocusWallpaperSample?) -> Bool {
-    if #available(iOS 26.0, *) { return wallpaper == nil }
+// Use the same native scroll-edge effect for solid and photo themes on iOS 26+.
+// Older systems retain the sampled wallpaper fallback.
+func focusUsesNativeScrollFrost(wallpaper _: FocusWallpaperSample?) -> Bool {
+    if #available(iOS 26.0, *) { return true }
     return false
 }
 
@@ -449,7 +450,7 @@ extension View {
 
     // The actual measured controls stay exactly once in their outer overlay.
     // Native safe-area bars reserve that same space without clipping the
-    // scroll's backdrop. A zero-height bar retains the photo fallback layout.
+    // scroll's backdrop. A zero-height bar retains the non-native fallback layout.
     @ViewBuilder
     func focusReservedVerticalChrome(top: CGFloat, bottom: CGFloat, native: Bool) -> some View {
         if #available(iOS 26.0, *) {
